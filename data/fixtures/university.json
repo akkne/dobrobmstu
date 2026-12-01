@@ -1,0 +1,4123 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "seed": 42,
+    "size": "small",
+    "synthetic": true
+  },
+  "groups": [
+    {
+      "id": "g-000",
+      "name": "ИВТ-101"
+    },
+    {
+      "id": "g-001",
+      "name": "ИС-101"
+    },
+    {
+      "id": "g-002",
+      "name": "ИБ-101"
+    },
+    {
+      "id": "g-003",
+      "name": "РТ-101"
+    }
+  ],
+  "users": [
+    {
+      "id": "admin-0001",
+      "username": "admin1",
+      "name": "Козлова Ирина Ефимовна",
+      "role": "admin",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0001",
+      "username": "teacher1",
+      "name": "Зиновьев Варфоломей Афанасьевич",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0002",
+      "username": "teacher2",
+      "name": "Морозова Алевтина Богдановна",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0003",
+      "username": "teacher3",
+      "name": "Селезнев Эраст Адрианович",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0004",
+      "username": "teacher4",
+      "name": "Терентьева София Николаевна",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0005",
+      "username": "teacher5",
+      "name": "Сафонов Клавдий Абрамович",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0006",
+      "username": "teacher6",
+      "name": "Галина Олеговна Александрова",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0007",
+      "username": "teacher7",
+      "name": "Ермолай Игоревич Орлов",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "teacher-0008",
+      "username": "teacher8",
+      "name": "Белов Мирон Изотович",
+      "role": "teacher",
+      "active": true,
+      "group_id": null
+    },
+    {
+      "id": "student-0001",
+      "username": "student1",
+      "name": "Константинова Алина Робертовна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0002",
+      "username": "student2",
+      "name": "Турова Марина Артемовна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-001"
+    },
+    {
+      "id": "student-0003",
+      "username": "student3",
+      "name": "Никонова Юлия Михайловна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0004",
+      "username": "student4",
+      "name": "Крюкова Ангелина Аскольдовна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0005",
+      "username": "student5",
+      "name": "Мамонтова Кира Артемовна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0006",
+      "username": "student6",
+      "name": "Антонина Мироновна Матвеева",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0007",
+      "username": "student7",
+      "name": "Михаил Владиславович Фомин",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0008",
+      "username": "student8",
+      "name": "Карл Артёмович Кошелев",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0009",
+      "username": "student9",
+      "name": "Лукина Зинаида Валериевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-001"
+    },
+    {
+      "id": "student-0010",
+      "username": "student10",
+      "name": "Касьян Гурьевич Зимин",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0011",
+      "username": "student11",
+      "name": "Аполлон Давыдович Бирюков",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0012",
+      "username": "student12",
+      "name": "Веселов Олег Евстигнеевич",
+      "role": "student",
+      "active": true,
+      "group_id": "g-001"
+    },
+    {
+      "id": "student-0013",
+      "username": "student13",
+      "name": "Сысоев Ферапонт Жанович",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0014",
+      "username": "student14",
+      "name": "Чернов Николай Фокич",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0015",
+      "username": "student15",
+      "name": "Кудрявцев Иосиф Евсеевич",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0016",
+      "username": "student16",
+      "name": "Наталья Харитоновна Власова",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0017",
+      "username": "student17",
+      "name": "Всеслав Яковлевич Горшков",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0018",
+      "username": "student18",
+      "name": "Васильев Венедикт Витальевич",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0019",
+      "username": "student19",
+      "name": "Вишнякова Наталья Эльдаровна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0020",
+      "username": "student20",
+      "name": "Щербаков Эдуард Фролович",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0021",
+      "username": "student21",
+      "name": "Лыткина Таисия Андреевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0022",
+      "username": "student22",
+      "name": "Андреева Синклитикия Ивановна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0023",
+      "username": "student23",
+      "name": "Лукия Вадимовна Анисимова",
+      "role": "student",
+      "active": true,
+      "group_id": "g-001"
+    },
+    {
+      "id": "student-0024",
+      "username": "student24",
+      "name": "Радован Ааронович Пестов",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0025",
+      "username": "student25",
+      "name": "Молчанова Иванна Сергеевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0026",
+      "username": "student26",
+      "name": "Прасковья Борисовна Беспалова",
+      "role": "student",
+      "active": true,
+      "group_id": "g-001"
+    },
+    {
+      "id": "student-0027",
+      "username": "student27",
+      "name": "Одинцова Прасковья Юльевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0028",
+      "username": "student28",
+      "name": "Давыдов Гостомысл Ааронович",
+      "role": "student",
+      "active": true,
+      "group_id": "g-000"
+    },
+    {
+      "id": "student-0029",
+      "username": "student29",
+      "name": "Емельянова Акулина Вадимовна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0030",
+      "username": "student30",
+      "name": "Ксения Егоровна Павлова",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0031",
+      "username": "student31",
+      "name": "Ермаков Богдан Архипович",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0032",
+      "username": "student32",
+      "name": "Авдеева Ангелина Тарасовна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0033",
+      "username": "student33",
+      "name": "Василиса Руслановна Блохина",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0034",
+      "username": "student34",
+      "name": "Белоусова Светлана Юльевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0035",
+      "username": "student35",
+      "name": "Еремей Германович Кулаков",
+      "role": "student",
+      "active": true,
+      "group_id": "g-001"
+    },
+    {
+      "id": "student-0036",
+      "username": "student36",
+      "name": "Мстислав Феоктистович Мясников",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0037",
+      "username": "student37",
+      "name": "Ковалева Зинаида Дмитриевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0038",
+      "username": "student38",
+      "name": "Лебедев Харитон Давыдович",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    },
+    {
+      "id": "student-0039",
+      "username": "student39",
+      "name": "Иванова Анжела Аркадьевна",
+      "role": "student",
+      "active": true,
+      "group_id": "g-003"
+    },
+    {
+      "id": "student-0040",
+      "username": "student40",
+      "name": "Лихачев Амос Игнатович",
+      "role": "student",
+      "active": true,
+      "group_id": "g-002"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "b-0",
+      "name": "Главный учебный корпус",
+      "address": "Кампус Прибрежный, строение 1"
+    },
+    {
+      "id": "b-1",
+      "name": "Радиотехнический корпус",
+      "address": "Кампус Прибрежный, строение 2"
+    },
+    {
+      "id": "b-2",
+      "name": "Библиотечный корпус",
+      "address": "Кампус Прибрежный, строение 3"
+    }
+  ],
+  "floors": [
+    {
+      "id": "b-0-f-1",
+      "building_id": "b-0",
+      "number": 1
+    },
+    {
+      "id": "b-0-f-2",
+      "building_id": "b-0",
+      "number": 2
+    },
+    {
+      "id": "b-0-f-3",
+      "building_id": "b-0",
+      "number": 3
+    },
+    {
+      "id": "b-1-f-1",
+      "building_id": "b-1",
+      "number": 1
+    },
+    {
+      "id": "b-1-f-2",
+      "building_id": "b-1",
+      "number": 2
+    },
+    {
+      "id": "b-1-f-3",
+      "building_id": "b-1",
+      "number": 3
+    },
+    {
+      "id": "b-2-f-1",
+      "building_id": "b-2",
+      "number": 1
+    },
+    {
+      "id": "b-2-f-2",
+      "building_id": "b-2",
+      "number": 2
+    },
+    {
+      "id": "b-2-f-3",
+      "building_id": "b-2",
+      "number": 3
+    }
+  ],
+  "rooms": [
+    {
+      "id": "r-000",
+      "number": "101",
+      "floor_id": "b-0-f-1",
+      "capacity": 25,
+      "equipment": [
+        "projector",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-001",
+      "number": "2-01-01",
+      "floor_id": "b-1-f-1",
+      "capacity": 40,
+      "equipment": [
+        "whiteboard",
+        "projector"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-002",
+      "number": "101",
+      "floor_id": "b-2-f-1",
+      "capacity": 40,
+      "equipment": [
+        "projector",
+        "computers"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-003",
+      "number": "201",
+      "floor_id": "b-0-f-2",
+      "capacity": 50,
+      "equipment": [
+        "speakers",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-004",
+      "number": "2-02-01",
+      "floor_id": "b-1-f-2",
+      "capacity": 60,
+      "equipment": [
+        "computers",
+        "speakers"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-005",
+      "number": "201",
+      "floor_id": "b-2-f-2",
+      "capacity": 60,
+      "equipment": [
+        "computers",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-006",
+      "number": "301",
+      "floor_id": "b-0-f-3",
+      "capacity": 50,
+      "equipment": [
+        "projector",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-007",
+      "number": "2-03-01",
+      "floor_id": "b-1-f-3",
+      "capacity": 30,
+      "equipment": [
+        "computers",
+        "projector"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-008",
+      "number": "301",
+      "floor_id": "b-2-f-3",
+      "capacity": 120,
+      "equipment": [
+        "speakers",
+        "computers"
+      ],
+      "geometry": {
+        "x": 0,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-009",
+      "number": "102",
+      "floor_id": "b-0-f-1",
+      "capacity": 40,
+      "equipment": [
+        "whiteboard",
+        "projector"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-010",
+      "number": "2-01-02",
+      "floor_id": "b-1-f-1",
+      "capacity": 40,
+      "equipment": [
+        "projector",
+        "computers"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-011",
+      "number": "102",
+      "floor_id": "b-2-f-1",
+      "capacity": 80,
+      "equipment": [
+        "whiteboard",
+        "projector"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-012",
+      "number": "202",
+      "floor_id": "b-0-f-2",
+      "capacity": 40,
+      "equipment": [
+        "whiteboard",
+        "projector"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-013",
+      "number": "2-02-02",
+      "floor_id": "b-1-f-2",
+      "capacity": 120,
+      "equipment": [
+        "speakers",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-014",
+      "number": "202",
+      "floor_id": "b-2-f-2",
+      "capacity": 120,
+      "equipment": [
+        "computers",
+        "speakers"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-015",
+      "number": "302",
+      "floor_id": "b-0-f-3",
+      "capacity": 30,
+      "equipment": [
+        "computers",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-016",
+      "number": "2-03-02",
+      "floor_id": "b-1-f-3",
+      "capacity": 50,
+      "equipment": [
+        "speakers",
+        "whiteboard"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    },
+    {
+      "id": "r-017",
+      "number": "302",
+      "floor_id": "b-2-f-3",
+      "capacity": 80,
+      "equipment": [
+        "whiteboard",
+        "projector"
+      ],
+      "geometry": {
+        "x": 90,
+        "y": 20,
+        "width": 70,
+        "height": 65
+      }
+    }
+  ],
+  "subjects": [
+    {
+      "id": "s-0",
+      "name": "Математический анализ"
+    },
+    {
+      "id": "s-1",
+      "name": "Основы программирования"
+    },
+    {
+      "id": "s-2",
+      "name": "Общая физика"
+    },
+    {
+      "id": "s-3",
+      "name": "История России"
+    },
+    {
+      "id": "s-4",
+      "name": "Информатика"
+    },
+    {
+      "id": "s-5",
+      "name": "Иностранный язык"
+    },
+    {
+      "id": "s-6",
+      "name": "Линейная алгебра"
+    },
+    {
+      "id": "s-7",
+      "name": "Дискретная математика"
+    },
+    {
+      "id": "s-8",
+      "name": "Алгоритмы и структуры данных"
+    },
+    {
+      "id": "s-9",
+      "name": "Архитектура вычислительных систем"
+    },
+    {
+      "id": "s-10",
+      "name": "Базы данных"
+    },
+    {
+      "id": "s-11",
+      "name": "Компьютерные сети"
+    },
+    {
+      "id": "s-12",
+      "name": "Теория вероятностей"
+    },
+    {
+      "id": "s-13",
+      "name": "Инженерная графика"
+    },
+    {
+      "id": "s-14",
+      "name": "Электротехника"
+    },
+    {
+      "id": "s-15",
+      "name": "Русский язык и культура речи"
+    }
+  ],
+  "weeks": [
+    {
+      "id": "w-01",
+      "number": 1,
+      "start": "2026-09-07",
+      "parity": "odd"
+    },
+    {
+      "id": "w-02",
+      "number": 2,
+      "start": "2026-09-14",
+      "parity": "even"
+    },
+    {
+      "id": "w-03",
+      "number": 3,
+      "start": "2026-09-21",
+      "parity": "odd"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "l-00-0-000",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T05:00:00+00:00",
+      "ends_at": "2026-09-07T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "cancelled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-001",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-017",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T05:00:00+00:00",
+      "ends_at": "2026-09-07T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "moved",
+      "version": 1,
+      "changes": [
+        {
+          "room_id": "r-001",
+          "reason": "Контрольный перенос"
+        }
+      ]
+    },
+    {
+      "id": "l-00-0-002",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-002",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T05:00:00+00:00",
+      "ends_at": "2026-09-07T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": [
+        {
+          "teacher_id": "teacher-0003",
+          "reason": "Замена преподавателя"
+        }
+      ]
+    },
+    {
+      "id": "l-00-0-003",
+      "subject_id": "s-1",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-002",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T05:00:00+00:00",
+      "ends_at": "2026-09-07T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-000",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T05:00:00+00:00",
+      "ends_at": "2026-09-08T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-001",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T05:00:00+00:00",
+      "ends_at": "2026-09-08T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-002",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T05:00:00+00:00",
+      "ends_at": "2026-09-08T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-003",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T05:00:00+00:00",
+      "ends_at": "2026-09-08T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-000",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T05:00:00+00:00",
+      "ends_at": "2026-09-09T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-001",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T05:00:00+00:00",
+      "ends_at": "2026-09-09T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-002",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T05:00:00+00:00",
+      "ends_at": "2026-09-09T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-003",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T05:00:00+00:00",
+      "ends_at": "2026-09-09T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-000",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T05:00:00+00:00",
+      "ends_at": "2026-09-10T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-001",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T05:00:00+00:00",
+      "ends_at": "2026-09-10T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-002",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T05:00:00+00:00",
+      "ends_at": "2026-09-10T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-003",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T05:00:00+00:00",
+      "ends_at": "2026-09-10T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-000",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T05:00:00+00:00",
+      "ends_at": "2026-09-11T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-001",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T05:00:00+00:00",
+      "ends_at": "2026-09-11T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-002",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T05:00:00+00:00",
+      "ends_at": "2026-09-11T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-003",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T05:00:00+00:00",
+      "ends_at": "2026-09-11T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-000",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T05:00:00+00:00",
+      "ends_at": "2026-09-14T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-001",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T05:00:00+00:00",
+      "ends_at": "2026-09-14T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-002",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T05:00:00+00:00",
+      "ends_at": "2026-09-14T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-003",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T05:00:00+00:00",
+      "ends_at": "2026-09-14T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-000",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T05:00:00+00:00",
+      "ends_at": "2026-09-15T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-001",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T05:00:00+00:00",
+      "ends_at": "2026-09-15T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-002",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T05:00:00+00:00",
+      "ends_at": "2026-09-15T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-003",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T05:00:00+00:00",
+      "ends_at": "2026-09-15T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-000",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T05:00:00+00:00",
+      "ends_at": "2026-09-16T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-001",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T05:00:00+00:00",
+      "ends_at": "2026-09-16T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-002",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T05:00:00+00:00",
+      "ends_at": "2026-09-16T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-003",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T05:00:00+00:00",
+      "ends_at": "2026-09-16T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-000",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T05:00:00+00:00",
+      "ends_at": "2026-09-17T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-001",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T05:00:00+00:00",
+      "ends_at": "2026-09-17T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-002",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T05:00:00+00:00",
+      "ends_at": "2026-09-17T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-003",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T05:00:00+00:00",
+      "ends_at": "2026-09-17T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-000",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T05:00:00+00:00",
+      "ends_at": "2026-09-18T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-001",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T05:00:00+00:00",
+      "ends_at": "2026-09-18T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-002",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T05:00:00+00:00",
+      "ends_at": "2026-09-18T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-003",
+      "subject_id": "s-1",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T05:00:00+00:00",
+      "ends_at": "2026-09-18T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-000",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T05:00:00+00:00",
+      "ends_at": "2026-09-21T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-001",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T05:00:00+00:00",
+      "ends_at": "2026-09-21T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-002",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T05:00:00+00:00",
+      "ends_at": "2026-09-21T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-003",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T05:00:00+00:00",
+      "ends_at": "2026-09-21T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-000",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T05:00:00+00:00",
+      "ends_at": "2026-09-22T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-001",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T05:00:00+00:00",
+      "ends_at": "2026-09-22T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-002",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T05:00:00+00:00",
+      "ends_at": "2026-09-22T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-003",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T05:00:00+00:00",
+      "ends_at": "2026-09-22T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-000",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T05:00:00+00:00",
+      "ends_at": "2026-09-23T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-001",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T05:00:00+00:00",
+      "ends_at": "2026-09-23T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-002",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T05:00:00+00:00",
+      "ends_at": "2026-09-23T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-003",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T05:00:00+00:00",
+      "ends_at": "2026-09-23T06:30:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-000",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T05:00:00+00:00",
+      "ends_at": "2026-09-24T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-001",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T05:00:00+00:00",
+      "ends_at": "2026-09-24T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-002",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T05:00:00+00:00",
+      "ends_at": "2026-09-24T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-003",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T05:00:00+00:00",
+      "ends_at": "2026-09-24T06:30:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-000",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T05:00:00+00:00",
+      "ends_at": "2026-09-25T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-001",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T05:00:00+00:00",
+      "ends_at": "2026-09-25T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-002",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T05:00:00+00:00",
+      "ends_at": "2026-09-25T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-003",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T05:00:00+00:00",
+      "ends_at": "2026-09-25T06:30:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-005",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-007",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T06:40:00+00:00",
+      "ends_at": "2026-09-07T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-006",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-016",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T06:40:00+00:00",
+      "ends_at": "2026-09-07T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-007",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T06:40:00+00:00",
+      "ends_at": "2026-09-07T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-008",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-015",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T08:20:00+00:00",
+      "ends_at": "2026-09-07T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-009",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-007",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T08:20:00+00:00",
+      "ends_at": "2026-09-07T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-010",
+      "subject_id": "s-1",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-017",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T08:20:00+00:00",
+      "ends_at": "2026-09-07T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-0-011",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-012",
+      "week_id": "w-01",
+      "starts_at": "2026-09-07T08:20:00+00:00",
+      "ends_at": "2026-09-07T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-004",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-007",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T06:40:00+00:00",
+      "ends_at": "2026-09-08T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-005",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-006",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T06:40:00+00:00",
+      "ends_at": "2026-09-08T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-006",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-016",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T06:40:00+00:00",
+      "ends_at": "2026-09-08T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-007",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-008",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T06:40:00+00:00",
+      "ends_at": "2026-09-08T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-009",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-006",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T08:20:00+00:00",
+      "ends_at": "2026-09-08T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-010",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-012",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T08:20:00+00:00",
+      "ends_at": "2026-09-08T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-1-011",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-014",
+      "week_id": "w-01",
+      "starts_at": "2026-09-08T08:20:00+00:00",
+      "ends_at": "2026-09-08T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-005",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T06:40:00+00:00",
+      "ends_at": "2026-09-09T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-006",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-010",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T06:40:00+00:00",
+      "ends_at": "2026-09-09T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-009",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-007",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T08:20:00+00:00",
+      "ends_at": "2026-09-09T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-010",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T08:20:00+00:00",
+      "ends_at": "2026-09-09T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-2-011",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-009",
+      "week_id": "w-01",
+      "starts_at": "2026-09-09T08:20:00+00:00",
+      "ends_at": "2026-09-09T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-004",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T06:40:00+00:00",
+      "ends_at": "2026-09-10T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-005",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-014",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T06:40:00+00:00",
+      "ends_at": "2026-09-10T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-006",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-003",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T06:40:00+00:00",
+      "ends_at": "2026-09-10T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-007",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T06:40:00+00:00",
+      "ends_at": "2026-09-10T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-008",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-003",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T08:20:00+00:00",
+      "ends_at": "2026-09-10T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-009",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-004",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T08:20:00+00:00",
+      "ends_at": "2026-09-10T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-010",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-008",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T08:20:00+00:00",
+      "ends_at": "2026-09-10T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-3-011",
+      "subject_id": "s-1",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-001",
+      "week_id": "w-01",
+      "starts_at": "2026-09-10T08:20:00+00:00",
+      "ends_at": "2026-09-10T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-004",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-000",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T06:40:00+00:00",
+      "ends_at": "2026-09-11T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-005",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-010",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T06:40:00+00:00",
+      "ends_at": "2026-09-11T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-009",
+      "subject_id": "s-1",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-004",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T08:20:00+00:00",
+      "ends_at": "2026-09-11T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-00-4-010",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-013",
+      "week_id": "w-01",
+      "starts_at": "2026-09-11T08:20:00+00:00",
+      "ends_at": "2026-09-11T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-004",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-007",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T06:40:00+00:00",
+      "ends_at": "2026-09-14T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-005",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-005",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T06:40:00+00:00",
+      "ends_at": "2026-09-14T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-006",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-016",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T06:40:00+00:00",
+      "ends_at": "2026-09-14T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-007",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-014",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T06:40:00+00:00",
+      "ends_at": "2026-09-14T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-008",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-006",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T08:20:00+00:00",
+      "ends_at": "2026-09-14T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-010",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-011",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T08:20:00+00:00",
+      "ends_at": "2026-09-14T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-0-011",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-004",
+      "week_id": "w-02",
+      "starts_at": "2026-09-14T08:20:00+00:00",
+      "ends_at": "2026-09-14T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-004",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T06:40:00+00:00",
+      "ends_at": "2026-09-15T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-006",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-008",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T06:40:00+00:00",
+      "ends_at": "2026-09-15T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-007",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T06:40:00+00:00",
+      "ends_at": "2026-09-15T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-008",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-000",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T08:20:00+00:00",
+      "ends_at": "2026-09-15T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-009",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-016",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T08:20:00+00:00",
+      "ends_at": "2026-09-15T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-010",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-006",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T08:20:00+00:00",
+      "ends_at": "2026-09-15T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-1-011",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-005",
+      "week_id": "w-02",
+      "starts_at": "2026-09-15T08:20:00+00:00",
+      "ends_at": "2026-09-15T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-004",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-013",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T06:40:00+00:00",
+      "ends_at": "2026-09-16T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-005",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-012",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T06:40:00+00:00",
+      "ends_at": "2026-09-16T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-006",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-005",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T06:40:00+00:00",
+      "ends_at": "2026-09-16T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-007",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-009",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T06:40:00+00:00",
+      "ends_at": "2026-09-16T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-008",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-002",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T08:20:00+00:00",
+      "ends_at": "2026-09-16T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-009",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-009",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T08:20:00+00:00",
+      "ends_at": "2026-09-16T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-2-011",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-16T08:20:00+00:00",
+      "ends_at": "2026-09-16T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-004",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-006",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T06:40:00+00:00",
+      "ends_at": "2026-09-17T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-005",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-012",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T06:40:00+00:00",
+      "ends_at": "2026-09-17T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-006",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-015",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T06:40:00+00:00",
+      "ends_at": "2026-09-17T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-007",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-017",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T06:40:00+00:00",
+      "ends_at": "2026-09-17T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-008",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-017",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T08:20:00+00:00",
+      "ends_at": "2026-09-17T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-009",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-010",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T08:20:00+00:00",
+      "ends_at": "2026-09-17T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-010",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-014",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T08:20:00+00:00",
+      "ends_at": "2026-09-17T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-3-011",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-009",
+      "week_id": "w-02",
+      "starts_at": "2026-09-17T08:20:00+00:00",
+      "ends_at": "2026-09-17T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-004",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-014",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T06:40:00+00:00",
+      "ends_at": "2026-09-18T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-006",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-009",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T06:40:00+00:00",
+      "ends_at": "2026-09-18T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-007",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T06:40:00+00:00",
+      "ends_at": "2026-09-18T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-008",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-014",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T08:20:00+00:00",
+      "ends_at": "2026-09-18T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-009",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-013",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T08:20:00+00:00",
+      "ends_at": "2026-09-18T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-010",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-001",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T08:20:00+00:00",
+      "ends_at": "2026-09-18T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-01-4-011",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-003",
+      "week_id": "w-02",
+      "starts_at": "2026-09-18T08:20:00+00:00",
+      "ends_at": "2026-09-18T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-004",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-013",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T06:40:00+00:00",
+      "ends_at": "2026-09-21T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-005",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-015",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T06:40:00+00:00",
+      "ends_at": "2026-09-21T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-006",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T06:40:00+00:00",
+      "ends_at": "2026-09-21T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-007",
+      "subject_id": "s-0",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-006",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T06:40:00+00:00",
+      "ends_at": "2026-09-21T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-008",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T08:20:00+00:00",
+      "ends_at": "2026-09-21T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-009",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-008",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T08:20:00+00:00",
+      "ends_at": "2026-09-21T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-010",
+      "subject_id": "s-13",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-012",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T08:20:00+00:00",
+      "ends_at": "2026-09-21T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-0-011",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-005",
+      "week_id": "w-03",
+      "starts_at": "2026-09-21T08:20:00+00:00",
+      "ends_at": "2026-09-21T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-004",
+      "subject_id": "s-4",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T06:40:00+00:00",
+      "ends_at": "2026-09-22T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-005",
+      "subject_id": "s-3",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T06:40:00+00:00",
+      "ends_at": "2026-09-22T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-006",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-007",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T06:40:00+00:00",
+      "ends_at": "2026-09-22T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-007",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T06:40:00+00:00",
+      "ends_at": "2026-09-22T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-008",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T08:20:00+00:00",
+      "ends_at": "2026-09-22T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-009",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-000",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T08:20:00+00:00",
+      "ends_at": "2026-09-22T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-010",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-009",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T08:20:00+00:00",
+      "ends_at": "2026-09-22T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-1-011",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-015",
+      "week_id": "w-03",
+      "starts_at": "2026-09-22T08:20:00+00:00",
+      "ends_at": "2026-09-22T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-004",
+      "subject_id": "s-10",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-011",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T06:40:00+00:00",
+      "ends_at": "2026-09-23T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-005",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0007",
+      "room_id": "r-013",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T06:40:00+00:00",
+      "ends_at": "2026-09-23T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-006",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-017",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T06:40:00+00:00",
+      "ends_at": "2026-09-23T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-007",
+      "subject_id": "s-14",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-001",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T06:40:00+00:00",
+      "ends_at": "2026-09-23T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-008",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-008",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T08:20:00+00:00",
+      "ends_at": "2026-09-23T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-009",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-015",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T08:20:00+00:00",
+      "ends_at": "2026-09-23T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-010",
+      "subject_id": "s-7",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-014",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T08:20:00+00:00",
+      "ends_at": "2026-09-23T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-2-011",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-006",
+      "week_id": "w-03",
+      "starts_at": "2026-09-23T08:20:00+00:00",
+      "ends_at": "2026-09-23T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-004",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-015",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T06:40:00+00:00",
+      "ends_at": "2026-09-24T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-005",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-006",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T06:40:00+00:00",
+      "ends_at": "2026-09-24T08:10:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-007",
+      "subject_id": "s-2",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-012",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T06:40:00+00:00",
+      "ends_at": "2026-09-24T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-009",
+      "subject_id": "s-12",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-017",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T08:20:00+00:00",
+      "ends_at": "2026-09-24T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-010",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0005",
+      "room_id": "r-014",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T08:20:00+00:00",
+      "ends_at": "2026-09-24T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-3-011",
+      "subject_id": "s-11",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-012",
+      "week_id": "w-03",
+      "starts_at": "2026-09-24T08:20:00+00:00",
+      "ends_at": "2026-09-24T09:50:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-004",
+      "subject_id": "s-6",
+      "teacher_id": "teacher-0006",
+      "room_id": "r-008",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T06:40:00+00:00",
+      "ends_at": "2026-09-25T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-006",
+      "subject_id": "s-5",
+      "teacher_id": "teacher-0008",
+      "room_id": "r-017",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T06:40:00+00:00",
+      "ends_at": "2026-09-25T08:10:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-007",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0004",
+      "room_id": "r-003",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T06:40:00+00:00",
+      "ends_at": "2026-09-25T08:10:00+00:00",
+      "kind": "practice",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-009",
+      "subject_id": "s-8",
+      "teacher_id": "teacher-0001",
+      "room_id": "r-011",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T08:20:00+00:00",
+      "ends_at": "2026-09-25T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-010",
+      "subject_id": "s-9",
+      "teacher_id": "teacher-0002",
+      "room_id": "r-005",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T08:20:00+00:00",
+      "ends_at": "2026-09-25T09:50:00+00:00",
+      "kind": "lab",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    },
+    {
+      "id": "l-02-4-011",
+      "subject_id": "s-15",
+      "teacher_id": "teacher-0003",
+      "room_id": "r-004",
+      "week_id": "w-03",
+      "starts_at": "2026-09-25T08:20:00+00:00",
+      "ends_at": "2026-09-25T09:50:00+00:00",
+      "kind": "lecture",
+      "status": "scheduled",
+      "version": 1,
+      "changes": []
+    }
+  ],
+  "lesson_groups": [
+    {
+      "lesson_id": "l-00-0-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-0-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-0-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-0-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-1-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-1-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-1-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-1-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-2-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-2-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-2-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-2-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-3-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-3-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-3-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-3-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-4-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-4-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-4-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-4-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-0-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-0-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-0-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-0-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-1-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-1-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-1-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-1-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-2-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-2-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-2-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-2-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-3-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-3-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-3-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-3-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-4-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-4-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-4-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-4-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-0-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-0-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-0-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-0-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-1-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-1-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-1-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-1-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-2-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-2-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-2-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-2-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-3-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-3-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-3-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-3-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-4-000",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-4-001",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-4-002",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-4-003",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-1-000",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-0-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-0-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-0-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-0-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-0-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-0-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-0-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-1-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-1-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-1-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-1-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-1-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-1-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-1-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-2-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-2-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-2-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-2-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-2-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-3-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-3-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-3-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-3-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-3-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-3-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-3-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-00-3-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-00-4-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-00-4-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-4-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-00-4-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-0-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-0-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-0-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-0-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-0-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-0-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-0-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-1-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-1-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-1-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-1-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-1-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-1-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-1-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-2-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-2-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-2-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-2-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-2-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-2-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-2-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-3-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-3-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-3-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-3-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-3-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-3-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-3-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-3-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-4-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-4-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-4-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-01-4-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-01-4-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-01-4-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-01-4-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-0-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-0-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-0-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-0-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-0-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-0-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-0-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-0-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-1-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-1-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-1-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-1-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-1-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-1-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-1-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-1-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-2-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-2-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-2-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-2-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-2-008",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-2-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-2-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-2-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-3-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-3-005",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-3-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-3-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-3-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-3-011",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-4-004",
+      "group_id": "g-000"
+    },
+    {
+      "lesson_id": "l-02-4-006",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-4-007",
+      "group_id": "g-003"
+    },
+    {
+      "lesson_id": "l-02-4-009",
+      "group_id": "g-001"
+    },
+    {
+      "lesson_id": "l-02-4-010",
+      "group_id": "g-002"
+    },
+    {
+      "lesson_id": "l-02-4-011",
+      "group_id": "g-003"
+    }
+  ],
+  "services": [
+    {
+      "id": "it",
+      "name": "ИТ-служба",
+      "description": "Учетные записи, сеть, программное обеспечение"
+    },
+    {
+      "id": "facilities",
+      "name": "Эксплуатация",
+      "description": "Мебель, электрика, отопление, помещения"
+    },
+    {
+      "id": "education",
+      "name": "Учебный офис",
+      "description": "Справки, учебные планы, аттестация"
+    },
+    {
+      "id": "library",
+      "name": "Библиотека",
+      "description": "Выдача изданий, электронные ресурсы, читальные залы"
+    },
+    {
+      "id": "social",
+      "name": "Социальный отдел",
+      "description": "Стипендии, общежитие, материальная помощь"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "t-seed-0",
+      "owner_id": "student-0001",
+      "service_id": "it",
+      "room_id": "r-000",
+      "text": "Учетная запись открывается, но вход в учебную систему завершается отказом.",
+      "status": "open",
+      "version": 1,
+      "created_at": "2026-09-01T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-01T05:00:00+00:00",
+          "actor": "student-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-1",
+      "owner_id": "student-0001",
+      "service_id": "facilities",
+      "room_id": "r-000",
+      "text": "В комнате холодно даже при закрытых окнах.",
+      "status": "open",
+      "version": 1,
+      "created_at": "2026-09-03T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-03T05:00:00+00:00",
+          "actor": "student-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-2",
+      "owner_id": "student-0031",
+      "service_id": "education",
+      "room_id": "r-010",
+      "text": "В списке дисциплин указан другой семестр, прошу уточнить учебный план.",
+      "status": "in_progress",
+      "version": 2,
+      "created_at": "2026-09-04T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-04T05:00:00+00:00",
+          "actor": "student-0031"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-04T06:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-3",
+      "owner_id": "student-0004",
+      "service_id": "library",
+      "room_id": "r-003",
+      "text": "Для курсовой нужен доступ к изданию, в каталоге оно отмечено доступным.",
+      "status": "in_progress",
+      "version": 2,
+      "created_at": "2026-09-05T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-05T05:00:00+00:00",
+          "actor": "student-0004"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-05T06:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-4",
+      "owner_id": "student-0026",
+      "service_id": "social",
+      "room_id": "r-001",
+      "text": "Прошу уточнить очередь на место в общежитии.",
+      "status": "open",
+      "version": 1,
+      "created_at": "2026-09-04T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-04T05:00:00+00:00",
+          "actor": "student-0026"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-5",
+      "owner_id": "student-0010",
+      "service_id": "it",
+      "room_id": "r-009",
+      "text": "На двух компьютерах пропадает соединение, с личного телефона ресурс доступен.",
+      "status": "resolved",
+      "version": 3,
+      "created_at": "2026-09-01T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-01T05:00:00+00:00",
+          "actor": "student-0010"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-01T06:00:00+00:00",
+          "actor": "admin-0001"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-09-01T07:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-6",
+      "owner_id": "student-0016",
+      "service_id": "facilities",
+      "room_id": "r-013",
+      "text": "Над входом в учебный офис не работает освещение, вечером не видно ступени.",
+      "status": "resolved",
+      "version": 3,
+      "created_at": "2026-09-07T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-07T05:00:00+00:00",
+          "actor": "student-0016"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-07T06:00:00+00:00",
+          "actor": "admin-0001"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-09-07T07:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-7",
+      "owner_id": "student-0039",
+      "service_id": "education",
+      "room_id": "r-007",
+      "text": "В библиотеке попросили уточнить курс обучения, в приказе указан прошлый.",
+      "status": "resolved",
+      "version": 3,
+      "created_at": "2026-09-01T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-01T05:00:00+00:00",
+          "actor": "student-0039"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-01T06:00:00+00:00",
+          "actor": "admin-0001"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-09-01T07:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-8",
+      "owner_id": "student-0025",
+      "service_id": "library",
+      "room_id": "r-009",
+      "text": "В расписании указана новая литература, прошу уточнить наличие экземпляров.",
+      "status": "in_progress",
+      "version": 2,
+      "created_at": "2026-09-04T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-04T05:00:00+00:00",
+          "actor": "student-0025"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-04T06:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    },
+    {
+      "id": "t-seed-9",
+      "owner_id": "student-0028",
+      "service_id": "social",
+      "room_id": "r-001",
+      "text": "Ведомость исправлена, прошу пересмотреть размер назначенной академической выплаты.",
+      "status": "resolved",
+      "version": 3,
+      "created_at": "2026-09-05T05:00:00+00:00",
+      "history": [
+        {
+          "status": "open",
+          "at": "2026-09-05T05:00:00+00:00",
+          "actor": "student-0028"
+        },
+        {
+          "status": "in_progress",
+          "at": "2026-09-05T06:00:00+00:00",
+          "actor": "admin-0001"
+        },
+        {
+          "status": "resolved",
+          "at": "2026-09-05T07:00:00+00:00",
+          "actor": "admin-0001"
+        }
+      ]
+    }
+  ],
+  "bookings": [
+    {
+      "id": "b-seed-1",
+      "owner_id": "teacher-0001",
+      "kind": "room",
+      "lesson_id": null,
+      "room_id": "r-000",
+      "starts_at": "2026-09-13T05:00:00+00:00",
+      "ends_at": "2026-09-13T06:00:00+00:00",
+      "status": "pending",
+      "reason": "Консультация перед защитой лабораторных работ",
+      "version": 1,
+      "created_at": "2026-09-07T05:00:00+00:00",
+      "original": null
+    }
+  ],
+  "messages": [
+    {
+      "id": "m-seed-1",
+      "sender_id": "teacher-0001",
+      "recipient_id": null,
+      "group_id": "g-000",
+      "text": "К следующей паре подготовьте отчёт по первой лабораторной работе. Вопросы разберём на консультации.",
+      "sent_at": "2026-09-07T05:00:00+00:00"
+    },
+    {
+      "id": "m-seed-2",
+      "sender_id": "teacher-0001",
+      "recipient_id": "student-0001",
+      "group_id": null,
+      "text": "В четверг после второй пары состоится консультация по расчётной работе. Возьмите с собой черновики.",
+      "sent_at": "2026-09-07T07:00:00+00:00"
+    },
+    {
+      "id": "m-seed-3",
+      "sender_id": "teacher-0001",
+      "recipient_id": null,
+      "group_id": "g-003",
+      "text": "В библиотеку поступили дополнительные экземпляры учебника по электротехнике. Выдача по читательскому билету.",
+      "sent_at": "2026-09-07T08:00:00+00:00"
+    },
+    {
+      "id": "m-seed-4",
+      "sender_id": "teacher-0001",
+      "recipient_id": "student-0001",
+      "group_id": null,
+      "text": "Напоминаю о защите практических работ в пятницу. Список замечаний отправил каждому отдельно.",
+      "sent_at": "2026-09-07T09:00:00+00:00"
+    },
+    {
+      "id": "m-seed-5",
+      "sender_id": "teacher-0001",
+      "recipient_id": null,
+      "group_id": "g-001",
+      "text": "Ваше обращение принято в учебный офис. Справку можно будет забрать завтра после 14:00.",
+      "sent_at": "2026-09-07T10:00:00+00:00"
+    },
+    {
+      "id": "m-seed-6",
+      "sender_id": "teacher-0001",
+      "recipient_id": "student-0001",
+      "group_id": null,
+      "text": "На следующей неделе занятие начнём с разбора задач по вероятности. Подготовьте вопросы по домашней работе.",
+      "sent_at": "2026-09-07T11:00:00+00:00"
+    }
+  ],
+  "documents": [
+    {
+      "id": "doc-learning",
+      "title": "Порядок обучения",
+      "audience": "all",
+      "version": 1
+    },
+    {
+      "id": "doc-library",
+      "title": "Правила библиотеки",
+      "audience": "all",
+      "version": 1
+    },
+    {
+      "id": "doc-social",
+      "title": "Социальная поддержка",
+      "audience": "all",
+      "version": 1
+    },
+    {
+      "id": "doc-rooms",
+      "title": "Использование аудиторий",
+      "audience": "all",
+      "version": 1
+    },
+    {
+      "id": "doc-teacher",
+      "title": "Аттестация преподавателей",
+      "audience": "teacher",
+      "version": 1
+    },
+    {
+      "id": "doc-admin",
+      "title": "Служебный регламент",
+      "audience": "admin",
+      "version": 1
+    }
+  ],
+  "document_versions": [
+    {
+      "document_id": "doc-learning",
+      "version": 1,
+      "updated_at": "2026-09-07T05:00:00+00:00",
+      "fragments": [
+        {
+          "id": "doc-learning-p-1",
+          "text": "Занятия начинаются в 09:00 по времени Самары. Перерыв между парами составляет 10 минут."
+        },
+        {
+          "id": "doc-learning-p-2",
+          "text": "Для переноса занятия преподаватель подает заявку. Изменение вступает в силу после подтверждения администратором."
+        },
+        {
+          "id": "doc-learning-p-3",
+          "text": "В карточке занятия указываются дисциплина, преподаватель, аудитория и учебные группы. При совместном занятии несколько групп используют один интервал; изменения вносятся в общую запись."
+        }
+      ]
+    },
+    {
+      "document_id": "doc-library",
+      "version": 1,
+      "updated_at": "2026-09-07T05:00:00+00:00",
+      "fragments": [
+        {
+          "id": "doc-library-p-1",
+          "text": "Учебники выдаются на один семестр. Для продления необходимо обратиться в библиотеку до окончания срока."
+        },
+        {
+          "id": "doc-library-p-2",
+          "text": "Электронные издания доступны через учетную запись внешней системы. При отказе доступа обратитесь в библиотеку."
+        },
+        {
+          "id": "doc-library-p-3",
+          "text": "При получении печатного издания читатель проверяет его комплектность. О недостающих страницах и повреждениях следует сообщить сотруднику абонемента; самостоятельно исправлять отметки о выдаче нельзя."
+        }
+      ]
+    },
+    {
+      "document_id": "doc-social",
+      "version": 1,
+      "updated_at": "2026-09-07T05:00:00+00:00",
+      "fragments": [
+        {
+          "id": "doc-social-p-1",
+          "text": "Заявление на материальную помощь подается в социальный отдел до 20 числа месяца."
+        },
+        {
+          "id": "doc-social-p-2",
+          "text": "Сведения о стипендиях доступны студенту только в отношении своей учетной записи."
+        },
+        {
+          "id": "doc-social-p-3",
+          "text": "К заявлению прилагаются документы, подтверждающие указанное основание. При изменении банковских реквизитов необходимо сообщить новые сведения в социальный отдел; учебный офис не меняет платёжные данные."
+        }
+      ]
+    },
+    {
+      "document_id": "doc-rooms",
+      "version": 1,
+      "updated_at": "2026-09-07T05:00:00+00:00",
+      "fragments": [
+        {
+          "id": "doc-rooms-p-1",
+          "text": "Для работы над проектом можно подать заявку на аудиторию. Заявка сама по себе не подтверждает доступность."
+        },
+        {
+          "id": "doc-rooms-p-2",
+          "text": "О неисправности оборудования следует сообщить через обращение, указав аудиторию и наблюдаемые признаки."
+        },
+        {
+          "id": "doc-rooms-p-3",
+          "text": "В сообщении о неполадке полезно указать рабочее место, время обнаружения и условия повторения. Если неисправности различаются, по одной аудитории могут одновременно рассматриваться несколько обращений."
+        }
+      ]
+    },
+    {
+      "document_id": "doc-teacher",
+      "version": 1,
+      "updated_at": "2026-09-07T05:00:00+00:00",
+      "fragments": [
+        {
+          "id": "doc-teacher-p-1",
+          "text": "Преподаватель передает ведомость в учебный офис в течение трех рабочих дней после аттестации."
+        },
+        {
+          "id": "doc-teacher-p-2",
+          "text": "Замена преподавателя отражается в расписании. Служебные сведения доступны преподавателям и администраторам."
+        },
+        {
+          "id": "doc-teacher-p-3",
+          "text": "Перед отправкой ведомости преподаватель сверяет состав группы и результаты аттестации. Отсутствие результата и техническая ошибка в записи рассматриваются отдельно; исправление согласуется с учебным офисом."
+        }
+      ]
+    },
+    {
+      "document_id": "doc-admin",
+      "version": 1,
+      "updated_at": "2026-09-07T05:00:00+00:00",
+      "fragments": [
+        {
+          "id": "doc-admin-p-1",
+          "text": "Подтверждение заявки требует повторной проверки доступности аудитории."
+        },
+        {
+          "id": "doc-admin-p-2",
+          "text": "Служебные решения фиксируются в журнале операций."
+        },
+        {
+          "id": "doc-admin-p-3",
+          "text": "Отклонение заявки не изменяет фактическое расписание. Если после подачи заявки аудитория оказалась занята, подтверждение не выполняется; сведения о прежнем размещении занятия сохраняются."
+        }
+      ]
+    }
+  ]
+}

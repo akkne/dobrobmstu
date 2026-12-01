@@ -1,0 +1,40 @@
+import secrets
+from datetime import timedelta
+
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import select
+
+from app.config import settings
+from app.infrastructure.clock import now
+from app.infrastructure.common import row
+from app.infrastructure.database import DB
+from app.modules.auth.models import Token, User
+from app.modules.auth.schemas import Login, TokenOut, UserOut
+from app.modules.auth.service import Actor, password_hash, token_digest, verify
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/token", response_model=TokenOut)
+async def login(body: Login, session: DB) -> TokenOut:
+    query = select(User).where(User.username == body.username)
+
+    user = await session.scalar(query)
+
+    expected = user.password_hash if user else password_hash("invalid", "dummy")
+    valid = verify(body.password, expected)
+
+    if not user or not valid or not user.active:
+        raise HTTPException(401, "Неверные учетные данные")
+
+    token = secrets.token_urlsafe(32)
+    expires = await now(session) + timedelta(hours=settings.token_hours)
+    session.add(Token(digest=token_digest(token), user_id=user.id, expires_at=expires))
+    await session.commit()
+
+    return TokenOut(access_token=token, expires_at=expires.isoformat())
+
+
+@router.get("/me", response_model=UserOut)
+async def me(user: Actor) -> dict:
+    return row(user, ("password_hash",))
