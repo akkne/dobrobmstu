@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сообщения</title>
+<link rel="stylesheet" href="portal.css">
+</head>
+<body>
+<header>
+<a href="index.html">На главную</a>
+<span id="user"></span>
+<button class="secondary" id="logout">Выход</button>
+</header>
+<main>
+<h1>Сообщения</h1>
+
+<h2>Новое сообщение</h2>
+<form id="form" class="card">
+<div class="inline">
+<label><input type="radio" name="target" value="group" checked style="width:auto"> В группу</label>
+<label><input type="radio" name="target" value="person" style="width:auto"> Лично</label>
+</div>
+<label id="group-field"><span>Группа</span><select id="group"></select></label>
+<label id="person-field" hidden><span>Получатель</span><select id="person"></select></label>
+<label><span>Текст</span><textarea id="text" required maxlength="10000"></textarea></label>
+<button type="submit" id="submit">Отправить</button>
+<p class="error" id="form-error" hidden></p>
+</form>
+
+<h2>Входящие и отправленные</h2>
+<p id="status">Загрузка…</p>
+<div class="scroll" id="table-wrap"></div>
+</main>
+<script>
+const token = sessionStorage.getItem('token')
+if (!token) location.href = 'login.html'
+
+async function api(path, options = {}) {
+  const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
+  if (options.body) headers['Content-Type'] = 'application/json'
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+
+  let res
+  try {
+    res = await fetch(path, { ...options, headers })
+  } catch {
+    throw new Error('Нет связи с сервером')
+  }
+
+  if (res.status === 401) {
+    sessionStorage.clear()
+    location.href = 'login.html'
+    throw new Error('unauthorized')
+  }
+
+  const data = res.status === 204 ? null : await res.json().catch(() => null)
+
+  if (!res.ok) {
+    const detail = data && data.detail
+    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+  }
+
+  return data
+}
+
+function role(value) {
+  return { student: 'студент', teacher: 'преподаватель', admin: 'администратор' }[value] || value
+}
+
+document.getElementById('logout').addEventListener('click', () => {
+  sessionStorage.clear()
+  location.href = 'login.html'
+})
+
+function fmt(value) {
+  return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Samara' }).format(new Date(value))
+}
+
+let user = null
+let groups = {}
+let people = {}
+let messageKey = crypto.randomUUID()
+
+const status = document.getElementById('status')
+const tableWrap = document.getElementById('table-wrap')
+const groupSelect = document.getElementById('group')
+const personSelect = document.getElementById('person')
+
+document.querySelectorAll('input[name="target"]').forEach(input => {
+  input.addEventListener('change', () => {
+    const group = document.querySelector('input[name="target"]:checked').value === 'group'
+    document.getElementById('group-field').hidden = !group
+    document.getElementById('person-field').hidden = group
+  })
+})
+
+async function allStudents() {
+  const limit = 1000
+  let offset = 0
+  const result = []
+
+  while (true) {
+    const page = await api(`/schedule/students?limit=${limit}&offset=${offset}`)
+    result.push(...page)
+    if (page.length < limit) break
+    offset += limit
+  }
+
+  return result
+}
+
+function who(id) {
+  if (id === user.id) return 'вам'
+  return people[id] ? people[id].name : id
+}
+
+async function loadMessages() {
+  status.textContent = 'Загрузка…'
+  status.hidden = false
+  tableWrap.innerHTML = ''
+
+  let data
+  try {
+    data = await api('/messenger/messages?limit=500')
+  } catch (e) {
+    status.textContent = e.message
+    return
+  }
+
+  const messages = data.messages
+
+  if (!messages.length) {
+    status.textContent = 'Нет данных'
+    return
+  }
+
+  status.hidden = true
+
+  const table = document.createElement('table')
+  table.innerHTML = '<thead><tr><th>Отправитель</th><th>Куда</th><th>Текст</th><th>Время</th><th>Прочитано</th></tr></thead><tbody></tbody>'
+  const tbody = table.querySelector('tbody')
+
+  for (const m of messages) {
+    const tr = document.createElement('tr')
+    const sender = m.sender_id === user.id ? 'вы' : who(m.sender_id)
+    const target = m.group_id ? `группа ${groups[m.group_id] ? groups[m.group_id].name : m.group_id}` : who(m.recipient_id)
+    const read = m.read_by.some(r => r.user_id === user.id)
+
+    let action = read ? 'да' : `<button data-id="${m.id}" data-key="${crypto.randomUUID()}" class="secondary">Отметить</button>`
+
+    tr.innerHTML = `<td>${sender}</td><td>${target}</td><td class="row-cell"></td><td>${fmt(m.sent_at)}</td><td>${action}</td>`
+    tr.children[2].textContent = m.text
+    tbody.appendChild(tr)
+  }
+
+  tableWrap.appendChild(table)
+
+  tableWrap.querySelectorAll('button[data-id]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true
+
+      try {
+        await api(`/messenger/messages/${btn.dataset.id}/read`, { method: 'POST', idempotencyKey: btn.dataset.key })
+        await loadMessages()
+      } catch (e) {
+        status.hidden = false
+        status.textContent = e.message
+      }
+    })
+  })
+}
+
+const form = document.getElementById('form')
+const submit = document.getElementById('submit')
+const formError = document.getElementById('form-error')
+
+form.addEventListener('submit', async e => {
+  e.preventDefault()
+  submit.disabled = true
+  formError.hidden = true
+
+  const group = document.querySelector('input[name="target"]:checked').value === 'group'
+  const body = { text: document.getElementById('text').value }
+  if (group) body.group_id = groupSelect.value
+  else body.recipient_id = personSelect.value
+
+  try {
+    await api('/messenger/messages', { method: 'POST', idempotencyKey: messageKey, body: JSON.stringify(body) })
+    document.getElementById('text').value = ''
+    messageKey = crypto.randomUUID()
+    await loadMessages()
+  } catch (e) {
+    formError.textContent = e.message
+    formError.hidden = false
+  } finally {
+    submit.disabled = false
+  }
+})
+
+async function init() {
+  try {
+    user = await api('/auth/me')
+    document.getElementById('user').textContent = `${user.name} (${role(user.role)})`
+
+    const groupList = await api('/schedule/groups?limit=1000')
+    for (const g of groupList) groups[g.id] = g
+
+    if (user.role === 'student' && user.group_id) {
+      const opt = document.createElement('option')
+      opt.value = user.group_id
+      opt.textContent = groups[user.group_id] ? groups[user.group_id].name : user.group_id
+      groupSelect.appendChild(opt)
+    } else {
+      for (const g of groupList) {
+        const opt = document.createElement('option')
+        opt.value = g.id
+        opt.textContent = g.name
+        groupSelect.appendChild(opt)
+      }
+    }
+
+    const teachers = await api('/schedule/teachers?limit=1000')
+    for (const t of teachers) {
+      people[t.id] = t
+      const opt = document.createElement('option')
+      opt.value = t.id
+      opt.textContent = t.name
+      personSelect.appendChild(opt)
+    }
+
+    if (user.role !== 'student') {
+      const students = await allStudents()
+      for (const s of students) {
+        people[s.id] = s
+        const opt = document.createElement('option')
+        opt.value = s.id
+        opt.textContent = s.name
+        personSelect.appendChild(opt)
+      }
+    }
+
+    await loadMessages()
+  } catch (e) {
+    status.textContent = e.message
+  }
+}
+
+init()
+</script>
+</body>
+</html>

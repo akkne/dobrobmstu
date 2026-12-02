@@ -48,6 +48,11 @@ app.mount(
     StaticFiles(directory=Path(__file__).parent / "static"),
     name="docs-assets",
 )
+app.mount(
+    "/portal",
+    StaticFiles(directory=Path(__file__).parent / "portal", html=True),
+    name="portal",
+)
 
 
 @app.get("/health", tags=["health"])

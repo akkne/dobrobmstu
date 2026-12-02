@@ -261,6 +261,16 @@ def test_export_volume_change_removes_previous_generated_floor_plans(tmp_path):
     assert (tmp_path / "SHA256SUMS").read_bytes() == (fresh / "SHA256SUMS").read_bytes()
 
 
+async def test_portal_pages_served(client):
+    reply = await client.get("/portal/")
+
+    assert reply.status_code == 200
+
+    reply = await client.get("/portal/login.html")
+
+    assert reply.status_code == 200
+
+
 async def test_openapi_contracts_unchanged(client, organizer):
     from pathlib import Path
 

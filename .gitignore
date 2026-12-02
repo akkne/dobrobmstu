@@ -10,3 +10,4 @@ graphify-out/
 *.egg-info/
 
 .smoke-*/
+.claude/
