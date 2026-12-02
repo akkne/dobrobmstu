@@ -39,7 +39,7 @@ if (!token) location.href = 'login.html'
 async function api(path, options = {}) {
   const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
   if (options.body) headers['Content-Type'] = 'application/json'
-  if (options.method && options.method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID()
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
 
   let res
   try {
@@ -80,6 +80,7 @@ function fmt(value) {
 let user = null
 let groups = {}
 let people = {}
+let messageKey = crypto.randomUUID()
 
 const status = document.getElementById('status')
 const tableWrap = document.getElementById('table-wrap')
@@ -93,6 +94,21 @@ document.querySelectorAll('input[name="target"]').forEach(input => {
     document.getElementById('person-field').hidden = group
   })
 })
+
+async function allStudents() {
+  const limit = 1000
+  let offset = 0
+  const result = []
+
+  while (true) {
+    const page = await api(`/schedule/students?limit=${limit}&offset=${offset}`)
+    result.push(...page)
+    if (page.length < limit) break
+    offset += limit
+  }
+
+  return result
+}
 
 function who(id) {
   if (id === user.id) return 'вам'
@@ -131,9 +147,10 @@ async function loadMessages() {
     const target = m.group_id ? `группа ${groups[m.group_id] ? groups[m.group_id].name : m.group_id}` : who(m.recipient_id)
     const read = m.read_by.some(r => r.user_id === user.id)
 
-    let action = read ? 'да' : `<button data-id="${m.id}" class="secondary">Отметить</button>`
+    let action = read ? 'да' : `<button data-id="${m.id}" data-key="${crypto.randomUUID()}" class="secondary">Отметить</button>`
 
-    tr.innerHTML = `<td>${sender}</td><td>${target}</td><td class="row-cell">${m.text}</td><td>${fmt(m.sent_at)}</td><td>${action}</td>`
+    tr.innerHTML = `<td>${sender}</td><td>${target}</td><td class="row-cell"></td><td>${fmt(m.sent_at)}</td><td>${action}</td>`
+    tr.children[2].textContent = m.text
     tbody.appendChild(tr)
   }
 
@@ -144,7 +161,7 @@ async function loadMessages() {
       btn.disabled = true
 
       try {
-        await api(`/messenger/messages/${btn.dataset.id}/read`, { method: 'POST' })
+        await api(`/messenger/messages/${btn.dataset.id}/read`, { method: 'POST', idempotencyKey: btn.dataset.key })
         await loadMessages()
       } catch (e) {
         status.hidden = false
@@ -169,8 +186,9 @@ form.addEventListener('submit', async e => {
   else body.recipient_id = personSelect.value
 
   try {
-    await api('/messenger/messages', { method: 'POST', body: JSON.stringify(body) })
+    await api('/messenger/messages', { method: 'POST', idempotencyKey: messageKey, body: JSON.stringify(body) })
     document.getElementById('text').value = ''
+    messageKey = crypto.randomUUID()
     await loadMessages()
   } catch (e) {
     formError.textContent = e.message
@@ -212,7 +230,7 @@ async function init() {
     }
 
     if (user.role !== 'student') {
-      const students = await api('/schedule/students?limit=1000')
+      const students = await allStudents()
       for (const s of students) {
         people[s.id] = s
         const opt = document.createElement('option')

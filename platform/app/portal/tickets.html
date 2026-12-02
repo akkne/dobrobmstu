@@ -35,7 +35,7 @@ if (!token) location.href = 'login.html'
 async function api(path, options = {}) {
   const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
   if (options.body) headers['Content-Type'] = 'application/json'
-  if (options.method && options.method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID()
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
 
   let res
   try {
@@ -79,6 +79,16 @@ function fmt(value) {
 let user = null
 let services = {}
 let rooms = {}
+let floors = {}
+let buildings = {}
+let ticketKey = crypto.randomUUID()
+
+function roomLabel(room) {
+  if (!room) return ''
+  const floor = floors[room.floor_id]
+  const building = floor ? buildings[floor.building_id] : null
+  return building ? `${room.number} (${building.name}, ${floor.number} эт.)` : room.number
+}
 
 const status = document.getElementById('status')
 const tableWrap = document.getElementById('table-wrap')
@@ -112,16 +122,17 @@ async function loadTickets() {
   for (const t of tickets) {
     const tr = document.createElement('tr')
     const service = services[t.service_id] ? services[t.service_id].name : t.service_id
-    const room = t.room_id ? (rooms[t.room_id] ? rooms[t.room_id].number : t.room_id) : '—'
+    const room = t.room_id ? (rooms[t.room_id] ? roomLabel(rooms[t.room_id]) : t.room_id) : '—'
 
     let actions = ''
     if (user.role === 'admin') {
       for (const [value, label] of Object.entries(next[t.status] || {})) {
-        actions += `<button data-id="${t.id}" data-status="${value}" class="secondary">${label}</button> `
+        actions += `<button data-id="${t.id}" data-status="${value}" data-key="${crypto.randomUUID()}" class="secondary">${label}</button> `
       }
     }
 
-    tr.innerHTML = `<td>${service}</td><td>${room}</td><td class="row-cell">${t.text}</td><td>${fmt(t.created_at)}</td><td>${names[t.status] || t.status}</td><td>${actions}</td>`
+    tr.innerHTML = `<td>${service}</td><td>${room}</td><td class="row-cell"></td><td>${fmt(t.created_at)}</td><td>${names[t.status] || t.status}</td><td>${actions}</td>`
+    tr.children[2].textContent = t.text
     tbody.appendChild(tr)
   }
 
@@ -134,6 +145,7 @@ async function loadTickets() {
       try {
         await api(`/tickets/${btn.dataset.id}/status`, {
           method: 'PATCH',
+          idempotencyKey: btn.dataset.key,
           body: JSON.stringify({ status: btn.dataset.status }),
         })
         await loadTickets()
@@ -158,6 +170,7 @@ form.addEventListener('submit', async e => {
   try {
     await api('/tickets', {
       method: 'POST',
+      idempotencyKey: ticketKey,
       body: JSON.stringify({
         service_id: serviceSelect.value,
         room_id: roomSelect.value || null,
@@ -165,6 +178,7 @@ form.addEventListener('submit', async e => {
       }),
     })
     form.reset()
+    ticketKey = crypto.randomUUID()
     await loadTickets()
   } catch (e) {
     formError.textContent = e.message
@@ -188,12 +202,18 @@ async function init() {
       serviceSelect.appendChild(opt)
     }
 
+    const buildingList = await api('/schedule/buildings')
+    for (const b of buildingList) buildings[b.id] = b
+
+    const floorList = await api('/schedule/floors')
+    for (const f of floorList) floors[f.id] = f
+
     const roomList = await api('/schedule/rooms?limit=500')
     for (const r of roomList) {
       rooms[r.id] = r
       const opt = document.createElement('option')
       opt.value = r.id
-      opt.textContent = r.number
+      opt.textContent = roomLabel(r)
       roomSelect.appendChild(opt)
     }
 

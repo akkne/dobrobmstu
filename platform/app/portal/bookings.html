@@ -36,7 +36,7 @@ if (!token) location.href = 'login.html'
 async function api(path, options = {}) {
   const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
   if (options.body) headers['Content-Type'] = 'application/json'
-  if (options.method && options.method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID()
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
 
   let res
   try {
@@ -78,6 +78,16 @@ function samaraDateTime(value) {
 
 let user = null
 let rooms = {}
+let floors = {}
+let buildings = {}
+let bookingKey = crypto.randomUUID()
+
+function roomLabel(room) {
+  if (!room) return ''
+  const floor = floors[room.floor_id]
+  const building = floor ? buildings[floor.building_id] : null
+  return building ? `${room.number} (${building.name}, ${floor.number} эт.)` : room.number
+}
 
 const status = document.getElementById('status')
 const tableWrap = document.getElementById('table-wrap')
@@ -109,15 +119,16 @@ async function loadBookings() {
 
   for (const b of bookings) {
     const tr = document.createElement('tr')
-    const room = rooms[b.room_id] ? rooms[b.room_id].number : b.room_id
+    const room = rooms[b.room_id] ? roomLabel(rooms[b.room_id]) : b.room_id
     const canCancel = (b.status === 'pending' || b.status === 'approved') && (user.role === 'admin' || b.owner_id === user.id)
     const canDecide = user.role === 'admin' && b.status === 'pending'
 
     let actions = ''
-    if (canDecide) actions += `<button data-id="${b.id}" data-status="approved">Подтвердить</button> <button data-id="${b.id}" data-status="rejected" class="danger">Отклонить</button> `
-    if (canCancel) actions += `<button data-id="${b.id}" data-status="cancelled" class="secondary">Отменить</button>`
+    if (canDecide) actions += `<button data-id="${b.id}" data-status="approved" data-key="${crypto.randomUUID()}">Подтвердить</button> <button data-id="${b.id}" data-status="rejected" data-key="${crypto.randomUUID()}" class="danger">Отклонить</button> `
+    if (canCancel) actions += `<button data-id="${b.id}" data-status="cancelled" data-key="${crypto.randomUUID()}" class="secondary">Отменить</button>`
 
-    tr.innerHTML = `<td>${room}</td><td>${samaraDateTime(b.starts_at)}</td><td>${samaraDateTime(b.ends_at)}</td><td>${statuses[b.status] || b.status}</td><td class="row-cell">${b.reason}</td><td>${actions}</td>`
+    tr.innerHTML = `<td>${room}</td><td>${samaraDateTime(b.starts_at)}</td><td>${samaraDateTime(b.ends_at)}</td><td>${statuses[b.status] || b.status}</td><td class="row-cell"></td><td>${actions}</td>`
+    tr.children[4].textContent = b.reason
     tbody.appendChild(tr)
   }
 
@@ -130,6 +141,7 @@ async function loadBookings() {
       try {
         await api(`/bookings/${btn.dataset.id}/status`, {
           method: 'PATCH',
+          idempotencyKey: btn.dataset.key,
           body: JSON.stringify({ status: btn.dataset.status }),
         })
         await loadBookings()
@@ -154,6 +166,7 @@ form.addEventListener('submit', async e => {
   try {
     await api('/bookings', {
       method: 'POST',
+      idempotencyKey: bookingKey,
       body: JSON.stringify({
         room_id: roomSelect.value,
         starts_at: document.getElementById('starts').value + ':00+04:00',
@@ -162,6 +175,7 @@ form.addEventListener('submit', async e => {
       }),
     })
     form.reset()
+    bookingKey = crypto.randomUUID()
     await loadBookings()
   } catch (e) {
     formError.textContent = e.message
@@ -176,12 +190,18 @@ async function init() {
     user = await api('/auth/me')
     document.getElementById('user').textContent = `${user.name} (${role(user.role)})`
 
+    const buildingList = await api('/schedule/buildings')
+    for (const b of buildingList) buildings[b.id] = b
+
+    const floorList = await api('/schedule/floors')
+    for (const f of floorList) floors[f.id] = f
+
     const roomList = await api('/schedule/rooms?limit=500')
     for (const r of roomList) {
       rooms[r.id] = r
       const opt = document.createElement('option')
       opt.value = r.id
-      opt.textContent = r.number
+      opt.textContent = roomLabel(r)
       roomSelect.appendChild(opt)
     }
 
