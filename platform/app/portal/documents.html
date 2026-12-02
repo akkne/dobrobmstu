@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Документы</title>
+<link rel="stylesheet" href="portal.css">
+</head>
+<body>
+<header>
+<a href="index.html">На главную</a>
+<span id="user"></span>
+<button class="secondary" id="logout">Выход</button>
+</header>
+<main>
+<h1>Документы</h1>
+<p id="status">Загрузка…</p>
+<div class="scroll" id="table-wrap"></div>
+
+<div id="content" hidden>
+<h2 id="content-title"></h2>
+<div id="content-body"></div>
+</div>
+</main>
+<script>
+const token = sessionStorage.getItem('token')
+if (!token) location.href = 'login.html'
+
+async function api(path, options = {}) {
+  const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
+  if (options.body) headers['Content-Type'] = 'application/json'
+  if (options.method && options.method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID()
+
+  let res
+  try {
+    res = await fetch(path, { ...options, headers })
+  } catch {
+    throw new Error('Нет связи с сервером')
+  }
+
+  if (res.status === 401) {
+    sessionStorage.clear()
+    location.href = 'login.html'
+    throw new Error('unauthorized')
+  }
+
+  const data = res.status === 204 ? null : await res.json().catch(() => null)
+
+  if (!res.ok) {
+    const detail = data && data.detail
+    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+  }
+
+  return data
+}
+
+function role(value) {
+  return { student: 'студент', teacher: 'преподаватель', admin: 'администратор' }[value] || value
+}
+
+document.getElementById('logout').addEventListener('click', () => {
+  sessionStorage.clear()
+  location.href = 'login.html'
+})
+
+api('/auth/me').then(user => {
+  document.getElementById('user').textContent = `${user.name} (${role(user.role)})`
+}).catch(() => {})
+
+const status = document.getElementById('status')
+const tableWrap = document.getElementById('table-wrap')
+const content = document.getElementById('content')
+const contentTitle = document.getElementById('content-title')
+const contentBody = document.getElementById('content-body')
+
+async function open(id) {
+  content.hidden = true
+  let doc
+  try {
+    doc = await api(`/documents/${id}`)
+  } catch (e) {
+    contentTitle.textContent = ''
+    contentBody.textContent = e.message
+    content.hidden = false
+    return
+  }
+
+  contentTitle.textContent = `${doc.title} (версия ${doc.version})`
+  contentBody.innerHTML = ''
+
+  for (const fragment of doc.fragments) {
+    const p = document.createElement('p')
+    p.textContent = fragment.text
+    contentBody.appendChild(p)
+  }
+
+  content.hidden = false
+}
+
+async function init() {
+  let docs
+  try {
+    docs = await api('/documents')
+  } catch (e) {
+    status.textContent = e.message
+    return
+  }
+
+  if (!docs.length) {
+    status.textContent = 'Нет данных'
+    return
+  }
+
+  status.hidden = true
+
+  const table = document.createElement('table')
+  table.innerHTML = '<thead><tr><th>Документ</th><th>Версия</th><th></th></tr></thead><tbody></tbody>'
+  const tbody = table.querySelector('tbody')
+
+  for (const doc of docs) {
+    const tr = document.createElement('tr')
+    tr.innerHTML = `<td>${doc.title}</td><td>${doc.version}</td><td><button data-id="${doc.id}" class="secondary">Открыть</button></td>`
+    tbody.appendChild(tr)
+  }
+
+  tableWrap.appendChild(table)
+
+  tableWrap.querySelectorAll('button[data-id]').forEach(btn => {
+    btn.addEventListener('click', () => open(btn.dataset.id))
+  })
+}
+
+init()
+</script>
+</body>
+</html>

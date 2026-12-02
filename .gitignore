@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+.DS_Store
+graphify-out/
+*.egg-info/
+
+.smoke-*/
+.claude/

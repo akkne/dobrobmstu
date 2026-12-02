@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Занятость аудиторий</title>
+<link rel="stylesheet" href="portal.css">
+</head>
+<body>
+<header>
+<a href="index.html">На главную</a>
+<span id="user"></span>
+<button class="secondary" id="logout">Выход</button>
+</header>
+<main>
+<h1>Занятость аудиторий</h1>
+<div class="inline">
+<label><span>Корпус</span><select id="building"></select></label>
+<label><span>Этаж</span><select id="floor"></select></label>
+<label><span>Дата</span><input type="date" id="date"></label>
+</div>
+<p id="status">Загрузка…</p>
+<div class="scroll" id="table-wrap"></div>
+</main>
+<script>
+const token = sessionStorage.getItem('token')
+if (!token) location.href = 'login.html'
+
+async function api(path, options = {}) {
+  const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
+  if (options.body) headers['Content-Type'] = 'application/json'
+  if (options.method && options.method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID()
+
+  let res
+  try {
+    res = await fetch(path, { ...options, headers })
+  } catch {
+    throw new Error('Нет связи с сервером')
+  }
+
+  if (res.status === 401) {
+    sessionStorage.clear()
+    location.href = 'login.html'
+    throw new Error('unauthorized')
+  }
+
+  const data = res.status === 204 ? null : await res.json().catch(() => null)
+
+  if (!res.ok) {
+    const detail = data && data.detail
+    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+  }
+
+  return data
+}
+
+function role(value) {
+  return { student: 'студент', teacher: 'преподаватель', admin: 'администратор' }[value] || value
+}
+
+document.getElementById('logout').addEventListener('click', () => {
+  sessionStorage.clear()
+  location.href = 'login.html'
+})
+
+api('/auth/me').then(user => {
+  document.getElementById('user').textContent = `${user.name} (${role(user.role)})`
+}).catch(() => {})
+
+function samaraDate(value) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Samara', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value))
+  const get = t => parts.find(p => p.type === t).value
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+function samaraTime(value) {
+  return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Samara' }).format(new Date(value))
+}
+
+const status = document.getElementById('status')
+const tableWrap = document.getElementById('table-wrap')
+const buildingSelect = document.getElementById('building')
+const floorSelect = document.getElementById('floor')
+const dateInput = document.getElementById('date')
+
+dateInput.value = samaraDate(new Date())
+
+async function loadFloors() {
+  const floors = await api(`/schedule/floors?building_id=${encodeURIComponent(buildingSelect.value)}`)
+  floorSelect.innerHTML = ''
+
+  for (const f of floors) {
+    const opt = document.createElement('option')
+    opt.value = f.id
+    opt.textContent = `${f.number} этаж`
+    floorSelect.appendChild(opt)
+  }
+}
+
+async function loadTable() {
+  status.textContent = 'Загрузка…'
+  status.hidden = false
+  tableWrap.innerHTML = ''
+
+  if (!floorSelect.value) {
+    status.textContent = 'Нет данных'
+    return
+  }
+
+  let rooms, lessons, reservations
+  try {
+    rooms = await api(`/schedule/rooms?floor_id=${encodeURIComponent(floorSelect.value)}&limit=500`)
+
+    const from = `${dateInput.value}T00:00:00+04:00`
+    const toDate = new Date(dateInput.value + 'T00:00:00Z')
+    toDate.setUTCDate(toDate.getUTCDate() + 1)
+    const to = `${toDate.toISOString().slice(0, 10)}T00:00:00+04:00`
+
+    lessons = await api(`/schedule/lessons?from_date=${encodeURIComponent(from)}&to_date=${encodeURIComponent(to)}&limit=1000`)
+    reservations = await api('/schedule/reservations?limit=1000')
+  } catch (e) {
+    status.textContent = e.message
+    return
+  }
+
+  const roomIds = new Set(rooms.map(r => r.id))
+  const dayLessons = lessons.filter(l => roomIds.has(l.room_id) && l.status !== 'cancelled')
+  const dayReservations = reservations.filter(b => roomIds.has(b.room_id) && samaraDate(b.starts_at) === dateInput.value)
+
+  const slots = []
+  const seen = new Set()
+
+  for (const l of [...dayLessons, ...dayReservations]) {
+    const key = l.starts_at + '|' + l.ends_at
+    if (!seen.has(key)) { seen.add(key); slots.push({ starts_at: l.starts_at, ends_at: l.ends_at }) }
+  }
+
+  slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+
+  if (!rooms.length || !slots.length) {
+    status.textContent = 'Нет данных'
+    return
+  }
+
+  status.hidden = true
+
+  const table = document.createElement('table')
+  table.innerHTML = '<thead></thead><tbody></tbody>'
+  table.querySelector('thead').innerHTML = '<tr><th>Аудитория</th>' + slots.map(s => `<th>${samaraTime(s.starts_at)}–${samaraTime(s.ends_at)}</th>`).join('') + '</tr>'
+
+  const tbody = table.querySelector('tbody')
+
+  for (const room of rooms) {
+    const tr = document.createElement('tr')
+    let cells = `<td>${room.number}</td>`
+
+    for (const slot of slots) {
+      const busy = dayLessons.some(l => l.room_id === room.id && l.starts_at < slot.ends_at && l.ends_at > slot.starts_at) ||
+        dayReservations.some(b => b.room_id === room.id && b.starts_at < slot.ends_at && b.ends_at > slot.starts_at)
+      cells += `<td class="${busy ? 'busy' : ''}">${busy ? 'занято' : 'свободно'}</td>`
+    }
+
+    tr.innerHTML = cells
+    tbody.appendChild(tr)
+  }
+
+  tableWrap.appendChild(table)
+}
+
+buildingSelect.addEventListener('change', async () => { await loadFloors(); await loadTable() })
+floorSelect.addEventListener('change', loadTable)
+dateInput.addEventListener('change', loadTable)
+
+async function init() {
+  try {
+    const buildings = await api('/schedule/buildings')
+
+    for (const b of buildings) {
+      const opt = document.createElement('option')
+      opt.value = b.id
+      opt.textContent = b.name
+      buildingSelect.appendChild(opt)
+    }
+
+    await loadFloors()
+    await loadTable()
+  } catch (e) {
+    status.textContent = e.message
+  }
+}
+
+init()
+</script>
+</body>
+</html>

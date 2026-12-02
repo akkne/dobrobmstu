@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Заявки</title>
+<link rel="stylesheet" href="portal.css">
+</head>
+<body>
+<header>
+<a href="index.html">На главную</a>
+<span id="user"></span>
+<button class="secondary" id="logout">Выход</button>
+</header>
+<main>
+<h1>Заявки</h1>
+
+<h2>Новая заявка</h2>
+<form id="form" class="card">
+<label><span>Аудитория</span><select id="room" required></select></label>
+<label><span>Начало</span><input type="datetime-local" id="starts" required></label>
+<label><span>Окончание</span><input type="datetime-local" id="ends" required></label>
+<label><span>Причина</span><textarea id="reason" required maxlength="2000"></textarea></label>
+<button type="submit" id="submit">Отправить</button>
+<p class="error" id="form-error" hidden></p>
+</form>
+
+<h2>Мои заявки</h2>
+<p id="status">Загрузка…</p>
+<div class="scroll" id="table-wrap"></div>
+</main>
+<script>
+const token = sessionStorage.getItem('token')
+if (!token) location.href = 'login.html'
+
+async function api(path, options = {}) {
+  const headers = { Authorization: 'Bearer ' + token, ...(options.headers || {}) }
+  if (options.body) headers['Content-Type'] = 'application/json'
+  if (options.method && options.method !== 'GET') headers['Idempotency-Key'] = crypto.randomUUID()
+
+  let res
+  try {
+    res = await fetch(path, { ...options, headers })
+  } catch {
+    throw new Error('Нет связи с сервером')
+  }
+
+  if (res.status === 401) {
+    sessionStorage.clear()
+    location.href = 'login.html'
+    throw new Error('unauthorized')
+  }
+
+  const data = res.status === 204 ? null : await res.json().catch(() => null)
+
+  if (!res.ok) {
+    const detail = data && data.detail
+    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+  }
+
+  return data
+}
+
+function role(value) {
+  return { student: 'студент', teacher: 'преподаватель', admin: 'администратор' }[value] || value
+}
+
+document.getElementById('logout').addEventListener('click', () => {
+  sessionStorage.clear()
+  location.href = 'login.html'
+})
+
+const statuses = { pending: 'Ожидает', approved: 'Подтверждена', rejected: 'Отклонена', cancelled: 'Отменена' }
+
+function samaraDateTime(value) {
+  return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Samara' }).format(new Date(value))
+}
+
+let user = null
+let rooms = {}
+
+const status = document.getElementById('status')
+const tableWrap = document.getElementById('table-wrap')
+const roomSelect = document.getElementById('room')
+
+async function loadBookings() {
+  status.textContent = 'Загрузка…'
+  status.hidden = false
+  tableWrap.innerHTML = ''
+
+  let bookings
+  try {
+    bookings = await api('/bookings?limit=500')
+  } catch (e) {
+    status.textContent = e.message
+    return
+  }
+
+  if (!bookings.length) {
+    status.textContent = 'Нет данных'
+    return
+  }
+
+  status.hidden = true
+
+  const table = document.createElement('table')
+  table.innerHTML = '<thead><tr><th>Аудитория</th><th>Начало</th><th>Окончание</th><th>Статус</th><th>Причина</th><th>Действия</th></tr></thead><tbody></tbody>'
+  const tbody = table.querySelector('tbody')
+
+  for (const b of bookings) {
+    const tr = document.createElement('tr')
+    const room = rooms[b.room_id] ? rooms[b.room_id].number : b.room_id
+    const canCancel = (b.status === 'pending' || b.status === 'approved') && (user.role === 'admin' || b.owner_id === user.id)
+    const canDecide = user.role === 'admin' && b.status === 'pending'
+
+    let actions = ''
+    if (canDecide) actions += `<button data-id="${b.id}" data-status="approved">Подтвердить</button> <button data-id="${b.id}" data-status="rejected" class="danger">Отклонить</button> `
+    if (canCancel) actions += `<button data-id="${b.id}" data-status="cancelled" class="secondary">Отменить</button>`
+
+    tr.innerHTML = `<td>${room}</td><td>${samaraDateTime(b.starts_at)}</td><td>${samaraDateTime(b.ends_at)}</td><td>${statuses[b.status] || b.status}</td><td class="row-cell">${b.reason}</td><td>${actions}</td>`
+    tbody.appendChild(tr)
+  }
+
+  tableWrap.appendChild(table)
+
+  tableWrap.querySelectorAll('button[data-id]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      tableWrap.querySelectorAll('button').forEach(b => b.disabled = true)
+
+      try {
+        await api(`/bookings/${btn.dataset.id}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: btn.dataset.status }),
+        })
+        await loadBookings()
+      } catch (e) {
+        status.hidden = false
+        status.textContent = e.message
+        tableWrap.querySelectorAll('button').forEach(b => b.disabled = false)
+      }
+    })
+  })
+}
+
+const form = document.getElementById('form')
+const submit = document.getElementById('submit')
+const formError = document.getElementById('form-error')
+
+form.addEventListener('submit', async e => {
+  e.preventDefault()
+  submit.disabled = true
+  formError.hidden = true
+
+  try {
+    await api('/bookings', {
+      method: 'POST',
+      body: JSON.stringify({
+        room_id: roomSelect.value,
+        starts_at: document.getElementById('starts').value + ':00+04:00',
+        ends_at: document.getElementById('ends').value + ':00+04:00',
+        reason: document.getElementById('reason').value,
+      }),
+    })
+    form.reset()
+    await loadBookings()
+  } catch (e) {
+    formError.textContent = e.message
+    formError.hidden = false
+  } finally {
+    submit.disabled = false
+  }
+})
+
+async function init() {
+  try {
+    user = await api('/auth/me')
+    document.getElementById('user').textContent = `${user.name} (${role(user.role)})`
+
+    const roomList = await api('/schedule/rooms?limit=500')
+    for (const r of roomList) {
+      rooms[r.id] = r
+      const opt = document.createElement('option')
+      opt.value = r.id
+      opt.textContent = r.number
+      roomSelect.appendChild(opt)
+    }
+
+    await loadBookings()
+  } catch (e) {
+    status.textContent = e.message
+  }
+}
+
+init()
+</script>
+</body>
+</html>
