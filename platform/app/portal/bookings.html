@@ -93,6 +93,21 @@ const status = document.getElementById('status')
 const tableWrap = document.getElementById('table-wrap')
 const roomSelect = document.getElementById('room')
 
+async function paginate(path) {
+  const limit = 1000
+  let offset = 0
+  const result = []
+
+  while (true) {
+    const page = await api(`${path}?limit=${limit}&offset=${offset}`)
+    result.push(...page)
+    if (page.length < limit) break
+    offset += limit
+  }
+
+  return result
+}
+
 async function loadBookings() {
   status.textContent = 'Загрузка…'
   status.hidden = false
@@ -100,7 +115,7 @@ async function loadBookings() {
 
   let bookings
   try {
-    bookings = await api('/bookings?limit=500')
+    bookings = await paginate('/bookings')
   } catch (e) {
     status.textContent = e.message
     return

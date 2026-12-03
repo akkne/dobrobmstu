@@ -95,6 +95,21 @@ const tableWrap = document.getElementById('table-wrap')
 const serviceSelect = document.getElementById('service')
 const roomSelect = document.getElementById('room')
 
+async function paginate(path) {
+  const limit = 1000
+  let offset = 0
+  const result = []
+
+  while (true) {
+    const page = await api(`${path}?limit=${limit}&offset=${offset}`)
+    result.push(...page)
+    if (page.length < limit) break
+    offset += limit
+  }
+
+  return result
+}
+
 async function loadTickets() {
   status.textContent = 'Загрузка…'
   status.hidden = false
@@ -102,7 +117,7 @@ async function loadTickets() {
 
   let tickets
   try {
-    tickets = await api('/tickets?limit=500')
+    tickets = await paginate('/tickets')
   } catch (e) {
     status.textContent = e.message
     return

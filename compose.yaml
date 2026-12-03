@@ -5,6 +5,8 @@ x-platform: &platform
     DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-volga}:${POSTGRES_PASSWORD:-volga-local}@db:5432/${POSTGRES_DB:-volga}
     DATASET: ${DATASET:-small}
     DATA_SEED: ${DATA_SEED:-42}
+    WEBHOOK_ALLOWED_NETWORKS: ${WEBHOOK_ALLOWED_NETWORKS:-}
+    WEBHOOK_ALLOW_PRIVATE: ${WEBHOOK_ALLOW_PRIVATE:-}
   networks: [private]
   restart: unless-stopped
 
@@ -58,7 +60,6 @@ services:
   worker:
     <<: *platform
     networks: [private, edge]
-    extra_hosts: ["host.docker.internal:host-gateway"]
     command: [python, -m, app.infrastructure.outbox]
     depends_on:
       init: {condition: service_completed_successfully}

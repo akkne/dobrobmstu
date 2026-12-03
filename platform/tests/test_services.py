@@ -166,8 +166,8 @@ async def test_transfer_conflict_leaves_schedule_unchanged(client, tokens):
         "kind": "transfer",
         "lesson_id": "l-00-1-000",
         "room_id": "r-001",
-        "starts_at": "2026-09-08T05:00:00+00:00",
-        "ends_at": "2026-09-08T06:30:00+00:00",
+        "starts_at": "2026-12-08T05:00:00+00:00",
+        "ends_at": "2026-12-08T06:30:00+00:00",
         "reason": "Тест конфликта",
     }
     reply = await client.post("/bookings", json=body, headers=tokens["teacher1"])

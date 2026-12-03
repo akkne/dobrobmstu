@@ -13,6 +13,7 @@ from app.infrastructure.clock import now
 from app.infrastructure.database import Session, engine
 from app.infrastructure.faults import take_fault
 from app.infrastructure.models import Delivery, Event, Subscription
+from app.infrastructure.network import blocked_target
 
 logger = logging.getLogger(__name__)
 
@@ -28,12 +29,12 @@ def envelope(event: Event) -> dict:
     }
 
 
-async def deliver_once(client: httpx.AsyncClient, limit: int = 20) -> int:
-    fault = await take_fault("webhook", "POST", "batch", "before")
+LEASE_SECONDS = 240
 
-    if fault and fault["action"] == "delay":
-        await asyncio.sleep(fault["delay_ms"] / 1000)
 
+async def claim(
+    limit: int, fault: dict | None
+) -> list[tuple[str, str, bytes, str, str]]:
     async with Session.begin() as session:
         await session.execute(text("SELECT pg_advisory_xact_lock_shared(192001)"))
 
@@ -71,13 +72,9 @@ async def deliver_once(client: httpx.AsyncClient, limit: int = 20) -> int:
         )
 
         records = await session.execute(query)
+        claimed = []
 
-        deliveries = records.all()
-
-        if not deliveries:
-            return 0
-
-        for delivery, event, sub in deliveries:
+        for delivery, event, sub in records.all():
             raw = json.dumps(
                 envelope(event),
                 ensure_ascii=False,
@@ -85,38 +82,85 @@ async def deliver_once(client: httpx.AsyncClient, limit: int = 20) -> int:
                 separators=(",", ":"),
             ).encode()
             signature = hmac.new(sub.secret.encode(), raw, hashlib.sha256).hexdigest()
-            copies = 2 if fault and fault["action"] == "duplicate_webhook" else 1
+            delivery.next_attempt = timestamp + timedelta(seconds=LEASE_SECONDS)
+            claimed.append((delivery.id, sub.url, raw, signature, event.id))
 
-            for _ in range(copies):
-                delivery.attempts += 1
+        return claimed
 
-                try:
-                    if fault and fault["action"] in ("500", "503"):
-                        raise httpx.ConnectError("Simulated delivery failure")
 
-                    response = await client.post(
-                        sub.url,
-                        content=raw,
-                        headers={
-                            "Content-Type": "application/json",
-                            "X-Webhook-Signature": f"sha256={signature}",
-                            "X-Event-ID": event.id,
-                        },
-                    )
+async def send(
+    client: httpx.AsyncClient,
+    url: str,
+    raw: bytes,
+    signature: str,
+    event_id: str,
+    fault: dict | None,
+) -> tuple[int | None, str | None]:
+    try:
+        if await blocked_target(url):
+            raise ValueError("Адрес назначения недоступен")
 
-                    delivery.last_status = response.status_code
-                    delivery.last_error = None
-                    delivery.delivered = 200 <= response.status_code < 300
-                except httpx.HTTPError as error:
-                    delivery.last_status = None
-                    delivery.last_error = type(error).__name__
-                    delivery.delivered = False
+        if fault and fault["action"] in ("500", "503"):
+            raise httpx.ConnectError("Simulated delivery failure")
 
-            delivery.next_attempt = timestamp + timedelta(
-                seconds=2 ** min(delivery.attempts, 8),
-            )
+        response = await client.post(
+            url,
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-Webhook-Signature": f"sha256={signature}",
+                "X-Event-ID": event_id,
+            },
+        )
 
-        return len(deliveries)
+        return response.status_code, None
+    except (httpx.HTTPError, ValueError) as error:
+        return None, type(error).__name__
+
+
+async def record(
+    delivery_id: str, attempts: int, status: int | None, error: str | None
+) -> None:
+    async with Session.begin() as session:
+        await session.execute(text("SELECT pg_advisory_xact_lock_shared(192001)"))
+
+        delivery = await session.get(Delivery, delivery_id, with_for_update=True)
+
+        if delivery is None:
+            return
+
+        timestamp = await now(session)
+        delivery.attempts += attempts
+        delivery.last_status = status
+        delivery.last_error = error
+        delivery.delivered = status is not None and 200 <= status < 300
+        delivery.next_attempt = timestamp + timedelta(
+            seconds=2 ** min(delivery.attempts, 8),
+        )
+
+
+async def deliver_once(client: httpx.AsyncClient, limit: int = 20) -> int:
+    fault = await take_fault("webhook", "POST", "batch", "before")
+
+    if fault and fault["action"] == "delay":
+        await asyncio.sleep(fault["delay_ms"] / 1000)
+
+    claimed = await claim(limit, fault)
+
+    if not claimed:
+        return 0
+
+    copies = 2 if fault and fault["action"] == "duplicate_webhook" else 1
+
+    for delivery_id, url, raw, signature, event_id in claimed:
+        status = error = None
+
+        for _ in range(copies):
+            status, error = await send(client, url, raw, signature, event_id, fault)
+
+        await record(delivery_id, copies, status, error)
+
+    return len(claimed)
 
 
 async def main() -> None:

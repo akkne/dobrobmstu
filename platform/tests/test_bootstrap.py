@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from app.infrastructure.database import Session
 from app.modules.auth.models import Group, User
 from app.modules.schedule.models import Lesson, Room
+from app.modules.tickets.models import Ticket
 from app.testing.generator import export, generate, maps
 from app.testing.seed import seed
 
@@ -206,6 +207,94 @@ async def test_demo_database_volume_and_references(organizer):
         stored_count = await session.scalar(query)
 
         assert stored_count >= 7200
+
+
+async def test_snapshot_import_validation_and_reset(client, organizer, tokens):
+    snapshot = generate(
+        seed=99,
+        size="small",
+        students=5,
+        teachers=2,
+        groups=1,
+        rooms=3,
+        weeks=1,
+    )
+    snapshot["lessons"][0]["room_id"] = snapshot["rooms"][-1]["id"]
+    booking = snapshot["bookings"][0]
+    snapshot["bookings"].append(
+        {**booking, "id": "b-seed-conflict", "owner_id": "teacher-0002"},
+    )
+    document = snapshot["documents"][0]
+    document["version"] = 2
+    version = next(
+        v for v in snapshot["document_versions"] if v["document_id"] == document["id"]
+    )
+    snapshot["document_versions"].append(
+        {**version, "version": 2, "fragments": [{"id": "new-p-1", "text": "Новое"}]},
+    )
+
+    broken = json.loads(json.dumps(snapshot))
+    broken["lessons"][0]["room_id"] = "r-missing"
+
+    marker = await client.post(
+        "/tickets",
+        json={"service_id": "it", "text": "Перед импортом снапшота"},
+        headers=tokens["student1"],
+    )
+
+    assert marker.status_code == 201
+
+    reply = await organizer.post(
+        "/snapshots/import",
+        json={"id": "test-snapshot", "version": "1.0.0", "data": broken},
+    )
+
+    assert reply.status_code == 422
+
+    async with Session() as session:
+        query = select(func.count()).select_from(Ticket)
+
+        assert await session.scalar(query) == 11
+
+    reply = await organizer.post(
+        "/snapshots/import",
+        json={"id": "test-snapshot", "version": "1.0.0", "data": snapshot},
+    )
+
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["snapshot_id"] == "test-snapshot"
+
+    login = await client.post(
+        "/auth/token",
+        json={"username": "admin1", "password": "volga-demo"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    reply = await client.get("/schedule/lessons", headers=headers)
+
+    lessons = {x["id"]: x for x in reply.json()}
+    assert (
+        lessons[snapshot["lessons"][0]["id"]]["room_id"] == snapshot["rooms"][-1]["id"]
+    )
+
+    reply = await client.get(f"/documents/{document['id']}", headers=headers)
+
+    assert reply.json()["version"] == 2
+
+    reply = await client.get("/tickets", headers=headers)
+
+    assert reply.status_code == 200
+    assert len(reply.json()) == 10
+    assert all(x["text"] != "Перед импортом снапшота" for x in reply.json())
+
+    reply = await organizer.post("/reset", json={"size": "small", "seed": 42})
+
+    assert reply.status_code == 200, reply.text
+
+    async with Session() as session:
+        query = select(func.count()).select_from(Ticket)
+
+        assert await session.scalar(query) == 10
 
 
 async def test_offline_reference_openapi_and_all_lists(client, tokens):

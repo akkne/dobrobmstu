@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import AnyHttpUrl, Field, field_validator
 from sqlalchemy import select
 
@@ -6,6 +6,7 @@ from app.infrastructure.common import Input, owner, require, row, uid
 from app.infrastructure.database import DB
 from app.infrastructure.idempotency import execute
 from app.infrastructure.models import Subscription
+from app.infrastructure.network import blocked_target
 from app.modules.auth.service import Actor
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -32,6 +33,9 @@ async def register(
     user: Actor,
 ) -> dict:
     async def action() -> dict:
+        if await blocked_target(str(body.url)):
+            raise HTTPException(422, "Адрес назначения недоступен для webhook")
+
         sub = Subscription(
             id=uid(),
             owner_id=user.id,

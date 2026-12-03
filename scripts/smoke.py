@@ -78,9 +78,24 @@ def main():
         "ORGANIZER_KEY": organizer_key,
         "DATASET": "small",
         "DATA_SEED": "42",
+        "WEBHOOK_ALLOW_PRIVATE": "1",
     }
     project = f"volga-smoke-{os.getpid()}"
     command = ["docker", "compose", "-p", project, "-f", str(ROOT / "compose.yaml")]
+
+    dev_override = Path(temporary.name) / "compose.dev.json"
+    dev_override.write_text(
+        json.dumps(
+            {
+                "services": {
+                    "worker": {
+                        "extra_hosts": ["host.docker.internal:host-gateway"],
+                    },
+                },
+            },
+        ),
+    )
+    command.extend(["-f", str(dev_override)])
 
     if args.host_db:
         data_path = Path(temporary.name) / "pgdata"

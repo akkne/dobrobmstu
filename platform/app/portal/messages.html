@@ -115,20 +115,33 @@ function who(id) {
   return people[id] ? people[id].name : id
 }
 
+async function allMessages() {
+  const limit = 1000
+  let offset = 0
+  const result = []
+
+  while (true) {
+    const page = await api(`/messenger/messages?limit=${limit}&offset=${offset}`)
+    result.push(...page.messages)
+    if (page.messages.length < limit) break
+    offset += limit
+  }
+
+  return result
+}
+
 async function loadMessages() {
   status.textContent = 'Загрузка…'
   status.hidden = false
   tableWrap.innerHTML = ''
 
-  let data
+  let messages
   try {
-    data = await api('/messenger/messages?limit=500')
+    messages = await allMessages()
   } catch (e) {
     status.textContent = e.message
     return
   }
-
-  const messages = data.messages
 
   if (!messages.length) {
     status.textContent = 'Нет данных'
@@ -166,6 +179,7 @@ async function loadMessages() {
       } catch (e) {
         status.hidden = false
         status.textContent = e.message
+        btn.disabled = false
       }
     })
   })

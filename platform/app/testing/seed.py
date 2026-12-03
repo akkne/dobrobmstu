@@ -12,22 +12,7 @@ from app.modules.auth.service import password_hash
 from app.testing.generator import generate, maps
 
 
-async def seed(
-    session: AsyncSession,
-    size: str = "small",
-    seed_value: int = 42,
-) -> None:
-    await lock(session, "seed")
-
-    if await session.get(Setting, "initialized"):
-        return
-
-    data = generate(seed_value, size)
-    hashed = password_hash("volga-demo")
-
-    for user in data["users"]:
-        user["password_hash"] = hashed
-
+async def load(session: AsyncSession, data: dict, metadata: dict) -> None:
     for table in Base.metadata.sorted_tables:
         records = data.get(table.name, [])
 
@@ -48,7 +33,26 @@ async def seed(
             await session.execute(insert(table), records[start : start + 500])
 
     session.add(Setting(key="campus", value=maps(data)))
-    session.add(Setting(key="initialized", value=data["metadata"]))
+    session.add(Setting(key="initialized", value=metadata))
+
+
+async def seed(
+    session: AsyncSession,
+    size: str = "small",
+    seed_value: int = 42,
+) -> None:
+    await lock(session, "seed")
+
+    if await session.get(Setting, "initialized"):
+        return
+
+    data = generate(seed_value, size)
+    hashed = password_hash("volga-demo")
+
+    for user in data["users"]:
+        user["password_hash"] = hashed
+
+    await load(session, data, data["metadata"])
     await session.flush()
 
 

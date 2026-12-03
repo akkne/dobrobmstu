@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -30,6 +31,18 @@ def verify(password: str, expected: str) -> bool:
         password_hash(password, expected.split("$")[0]),
         expected,
     )
+
+
+async def password_hash_async(password: str, salt: str | None = None) -> str:
+    loop = asyncio.get_running_loop()
+
+    return await loop.run_in_executor(None, password_hash, password, salt)
+
+
+async def verify_async(password: str, expected: str) -> bool:
+    computed = await password_hash_async(password, expected.split("$")[0])
+
+    return hmac.compare_digest(computed, expected)
 
 
 def token_digest(token: str) -> str:

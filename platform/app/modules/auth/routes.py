@@ -10,7 +10,12 @@ from app.infrastructure.common import row
 from app.infrastructure.database import DB
 from app.modules.auth.models import Token, User
 from app.modules.auth.schemas import Login, TokenOut, UserOut
-from app.modules.auth.service import Actor, password_hash, token_digest, verify
+from app.modules.auth.service import (
+    Actor,
+    password_hash_async,
+    token_digest,
+    verify_async,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -21,8 +26,10 @@ async def login(body: Login, session: DB) -> TokenOut:
 
     user = await session.scalar(query)
 
-    expected = user.password_hash if user else password_hash("invalid", "dummy")
-    valid = verify(body.password, expected)
+    expected = (
+        user.password_hash if user else await password_hash_async("invalid", "dummy")
+    )
+    valid = await verify_async(body.password, expected)
 
     if not user or not valid or not user.active:
         raise HTTPException(401, "Неверные учетные данные")

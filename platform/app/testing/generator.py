@@ -19,6 +19,7 @@ from app.testing.content import (
 )
 
 BASE = datetime(2026, 9, 7, 5, tzinfo=UTC)
+WEEK_OFFSET = {"small": 13}
 
 
 def generate(
@@ -68,6 +69,7 @@ def generate(
             "tickets",
             "bookings",
             "messages",
+            "receipts",
             "documents",
             "document_versions",
         )
@@ -151,11 +153,13 @@ def generate(
     for i, name in enumerate(SUBJECTS):
         data["subjects"].append({"id": f"s-{i}", "name": name})
 
-    for w in range(nw):
+    week_offset = WEEK_OFFSET.get(size, 0)
+
+    for i, w in enumerate(range(week_offset, week_offset + nw)):
         data["weeks"].append(
             {
-                "id": f"w-{w + 1:02}",
-                "number": w + 1,
+                "id": f"w-{i + 1:02}",
+                "number": i + 1,
                 "start": (BASE + timedelta(weeks=w)).date().isoformat(),
                 "parity": "odd" if w % 2 == 0 else "even",
             },
@@ -170,14 +174,14 @@ def generate(
                     days=day + batch // 6,
                     minutes=100 * (batch % 6),
                 )
-                lid = f"l-{w:02}-{day}-{g:03}"
+                lid = f"l-{i:02}-{day}-{g:03}"
                 data["lessons"].append(
                     {
                         "id": lid,
                         "subject_id": f"s-{rng.randrange(len(SUBJECTS))}",
                         "teacher_id": f"teacher-{slot + 1:04}",
                         "room_id": f"r-{slot:03}",
-                        "week_id": f"w-{w + 1:02}",
+                        "week_id": f"w-{i + 1:02}",
                         "starts_at": start.isoformat(),
                         "ends_at": (start + timedelta(minutes=90)).isoformat(),
                         "kind": ["lecture", "practice", "lab"][day % 3],
@@ -219,6 +223,10 @@ def generate(
         )
 
     group_sizes = {g: membership.count(g) for g in group_ids}
+    group_students: dict[str, list[str]] = {g: [] for g in group_ids}
+
+    for idx, gid in enumerate(membership):
+        group_students[gid].append(f"student-{idx + 1:04}")
 
     for lesson in lessons[:5]:
         attendance = sum(
@@ -234,7 +242,7 @@ def generate(
     ]
     batches = (ng + batch_size - 1) // batch_size
 
-    for w in range(nw):
+    for i, w in enumerate(range(week_offset, week_offset + nw)):
         for day in range(5):
             for pair in range(1, min(3, 6 // batches)):
                 teachers = rng.sample(range(1, nt + 1), batch_size)
@@ -250,14 +258,14 @@ def generate(
                         days=day,
                         minutes=100 * (pair * batches + batch),
                     )
-                    lid = f"l-{w:02}-{day}-{ng * pair + g:03}"
+                    lid = f"l-{i:02}-{day}-{ng * pair + g:03}"
                     data["lessons"].append(
                         {
                             "id": lid,
                             "subject_id": f"s-{rng.randrange(len(SUBJECTS))}",
                             "teacher_id": f"teacher-{teachers[slot]:04}",
                             "room_id": f"r-{rooms[slot]:03}",
-                            "week_id": f"w-{w + 1:02}",
+                            "week_id": f"w-{i + 1:02}",
                             "starts_at": start.isoformat(),
                             "ends_at": (start + timedelta(minutes=90)).isoformat(),
                             "kind": rng.choice(["lecture", "practice", "lab"]),
@@ -370,6 +378,124 @@ def generate(
                 "sent_at": (BASE + timedelta(hours=i)).isoformat(),
             },
         )
+
+    if size == "demo":
+        teacher_ids = [f"teacher-{i + 1:04}" for i in range(nt)]
+        student_ids = [f"student-{i + 1:04}" for i in range(ns)]
+        room_ids = [r["id"] for r in data["rooms"]]
+        movable = [lesson for lesson in lessons if lesson["status"] != "cancelled"]
+        booking_reasons = [
+            "Консультация перед защитой",
+            "Дополнительное занятие по курсовой работе",
+            "Репетиция выступления студенческого совета",
+            "Пересдача контрольной работы",
+            "Встреча кураторов группы",
+        ]
+
+        for i in range(1, 200):
+            status = rng.choices(
+                ["pending", "approved", "rejected", "cancelled"],
+                weights=[35, 35, 15, 15],
+            )[0]
+            start = BASE + timedelta(
+                days=rng.randrange(-7, 7 * nw),
+                hours=rng.choice([8, 10, 12, 14, 16]),
+                minutes=rng.choice([0, 30]),
+            )
+            end = start + timedelta(minutes=rng.choice([30, 60, 90]))
+
+            if movable and rng.random() < 0.1:
+                lesson = rng.choice(movable)
+                owner, lesson_id = lesson["teacher_id"], lesson["id"]
+                kind, reason = "transfer", "Перенос занятия"
+            else:
+                owner = rng.choice(student_ids + teacher_ids)
+                lesson_id, kind = None, "room"
+                reason = rng.choice(booking_reasons)
+
+            data["bookings"].append(
+                {
+                    "id": f"b-seed-{i + 1}",
+                    "owner_id": owner,
+                    "kind": kind,
+                    "lesson_id": lesson_id,
+                    "room_id": rng.choice(room_ids),
+                    "starts_at": start.isoformat(),
+                    "ends_at": end.isoformat(),
+                    "status": status,
+                    "reason": reason,
+                    "version": 1,
+                    "created_at": (
+                        start - timedelta(days=rng.randrange(1, 10))
+                    ).isoformat(),
+                    "original": None,
+                },
+            )
+
+        for i in range(10, 500):
+            owner = rng.choice(student_ids)
+            created = BASE - timedelta(days=rng.randrange(60))
+            states = rng.choice(
+                [
+                    ["open"],
+                    ["open", "in_progress"],
+                    ["open", "in_progress", "resolved"],
+                    ["open", "closed"],
+                    ["open", "in_progress", "resolved", "closed"],
+                ],
+            )
+            history = [
+                {
+                    "status": state,
+                    "at": (created + timedelta(hours=j)).isoformat(),
+                    "actor": owner if j == 0 else "admin-0001",
+                }
+                for j, state in enumerate(states)
+            ]
+            service = SERVICES[i % 5][0]
+            data["tickets"].append(
+                {
+                    "id": f"t-seed-{i}",
+                    "owner_id": owner,
+                    "service_id": service,
+                    "room_id": (
+                        f"r-{rng.randrange(nr):03}" if rng.random() < 0.6 else None
+                    ),
+                    "text": rng.choice(REQUESTS[service]).capitalize() + ".",
+                    "status": states[-1],
+                    "version": len(states),
+                    "created_at": created.isoformat(),
+                    "history": history,
+                },
+            )
+
+        senders = [*teacher_ids, "admin-0001"]
+
+        for i in range(7, 2000):
+            sender = rng.choice(senders)
+            direct = rng.random() < 0.4
+            recipient = rng.choice(student_ids) if direct else None
+            group = None if direct else rng.choice(group_ids)
+            data["messages"].append(
+                {
+                    "id": f"m-seed-{i}",
+                    "sender_id": sender,
+                    "recipient_id": recipient,
+                    "group_id": group,
+                    "text": rng.choice(notices),
+                    "sent_at": (BASE + timedelta(hours=i)).isoformat(),
+                },
+            )
+
+            if rng.random() < 0.5:
+                reader = recipient if direct else rng.choice(group_students[group])
+                data["receipts"].append(
+                    {
+                        "message_id": f"m-seed-{i}",
+                        "user_id": reader,
+                        "read_at": (BASE + timedelta(hours=i + 1)).isoformat(),
+                    },
+                )
 
     for did, title, audience, texts in DOCUMENTS:
         data["documents"].append(

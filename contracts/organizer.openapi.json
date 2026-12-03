@@ -193,6 +193,35 @@
         "title": "Replay",
         "type": "object"
       },
+      "SnapshotIn": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "data"
+        ],
+        "title": "SnapshotIn",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -453,7 +482,7 @@
     },
     "/datasets/load": {
       "post": {
-        "operationId": "load_datasets_load_post",
+        "operationId": "load_dataset_datasets_load_post",
         "parameters": [
           {
             "in": "header",
@@ -488,7 +517,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Load Datasets Load Post",
+                  "title": "Response Load Dataset Datasets Load Post",
                   "type": "object"
                 }
               }
@@ -506,7 +535,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Load"
+        "summary": "Load Dataset"
       }
     },
     "/deliveries": {
@@ -1068,6 +1097,64 @@
           }
         },
         "summary": "Reset"
+      }
+    },
+    "/snapshots/import": {
+      "post": {
+        "operationId": "import_snapshot_snapshots_import_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Organizer-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organizer-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Import Snapshot Snapshots Import Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Snapshot"
       }
     }
   }

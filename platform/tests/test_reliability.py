@@ -2,13 +2,21 @@ import asyncio
 import hashlib
 import hmac
 import json
+import time
 
 import httpx
 import pytest
 from sqlalchemy import func, select
 
 from app.infrastructure.database import Session, engine
-from app.infrastructure.models import Audit, Delivery, Event, Fault, Setting
+from app.infrastructure.models import (
+    Audit,
+    Delivery,
+    Event,
+    Fault,
+    Setting,
+    Subscription,
+)
 from app.infrastructure.outbox import deliver_once
 from app.modules.auth.models import User
 from app.modules.bookings.models import Booking
@@ -261,7 +269,7 @@ async def register(client, headers):
     response = await client.post(
         "/webhooks",
         json={
-            "url": "http://receiver/events",
+            "url": "http://127.0.0.1/events",
             "secret": "synthetic-webhook-secret-12345",
         },
         headers=headers,
@@ -407,6 +415,82 @@ async def test_webhook_scope_and_inactive_subscription(client, tokens):
         ),
     ) as target:
         assert await deliver_once(target) == 0
+
+
+async def test_outbox_claim_does_not_block_reset_during_slow_delivery(
+    client,
+    organizer,
+    tokens,
+):
+    await register(client, tokens["student1"])
+    await client.post(
+        "/tickets",
+        json={"service_id": "it", "text": "Медленная доставка"},
+        headers=tokens["student1"],
+    )
+
+    async def slow_receiver(request):
+        await asyncio.sleep(2)
+
+        return httpx.Response(200)
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(slow_receiver),
+    ) as target:
+        delivery_task = asyncio.create_task(deliver_once(target))
+        await asyncio.sleep(0.2)
+
+        start = time.perf_counter()
+        reply = await organizer.post("/reset", json={"size": "small", "seed": 42})
+        elapsed = time.perf_counter() - start
+
+        assert reply.status_code == 200, reply.text
+        assert elapsed < 1.5
+
+        await delivery_task
+
+
+async def test_webhook_registration_rejects_private_target(client, tokens):
+    reply = await client.post(
+        "/webhooks",
+        json={
+            "url": "http://10.1.2.3/events",
+            "secret": "synthetic-webhook-secret-12345",
+        },
+        headers=tokens["student1"],
+    )
+
+    assert reply.status_code == 422
+
+
+async def test_webhook_delivery_skips_target_blocked_after_registration(
+    client,
+    tokens,
+):
+    sid = await register(client, tokens["student1"])
+    await client.post(
+        "/tickets",
+        json={"service_id": "it", "text": "Проверка блокировки адреса"},
+        headers=tokens["student1"],
+    )
+
+    async with Session.begin() as session:
+        sub = await session.get(Subscription, sid)
+        sub.url = "http://169.254.169.254/latest/meta-data/"
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda r: pytest.fail("blocked target delivered"),
+        ),
+    ) as target:
+        assert await deliver_once(target) == 1
+
+    async with Session() as session:
+        query = select(Delivery).where(Delivery.subscription_id == sid)
+        delivery = await session.scalar(query)
+
+        assert not delivery.delivered
+        assert delivery.last_error == "ValueError"
 
 
 async def test_organizer_isolation_reset_and_reload(client, organizer, tokens):

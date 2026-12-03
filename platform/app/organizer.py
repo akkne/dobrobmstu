@@ -21,7 +21,9 @@ from app.infrastructure.models import (
     Subscription,
 )
 from app.infrastructure.outbox import deliver_once, envelope
-from app.testing.seed import seed
+from app.modules.auth.service import password_hash
+from app.testing.seed import load, seed
+from app.testing.snapshot import fingerprint, validate
 
 
 async def authorize(
@@ -90,11 +92,62 @@ async def reset(body: Dataset) -> dict:
 
 
 @app.post("/datasets/load")
-async def load(body: Dataset, session: DB) -> dict:
+async def load_dataset(body: Dataset, session: DB) -> dict:
     await seed(session, body.size, body.seed)
     marker = await session.get(Setting, "initialized")
 
     return marker.value
+
+
+class SnapshotIn(Input):
+    id: str = Field(min_length=1, max_length=200)
+    version: str = Field(min_length=1, max_length=50)
+    data: dict
+
+
+@app.post("/snapshots/import")
+async def import_snapshot(body: SnapshotIn) -> dict:
+    errors = validate(body.data)
+
+    if errors:
+        raise HTTPException(422, {"errors": errors})
+
+    digest = fingerprint(body.data)
+    hashed = password_hash("volga-demo")
+
+    for user in body.data["users"]:
+        user["password_hash"] = hashed
+
+    metadata = {
+        "snapshot_id": body.id,
+        "version": body.version,
+        "digest": digest,
+        "synthetic": True,
+    }
+
+    async with Session.begin() as session:
+        await session.execute(text("SELECT pg_advisory_xact_lock(192001)"))
+
+        tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+        await session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+        await load(session, body.data, metadata)
+        session.add(
+            Audit(
+                id=uid(),
+                operation="snapshots.import",
+                service="organizer",
+                actor="organizer",
+                entity_id=body.id,
+                occurred_at=await now(session),
+                result="success",
+                correlation_id=None,
+                event_id=None,
+                idempotency_key=None,
+            ),
+        )
+
+    return {"status": "imported", **metadata}
 
 
 class ClockIn(Input):
