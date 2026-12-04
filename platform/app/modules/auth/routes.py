@@ -1,8 +1,8 @@
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, HTTPException, Request
+from sqlalchemy import delete, select
 
 from app.config import settings
 from app.infrastructure.clock import now
@@ -45,3 +45,9 @@ async def login(body: Login, session: DB) -> TokenOut:
 @router.get("/me", response_model=UserOut)
 async def me(user: Actor) -> dict:
     return row(user, ("password_hash",))
+
+
+@router.post("/logout", status_code=204)
+async def logout(request: Request, session: DB, user: Actor) -> None:
+    raw = request.headers["authorization"].partition(" ")[2]
+    await session.execute(delete(Token).where(Token.digest == token_digest(raw)))

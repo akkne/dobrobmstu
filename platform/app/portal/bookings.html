@@ -29,6 +29,7 @@
 <p id="status">Загрузка…</p>
 <div class="scroll" id="table-wrap"></div>
 </main>
+<script src="operations.js"></script>
 <script>
 const token = sessionStorage.getItem('token')
 if (!token) location.href = 'login.html'
@@ -46,16 +47,20 @@ async function api(path, options = {}) {
   }
 
   if (res.status === 401) {
-    sessionStorage.clear()
+    sessionStorage.removeItem('token')
     location.href = 'login.html'
-    throw new Error('unauthorized')
+    const error = new Error('Сессия завершена')
+    error.status = 401
+    throw error
   }
 
   const data = res.status === 204 ? null : await res.json().catch(() => null)
 
   if (!res.ok) {
     const detail = data && data.detail
-    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+    const error = new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+    error.status = res.status
+    throw error
   }
 
   return data
@@ -65,10 +70,7 @@ function role(value) {
   return { student: 'студент', teacher: 'преподаватель', admin: 'администратор' }[value] || value
 }
 
-document.getElementById('logout').addEventListener('click', () => {
-  sessionStorage.clear()
-  location.href = 'login.html'
-})
+document.getElementById('logout').addEventListener('click', () => logoutFromPortal(api))
 
 const statuses = { pending: 'Ожидает', approved: 'Подтверждена', rejected: 'Отклонена', cancelled: 'Отменена' }
 
@@ -80,7 +82,6 @@ let user = null
 let rooms = {}
 let floors = {}
 let buildings = {}
-let bookingKey = crypto.randomUUID()
 
 function roomLabel(room) {
   if (!room) return ''
@@ -172,6 +173,7 @@ async function loadBookings() {
 const form = document.getElementById('form')
 const submit = document.getElementById('submit')
 const formError = document.getElementById('form-error')
+const submission = pendingSubmission(form, submit, formError, '/bookings')
 
 form.addEventListener('submit', async e => {
   e.preventDefault()
@@ -179,18 +181,13 @@ form.addEventListener('submit', async e => {
   formError.hidden = true
 
   try {
-    await api('/bookings', {
-      method: 'POST',
-      idempotencyKey: bookingKey,
-      body: JSON.stringify({
+    await submission.send(api, {
         room_id: roomSelect.value,
         starts_at: document.getElementById('starts').value + ':00+04:00',
         ends_at: document.getElementById('ends').value + ':00+04:00',
         reason: document.getElementById('reason').value,
-      }),
-    })
+      })
     form.reset()
-    bookingKey = crypto.randomUUID()
     await loadBookings()
   } catch (e) {
     formError.textContent = e.message
@@ -219,6 +216,13 @@ async function init() {
       opt.textContent = roomLabel(r)
       roomSelect.appendChild(opt)
     }
+
+    submission.restore(user.id, body => {
+      roomSelect.value = body.room_id
+      document.getElementById('starts').value = body.starts_at.slice(0, 16)
+      document.getElementById('ends').value = body.ends_at.slice(0, 16)
+      document.getElementById('reason').value = body.reason
+    })
 
     await loadBookings()
   } catch (e) {

@@ -22,6 +22,7 @@
 <div id="content-body"></div>
 </div>
 </main>
+<script src="operations.js"></script>
 <script>
 const token = sessionStorage.getItem('token')
 if (!token) location.href = 'login.html'
@@ -39,16 +40,20 @@ async function api(path, options = {}) {
   }
 
   if (res.status === 401) {
-    sessionStorage.clear()
+    sessionStorage.removeItem('token')
     location.href = 'login.html'
-    throw new Error('unauthorized')
+    const error = new Error('Сессия завершена')
+    error.status = 401
+    throw error
   }
 
   const data = res.status === 204 ? null : await res.json().catch(() => null)
 
   if (!res.ok) {
     const detail = data && data.detail
-    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+    const error = new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(x => x.msg).join('; ') : 'Ошибка сервера')
+    error.status = res.status
+    throw error
   }
 
   return data
@@ -58,10 +63,7 @@ function role(value) {
   return { student: 'студент', teacher: 'преподаватель', admin: 'администратор' }[value] || value
 }
 
-document.getElementById('logout').addEventListener('click', () => {
-  sessionStorage.clear()
-  location.href = 'login.html'
-})
+document.getElementById('logout').addEventListener('click', () => logoutFromPortal(api))
 
 api('/auth/me').then(user => {
   document.getElementById('user').textContent = `${user.name} (${role(user.role)})`

@@ -11,3 +11,7 @@ graphify-out/
 
 .smoke-*/
 .claude/
+audit/
+project_state.zip
+participants_repo.zip
+PARTICIPANTS_REVIEW.md

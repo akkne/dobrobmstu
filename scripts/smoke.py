@@ -268,10 +268,21 @@ def main():
         wait_for(lambda: len(received) == 3)
         assert received[2] == received[0]
 
+        second_token = request(
+            "/auth/token",
+            {"username": "student1", "password": "volga-demo"},
+        )["access_token"]
+        request("/auth/logout", {}, headers=headers, expected=204)
+        request("/auth/me", headers=headers, expected=401)
+        request(
+            "/auth/me",
+            headers={"Authorization": f"Bearer {second_token}"},
+        )
+
         print(
             "PASS: clean Compose startup, migrations, seed, real HTTP/HMAC, "
             "retry after worker restart, persistent idempotency, repeat "
-            "startup, network isolation, replay",
+            "startup, network isolation, replay, server logout",
         )
     except Exception:
         print(compose("logs", "--tail", "60"), flush=True)

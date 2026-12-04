@@ -315,6 +315,7 @@ def generate(
             },
         )
 
+    consultation = BASE + timedelta(weeks=WEEK_OFFSET["small"], days=2, hours=8)
     data["bookings"].append(
         {
             "id": "b-seed-1",
@@ -322,12 +323,12 @@ def generate(
             "kind": "room",
             "lesson_id": None,
             "room_id": "r-000",
-            "starts_at": (BASE + timedelta(days=6)).isoformat(),
-            "ends_at": (BASE + timedelta(days=6, hours=1)).isoformat(),
+            "starts_at": consultation.isoformat(),
+            "ends_at": (consultation + timedelta(hours=1)).isoformat(),
             "status": "pending",
             "reason": "Консультация перед защитой лабораторных работ",
             "version": 1,
-            "created_at": BASE.isoformat(),
+            "created_at": (consultation - timedelta(days=5)).isoformat(),
             "original": None,
         },
     )
@@ -383,7 +384,10 @@ def generate(
         teacher_ids = [f"teacher-{i + 1:04}" for i in range(nt)]
         student_ids = [f"student-{i + 1:04}" for i in range(ns)]
         room_ids = [r["id"] for r in data["rooms"]]
-        movable = [lesson for lesson in lessons if lesson["status"] != "cancelled"]
+        movable = [lesson for lesson in lessons[6:] if lesson["status"] == "scheduled"]
+        approval_start = max(
+            datetime.fromisoformat(lesson["ends_at"]) for lesson in lessons
+        ) + timedelta(days=7)
         booking_reasons = [
             "Консультация перед защитой",
             "Дополнительное занятие по курсовой работе",
@@ -413,22 +417,49 @@ def generate(
                 lesson_id, kind = None, "room"
                 reason = rng.choice(booking_reasons)
 
+            room_id = rng.choice(room_ids)
+            original = None
+
+            if status == "approved":
+                duration = end - start
+                start = approval_start + timedelta(minutes=100 * i)
+                end = start + duration
+
+                if kind == "transfer":
+                    original = {
+                        key: lesson[key]
+                        for key in (
+                            "room_id",
+                            "starts_at",
+                            "ends_at",
+                            "version",
+                            "status",
+                        )
+                    }
+                    room_id = lesson["room_id"]
+                    lesson["changes"] = [*lesson["changes"], original]
+                    lesson["starts_at"] = start.isoformat()
+                    lesson["ends_at"] = end.isoformat()
+                    lesson["status"] = "moved"
+                    lesson["version"] += 1
+                    movable.remove(lesson)
+
             data["bookings"].append(
                 {
                     "id": f"b-seed-{i + 1}",
                     "owner_id": owner,
                     "kind": kind,
                     "lesson_id": lesson_id,
-                    "room_id": rng.choice(room_ids),
+                    "room_id": room_id,
                     "starts_at": start.isoformat(),
                     "ends_at": end.isoformat(),
                     "status": status,
                     "reason": reason,
-                    "version": 1,
+                    "version": 1 if status == "pending" else 2,
                     "created_at": (
                         start - timedelta(days=rng.randrange(1, 10))
                     ).isoformat(),
-                    "original": None,
+                    "original": original,
                 },
             )
 
@@ -514,25 +545,39 @@ def generate(
         )
 
     return {
-        "metadata": {"version": "1.0.0", "seed": seed, "size": size, "synthetic": True},
+        "metadata": {"version": "1.1.0", "seed": seed, "size": size, "synthetic": True},
         **data,
     }
 
 
 def maps(data: dict) -> dict:
     nodes, edges, plans = [], [], []
+    used = {room["id"] for room in data["rooms"]}
+
+    def auxiliary(prefix: str, identifier: str) -> str:
+        candidate = f"{prefix}-{identifier}"
+
+        while candidate in used:
+            candidate = "_" + candidate
+
+        used.add(candidate)
+
+        return candidate
+
+    stairs = {floor["id"]: auxiliary("stair", floor["id"]) for floor in data["floors"]}
+    entrances = {}
 
     for floor in data["floors"]:
         rooms = [r for r in data["rooms"] if r["floor_id"] == floor["id"]]
         fid = floor["id"]
-        stair = f"stair-{fid}"
+        stair = stairs[fid]
         nodes.append(
             {"id": stair, "kind": "stairs", "floor_id": fid, "x": -20, "y": 110},
         )
         previous = stair
 
         for room in rooms:
-            corridor = f"corridor-{room['id']}"
+            corridor = auxiliary("corridor", room["id"])
             nodes.append(
                 {
                     "id": corridor,
@@ -562,22 +607,45 @@ def maps(data: dict) -> dict:
 
         plans.append({"floor": floor, "rooms": rooms})
 
-        if floor["number"] > 1:
-            lower = f"stair-{floor['building_id']}-f-{floor['number'] - 1}"
-            edges.append({"from": lower, "to": stair, "weight": 5, "kind": "stairs"})
+        lower = max(
+            (
+                candidate
+                for candidate in data["floors"]
+                if candidate["building_id"] == floor["building_id"]
+                and candidate["number"] < floor["number"]
+            ),
+            key=lambda candidate: candidate["number"],
+            default=None,
+        )
 
-    for a, b in zip(data["buildings"], data["buildings"][1:], strict=False):
+        if lower is not None:
+            edges.append(
+                {
+                    "from": stairs[lower["id"]],
+                    "to": stair,
+                    "weight": 5,
+                    "kind": "stairs",
+                }
+            )
+        else:
+            entrances[floor["building_id"]] = stair
+
+    connected = [
+        building for building in data["buildings"] if building["id"] in entrances
+    ]
+
+    for a, b in zip(connected, connected[1:], strict=False):
         edges.append(
             {
-                "from": f"stair-{a['id']}-f-1",
-                "to": f"stair-{b['id']}-f-1",
+                "from": entrances[a["id"]],
+                "to": entrances[b["id"]],
                 "weight": 30,
                 "kind": "passage",
             },
         )
 
     return {
-        "version": "1.0.0",
+        "version": "1.1.0",
         "directed": False,
         "units": "meters",
         "nodes": nodes,

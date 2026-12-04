@@ -1397,10 +1397,50 @@
   },
   "info": {
     "title": "Волга.ТОП: внешние университетские системы",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/auth/logout": {
+      "post": {
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Токен отсутствует, недействителен или истек"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект не найден"
+          },
+          "409": {
+            "description": "Конфликт состояния, версии или ключа идемпотентности"
+          },
+          "500": {
+            "description": "Ошибка сервера или управляемый сбой"
+          },
+          "503": {
+            "description": "Временная недоступность"
+          },
+          "504": {
+            "description": "Управляемая потеря ответа после commit"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/auth/me": {
       "get": {
         "operationId": "me_auth_me_get",

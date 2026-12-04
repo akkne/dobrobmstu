@@ -269,7 +269,7 @@ async def register(client, headers):
     response = await client.post(
         "/webhooks",
         json={
-            "url": "http://127.0.0.1/events",
+            "url": "http://8.8.8.8/events",
             "secret": "synthetic-webhook-secret-12345",
         },
         headers=headers,

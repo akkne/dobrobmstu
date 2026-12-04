@@ -6,7 +6,7 @@ if url:
     os.environ["DATABASE_URL"] = url
 
 os.environ.setdefault("ORGANIZER_KEY", "test-organizer-only")
-os.environ.setdefault("WEBHOOK_ALLOWED_NETWORKS", "127.0.0.1/32")
+os.environ.setdefault("WEBHOOK_ALLOWED_NETWORKS", "")
 
 import httpx  # noqa: E402
 import pytest_asyncio  # noqa: E402

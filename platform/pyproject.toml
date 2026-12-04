@@ -1,6 +1,6 @@
 [project]
 name = "volga-university-simulator"
-version = "1.0.0"
+version = "1.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.10,<3",

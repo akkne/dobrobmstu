@@ -13,7 +13,7 @@ from app.infrastructure.clock import now
 from app.infrastructure.database import Session, engine
 from app.infrastructure.faults import take_fault
 from app.infrastructure.models import Delivery, Event, Subscription
-from app.infrastructure.network import blocked_target
+from app.infrastructure.network import target_addresses
 
 logger = logging.getLogger(__name__)
 
@@ -97,24 +97,43 @@ async def send(
     fault: dict | None,
 ) -> tuple[int | None, str | None]:
     try:
-        if await blocked_target(url):
+        addresses = await target_addresses(url)
+
+        if not addresses:
             raise ValueError("Адрес назначения недоступен")
 
         if fault and fault["action"] in ("500", "503"):
             raise httpx.ConnectError("Simulated delivery failure")
 
-        response = await client.post(
-            url,
-            content=raw,
-            headers={
-                "Content-Type": "application/json",
-                "X-Webhook-Signature": f"sha256={signature}",
-                "X-Event-ID": event_id,
-            },
-        )
+        original = httpx.URL(url)
+
+        async with asyncio.timeout(5):
+            for index, address in enumerate(addresses):
+                try:
+                    response = await client.post(
+                        original.copy_with(host=address),
+                        content=raw,
+                        headers={
+                            "Host": original.netloc.decode("ascii"),
+                            "Content-Type": "application/json",
+                            "X-Webhook-Signature": f"sha256={signature}",
+                            "X-Event-ID": event_id,
+                            # Не переносим TLS-соединение между именами одного IP.
+                            "Connection": "close",
+                        },
+                        extensions={"sni_hostname": original.raw_host.decode("ascii")},
+                        follow_redirects=False,
+                    )
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    if index == len(addresses) - 1:
+                        raise
+
+                    continue
+
+                break
 
         return response.status_code, None
-    except (httpx.HTTPError, ValueError) as error:
+    except (httpx.HTTPError, ValueError, TimeoutError) as error:
         return None, type(error).__name__
 
 
@@ -168,6 +187,7 @@ async def main() -> None:
 
     async with httpx.AsyncClient(
         timeout=5,
+        http2=False,
         follow_redirects=False,
         trust_env=False,
     ) as client:

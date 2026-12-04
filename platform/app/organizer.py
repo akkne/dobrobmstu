@@ -23,7 +23,7 @@ from app.infrastructure.models import (
 from app.infrastructure.outbox import deliver_once, envelope
 from app.modules.auth.service import password_hash
 from app.testing.seed import load, seed
-from app.testing.snapshot import fingerprint, validate
+from app.testing.snapshot import Identifier, fingerprint, normalized, validate
 
 
 async def authorize(
@@ -39,7 +39,7 @@ async def authorize(
 
 app = FastAPI(
     title="Волга.ТОП: служебный API организаторов",
-    version="1.0.0",
+    version="1.1.0",
     dependencies=[Depends(authorize)],
     docs_url=None,
     redoc_url=None,
@@ -100,9 +100,11 @@ async def load_dataset(body: Dataset, session: DB) -> dict:
 
 
 class SnapshotIn(Input):
-    id: str = Field(min_length=1, max_length=200)
-    version: str = Field(min_length=1, max_length=50)
-    data: dict
+    id: Identifier
+    version: str = Field(min_length=1, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
+    data: dict = Field(
+        description="Native snapshot: contracts/native-snapshot.schema.json"
+    )
 
 
 @app.post("/snapshots/import")
@@ -113,9 +115,10 @@ async def import_snapshot(body: SnapshotIn) -> dict:
         raise HTTPException(422, {"errors": errors})
 
     digest = fingerprint(body.data)
+    data = normalized(body.data)
     hashed = password_hash("volga-demo")
 
-    for user in body.data["users"]:
+    for user in data["users"]:
         user["password_hash"] = hashed
 
     metadata = {
@@ -131,7 +134,7 @@ async def import_snapshot(body: SnapshotIn) -> dict:
         tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
         await session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
-        await load(session, body.data, metadata)
+        await load(session, data, metadata)
         session.add(
             Audit(
                 id=uid(),
@@ -278,6 +281,7 @@ async def deliveries(session: DB, limit: Limit = 100, offset: Offset = 0) -> lis
 async def flush() -> dict:
     async with httpx.AsyncClient(
         timeout=5,
+        http2=False,
         follow_redirects=False,
         trust_env=False,
     ) as client:

@@ -1,0 +1,8 @@
+{
+  "sha256": {
+    "native-snapshot.schema.json": "6958e69fd5870faf5c31d4490acb1420775da430ac7cbae33d56a6c25815166d",
+    "openapi.json": "aeaa97d150942c097dfe25f4baf8454e571646697da7110fae4b59eca6a077fd",
+    "organizer.openapi.json": "69d95f6f5c2f007f45d5ce07069025fe912dac5fc6d7294a016bdc42ad2f82b7"
+  },
+  "version": "1.1.0"
+}

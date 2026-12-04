@@ -19,7 +19,7 @@ from app.modules.tickets.routes import router as tickets
 
 app = FastAPI(
     title="Волга.ТОП: внешние университетские системы",
-    version="1.0.0",
+    version="1.1.0",
     docs_url=None,
     redoc_url=None,
 )

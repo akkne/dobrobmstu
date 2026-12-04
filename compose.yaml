@@ -1,5 +1,5 @@
 x-platform: &platform
-  image: ${PLATFORM_IMAGE:-volga-top-platform:1.0.0}
+  image: ${PLATFORM_IMAGE:-volga-top-platform:1.1.0}
   build: ./platform
   environment: &environment
     DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-volga}:${POSTGRES_PASSWORD:-volga-local}@db:5432/${POSTGRES_DB:-volga}
