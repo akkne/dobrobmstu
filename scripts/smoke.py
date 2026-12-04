@@ -88,6 +88,7 @@ def main():
         json.dumps(
             {
                 "services": {
+                    "api": {"extra_hosts": ["host.docker.internal:host-gateway"]},
                     "worker": {
                         "extra_hosts": ["host.docker.internal:host-gateway"],
                     },
