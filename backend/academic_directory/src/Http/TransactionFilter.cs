@@ -29,7 +29,7 @@ public sealed class TransactionFilter : IEndpointFilter
                 http.Items.Remove(typeof(GradeImport));
                 db.ChangeTracker.Clear();
             }
-            catch (DbUpdateException ex) when (ex.GetBaseException() is PostgresException { SqlState: "23503" })
+            catch (DbUpdateException ex) when (ex.GetBaseException() is PostgresException { SqlState: "23503" or "23502" })
             {
                 throw DirectoryError.Invalid("reference");
             }

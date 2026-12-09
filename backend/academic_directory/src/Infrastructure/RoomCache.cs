@@ -1,13 +1,14 @@
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 using StackExchange.Redis;
 
 namespace AcademicDirectory.Infrastructure;
 
-public sealed class RoomCache(IConfiguration config) : IDisposable
+public sealed class RoomCache(IOptions<DirectorySettings> settings) : IDisposable
 {
     private readonly Lazy<Task<ConnectionMultiplexer>> _redis = new(() =>
     {
-        var options = ConfigurationOptions.Parse(config["Redis:ConnectionString"] ?? "redis:6379");
+        var options = ConfigurationOptions.Parse(settings.Value.Redis);
         options.AbortOnConnectFail = false;
         options.ConnectTimeout = 400;
         options.AsyncTimeout = 400;

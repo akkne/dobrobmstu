@@ -1,12 +1,13 @@
+using Microsoft.Extensions.Options;
 using Confluent.Kafka;
 
 namespace AcademicDirectory.Infrastructure;
 
-public sealed class KafkaTransport(IConfiguration config) : IEventTransport, IDisposable
+public sealed class KafkaTransport(IOptions<DirectorySettings> settings) : IEventTransport, IDisposable
 {
     private readonly IProducer<string, string> _producer = new ProducerBuilder<string, string>(new ProducerConfig
     {
-        BootstrapServers = config["Kafka:BootstrapServers"],
+        BootstrapServers = settings.Value.BootstrapServers,
         EnableIdempotence = true,
         Acks = Acks.All,
         MessageTimeoutMs = 5000

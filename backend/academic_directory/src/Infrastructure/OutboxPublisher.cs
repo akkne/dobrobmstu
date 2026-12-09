@@ -1,5 +1,4 @@
 using Confluent.Kafka;
-using Npgsql;
 
 namespace AcademicDirectory.Infrastructure;
 
@@ -33,7 +32,7 @@ public sealed class OutboxPublisher(IServiceScopeFactory scopes, TimeProvider ti
                 if (await PublishNextAsync(scope.ServiceProvider.GetRequiredService<DirectoryDb>(),
                     scope.ServiceProvider.GetRequiredService<IEventTransport>(), time, stoppingToken)) continue;
             }
-            catch (Exception ex) when (ex is KafkaException or NpgsqlException or DbUpdateException or TimeoutException)
+            catch (Exception ex) when (ex is KafkaException || DatabaseFailures.IsUnavailable(ex))
             {
                 logger.LogWarning("Outbox publication deferred ({Failure})", ex.GetType().Name);
             }
