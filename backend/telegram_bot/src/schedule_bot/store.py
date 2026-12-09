@@ -10,8 +10,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS preferences (
     chat_id INTEGER PRIMARY KEY,
     group_name TEXT,
-    first_minutes INTEGER NOT NULL CHECK (first_minutes BETWEEN 0 AND 180),
-    next_minutes INTEGER NOT NULL CHECK (next_minutes BETWEEN 0 AND 180),
+    first_minutes INTEGER NOT NULL CHECK (first_minutes BETWEEN -1 AND 180),
+    next_minutes INTEGER NOT NULL CHECK (next_minutes BETWEEN -1 AND 180),
     language TEXT NOT NULL CHECK (language IN ('ru', 'en'))
 );
 CREATE TABLE IF NOT EXISTS delivered_parts (
@@ -50,6 +50,33 @@ class SqliteStore:
     async def initialize(self) -> None:
         async with self.connection.executescript(SCHEMA):
             pass
+        async with self.connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'preferences'"
+        ) as cursor:
+            row = await cursor.fetchone()
+        if row and "BETWEEN 0 AND 180" in row[0].upper():
+            async with self.connection.executescript(
+                """
+                BEGIN IMMEDIATE;
+                ALTER TABLE preferences RENAME TO preferences_legacy;
+                CREATE TABLE preferences (
+                    chat_id INTEGER PRIMARY KEY,
+                    group_name TEXT,
+                    first_minutes INTEGER NOT NULL CHECK (first_minutes BETWEEN -1 AND 180),
+                    next_minutes INTEGER NOT NULL CHECK (next_minutes BETWEEN -1 AND 180),
+                    language TEXT NOT NULL CHECK (language IN ('ru', 'en'))
+                );
+                INSERT INTO preferences (chat_id, group_name, first_minutes, next_minutes, language)
+                SELECT chat_id, group_name,
+                    CASE WHEN first_minutes = 0 THEN -1 ELSE first_minutes END,
+                    CASE WHEN next_minutes = 0 THEN -1 ELSE next_minutes END,
+                    language
+                FROM preferences_legacy;
+                DROP TABLE preferences_legacy;
+                COMMIT;
+                """
+            ):
+                pass
 
     @staticmethod
     def _preferences(row: aiosqlite.Row) -> Preferences:

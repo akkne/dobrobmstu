@@ -38,7 +38,7 @@ def test_first_slot_and_later_slot_have_separate_settings(schedule: ScheduleFile
     (notice,) = due_notices(group, prefs, now, time(20))
     assert notice.lessons and len(notice.lessons) == 2
     assert Delivery.from_key(notice.key(prefs).encode()).slot == time(8, 30)
-    assert not due_notices(group, replace(prefs, first_minutes=0), now, time(20))
+    assert not due_notices(group, replace(prefs, first_minutes=-1), now, time(20))
 
 
 def test_digest_contains_all_lesson_details_and_distinguishes_empty_days(

@@ -1,3 +1,4 @@
+import { authRequest, type Room } from "../conference/api";
 import type { Language } from "./copy";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -5,8 +6,7 @@ export type Invitation = { token: string; admissionId: string };
 export type Admission = {
   admissionId: string;
   admissionToken: string;
-  title: string;
-  host: string;
+  room: Room;
   expiresAt: string;
 };
 export type Failure =
@@ -23,7 +23,7 @@ export type Entry =
   | { kind: "ready"; invitation: Invitation }
   | { kind: "invalid" }
   | { kind: "success"; admission: Admission }
-  | { kind: "receipt"; expiresAt: string };
+  | { kind: "receipt"; admissionToken: string; expiresAt: string };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const present = (value: unknown): value is string =>
@@ -93,7 +93,7 @@ export function remember(roomId: string, entry: Entry): void {
   }
 }
 
-function newAdmissionId(): string {
+export function newId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   // Local network previews can provide getRandomValues without randomUUID.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -133,7 +133,7 @@ export function openInvitation(roomId: string): Entry {
       typeof pending.admissionId === "string" &&
       uuid.test(pending.admissionId)
         ? pending.admissionId
-        : newAdmissionId();
+        : newId();
     return { kind: "ready", invitation: { token, admissionId } };
   }
   if (!hash && isRecord(saved) && saved.kind === "receipt") {
@@ -142,10 +142,9 @@ export function openInvitation(roomId: string): Entry {
       typeof admissionId === "string" &&
       uuid.test(admissionId) &&
       present(admissionToken) &&
-      utc(expiresAt) &&
-      Date.parse(expiresAt) > Date.now()
+      utc(expiresAt)
     ) {
-      return { kind: "receipt", expiresAt };
+      return { kind: "receipt", admissionToken, expiresAt };
     }
   }
   return { kind: "invalid" };
@@ -160,7 +159,7 @@ export async function exchange(
   | { kind: "success"; admission: Admission }
   | { kind: "failure"; error: Failure }
 > {
-  const response = await fetch(
+  const response = await authRequest(language)(
     `/api/v1/live-rooms/${roomId}/admissions/${invite.admissionId}`,
     {
       method: "PUT",
@@ -221,8 +220,12 @@ export async function exchange(
           admissionId: invite.admissionId,
           admissionToken: data.admissionToken,
           expiresAt: data.expiresAt,
-          title: room.title,
-          host: room.host.displayName,
+          room: {
+            id: roomId,
+            title: room.title,
+            host: { id: room.host.id, displayName: room.host.displayName },
+            state: room.state,
+          },
         },
       };
     }

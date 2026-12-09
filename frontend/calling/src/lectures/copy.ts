@@ -1,7 +1,7 @@
 export const copy = {
   ru: {
     receipt:
-      "Приглашение уже использовано в этой вкладке. Для повторного входа откройте ссылку преподавателя.",
+      "Войдите в аккаунт, чтобы вернуться в лекцию.",
     service: "Лекторий",
     language: "Язык интерфейса",
     home: "Аудиолекции",
@@ -24,16 +24,13 @@ export const copy = {
     room_closed: "Лекция завершена.",
     participant_removed: "Преподаватель отключил вас от лекции.",
     rate_limited: "Слишком много попыток. Попробуйте позже.",
-    success: "Допуск подтверждён",
-    media: "Воспроизведение звука пока недоступно.",
     back: "На главную",
-    host: "Преподаватель",
     preparing: "Открываем приглашение…",
     title: "Лекторий · Университетский портал",
   },
   en: {
     receipt:
-      "An invitation was used in this tab. Open the lecturer’s link to join again.",
+      "Sign in to your account to return to the lecture.",
     service: "Lecture hall",
     language: "Interface language",
     home: "Audio lectures",
@@ -55,10 +52,7 @@ export const copy = {
     room_closed: "The lecture has ended.",
     participant_removed: "The lecturer removed you from this lecture.",
     rate_limited: "Too many attempts. Try again later.",
-    success: "Admission confirmed",
-    media: "Audio playback is not available yet.",
     back: "Back to home",
-    host: "Lecturer",
     preparing: "Opening invitation…",
     title: "Lecture hall · University portal",
   },
