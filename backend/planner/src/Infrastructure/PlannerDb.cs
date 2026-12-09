@@ -16,6 +16,7 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : DbContext(o
         entry.Property(e => e.Payload).HasColumnType("jsonb");
         entry.HasIndex(e => new { e.OwnerId, e.Kind, e.Removed, e.Id });
         entry.HasIndex(e => new { e.Kind, e.GroupId, e.Removed });
+        entry.HasIndex(e => new { e.Kind, e.OfferingId, e.Removed });
         entry.HasIndex(e => new { e.Kind, e.Removed, e.DueAt });
         entry.HasIndex(e => new { e.TargetId, e.OwnerId, e.Kind });
         var message = model.Entity<OutboxMessage>();

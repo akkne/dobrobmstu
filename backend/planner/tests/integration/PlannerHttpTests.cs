@@ -101,7 +101,7 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
         var input = new { title = "Report", audience };
         await SendAsync(HttpMethod.Post, Api + "/assignments", Owners.Student, input, HttpStatusCode.Forbidden);
         await SendAsync(HttpMethod.Post, Api + "/assignments", Owners.Publisher, new { title = "Outside", audience = new { kind = "group", id = "another" } }, HttpStatusCode.Forbidden);
-        await SendAsync(HttpMethod.Post, Api + "/assignments", Owners.Publisher, new { title = "Course", audience = new { kind = "offering", id = "course" } }, HttpStatusCode.BadRequest);
+        await SendAsync(HttpMethod.Post, Api + "/assignments", Owners.Publisher, new { title = "Course", audience = new { kind = "offering", id = "course" } }, HttpStatusCode.Forbidden);
         var assignment = await SendAsync(HttpMethod.Post, Api + "/assignments", Owners.Publisher, input, HttpStatusCode.Created);
         var id = assignment.Uuid("id");
         var path = Api + $"/assignments/{id}";
@@ -126,6 +126,94 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
         Owners.DirectoryDown = true;
         try { await SendAsync(HttpMethod.Get, context, Owners.Student, expected: HttpStatusCode.ServiceUnavailable); }
         finally { Owners.DirectoryDown = false; }
+    }
+
+    [Fact]
+    public async Task OfferingAssignment_UsesCurrentCourseAccessAcrossListsProgressCalendarAndConfirmation()
+    {
+        var audience = new { kind = "offering", id = Owners.Offering };
+        var start = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(10).AddHours(9), TimeSpan.Zero);
+        var due = new { kind = "dateTime", at = start.AddHours(5), timeZone = "UTC" };
+        var assignments = Api + "/assignments";
+        await SendAsync(HttpMethod.Post, assignments, Owners.Publisher, new { title = "Group grant only", audience }, HttpStatusCode.Forbidden);
+        var group = await SendAsync(HttpMethod.Post, assignments, Owners.Publisher,
+            new { title = "Group only", audience = new { kind = "group", id = Owners.Group }, offeringId = Owners.Offering }, HttpStatusCode.Created);
+        var created = await SendAsync(HttpMethod.Post, assignments, Owners.CourseTeacher,
+            new { title = "Course report", kind = "academic", audience, due }, HttpStatusCode.Created);
+        var id = created.Uuid("id");
+        var path = assignments + "/" + id;
+        var context = $"/internal/v1/context/groupAssignment/{id}";
+        Assert.Equal(Owners.CourseTeacher, created.Uuid("authorUserId"));
+        Assert.Equal(Owners.Offering, created.Text("offeringId"));
+        await SendAsync(HttpMethod.Patch, path, Owners.OtherTeacher, new { revision = 1, title = "Other author" }, HttpStatusCode.Forbidden);
+        Owners.CoursePublishRevoked = true;
+        try { await SendAsync(HttpMethod.Patch, path, Owners.CourseTeacher, new { revision = 1, title = "Revoked publisher" }, HttpStatusCode.Forbidden); }
+        finally { Owners.CoursePublishRevoked = false; }
+        await SendAsync(HttpMethod.Patch, path, Owners.CourseTeacher, new { revision = 1, audience = new { kind = "group", id = Owners.Group } }, HttpStatusCode.BadRequest);
+        await SendAsync(HttpMethod.Patch, path, Owners.CourseTeacher, new { revision = 1, title = "Amended report" });
+        await SendAsync(HttpMethod.Get, context, Owners.Student, expected: HttpStatusCode.NotFound);
+        var facts = (await SendAsync(HttpMethod.Get, context, Owners.CourseStudent)).Object("data");
+        Assert.Equal(Owners.Offering, facts.Text("offeringId"));
+        Assert.False(facts.ContainsKey("groupIds"));
+        using (var scope = host.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlannerDb>();
+            var row = await db.Entries.SingleAsync(e => e.Id == id);
+            Assert.Null(row.GroupId);
+            Assert.Equal(Owners.Offering, row.OfferingId);
+            Assert.Null((await db.Entries.SingleAsync(e => e.Id == group.Uuid("id"))).OfferingId);
+            var events = await db.Outbox.Where(e => e.EntityId == id).OrderBy(e => e.EntityVersion).Select(e => e.Envelope).ToListAsync();
+            Assert.Equal(2, events.Count);
+            foreach (var envelope in events)
+            {
+                var data = JsonNode.Parse(envelope)!.AsObject().Object("data");
+                Assert.Equal(Owners.Offering, data.Text("offeringId"));
+                Assert.False(data.ContainsKey("groupIds"));
+                Assert.True(JsonNode.DeepEquals(data["audience"], facts["audience"]));
+            }
+        }
+        foreach (var listPath in new[] { assignments, assignments + "?offeringId=" + Owners.Offering })
+        {
+            var items = (await SendAsync(HttpMethod.Get, listPath, Owners.CourseStudent)).Array("items", 10);
+            Assert.Equal(id, Assert.Single(items)!.AsObject().Uuid("id"));
+        }
+        var groups = await SendAsync(HttpMethod.Get, assignments + "?groupId=" + Owners.Group, Owners.Student);
+        Assert.DoesNotContain(groups.Array("items", 100), item => item!.AsObject().Uuid("id") == id);
+        var progress = await SendAsync(HttpMethod.Put, path + "/my-progress", Owners.CourseStudent, new { status = "inProgress", estimatedMinutes = 45, privateNote = "Private" });
+        var progressContext = $"/internal/v1/context/assignmentProgress/{progress.Uuid("id")}";
+        Assert.Equal("todo", (string?)(await SendAsync(HttpMethod.Get, path, Owners.CourseTeacher))["myProgress"]!["status"]);
+        var calendarPath = $"/api/v1/me/calendar?from={Uri.EscapeDataString(start.Stamp())}&to={Uri.EscapeDataString(start.AddHours(6).Stamp())}";
+        var calendar = await SendAsync(HttpMethod.Get, calendarPath, Owners.CourseStudent);
+        Assert.Contains(calendar.Array("items", 10), item => item!.AsObject().Uuid("sourceId") == id);
+        var proposal = await SendAsync(HttpMethod.Post, Api + "/proposals", Owners.CourseStudent, new { from = start, to = start.AddHours(3) }, HttpStatusCode.Created);
+        var item = proposal.Array("items", 1).Single()!.AsObject();
+        Assert.Equal(id, item.Object("target").Uuid("id"));
+        var proposalPath = Api + "/proposals/" + proposal.Uuid("id");
+        var confirm = new { revision = 1, itemIds = new[] { item.Uuid("itemId") } };
+        var key = Guid.NewGuid().ToString();
+        var result = await SendAsync(HttpMethod.Post, proposalPath + "/confirm", Owners.CourseStudent, confirm, key: key);
+        var blockContext = "/internal/v1/context/studyBlock/" + result["blockIds"]![0];
+        var personal = await SendAsync(HttpMethod.Post, Api + "/tasks", Owners.CourseStudent, new { title = "Personal", offeringId = Owners.Offering }, HttpStatusCode.Created);
+        Owners.CourseRevoked = true;
+        try
+        {
+            foreach (var hidden in new[] { path, context, progressContext, proposalPath, blockContext })
+                await SendAsync(HttpMethod.Get, hidden, Owners.CourseStudent, expected: HttpStatusCode.NotFound);
+            await SendAsync(HttpMethod.Put, path + "/my-progress", Owners.CourseStudent, new { revision = 1, status = "done" }, HttpStatusCode.NotFound);
+            await SendAsync(HttpMethod.Post, proposalPath + "/confirm", Owners.CourseStudent, confirm, HttpStatusCode.NotFound, key);
+            Assert.Empty((await SendAsync(HttpMethod.Get, assignments, Owners.CourseStudent)).Array("items", 10));
+            Assert.Empty((await SendAsync(HttpMethod.Get, calendarPath, Owners.CourseStudent)).Array("items", 10));
+            var tasks = await SendAsync(HttpMethod.Get, Api + "/tasks?offeringId=" + Owners.Offering, Owners.CourseStudent);
+            Assert.Equal(personal.Uuid("id"), Assert.Single(tasks.Array("items", 10))!.AsObject().Uuid("id"));
+        }
+        finally { Owners.CourseRevoked = false; }
+        Owners.MalformedCourseAccess = true;
+        try
+        {
+            await SendAsync(HttpMethod.Get, context, Owners.CourseStudent, expected: HttpStatusCode.ServiceUnavailable);
+            await SendAsync(HttpMethod.Get, assignments, Owners.CourseStudent, expected: HttpStatusCode.ServiceUnavailable);
+        }
+        finally { Owners.MalformedCourseAccess = false; }
     }
 
     [Fact]

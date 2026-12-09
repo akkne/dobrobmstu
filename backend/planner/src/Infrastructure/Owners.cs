@@ -55,11 +55,29 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         catch (PlannerError error) when (error.Status == 400) { throw PlannerError.Unavailable(); }
     }
 
-    public async Task<string[]> GroupsAsync(CancellationToken ct)
+    public async Task<OfferingAccess> OfferingAccessAsync(string offeringId, CancellationToken ct)
     {
-        var items = await ReadPagesAsync("Directory", "/api/v1/groups", ct);
-        try { return items.Select(g => g.Identifier("id")).Distinct().ToArray(); }
-        catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
+        try
+        {
+            var json = await ReadAsync("Directory", $"/internal/v1/offerings/{Uri.EscapeDataString(offeringId)}/access", ct);
+            if (json is not JsonObject body) throw PlannerError.Unavailable();
+            return new(body.Flag("canRead"), body.Flag("canPublish"));
+        }
+        catch (PlannerError error) when (error.Status == 404) { return new(false, false); }
+        catch (PlannerError error) when (error.Status == 400) { throw PlannerError.Unavailable(); }
+    }
+
+    public Task<string[]> GroupsAsync(CancellationToken ct) => DirectoryIdsAsync("/api/v1/groups", "id", ct);
+    public Task<string[]> OfferingsAsync(CancellationToken ct) => DirectoryIdsAsync("/api/v1/academic/me/offerings", "offeringId", ct);
+
+    private async Task<string[]> DirectoryIdsAsync(string path, string field, CancellationToken ct)
+    {
+        try
+        {
+            var items = await ReadPagesAsync("Directory", path, ct);
+            return items.Select(item => item.Identifier(field)).Distinct().ToArray();
+        }
+        catch (PlannerError e) when (e.Status is 400 or 404) { throw PlannerError.Unavailable(); }
     }
 
     private async Task<List<JsonObject>> ReadPagesAsync(string owner, string path, CancellationToken ct)

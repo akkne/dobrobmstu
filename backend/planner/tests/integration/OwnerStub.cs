@@ -10,6 +10,13 @@ public sealed class OwnerStub : HttpMessageHandler
     public Guid Student { get; } = Guid.NewGuid();
     public Guid Stranger { get; } = Guid.NewGuid();
     public string Group { get; } = Guid.NewGuid().ToString();
+    public Guid CourseStudent { get; } = Guid.NewGuid();
+    public Guid CourseTeacher { get; } = Guid.NewGuid();
+    public Guid OtherTeacher { get; } = Guid.NewGuid();
+    public string Offering => Group;
+    public bool CourseRevoked { get; set; }
+    public bool CoursePublishRevoked { get; set; }
+    public bool MalformedCourseAccess { get; set; }
     public bool Revoked { get; set; }
     public bool SchedulingDown { get; set; }
     public bool DirectoryDown { get; set; }
@@ -24,9 +31,26 @@ public sealed class OwnerStub : HttpMessageHandler
         var token = request.Headers.Authorization?.Parameter ?? cookie.Replace("__Host-sso=", "");
         var path = request.RequestUri!.AbsolutePath;
         if (!Guid.TryParse(token, out var id)) return Result(HttpStatusCode.Unauthorized);
-        if (path == "/api/v1/users/me") return Result(HttpStatusCode.OK, new { id, role = "student" });
+        var teacher = id == CourseTeacher || id == OtherTeacher;
+        if (path == "/api/v1/users/me") return Result(HttpStatusCode.OK, new { id, role = teacher ? "teacher" : "student" });
         if (DirectoryDown && !path.EndsWith("/schedule")) return Result(HttpStatusCode.ServiceUnavailable);
         var member = id == Publisher || (id == Student && !Revoked);
+        var courseReader = teacher || (id == CourseStudent && !CourseRevoked);
+        if (path == "/api/v1/academic/me/offerings")
+        {
+            // Discovery may still name an offering after its access has been revoked.
+            if (!teacher && id != CourseStudent) return Result(HttpStatusCode.OK, new { items = Array.Empty<object>() });
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri.Query);
+            return query.TryGetValue("cursor", out var courseCursor) && courseCursor == "courses/2"
+                ? Result(HttpStatusCode.OK, new { items = new[] { new { offeringId = Offering } }, nextCursor = (string?)null })
+                : Result(HttpStatusCode.OK, new { items = new[] { new { offeringId = "other-course" } }, nextCursor = "courses/2" });
+        }
+        if (path == $"/internal/v1/offerings/{Offering}/access")
+        {
+            if (MalformedCourseAccess) return Result(HttpStatusCode.OK, new { canRead = true });
+            return Result(HttpStatusCode.OK, new { canRead = courseReader, canPublish = teacher && !CoursePublishRevoked });
+        }
+        if (path == $"/api/v1/offerings/{Offering}" && (courseReader || member)) return Result(HttpStatusCode.OK, new { offeringId = Offering });
         if (path == "/api/v1/groups") return Result(HttpStatusCode.OK, new { items = member ? new[] { new { id = Group } } : [] });
         if (path == $"/internal/v1/groups/{Group}/access")
             return Result(HttpStatusCode.OK, new { canRead = member, canPublish = id == Publisher, subgroupIds = member ? new[] { "second" } : [] });

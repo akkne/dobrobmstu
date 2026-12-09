@@ -67,7 +67,7 @@ public sealed class WorkItems(PlannerStore store, Access access, IOwners owners,
         WorkFields.Validate(fields);
         var previousDue = entry.DueAt;
         entry.DueAt = Input.Due(fields);
-        entry.GroupId = Access.AudienceGroup(fields.Object("audience"));
+        Access.SetAudience(entry, fields);
         fields["publicationStatus"] = "published";
         fields["publishedAt"] ??= clock.GetUtcNow().Stamp();
         entry.Fields = fields;

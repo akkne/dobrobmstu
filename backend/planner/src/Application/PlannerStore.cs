@@ -51,11 +51,16 @@ public sealed class PlannerStore(PlannerDb db, TimeProvider clock)
 
     public static JsonObject Facts(PlannerEntry entry)
     {
-        var data = entry.Kind == Types.Assignment
-            ? Input.Json(new { groupIds = new[] { entry.GroupId }, audience = entry.Fields["audience"] })
-            : Input.Json(new { ownerUserId = entry.OwnerId });
-        if (entry.Kind == Types.Assignment && entry.Fields.Object("audience").Text("kind") == "subgroup")
-            data["subgroupIds"] = new JsonArray(entry.Fields.Object("audience").Text("id"));
+        var data = new JsonObject();
+        if (entry.Kind == Types.Assignment)
+        {
+            var audience = entry.Fields.Object("audience");
+            data["audience"] = audience.DeepClone();
+            if (entry.OfferingId is not null) data["offeringId"] = entry.OfferingId;
+            else data["groupIds"] = new JsonArray(entry.GroupId);
+            if (audience.Text("kind") == "subgroup") data["subgroupIds"] = new JsonArray(audience.Text("id"));
+        }
+        else data["ownerUserId"] = entry.OwnerId.ToString();
         if (entry.Removed) { data["removed"] = true; return data; }
         if (entry.Kind is Types.Task or Types.Assignment) data["due"] = entry.Fields["due"]?.DeepClone();
         if (entry.Kind is Types.Block or Types.Event)

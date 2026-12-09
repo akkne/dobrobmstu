@@ -63,8 +63,19 @@ public sealed class Lists(PlannerStore store, TaskPageCache cache, IOwners owner
     public async Task<object> AssignmentsAsync(Guid user, IQueryCollection query, CancellationToken ct)
     {
         var (limit, cursor) = Page(query);
-        string[] groups = query.TryGetValue("groupId", out var group) ? [group.ToString()] : await owners.GroupsAsync(ct);
-        var rows = (await access.AssignmentsAsync(user, groups, ct)).Where(e => cursor == null || e.Id.CompareTo(cursor) > 0)
+        var hasGroup = query.TryGetValue("groupId", out var group);
+        var hasOffering = query.TryGetValue("offeringId", out var offering);
+        if (hasGroup && hasOffering) throw PlannerError.Invalid("groupId/offeringId");
+        string[] groups = [];
+        string[] offerings = [];
+        if (hasGroup) groups = [group.ToString()];
+        else if (hasOffering) offerings = [offering.ToString()];
+        else
+        {
+            groups = await owners.GroupsAsync(ct);
+            offerings = await owners.OfferingsAsync(ct);
+        }
+        var rows = (await access.AssignmentsAsync(groups, offerings, ct)).Where(e => cursor == null || e.Id.CompareTo(cursor) > 0)
             .OrderBy(e => e.Id).Take(limit + 1).ToArray();
         var items = new List<JsonObject>();
         foreach (var row in rows.Take(limit)) items.Add(await work.AssignmentViewAsync(row, user, ct));
