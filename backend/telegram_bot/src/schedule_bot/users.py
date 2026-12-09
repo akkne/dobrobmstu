@@ -125,6 +125,14 @@ class Users:
         )
         return int(value) if value is not None else None
 
+    async def grades_identity(self, link_hash: str) -> UUID | None:
+        return cast(
+            UUID | None,
+            await self.pool.fetchval(
+                "SELECT coalesce(portal_id,local_id) FROM bot_users WHERE grade_key=$1", link_hash
+            ),
+        )
+
     async def has_portal(self, chat_id: int) -> bool:
         return bool(
             await self.pool.fetchval(

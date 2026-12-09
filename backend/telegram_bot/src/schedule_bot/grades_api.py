@@ -32,7 +32,7 @@ def create_app(store: Users, clock: Callable[[], datetime], events: Events) -> w
         return web.json_response({"chat_id": chat_id, "language": preferences.language})
 
     async def enqueue(request: web.Request) -> web.Response:
-        link_hash, chat_id = await authenticate(request)
+        link_hash, _ = await authenticate(request)
         try:
             payload = await request.json()
         except (ValueError, UnicodeError) as error:
@@ -50,7 +50,9 @@ def create_app(store: Users, clock: Callable[[], datetime], events: Events) -> w
             or not 1 <= length <= 3800
         ):
             raise web.HTTPUnprocessableEntity()
-        recipient, _ = await store.identity(chat_id)
+        recipient = await store.grades_identity(link_hash)
+        if recipient is None:
+            raise web.HTTPUnauthorized()
         await events.publish(
             recipient,
             "grades/" + event_id,

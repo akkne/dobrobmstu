@@ -20,18 +20,22 @@ def add_link_routes(
         if auth is None and (cookie := request.cookies.get("__Host-sso")):
             auth = f"Bearer {cookie}"
         if not auth:
-            raise web.HTTPUnauthorized()
+            return web.json_response(
+                {"code": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"}
+            )
         try:
             async with session.get(
                 sso + "/api/v1/users/me", headers={"Authorization": auth}, allow_redirects=False
             ) as response:
                 if response.status in (401, 403):
-                    raise web.HTTPUnauthorized()
+                    return web.json_response(
+                        {"code": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"}
+                    )
                 if response.status != 200:
-                    raise web.HTTPServiceUnavailable()
+                    return web.json_response({"code": "sso_unavailable"}, status=503)
                 owner = UUID((await response.json())["id"])
-        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as error:
-            raise web.HTTPServiceUnavailable() from error
+        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError):
+            return web.json_response({"code": "sso_unavailable"}, status=503)
         headers = {"Cache-Control": "no-store"}
         if request.method == "POST":
             token, expires = await users.issue(owner)
