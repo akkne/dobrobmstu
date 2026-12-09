@@ -24,28 +24,28 @@ public static class ContextEndpoints
         context.Response.Headers.CacheControl = "no-store";
         if (!request.Headers.TryGetValue("X-Context-Key", out var supplied) || supplied.Count != 1 ||
             !CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(supplied[0] ?? "")),
-                SHA256.HashData(Encoding.UTF8.GetBytes(settings.Value.ServiceKey)))) return Error(401, "unauthorized");
+                SHA256.HashData(Encoding.UTF8.GetBytes(settings.Value.ServiceKey)))) return Error(context, 401, "unauthorized");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         try
         {
             var session = SessionHeaders.From(request);
-            if (!request.HasJsonContentType()) return Error(400, "invalid_query");
+            if (!request.HasJsonContentType()) return Error(context, 400, "invalid_query");
             QueryRequest? body;
             try { body = await request.ReadFromJsonAsync<QueryRequest>(deadline.Token); }
-            catch (JsonException) { return Error(400, "invalid_query"); }
-            if (body == null) return Error(400, "invalid_query");
+            catch (JsonException) { return Error(context, 400, "invalid_query"); }
+            if (body == null) return Error(context, 400, "invalid_query");
             return Results.Ok(await service.ExecuteAsync(body, session, deadline.Token));
         }
-        catch (QueryFailure failure) { return Error(failure.Status, failure.Code); }
-        catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested) { return Error(503, "read_unavailable"); }
+        catch (QueryFailure failure) { return Error(context, failure.Status, failure.Code); }
+        catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested) { return Error(context, 503, "read_unavailable"); }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or DbException or InvalidOperationException)
         {
-            return Error(503, "read_unavailable");
+            return Error(context, 503, "read_unavailable");
         }
     }
 
-    private static IResult Error(int status, string code)
+    private static IResult Error(HttpContext context, int status, string code)
     {
         var (ru, en) = status switch
         {
@@ -54,6 +54,10 @@ public static class ContextEndpoints
             404 => ("Объект не найден.", "Object not found."),
             _ => ("Не удалось подтвердить данные источника.", "The source data could not be verified.")
         };
-        return Results.Json(new { code, message = new { ru, en } }, statusCode: status);
+        var preferred = context.Request.GetTypedHeaders().AcceptLanguage?.Where(x => x.Quality is null or > 0)
+            .OrderByDescending(x => x.Quality ?? 1).Select(x => x.Value.Value?.Split('-')[0].ToLowerInvariant())
+            .FirstOrDefault(x => x is "ru" or "en");
+        context.Response.Headers.ContentLanguage = preferred ?? "ru";
+        return Results.Json(new { code, message = preferred == "en" ? en : ru, requestId = context.TraceIdentifier }, statusCode: status);
     }
 }
