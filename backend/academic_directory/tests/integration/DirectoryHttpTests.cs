@@ -98,6 +98,63 @@ public sealed class DirectoryHttpTests
     }
 
     [Fact]
+    public async Task OfferingAccess_RequiresCurrentWholeCourseAssignmentForTeacherPublication()
+    {
+        await using var app = new TestApp();
+        using var c = await app.StartAsync();
+        const string path = "/internal/v1/offerings/o/access";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(path)).StatusCode);
+        await SeedAsync(app, c);
+        await AddAsync(c, "offerings", new { id = "other-course", name = "Chemistry", termId = "fall", groupIds = new[] { "g" } });
+        await AddAsync(c, "offerings", new { id = "individual", name = "Elective", termId = "fall", groupIds = Array.Empty<string>(), studentProfileIds = new[] { "s" } });
+        await AddAsync(c, "group-role-assignments", new { personId = "s", groupId = "g", role = "headman", validFrom = "2026-09-01" });
+        await AddAsync(c, "teachers", new { id = "t", name = "Teacher", accountId = app.Sso.Teacher });
+        await AddAsync(c, "subgroups", new { id = "lab", name = "Lab", groupId = "g", offeringId = "o" });
+        await AddAsync(c, "teaching-assignments", new { teacherId = "t", offeringId = "other-course", validFrom = "2026-09-01" });
+        await AddAsync(c, "teaching-assignments", new { teacherId = "t", offeringId = "o", validFrom = "2026-12-11" });
+
+        await AssertAccessAsync(path, true, true);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/internal/v1/offerings/missing/access")).StatusCode);
+        As(c, "other");
+        await AssertAccessAsync(path, false, false);
+        c.DefaultRequestHeaders.Authorization = null;
+        c.DefaultRequestHeaders.Add("Cookie", "other_cookie=private; __Host-sso=student");
+        await AssertAccessAsync(path, true, false);
+        await AssertAccessAsync("/internal/v1/offerings/individual/access", true, false);
+        c.DefaultRequestHeaders.Remove("Cookie");
+
+        As(c, "teacher");
+        await AssertAccessAsync("/internal/v1/offerings/other-course/access", true, true);
+        await AssertAccessAsync(path, false, false);
+        As(c, "admin");
+        await AddAsync(c, "teaching-assignments", new { id = "sub-only", teacherId = "t", offeringId = "o", subgroupId = "lab", validFrom = "2026-09-01" });
+        As(c, "teacher");
+        await AssertAccessAsync(path, true, false);
+        As(c, "admin");
+        await AddAsync(c, "teaching-assignments", new { id = "whole", teacherId = "t", offeringId = "o", validFrom = "2026-12-10" });
+        As(c, "teacher");
+        await AssertAccessAsync(path, true, true);
+        As(c, "admin");
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync(Admin + "teaching-assignments/whole")).StatusCode);
+        As(c, "teacher");
+        await AssertAccessAsync(path, true, false);
+        As(c, "admin");
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync(Admin + "teaching-assignments/sub-only")).StatusCode);
+        As(c, "teacher");
+        await AssertAccessAsync(path, false, false);
+        app.Sso.Offline = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await c.GetAsync(path)).StatusCode);
+
+        async Task AssertAccessAsync(string route, bool canRead, bool canPublish)
+        {
+            var result = await GetAsync(c, route);
+            Assert.Equal(2, result.EnumerateObject().Count());
+            Assert.Equal(canRead, result.GetProperty("canRead").GetBoolean());
+            Assert.Equal(canPublish, result.GetProperty("canPublish").GetBoolean());
+        }
+    }
+
+    [Fact]
     public async Task Subgroup_EndDatedLinks_RemoveStudentAndTeacherScopeImmediately()
     {
         await using var app = new TestApp();

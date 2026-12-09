@@ -9,6 +9,7 @@ public static class DirectoryRoutes
         var api = app.MapGroup("/api/v1").AddEndpointFilter<TransactionFilter>();
         var internalApi = app.MapGroup("/internal/v1").AddEndpointFilter<TransactionFilter>();
         internalApi.MapGet("/groups/{id}/access", (string id, DirectoryAccess access, CancellationToken ct) => access.GroupAsync(id, ct));
+        internalApi.MapGet("/offerings/{id}/access", (string id, DirectoryAccess access, CancellationToken ct) => access.OfferingAsync(id, ct));
         internalApi.MapGet("/context/{entityType}/{entityId}", (string entityType, string entityId, DirectoryQueries q, CancellationToken ct) => q.ContextAsync(entityType, entityId, ct));
         api.MapGet("/academic/me", (DirectoryQueries q, CancellationToken ct) => q.MeAsync(ct));
         api.MapGet("/groups", (DirectoryQueries q, CancellationToken ct) => q.GroupsAsync(ct));
