@@ -1,0 +1,57 @@
+name: Live conference
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: compose.yaml:compose.live.yaml:compose.media.yaml
+      COMPOSE_PROJECT_NAME: conference-ci
+      MINIO_ROOT_USER: chat-ci
+      LIVE_PORTAL_ORIGIN: https://localhost:8443
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/calling/package-lock.json
+      - name: Configure disposable local credentials
+        run: |
+          for name in SSO_DB_PASSWORD LIVE_DB_PASSWORD LIVE_MONGO_ADMIN_PASSWORD LIVE_CHAT_PASSWORD LIVE_TURN_SECRET CHAT_SERVICE_KEY MINIO_ROOT_PASSWORD LIVE_TEST_ADMIN_PASSWORD; do
+            value=$(openssl rand -hex 24)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          key=$(openssl rand -base64 32)
+          echo "::add-mask::$key"
+          echo "LIVE_SIGNING_KEY=$key" >> "$GITHUB_ENV"
+          echo "LIVE_TEST_ADMIN_EMAIL=ci-lectures@example.test" >> "$GITHUB_ENV"
+      - name: Start meeting and media services
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build janus coturn live-edge calling chat-service
+          curl --retry 30 --retry-all-errors --retry-delay 2 --fail --insecure https://localhost:8443/ --output /dev/null
+          curl --retry 30 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
+      - name: Prepare test SSO operator
+        run: |
+          SSO_ADMIN_EMAIL="$LIVE_TEST_ADMIN_EMAIL" SSO_ADMIN_PASSWORD="$LIVE_TEST_ADMIN_PASSWORD" docker compose exec -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso dotnet Sso.dll create-admin
+      - name: Exercise durable chat and MongoDB recovery
+        run: python3 e2e/live_chat.py --restart-chat
+      - name: Exercise the call in two browsers
+        working-directory: frontend/calling
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          (cd "$GITHUB_WORKSPACE" && docker compose cp live-edge:/data/caddy/certificates/local/localhost/localhost.crt "$RUNNER_TEMP/lecture-edge.crt")
+          LIVE_TEST_EDGE_CERT="$RUNNER_TEMP/lecture-edge.crt" npm run test:live
+      - if: failure()
+        run: docker compose ps -a
+      - if: always()
+        run: docker compose down -v --remove-orphans
