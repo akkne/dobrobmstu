@@ -162,9 +162,9 @@ export async function apiFetch(
   return response;
 }
 
-export async function apiJson<T>(
+export async function apiJson<S extends z.ZodTypeAny>(
   path: string,
-  schema: z.ZodType<T>,
+  schema: S,
   options: {
     method?: string;
     body?: unknown;
@@ -172,7 +172,7 @@ export async function apiJson<T>(
     idempotencyKey?: string;
     signal?: AbortSignal;
   },
-): Promise<T> {
+): Promise<z.output<S>> {
   const res = await apiFetch(path, options);
   if (!res.ok) {
     const raw: unknown = await res.json().catch(() => null);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronRight, Download, MapPin } from "lucide-react";
 import { AssistantReplyCard } from "@/components/shared/AssistantReplyCard";
@@ -25,6 +25,7 @@ import { usePortal } from "@/lib/store/PortalContext";
 export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
   const router = useRouter();
   const {
+    hydrated,
     lang,
     group,
     lessons,
@@ -43,7 +44,8 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
     announce,
   } = usePortal();
 
-  const [barcodeSupported, setBarcodeSupported] = useState(false);
+  const barcodeSupported =
+    hydrated && typeof window !== "undefined" && "BarcodeDetector" in window;
   const [qrInput, setQrInput] = useState("");
   const [qrError, setQrError] = useState("");
   const [bookDay, setBookDay] = useState(bookingFilter?.day ?? TODAY);
@@ -52,10 +54,6 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
   const [bookCap, setBookCap] = useState(String(bookingFilter?.capacity ?? 1));
   const [bookEq, setBookEq] = useState(bookingFilter?.equipment ?? "");
   const [bookError, setBookError] = useState("");
-
-  useEffect(() => {
-    setBarcodeSupported(typeof window !== "undefined" && "BarcodeDetector" in window);
-  }, []);
 
   if (widgetId === "campus-map") {
     return (

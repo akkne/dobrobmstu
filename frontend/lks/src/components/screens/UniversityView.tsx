@@ -101,34 +101,33 @@ const DEMO_GRADES: GradeCard[] = [
 
 export function UniversityView() {
   const { lang, authMode, ssoUser, openDialog } = usePortal();
-  const [news, setNews] = useState<NewsCard[]>(DEMO_NEWS);
-  const [grades, setGrades] = useState<GradeCard[]>(DEMO_GRADES);
+  const [liveNews, setLiveNews] = useState<NewsCard[] | null>(null);
+  const [liveGrades, setLiveGrades] = useState<GradeCard[] | null>(null);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUser) {
-      setNews(DEMO_NEWS);
-      setGrades(DEMO_GRADES);
-      return;
-    }
+    if (authMode !== "live" || !ssoUser) return;
     let active = true;
-    void (async () => {
-      try {
-        const res = await fetchCampusNews(lang);
-        if (active && res.items.length > 0) setNews(res.items);
-      } catch {
+    void fetchCampusNews(lang)
+      .then((res) => {
+        if (active && res.items.length > 0) setLiveNews(res.items);
+      })
+      .catch(() => {
         // Keep demo fallback items if news endpoint is offline
-      }
-      try {
-        const res = await fetchStudentGrades(lang);
-        if (active && res.items.length > 0) setGrades(res.items);
-      } catch {
+      });
+    void fetchStudentGrades(lang)
+      .then((res) => {
+        if (active && res.items.length > 0) setLiveGrades(res.items);
+      })
+      .catch(() => {
         // Keep demo fallback grades
-      }
-    })();
+      });
     return () => {
       active = false;
     };
   }, [authMode, ssoUser, lang]);
+
+  const news = authMode === "live" && liveNews ? liveNews : DEMO_NEWS;
+  const grades = authMode === "live" && liveGrades ? liveGrades : DEMO_GRADES;
 
   return (
     <div className="grid gap-5">

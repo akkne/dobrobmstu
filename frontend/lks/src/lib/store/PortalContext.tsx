@@ -29,7 +29,7 @@ import {
 } from "@/lib/domain/demo-data";
 import { isRoomAvailable } from "@/lib/domain/calendar";
 import { computeStudyPlan, type PlanSlot } from "@/lib/domain/planner";
-import { mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
+import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
 import { addDays, weekStart } from "@/lib/i18n/format";
 import {
   OfflineStorageSchema,

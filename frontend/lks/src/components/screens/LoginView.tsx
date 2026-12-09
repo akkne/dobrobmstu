@@ -120,7 +120,7 @@ export function LoginView() {
       <GlassPanel className="grid gap-4">
         <div className="flex flex-col items-center text-center gap-2">
           <div className="flex items-center gap-2">
-            <PotokLogo size={26} />
+            <PotokLogo className="w-[26px] h-[22px] text-accent" />
             <span className="text-[22px] font-bold tracking-[-0.025em] text-ink">
               {tr(lang, "поток.", "potok.")}
             </span>

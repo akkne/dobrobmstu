@@ -42,7 +42,7 @@ export function RoomsView() {
 
   const handleFilterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validInterval(dayInput, startInput, endInput)) {
+    if (!validInterval({ day: dayInput, start: startInput, end: endInput })) {
       setFormError(
         tr(lang, "Проверьте дату и интервал времени.", "Check the date and time interval."),
       );

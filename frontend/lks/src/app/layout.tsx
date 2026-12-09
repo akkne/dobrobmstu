@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import React from "react";
-import "@fontsource-variable/inter/cyrillic.css";
-import "@fontsource-variable/inter/latin.css";
+import "@fontsource-variable/inter";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
 import { PortalProvider } from "@/lib/store/PortalContext";

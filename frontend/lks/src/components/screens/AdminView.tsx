@@ -44,8 +44,27 @@ export function AdminView() {
   }, [authMode, ssoUser, effectiveRole, lang]);
 
   useEffect(() => {
-    void loadUsers();
-  }, [loadUsers]);
+    if (authMode !== "live" || !ssoUser || effectiveRole !== "admin") return;
+    let active = true;
+    void listAdminUsers(lang)
+      .then((list) => {
+        if (active) {
+          setUsers(list);
+          setLoadError("");
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(
+          err instanceof PortalApiError
+            ? mapApiErrorMessage(err.code, lang, err.message)
+            : tr(lang, "Не удалось загрузить пользователей SSO.", "Could not load SSO users."),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [authMode, ssoUser, effectiveRole, lang]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
