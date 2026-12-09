@@ -153,10 +153,14 @@ public sealed class AdmissionTests
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
-            ["CHAT_SERVICE_ORIGIN"] = "http://localhost", ["CHAT_SERVICE_KEY"] = "local-integration-key",
-            ["LIVE_DB_CONNECTION"] = connection, ["LIVE_SSO_ORIGIN"] = "http://localhost",
-            ["LIVE_PORTAL_ORIGIN"] = "https://portal.example.test", ["LIVE_SIGNING_KEY"] = Convert.ToBase64String(new byte[32])
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CHAT_SERVICE_ORIGIN"] = "http://localhost",
+            ["CHAT_SERVICE_KEY"] = "local-integration-key",
+            ["LIVE_DB_CONNECTION"] = connection,
+            ["LIVE_SSO_ORIGIN"] = "http://localhost",
+            ["LIVE_PORTAL_ORIGIN"] = "https://portal.example.test",
+            ["LIVE_SIGNING_KEY"] = Convert.ToBase64String(new byte[32])
         });
         builder.Services.AddRooms(builder.Configuration);
         builder.Services.AddSingleton<TimeProvider>(clock);

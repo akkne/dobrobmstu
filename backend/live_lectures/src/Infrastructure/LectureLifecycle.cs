@@ -52,7 +52,7 @@ public sealed class LectureLifecycle(IDbContextFactory<LectureDb> factory, RoomS
         {
             if (room.HostDeadlineAt <= now) RoomStore.Revoke(db, room, null, "end", now);
             else foreach (var member in await db.RoomMembers.Where(m => m.RoomId == room.Id && m.State == "present" && m.ExpiresAt <= now).ToListAsync(token))
-                    RoomStore.Revoke(db, room, member, "expire", now);
+                RoomStore.Revoke(db, room, member, "expire", now);
         }
         return true;
     }, ct);

@@ -42,7 +42,11 @@ jobs:
 
           with open(sys.argv[1]) as results:
               passed = {event.get("Test") for line in results if (event := json.loads(line))["Action"] == "pass"}
-          required = {"TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart", "TestStoreBarrierDuringSendRejectsStaleTransaction"}
+          required = {
+              "TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart",
+              "TestStoreBarrierDuringSendRejectsStaleTransaction",
+              "TestStoreReconcilesUnacknowledgedCommitByKey",
+          }
           if missing := required - passed:
               raise SystemExit(f"MongoDB tests did not pass: {sorted(missing)}")
           PYTHON

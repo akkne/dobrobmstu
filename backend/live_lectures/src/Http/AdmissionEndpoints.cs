@@ -51,8 +51,10 @@ public static class AdmissionEndpoints
 
     private static object Admission(LiveRoom room, RoomMember member, RoomTokens tokens) => new
     {
-        room = RoomEndpoints.Dto(room), member.AdmissionId,
-        admissionToken = tokens.Admission(room.Id, member.UserId, member.AdmissionId), member.ExpiresAt
+        room = RoomEndpoints.Dto(room),
+        member.AdmissionId,
+        admissionToken = tokens.Admission(room.Id, member.UserId, member.AdmissionId),
+        member.ExpiresAt
     };
 
     internal static Task<IResult> HeartbeatAsync(Guid roomId, HttpContext ctx, RoomStore store, RoomTokens tokens, CancellationToken ct) =>
@@ -106,9 +108,15 @@ public static class AdmissionEndpoints
         var rows = await db.RoomMembers.AsNoTracking().Where(m => m.RoomId == roomId && m.State == "present" && m.ExpiresAt > asOf)
             .OrderBy(m => m.Role != "host").ThenBy(m => m.JoinedAt).ThenBy(m => m.UserId).ToListAsync(ct);
         var connected = await media.ConnectedAdmissionsAsync(roomId, ct);
-        var items = rows.Select(m => new { m.UserId, m.DisplayName, m.Role, m.JoinedAt,
+        var items = rows.Select(m => new
+        {
+            m.UserId,
+            m.DisplayName,
+            m.Role,
+            m.JoinedAt,
             presence = m.LastSeenAt.AddSeconds(20) >= asOf ? "online" : "reconnecting",
-            audio = connected.Contains(m.AdmissionId) ? "connected" : "waiting" });
+            audio = connected.Contains(m.AdmissionId) ? "connected" : "waiting"
+        });
         await access.RequireAsync(ctx, roomId, ct);
         return Results.Ok(new { asOf, count = rows.Count, items });
     }

@@ -110,6 +110,13 @@ try {
   report.rostersMatch = JSON.stringify(hostRoster) === JSON.stringify(listenerRoster);
   if (!report.rostersMatch || hostRoster.count !== listeners + 1 || new Set(hostRoster.members.map(([id]) => id)).size !== listeners + 1)
     throw new Error("Incomplete or inconsistent roster");
+  if (process.env.LIVE_LOAD_CHAT_PROBE === "1") {
+    const key = randomUUID();
+    const sent = await actorPages.get(0).evaluate(key => window.peers.chat(0, key), key);
+    const seen = await actorPages.get(1).evaluate(key => window.peers.chat(1, key), key);
+    report.chatVerified = Boolean(sent.id && seen.id === sent.id && seen.seq === sent.seq);
+    if (!report.chatVerified) throw new Error("Chat read did not confirm the stored message");
+  }
   const source = [];
   const detections = new Map();
   const previous = new Map();

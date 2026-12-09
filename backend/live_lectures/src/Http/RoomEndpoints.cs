@@ -79,11 +79,28 @@ public static class RoomEndpoints
                 return Results.Ok(Dto(room));
             }
             if (await db.LiveRooms.AnyAsync(r => r.HostUserId == host.Id && r.State != "ended", token)) throw new LiveException(409, "active_room_exists");
-            room = new LiveRoom { Id = roomId, HostUserId = host.Id, HostDisplayName = host.DisplayName, Title = title,
-                StartedAt = now, HostDeadlineAt = now.AddMinutes(2), InviteUntil = now.AddHours(24) };
+            room = new LiveRoom
+            {
+                Id = roomId,
+                HostUserId = host.Id,
+                HostDisplayName = host.DisplayName,
+                Title = title,
+                StartedAt = now,
+                HostDeadlineAt = now.AddMinutes(2),
+                InviteUntil = now.AddHours(24)
+            };
             db.LiveRooms.Add(room);
-            db.RoomMembers.Add(new RoomMember { RoomId = roomId, UserId = host.Id, DisplayName = host.DisplayName, Role = "host",
-                AdmissionId = Guid.NewGuid(), JoinedAt = now, LastSeenAt = now, ExpiresAt = now.AddSeconds(45) });
+            db.RoomMembers.Add(new RoomMember
+            {
+                RoomId = roomId,
+                UserId = host.Id,
+                DisplayName = host.DisplayName,
+                Role = "host",
+                AdmissionId = Guid.NewGuid(),
+                JoinedAt = now,
+                LastSeenAt = now,
+                ExpiresAt = now.AddSeconds(45)
+            });
             return Results.Created($"{Prefix}/{roomId}", Dto(room));
         }, ct);
 

@@ -13,8 +13,10 @@ public sealed class HttpChatBarrierTests
     public async Task Apply_WhenCallingChat_RequiresConfirmedEmptyResponse(HttpStatusCode status)
     {
         using var probe = new BarrierProbe(status);
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
-            ["CHAT_SERVICE_ORIGIN"] = "http://chat:8080", ["CHAT_SERVICE_KEY"] = "local-contract-key"
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CHAT_SERVICE_ORIGIN"] = "http://chat:8080",
+            ["CHAT_SERVICE_KEY"] = "local-contract-key"
         }).Build();
         var barrier = new HttpChatBarrier(probe, new ChatControlSettings(config));
         var roomId = Guid.NewGuid();

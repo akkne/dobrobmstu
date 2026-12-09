@@ -23,8 +23,10 @@ public sealed class RoomAccessReader(IDbContextFactory<LectureDb> factory, TimeP
     {
         var user = LiveProfile.Of(context);
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
-        var row = await (from r in db.LiveRooms.AsNoTracking() join m in db.RoomMembers.AsNoTracking() on r.Id equals m.RoomId
-                         where r.Id == roomId && m.UserId == user.Id select new { Room = r, Member = m }).SingleOrDefaultAsync(cancellationToken)
+        var row = await (from r in db.LiveRooms.AsNoTracking()
+                         join m in db.RoomMembers.AsNoTracking() on r.Id equals m.RoomId
+                         where r.Id == roomId && m.UserId == user.Id
+                         select new { Room = r, Member = m }).SingleOrDefaultAsync(cancellationToken)
                          ?? throw Hidden();
         Verify(context, user, row.Room, row.Member, tokens);
         var now = clock.GetUtcNow();

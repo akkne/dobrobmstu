@@ -2,5 +2,6 @@ node_modules
 .next
 .env*
 test-results
+test-results-load
 playwright-report
 *.tsbuildinfo

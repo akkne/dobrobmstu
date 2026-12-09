@@ -67,6 +67,18 @@ export async function connect({ index, room, bearer, invite }) {
     const snapshot = await response.json();
     return { count: snapshot.count, members: snapshot.items.map(p => [p.userId, p.displayName]) };
   };
+  actor.chat = async key => {
+    const path = room + "/chat/messages";
+    const text = "Local lecture load check";
+    const response = index
+      ? await request(path + "?limit=1")
+      : await request(path + "/" + key, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (response.status !== (index ? 200 : 201)) throw new Error("Chat " + response.status);
+    const data = await response.json();
+    const message = index ? data.items[0] : data;
+    if (message?.clientMessageId !== key || message.text !== text || !message.seq) throw new Error("Chat message mismatch");
+    return { id: message.id, seq: message.seq };
+  };
   const path = room + "/connections/" + crypto.randomUUID();
   actor.started = Date.now();
   if (index > 0) {
@@ -98,6 +110,8 @@ export async function connect({ index, room, bearer, invite }) {
   const inbound = [...(await actor.pc.getStats()).values()].find(s => s.type === "inbound-rtp");
   throw new Error("Audio timeout; peer " + index + ", ICE " + actor.pc.iceConnectionState + ", packets " + inbound?.packetsReceived + ", energy " + inbound?.totalAudioEnergy + ", context " + audio.state);
 }
+
+export function chat(index, key) { return participants.get(index).chat(key); }
 
 export function roster(index) { return participants.get(index).roster(); }
 
