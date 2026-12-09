@@ -18,5 +18,6 @@
 | [Kafka и тестовый сервис нотификаций](0012-kafka-notifications.md) | 2026-12-09 |
 | [Дизайн-система «поток.» (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
 | [Обновление рабочих веток](0014-sync-pr-branches.md) | 2026-12-09 |
+| [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
