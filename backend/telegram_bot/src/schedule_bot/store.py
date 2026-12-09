@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 
@@ -19,7 +20,27 @@ CREATE TABLE IF NOT EXISTS delivered_parts (
     expires_at INTEGER NOT NULL,
     PRIMARY KEY (delivery_key, part)
 );
+CREATE TABLE IF NOT EXISTS grades_links (
+    chat_id INTEGER PRIMARY KEY,
+    link_hash TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS grade_alerts (
+    event_id TEXT PRIMARY KEY,
+    link_hash TEXT NOT NULL,
+    chat_id INTEGER NOT NULL,
+    message TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    sent INTEGER NOT NULL DEFAULT 0
+);
 """
+
+
+@dataclass(frozen=True)
+class GradeAlert:
+    event_id: str
+    link_hash: str
+    chat_id: int
+    message: str
 
 
 class SqliteStore:
@@ -84,5 +105,56 @@ class SqliteStore:
     async def prune(self, now: datetime) -> None:
         async with self.connection.execute(
             "DELETE FROM delivered_parts WHERE expires_at <= ?", (int(now.timestamp()),)
+        ):
+            pass
+
+    async def set_grades_link(self, chat_id: int, link_hash: str | None) -> None:
+        if link_hash is None:
+            async with self.connection.execute(
+                "DELETE FROM grades_links WHERE chat_id = ?", (chat_id,)
+            ):
+                return
+        async with self.connection.execute(
+            "INSERT INTO grades_links VALUES (?, ?) "
+            "ON CONFLICT(chat_id) DO UPDATE SET link_hash = excluded.link_hash",
+            (chat_id, link_hash),
+        ):
+            pass
+
+    async def grades_recipient(self, link_hash: str) -> int | None:
+        async with self.connection.execute(
+            "SELECT chat_id FROM grades_links WHERE link_hash = ?", (link_hash,)
+        ) as cursor:
+            row = await cursor.fetchone()
+        return int(row[0]) if row else None
+
+    async def enqueue_grade(self, alert: GradeAlert, expires_at: datetime) -> None:
+        async with self.connection.execute(
+            "INSERT OR IGNORE INTO grade_alerts (event_id, link_hash, chat_id, message, expires_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                alert.event_id,
+                alert.link_hash,
+                alert.chat_id,
+                alert.message,
+                int(expires_at.timestamp()),
+            ),
+        ):
+            pass
+
+    async def pending_grades(self, now: datetime) -> list[GradeAlert]:
+        async with self.connection.execute(
+            "DELETE FROM grade_alerts WHERE expires_at <= ?", (int(now.timestamp()),)
+        ):
+            pass
+        async with self.connection.execute(
+            "SELECT event_id, link_hash, chat_id, message FROM grade_alerts "
+            "WHERE sent = 0 ORDER BY rowid LIMIT 30"
+        ) as cursor:
+            return [GradeAlert(row[0], row[1], row[2], row[3]) async for row in cursor]
+
+    async def finish_grade(self, event_id: str) -> None:
+        async with self.connection.execute(
+            "UPDATE grade_alerts SET sent = 1, message = '' WHERE event_id = ?", (event_id,)
         ):
             pass
