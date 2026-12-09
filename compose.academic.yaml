@@ -40,7 +40,9 @@ services:
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
-      ES_JAVA_OPTS: -Xms384m -Xmx384m
+      # Cover both launcher and server JVMs on Apple Silicon Docker hosts.
+      CLI_JAVA_OPTS: -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0
+      ES_JAVA_OPTS: -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0 -Xms384m -Xmx384m
     networks: [ai-context-data]
     volumes:
       - context-search:/usr/share/elasticsearch/data
