@@ -25,11 +25,11 @@ public sealed class RoomCache(IOptions<DirectorySettings> settings) : IDisposabl
         {
             cache = (await _redis.Value.WaitAsync(TimeSpan.FromMilliseconds(450), ct)).GetDatabase();
             var value = await cache.StringGetAsync(key);
-            if (value.HasValue && JsonSerializer.Deserialize<RoomCard>(value.ToString()) is { } hit && hit.Id == id) return hit;
+            if (value.HasValue && JsonSerializer.Deserialize<RoomCard>(value.ToString()) is { } hit && hit.Id == id && hit.Equipment != null) return hit;
         }
         catch (Exception ex) when (ex is RedisException or TimeoutException or JsonException) { }
 
-        var card = await db.Rooms.Where(x => x.Id == id).Select(x => new RoomCard(x.Id, x.Number, x.Building, x.Capacity))
+        var card = await db.Rooms.Where(x => x.Id == id).Select(x => new RoomCard(x.Id, x.Number, x.Building, x.Capacity, x.Equipment))
             .SingleOrDefaultAsync(ct) ?? throw DirectoryError.Missing();
         if (cache != null)
         {

@@ -45,12 +45,15 @@ public sealed class CatalogCommands(DirectoryDb db, EventJournal journal)
     {
         var id = Rules.Id(input.Id);
         if (input.Capacity < 0) throw DirectoryError.Invalid("capacity");
-        var room = new Room(id, Rules.Text(input.Number, "number"), Rules.Text(input.Building, "building"), input.Capacity);
+        Room? existing = null;
         if (update)
-        {
-            var existing = await db.Rooms.FindAsync([id], ct) ?? throw DirectoryError.Missing();
-            db.Entry(existing).CurrentValues.SetValues(room);
-        }
+            existing = await db.Rooms.FindAsync([id], ct) ?? throw DirectoryError.Missing();
+        var equipment = input.Equipment ?? existing?.Equipment ?? [];
+        if (equipment.Length > 20 || equipment.Any(tag => string.IsNullOrWhiteSpace(tag) || tag.Length > 100))
+            throw DirectoryError.Invalid("equipment");
+        var room = new Room(id, Rules.Text(input.Number, "number"), Rules.Text(input.Building, "building"), input.Capacity,
+            equipment.Select(tag => tag.Trim()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
+        if (existing != null) db.Entry(existing).CurrentValues.SetValues(room);
         else db.Rooms.Add(room);
         await journal.AppendAsync("RoomUpdated", "room", id, new { roomId = id, room.Number, room.Building, room.Capacity }, ct);
         return id;

@@ -7,6 +7,7 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -85,7 +86,7 @@ def run(gateway, context):
     create("/admin/academic/profiles", {"id": prefix, "accountId": student_id, "name": "Smoke"})
     create("/admin/academic/memberships", {"id": f"member-{prefix}", "studentProfileId": prefix,
                                           "groupId": group, "validFrom": (now.date() - timedelta(days=1)).isoformat()})
-    create("/admin/academic/rooms", {"id": room, "number": prefix, "building": "A", "capacity": 24})
+    create("/admin/academic/rooms", {"id": room, "number": prefix, "building": "A", "capacity": 24, "equipment": ["projector"]})
     def save_lesson(revision, starts_at, ends_at):
         return call(api, f"/admin/scheduling/lessons/{lesson}", token=admin, method="PUT",
                     idempotency_key=f"{prefix}-{revision}", expected=(200, 201),
@@ -93,6 +94,10 @@ def run(gateway, context):
                           "startsAt": starts_at.isoformat(), "endsAt": ends_at.isoformat(), "revision": revision})
 
     save_lesson(0, start, end)
+    available = urlencode({"from": now.isoformat(), "to": start.isoformat(), "equipment": "projector"})
+    rooms = call(api, f"/rooms?{available}", token=admin)["items"]
+    if not any(item["id"] == room for item in rooms):
+        raise AssertionError("Scheduling did not find the equipped room in a free interval")
     task = create("/planner/tasks", {"title": "Private smoke task"}, student)
     task_id = task["id"]
 

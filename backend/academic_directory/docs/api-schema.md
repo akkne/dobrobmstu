@@ -12,7 +12,7 @@
 | /academic/me/offerings?termId=… | Массив курсов с offeringId, name, termId, groupIds и teacherIds |
 | /offerings/{id} | Курс с группами, подгруппами и преподавателями в пределах прав |
 | /teachers?query=…, /teachers/{id} | Поиск по имени, до 100 совпадений, либо карточка с кафедрой, кабинетом, опубликованным контактом и доступными курсами |
-| /directory/rooms/{id} | id, number, building, capacity |
+| /directory/rooms/{id} | id, number, building, capacity, equipment[] |
 | /academic/me/grades?offeringId=… | Массив своих оценок с gradeId, offeringId, assessmentId, value, scale и assessedAt. Отсутствие оценок даёт [] |
 
 ## Команды
@@ -22,7 +22,7 @@
 | Коллекция или путь | Поля |
 | --- | --- |
 | profiles, teachers | id, name, accountId (UUID, можно опустить), personId (по умолчанию id). Для второго профиля того же человека укажите существующие personId, name и accountId. Для teachers дополнительно department, officeRoomId, publicContact |
-| groups, rooms | Группа принимает id, name, необязательные program, unit. Аудитория принимает id, number, building, capacity. Для обновления аудитории PUT /admin/academic/rooms/{id} принимает ту же полную карточку |
+| groups, rooms | Группа принимает id, name, необязательные program, unit. Аудитория принимает id, number, building, capacity и необязательный equipment (до 20 строк длиной до 100 символов). Для обновления аудитории PUT /admin/academic/rooms/{id} принимает ту же карточку. Пропущенный equipment сохраняет оснащение, пустой массив очищает его |
 | offerings, subgroups | Курс принимает id, name, termId, groupIds и необязательные studentProfileIds. Подгруппа принимает id, name, groupId, offeringId |
 | memberships, subgroup-memberships | studentProfileId, groupId или subgroupId, validFrom, необязательные validToExclusive и id |
 | teaching-assignments | teacherId, offeringId, validFrom, необязательные validToExclusive, subgroupId и id |

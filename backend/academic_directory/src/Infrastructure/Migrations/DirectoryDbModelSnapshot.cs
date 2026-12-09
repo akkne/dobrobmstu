@@ -306,6 +306,10 @@ namespace AcademicDirectory.Infrastructure.Migrations
                     b.Property<int>("Capacity")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<string[]>("Equipment")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasColumnType("text");

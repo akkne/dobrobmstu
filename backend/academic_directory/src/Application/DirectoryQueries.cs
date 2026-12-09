@@ -104,7 +104,7 @@ public sealed class DirectoryQueries(DirectoryDb db, DirectoryAccess access, Act
         object? data = entityType switch
         {
             "group" => await GroupAsync(id, ct),
-            "room" => await db.Rooms.Where(x => x.Id == id).Select(x => new RoomCard(x.Id, x.Number, x.Building, x.Capacity)).SingleOrDefaultAsync(ct),
+            "room" => await db.Rooms.Where(x => x.Id == id).Select(x => new RoomCard(x.Id, x.Number, x.Building, x.Capacity, x.Equipment)).SingleOrDefaultAsync(ct),
             "teacher" => await TeacherAsync(id, ct),
             "offering" => await OfferingAsync(id, ct),
             "subgroup" => await access.ReadableSubgroups().Where(x => x.Id == id).Select(x => new { x.Name, x.GroupId, x.OfferingId }).SingleOrDefaultAsync(ct),
