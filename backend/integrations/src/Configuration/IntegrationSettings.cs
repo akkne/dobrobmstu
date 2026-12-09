@@ -4,7 +4,7 @@ namespace Integrations.Configuration;
 
 public sealed class IntegrationSettings
 {
-    public string RunMode { get; init; } = "all";
+    public string RunMode { get; set; } = "all";
     public int ConnectionLimit { get; init; } = 5;
     public int CalendarLimit { get; init; } = 15;
 

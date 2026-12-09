@@ -14,6 +14,7 @@ public sealed class ExternalEntityMapping
     public byte[]? PreservedProviderRawData { get; set; }
     public bool Imported { get; set; }
     public Guid? LastWriteOperationId { get; set; }
+    public Guid? LastSeenSnapshotId { get; set; }
     public bool HasConflict { get; set; }
     public DateTimeOffset? TombstonedAt { get; set; }
     public DateTimeOffset LastSyncedAt { get; set; }

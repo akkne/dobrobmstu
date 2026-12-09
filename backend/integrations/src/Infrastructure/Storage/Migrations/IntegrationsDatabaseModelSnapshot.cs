@@ -117,6 +117,9 @@ namespace Integrations.Infrastructure.Storage.Migrations
                     b.Property<long>("InternalRevision")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("LastSeenSnapshotId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("LastSyncedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -253,6 +256,40 @@ namespace Integrations.Infrastructure.Storage.Migrations
                         .IsDescending(false, true);
 
                     b.ToTable("IntegrationAuditLogs");
+                });
+
+            modelBuilder.Entity("Integrations.Infrastructure.Storage.IntegrationCalendarEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("OriginSyncConfigId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("TargetSyncConfigId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetSyncConfigId");
+
+                    b.HasIndex("OwnerAccountId", "TargetSyncConfigId");
+
+                    b.ToTable("IntegrationCalendarEvents");
                 });
 
             modelBuilder.Entity("Integrations.Infrastructure.Storage.IntegrationConflict", b =>
@@ -556,6 +593,10 @@ namespace Integrations.Infrastructure.Storage.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("FollowUpKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -732,6 +773,16 @@ namespace Integrations.Infrastructure.Storage.Migrations
                     b.ToTable("IntegrationWebhookSubscriptions");
                 });
 
+            modelBuilder.Entity("Integrations.Infrastructure.Storage.JobCandidate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("integration_job_candidate", (string)null);
+                });
+
             modelBuilder.Entity("Integrations.Infrastructure.Storage.ExternalEntityMapping", b =>
                 {
                     b.HasOne("Integrations.Infrastructure.Storage.IntegrationSyncConfig", null)
@@ -749,6 +800,14 @@ namespace Integrations.Infrastructure.Storage.Migrations
                         .HasForeignKey("ConnectionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Integrations.Infrastructure.Storage.IntegrationCalendarEvent", b =>
+                {
+                    b.HasOne("Integrations.Infrastructure.Storage.IntegrationSyncConfig", null)
+                        .WithMany()
+                        .HasForeignKey("TargetSyncConfigId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Integrations.Infrastructure.Storage.IntegrationConflict", b =>

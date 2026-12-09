@@ -18,6 +18,15 @@ public sealed class IntegrationsDatabase(DbContextOptions<IntegrationsDatabase> 
     public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
     public DbSet<IntegrationAuditLog> IntegrationAuditLogs => Set<IntegrationAuditLog>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    internal DbSet<IntegrationCalendarEvent> IntegrationCalendarEvents => Set<IntegrationCalendarEvent>();
+
+    internal IQueryable<JobCandidate> ReadJobCandidate(DateTimeOffset instant) =>
+        FromExpression(() => ReadJobCandidate(instant));
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IntegrationsDatabase).Assembly);
+        modelBuilder.Entity<JobCandidate>().HasNoKey().ToView("integration_job_candidate");
+        modelBuilder.HasDbFunction(() => ReadJobCandidate(default)).HasName("read_integration_job_candidate");
+    }
 }

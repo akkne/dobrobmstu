@@ -1,5 +1,6 @@
 using Integrations.Application;
 using Integrations.Application.Abstractions;
+using Integrations.Infrastructure.Jobs;
 using Integrations.Infrastructure.Security;
 using Integrations.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,9 @@ public static class ServiceRegistration
     public static IServiceCollection AddIntegrations(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<IntegrationSettings>()
-            .Configure(settings => configuration.GetSection("Integrations").Bind(settings))
+            .Bind(configuration.GetSection("Integrations"))
+            .Configure(settings => settings.RunMode = configuration.GetValue<string>("mode",
+                configuration.GetValue("INTEGRATIONS_RUN_MODE", "all")))
             .Validate(IntegrationSettings.IsValid, "Invalid integrations run mode or limits.")
             .ValidateOnStart();
 
@@ -31,6 +34,16 @@ public static class ServiceRegistration
         services.AddScoped<AuthenticationManager>();
         services.AddScoped<IConnectionStore, ConnectionStore>();
         services.AddScoped<ConnectionManager>();
+        services.AddScoped<ICalendarDomainPort, IntegrationCalendarStore>();
+        services.AddScoped<SyncJobQueue>();
+        services.AddScoped<SyncWriteGuard>();
+        services.AddScoped<SyncEventReconciler>();
+        services.AddScoped<SynchronizationEngine>();
+        services.AddScoped<PeriodicSyncScheduler>();
+        if (configuration.GetValue<string>("mode", configuration.GetValue("INTEGRATIONS_RUN_MODE", "all")) != "api")
+        {
+            services.AddHostedService<SyncWorker>();
+        }
         return services;
     }
 

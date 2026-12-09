@@ -16,7 +16,7 @@ public sealed class DatabaseTests
         await database.Database.MigrateAsync();
         await database.Database.MigrateAsync();
 
-        Assert.Single(await database.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(2, (await database.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await database.Database.GetPendingMigrationsAsync());
         Assert.False(database.Database.HasPendingModelChanges());
     }

@@ -7,6 +7,7 @@ public sealed class IntegrationSyncJob
     public Guid ConnectionId { get; set; }
     public Guid? SyncConfigId { get; set; }
     public string JobKind { get; set; } = "";
+    public string? FollowUpKind { get; set; }
     public string Status { get; set; } = "";
     public short Priority { get; set; } = 50;
     public string DeduplicationKey { get; set; } = "";

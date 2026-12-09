@@ -18,6 +18,7 @@ internal sealed class IntegrationSyncJobConfiguration : IEntityTypeConfiguration
         builder.HasIndex(row => new { row.OwnerAccountId, row.IdempotencyKey }).IsUnique()
             .HasFilter("\"IdempotencyKey\" IS NOT NULL");
         builder.Property(row => row.JobKind).HasMaxLength(32);
+        builder.Property(row => row.FollowUpKind).HasMaxLength(32);
         builder.Property(row => row.Status).HasMaxLength(24);
         builder.Property(row => row.DeduplicationKey).HasMaxLength(255);
         builder.Property(row => row.IdempotencyKey).HasMaxLength(128);
