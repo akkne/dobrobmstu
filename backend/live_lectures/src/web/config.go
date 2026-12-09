@@ -32,7 +32,14 @@ func LoadConfig(get func(string) string) (Config, error) {
 		if spec.name == "LIVE_PORTAL_ORIGIN" && u.Scheme == "http" && !strings.EqualFold(u.Hostname(), "localhost") && !net.ParseIP(u.Hostname()).IsLoopback() {
 			return Config{}, errors.New("invalid LIVE_PORTAL_ORIGIN")
 		}
-		*spec.dest = u.Scheme + "://" + u.Host
+		host := strings.ToLower(u.Hostname())
+		port := u.Port()
+		if port != "" && !(port == "443" && u.Scheme == "https") && !(port == "80" && u.Scheme == "http") {
+			host = net.JoinHostPort(host, port)
+		} else if strings.Contains(host, ":") {
+			host = "[" + host + "]"
+		}
+		*spec.dest = u.Scheme + "://" + host
 	}
 	c.Connection = get("LIVE_DB_CONNECTION")
 	c.ServiceKey = get("CHAT_SERVICE_KEY")

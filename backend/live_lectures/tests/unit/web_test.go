@@ -165,7 +165,7 @@ func TestCommandsParseAndValidateWireContract(t *testing.T) {
 	path := base + "/" + strings.ToUpper(roomID)
 	for _, tc := range []struct{ method, path, body, op string }{
 		{"GET", base + "?limit=20&cursor=x%2By", "", "list"}, {"PUT", path, `{"title":"Optics"}`, "create"}, {"PUT", path + "/prepare", `{"title":"Optics"}`, "prepare"},
-		{"GET", path, "", "get"}, {"PUT", path + "/end", "", "end"}, {"GET", path + "/invitation", "", "invitation"}, {"POST", path + "/invitation/rotate", `{"expectedVersion":4}`, "rotate"},
+		{"GET", path, "", "get"}, {"GET", path + "/", "", "get"}, {"PUT", path + "/end", "", "end"}, {"GET", path + "/invitation", "", "invitation"}, {"POST", path + "/invitation/rotate", `{"expectedVersion":4}`, "rotate"},
 		{"PUT", path + "/admissions/" + other, `{"token":"invite"}`, "admit"}, {"PUT", path + "/presence", "", "presence"}, {"DELETE", path + "/presence", "", "leave"},
 		{"GET", path + "/participants", "", "roster"}, {"DELETE", path + "/participants/" + other, "", "remove"}, {"GET", path + "/removals", "", "removals"}, {"PUT", path + "/removals/" + other + "/invitation", "", "personal"},
 	} {
@@ -237,7 +237,7 @@ func TestChatBarrierRequiresNoContentAndNeverFollowsRedirect(t *testing.T) {
 }
 
 func TestConfigKeepsComposeSettingsAndRejectsInvalidOrigins(t *testing.T) {
-	env := map[string]string{"LIVE_DB_CONNECTION": "Host=live-db;Database=lectures;Username=live;Password=sample", "LIVE_SSO_ORIGIN": "http://sso:8080", "LIVE_PORTAL_ORIGIN": "https://portal.example/", "CHAT_SERVICE_ORIGIN": "http://chat:8080", "CHAT_SERVICE_KEY": key, "LIVE_SIGNING_KEY": base64.StdEncoding.EncodeToString(make([]byte, 32)), "Media__TurnSecret": "synthetic-turn-secret"}
+	env := map[string]string{"LIVE_DB_CONNECTION": "Host=live-db;Database=lectures;Username=live;Password=sample", "LIVE_SSO_ORIGIN": "http://sso:8080", "LIVE_PORTAL_ORIGIN": "https://PORTAL.Example:443/", "CHAT_SERVICE_ORIGIN": "http://chat:8080", "CHAT_SERVICE_KEY": key, "LIVE_SIGNING_KEY": base64.StdEncoding.EncodeToString(make([]byte, 32)), "Media__TurnSecret": "synthetic-turn-secret"}
 	get := func(k string) string { return env[k] }
 	cfg, err := web.LoadConfig(get)
 	if err != nil || cfg.Portal != "https://portal.example" || cfg.ListenAddr != ":8080" || cfg.Connection != env["LIVE_DB_CONNECTION"] || cfg.Media.Janus != "http://janus:8088/janus" {

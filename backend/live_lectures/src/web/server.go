@@ -135,6 +135,12 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	// ASP.NET accepts a trailing slash on the room and chat-access routes.
+	if strings.HasSuffix(r.URL.EscapedPath(), "/") {
+		r = r.Clone(r.Context())
+		r.URL.Path = strings.TrimSuffix(r.URL.Path, "/")
+		r.URL.RawPath = strings.TrimSuffix(r.URL.RawPath, "/")
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	if isInternal {
 		keys := r.Header.Values(keyHeader)
