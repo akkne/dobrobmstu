@@ -1,9 +1,31 @@
-# Расписание и бронирование
+# Запуск Scheduling
 
-**Статус:** каркас. Ниже описана целевая архитектура. Профиль Compose и прикладные обработчики появятся при реализации.
+Сервис слушает порт 8080. При старте применяет миграции EF Core. Готовность `GET /health/ready` проверяет чтение собственной PostgreSQL. Отказ Kafka оставляет события в outbox, а отказ Redis переводит чтение расписания на PostgreSQL.
 
-C# / .NET 10, EF Core/Npgsql, PostgreSQL, Redis, Kafka.
+| Переменная | Назначение |
+| --- | --- |
+| `ConnectionStrings__Database` | Обязательная строка Npgsql. Пользователю БД нужны права на применение миграций |
+| `Kafka__BootstrapServers` | Брокеры Kafka, по умолчанию `kafka:9092`. Топик `scheduling.events.v1` |
+| `Redis__ConnectionString` | Собственный Redis или ACL на `scheduling:*`, по умолчанию `redis:6379` |
+| `Sso__BaseUrl` | Доверенный origin, по умолчанию `http://sso:8080` |
+| `Directory__BaseUrl` | Доверенный origin, по умолчанию `http://academic-directory:8080` |
 
-Импорт нормализует повторяющиеся пары в серии и занятия. Для разрешённой группы сервис строит расписание, для заявки проверяет полномочия и занятость аудитории. PostgreSQL фиксирует решение, интервал и событие атомарно. При отказе Redis расписание читается из БД.
+Из каталога `backend/scheduling` с заданными переменными окружения:
 
-[Контракт](api-schema.md) · [Данные и источники](database-schema.md) · [Проверки](../tests/README.md) · [Общий план](../../../docs/backend-plan.md)
+```bash
+dotnet restore Scheduling.slnx
+dotnet run --project src/Scheduling.csproj
+```
+
+Контекст сборки Docker — каталог сервиса. В общей сети сервис доступен как `http://scheduling:8080`. Для самостоятельного запуска подключите контейнер к сети владельцев, PostgreSQL, Redis и Kafka, задайте `SERVICE_NETWORK`.
+
+```bash
+docker build -t scheduling:local .
+docker run --rm --name scheduling --network "$SERVICE_NETWORK" -p 127.0.0.1:8080:8080 \
+  -e ConnectionStrings__Database -e Kafka__BootstrapServers -e Redis__ConnectionString \
+  -e Sso__BaseUrl -e Directory__BaseUrl scheduling:local
+```
+
+Оператор загружает нормализованные экземпляры занятий по стабильным ID. Правила университетской выгрузки, разворачивание повторений и автоматический канал поставки требуют согласования с источником. Администратор SSO действует в масштабе установленного экземпляра. Региональные или факультетские области администрирования потребуют контракта Directory.
+
+[API](api-schema.md) · [Команды и загрузка JSON Lines](commands.md) · [БД и кэш](database-schema.md) · [Метрики и запросы](metrics.md) · [Проверки](../tests/README.md)
