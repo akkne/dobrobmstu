@@ -5,7 +5,7 @@ from typing import Any
 
 import aiohttp
 
-from .messages import COMMANDS
+from .messages import COMMANDS, Keyboard
 
 logger = logging.getLogger(__name__)
 
@@ -127,18 +127,19 @@ class Telegram:
         text: str,
         *,
         prompt: bool = False,
-        keyboard: list[list[tuple[str, str]]] | None = None,
+        keyboard: Keyboard | None = None,
+        parse_mode: str | None = None,
     ) -> None:
         payload: dict[str, object] = {"chat_id": chat_id, "text": text}
+        if parse_mode is not None:
+            payload["parse_mode"] = parse_mode
         if prompt:
             payload["reply_markup"] = {"force_reply": True}
         elif keyboard is not None:
             payload["reply_markup"] = {"inline_keyboard": self._keyboard(keyboard)}
         await self.call("sendMessage", payload)
 
-    async def edit(
-        self, chat_id: int, message_id: int, text: str, keyboard: list[list[tuple[str, str]]]
-    ) -> None:
+    async def edit(self, chat_id: int, message_id: int, text: str, keyboard: Keyboard) -> None:
         await self.call(
             "editMessageText",
             {
@@ -153,8 +154,19 @@ class Telegram:
         await self.call("answerCallbackQuery", {"callback_query_id": callback_id})
 
     @staticmethod
-    def _keyboard(buttons: list[list[tuple[str, str]]]) -> list[list[dict[str, str]]]:
-        return [[{"text": label, "callback_data": data} for label, data in row] for row in buttons]
+    def _keyboard(buttons: Keyboard) -> list[list[dict[str, str]]]:
+        rows: list[list[dict[str, str]]] = []
+        for row in buttons:
+            serialized = []
+            for button in row:
+                if len(button) == 2:
+                    label, data = button
+                    serialized.append({"text": label, "callback_data": data})
+                else:
+                    label, data, style = button
+                    serialized.append({"text": label, "callback_data": data, "style": style})
+            rows.append(serialized)
+        return rows
 
 
 async def retry_delay(error: TelegramError, seconds: int) -> int:
