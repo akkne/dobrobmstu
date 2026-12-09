@@ -1,0 +1,84 @@
+using Sso.Application;
+using Sso.Domain;
+using Microsoft.AspNetCore.Mvc;
+using Sso.Http.Requests;
+
+namespace Sso.Http;
+
+public static class Endpoints
+{
+    public static void MapSso(this WebApplication app)
+    {
+        var api = app.MapGroup(ApiRoutes.Api);
+        api.AddEndpointFilter<TransactionFilter>();
+
+        var guest = api.MapGroup("").RequireRateLimiting(HttpConfiguration.PublicPolicy);
+        guest.MapPost(ApiRoutes.Users, (RegisterInput input, IAccountService service) =>
+            Results.Json(service.Register(input.Email, input.DisplayName, input.Password, Role.Student), statusCode: StatusCodes.Status201Created));
+        guest.MapPost(ApiRoutes.Session, (LoginInput input, ISessionService service, CancellationToken ct) =>
+            service.LoginAsync(input.Login, input.Password, ct));
+        guest.MapPost(ApiRoutes.Refresh, (RefreshInput input, ISessionService service, CancellationToken ct) =>
+            service.RefreshAsync(input.RefreshToken, ct));
+        guest.MapPost(ApiRoutes.ForgotPassword, (EmailInput input, IAccountRecovery service, CancellationToken ct) =>
+            RequestMailAsync(input, service, MailPurpose.ResetPassword, ct));
+        guest.MapPost(ApiRoutes.ResendEmail, (EmailInput input, IAccountRecovery service, CancellationToken ct) =>
+            RequestMailAsync(input, service, MailPurpose.VerifyEmail, ct));
+        guest.MapPost(ApiRoutes.ResetPassword, async (ResetInput input, IAccountRecovery service, CancellationToken ct) =>
+        {
+            await service.CompleteMailAsync(input.Token, MailPurpose.ResetPassword, input.NewPassword, ct);
+            return Results.NoContent();
+        });
+        guest.MapPost(ApiRoutes.ConfirmEmail, async (ConfirmInput input, IAccountRecovery service, CancellationToken ct) =>
+        {
+            await service.CompleteMailAsync(input.Token, MailPurpose.VerifyEmail, null, ct);
+            return Results.NoContent();
+        });
+
+        var member = api.MapGroup("");
+        member.AddEndpointFilter<AuthenticationFilter>();
+        member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
+        member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
+        member.MapDelete(ApiRoutes.MyProfile, ([FromBody] DeleteInput input, Caller caller, IAccountService service) =>
+        {
+            service.Delete(caller.Account, input.Password);
+            return Results.NoContent();
+        }).WithMetadata(new ClearCookie());
+        member.MapDelete(ApiRoutes.Session, (Caller caller, ISessionService service) =>
+        {
+            service.Logout(caller.Session);
+            return Results.NoContent();
+        }).WithMetadata(new ClearCookie());
+        member.MapDelete(ApiRoutes.Sessions, async (Caller caller, ISessionService service, CancellationToken ct) =>
+        {
+            await service.LogoutAllAsync(caller.Account, ct);
+            return Results.NoContent();
+        }).WithMetadata(new ClearCookie());
+        member.MapPost(ApiRoutes.ChangePassword, async (ChangeInput input, Caller caller, IAccountRecovery service, CancellationToken ct) =>
+        {
+            await service.ChangePasswordAsync(caller.Account, input.CurrentPassword, input.NewPassword, ct);
+            return Results.NoContent();
+        }).WithMetadata(new ClearCookie());
+
+        var admin = member.MapGroup(ApiRoutes.AdminUsers);
+        admin.AddEndpointFilter<AdminFilter>();
+        admin.MapPost("", (CreateUserInput input, IAccountService service) =>
+            Results.Json(service.Register(input.Email, input.DisplayName, input.Password, input.Role), statusCode: StatusCodes.Status201Created));
+        admin.MapDelete(ApiRoutes.ById, async (Guid id, Caller caller, IAccountService service, CancellationToken ct) =>
+        {
+            await service.DeleteUserAsync(caller.Account, id, ct);
+            return Results.NoContent();
+        });
+        admin.MapGet("", (Guid? cursor, int? limit, IAccountService service, CancellationToken ct) =>
+            service.ListUsersAsync(cursor, limit ?? AccountLimits.DefaultPageSize, ct));
+        admin.MapGet(ApiRoutes.ById, async (Guid id, IAccountService service, CancellationToken ct) =>
+            Profile.From(await service.GetUserAsync(id, ct)));
+        admin.MapPatch(ApiRoutes.ById, (Guid id, AccessInput input, Caller caller, IAccountService service, CancellationToken ct) =>
+            service.SetAccessAsync(caller.Account, id, input.Role, input.Disabled, ct));
+    }
+
+    private static async Task<IResult> RequestMailAsync(EmailInput input, IAccountRecovery service, MailPurpose purpose, CancellationToken ct)
+    {
+        await service.RequestMailAsync(input.Email, purpose, ct);
+        return Results.Accepted();
+    }
+}
