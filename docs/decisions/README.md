@@ -58,5 +58,6 @@
 | [Подавление рассылки приглашений участникам и lossless round-trip](../integrations/adr/0052-attendee-notification-suppression-and-roundtrip-fidelity.md) | 2026-12-09 |
 | [Документация метрик бэкенда](0053-backend-metrics.md) | 2026-12-10 |
 | [Автослияние PR без ожидания CI](0055-immediate-pr-merge.md) | 2026-12-10 |
+| [Проверка учебных фактов у владельца при чтении AI Context](0057-context-owner-read.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
