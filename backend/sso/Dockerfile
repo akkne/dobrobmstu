@@ -1,8 +1,8 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY Sso.csproj .
+COPY src/Sso.csproj .
 RUN dotnet restore Sso.csproj
-COPY . .
+COPY src/ .
 RUN dotnet publish Sso.csproj -c Release --no-restore -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0

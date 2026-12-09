@@ -3,11 +3,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sso", "Sso.csproj", "{3E1885DE-37E3-4A22-A193-C8EC6FB86714}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sso", "src\Sso.csproj", "{3E1885DE-37E3-4A22-A193-C8EC6FB86714}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sso.unit", "..\..\tests\sso\unit\Sso.unit.csproj", "{4AC61E02-22A8-4F7E-B715-02DE500892C6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sso.unit", "tests\unit\Sso.unit.csproj", "{4AC61E02-22A8-4F7E-B715-02DE500892C6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sso.integration", "..\..\tests\sso\integration\Sso.integration.csproj", "{13FBA93C-2FEF-4259-95B0-F67D2C45B28C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sso.integration", "tests\integration\Sso.integration.csproj", "{13FBA93C-2FEF-4259-95B0-F67D2C45B28C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
