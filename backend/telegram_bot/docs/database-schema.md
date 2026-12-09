@@ -6,5 +6,9 @@
 | --- | --- |
 | `preferences` | `chat_id` (ключ), `group_name` (NULL при отключённой рассылке), `first_minutes`, `next_minutes` (0–180), `language` (ru или en) |
 | `delivered_parts` | `delivery_key` и `part` (составной ключ), `expires_at` (Unix-время в секундах) |
+| `change_snapshots` | `source_key` (ключ), `snapshot` (последние корректные данные источника) |
+| `change_outbox` | `id` (ключ), `chat_id`, `group_name`, `message`, `expires_at` (Unix-время в секундах) |
 
 При отписке настройки времени и языка остаются в БД. Записи о частях сообщений удаляются после истечения окна доставки. Повтор записи Kafka после сохранения результата не создаёт второе сообщение. При аварии между успешной отправкой в Telegram и записью результата в SQLite возможен повтор одной части. Telegram Bot API не предоставляет ключ идемпотентности для `sendMessage`.
+
+Состояние баллов хранится отдельно, на компьютере студента, в `changes.sqlite3` внутри `TELEGRAM_GRADES_DIR`. Оно использует только таблицы `change_snapshots` и `change_outbox`. Папка открыта только её владельцу. Ключ привязки снимка содержит хеш пары из учётной записи ЛК и Telegram chat ID.

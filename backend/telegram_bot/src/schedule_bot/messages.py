@@ -11,8 +11,9 @@ COMMANDS = {
     "tomorrow": ("Расписание на завтра", "Tomorrow's timetable"),
     "time": ("Напоминание перед первой парой", "Reminder before the first class"),
     "para": ("Напоминание перед остальными парами", "Reminder before later classes"),
+    "grades": ("Подключить уведомления о баллах", "Set up module score alerts"),
     "lang": ("Язык сообщений", "Message language"),
-    "stop": ("Отключить рассылку", "Stop notifications"),
+    "stop": ("Отключить уведомления о расписании", "Stop timetable notifications"),
 }
 
 PROMPTS = {

@@ -68,12 +68,14 @@ class Commands:
                     "/tomorrow — посмотреть расписание на завтра\n"
                     "/time 60 — напомнить за час до первой пары\n"
                     "/para 10 — напомнить за 10 минут до остальных пар\n"
+                    "/grades — подключить уведомления о баллах\n"
                     "/lang en — English · /stop — отписаться",
                     "📚 BMSTU timetable\n\n"
                     "/group — choose a group and subscribe\n"
                     "/tomorrow — see tomorrow's timetable\n"
                     "/time 60 — remind me one hour before the first class\n"
                     "/para 10 — remind me 10 minutes before later classes\n"
+                    "/grades — set up module score alerts\n"
                     "/lang ru — Русский · /stop — unsubscribe",
                 )
             ]
@@ -95,6 +97,16 @@ class Commands:
                     "Посмотреть сейчас: /tomorrow.",
                     f"Subscribed to {group.name}. The next day's timetable arrives at "
                     f"{self.digest_time:%H:%M} MSK. View now with /tomorrow.",
+                )
+            ]
+        if command == "grades":
+            return [
+                local(
+                    language,
+                    f"Код этого чата для уведомлений о баллах: {prefs.chat_id}. "
+                    "Укажи его при подключении проверки личного кабинета на своём компьютере.",
+                    f"Your grade alert chat ID is {prefs.chat_id}. "
+                    "Use it when setting up the student cabinet checker on your computer.",
                 )
             ]
         if command == "tomorrow":
