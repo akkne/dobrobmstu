@@ -1,0 +1,76 @@
+x-ai-env: &ai-env
+  AI_DATABASE_URL: postgresql+asyncpg://ai_call:${AI_DB_PASSWORD:?Set AI_DB_PASSWORD}@ai-call-db:5432/ai_call
+  AI_SSO_URL: ${AI_SSO_URL:-http://sso:8080}
+  AI_UNIVERSITY_TIMEZONE: ${AI_UNIVERSITY_TIMEZONE:-Europe/Moscow}
+  AI_FRESHNESS_SECONDS: ${AI_FRESHNESS_SECONDS:-900}
+  LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+  LLM_MODEL: ${LLM_MODEL:-qwen3.5:4b}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434}
+  LLM_MAX_PARAMETERS: ${LLM_MAX_PARAMETERS:-8000000000}
+  LLM_CONTEXT_LENGTH: ${LLM_CONTEXT_LENGTH:-8192}
+  LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+  LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-512}
+  LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
+  OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+
+services:
+  ai-call-db:
+    image: postgres:17
+    networks: [ai-data]
+    environment:
+      POSTGRES_DB: ai_call
+      POSTGRES_USER: ai_call
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:?Set AI_DB_PASSWORD}
+    volumes:
+      - ai-call-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  ai-call-migrate:
+    image: dobrobmstu-ai-call:local
+    build: ./backend/ai_call_service
+    environment: *ai-env
+    networks: [ai-data]
+    command: [alembic, upgrade, head]
+    depends_on:
+      ai-call-db:
+        condition: service_healthy
+  ai-call-service:
+    image: dobrobmstu-ai-call:local
+    build: ./backend/ai_call_service
+    restart: unless-stopped
+    environment: *ai-env
+    networks: [sso-api, ai-data, ai-model]
+    depends_on:
+      ai-call-migrate:
+        condition: service_completed_successfully
+      sso:
+        condition: service_started
+      ollama:
+        condition: service_started
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    restart: unless-stopped
+    gpus: all
+    networks: [ai-model]
+    ports:
+      - "127.0.0.1:11434:11434"
+    environment:
+      OLLAMA_CONTEXT_LENGTH: ${LLM_CONTEXT_LENGTH:-8192}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - ollama-models:/root/.ollama
+networks:
+  ai-data:
+    internal: true
+  ai-model:
+volumes:
+  ai-call-data:
+  ollama-models:
+    name: ai-ollama-models
+    external: true

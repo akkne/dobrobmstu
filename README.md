@@ -20,3 +20,5 @@
 ## Локальная работа
 
 Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
+
+[AI Call Service](backend/ai_call_service/docs/README.md) отвечает о занятиях через Gateway и SSO. Синхронизация университетских данных ожидает согласования; в пустой БД сервис сообщает об этом явно.

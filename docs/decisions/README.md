@@ -21,5 +21,6 @@
 | [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
 | [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
 | [Отдельное приложение интерфейса звонков](../live-lectures/0017-calling-frontend.md) | 2026-12-09 |
+| [AI Call Service и локальные проекции](0019-ai-call-service.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

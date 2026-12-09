@@ -9,3 +9,5 @@
 ```json
 {"code":"upstream_unavailable","message":"The service is unavailable.","requestId":"trace-7"}
 ```
+
+Раздел `/api/v1/assistant/{**rest}` направляется в AI Call Service с сохранением Authorization, Cookie и Accept-Language. `/health/assistant/ready` направляется в его `/health/ready`; прежний `/health/ready` проверяет SSO. [Контракт помощника](../../ai_call_service/docs/api-schema.md). Таймаут AI-кластера — 5 минут, адрес задаётся `GATEWAY_AI_URL` в Compose. Без AI overlay эти пути дают ошибку недоступности upstream.
