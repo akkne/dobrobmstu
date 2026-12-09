@@ -1,0 +1,12 @@
+# Loopback access for the isolated integration tests.
+services:
+  ai-context:
+    ports: ["127.0.0.1::8080"]
+  scheduling-redis:
+    ports: ["127.0.0.1::6379"]
+  kafka:
+    ports: ["127.0.0.1:19092:19092"]
+    environment:
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:19092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://127.0.0.1:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
