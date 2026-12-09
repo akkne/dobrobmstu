@@ -32,3 +32,13 @@ docker compose -f compose.yaml -f compose.academic.yaml ps
 ```
 
 Шлюз принимает публичные запросы на http://localhost:8000. AI Context доступен другим сервисам по http://ai-context:8080 в сети Compose. Kafka хранит предметные события в трёх топиках с тремя партициями каждый. У каждого издателя отдельные PostgreSQL и Redis в собственной сети. У AI Context есть собственные PostgreSQL и Elasticsearch. Данные PostgreSQL, брокера и индекса переживают пересоздание контейнеров в именованных томах.
+
+## Messenger
+
+В `.env` задайте разные пароли `MESSENGER_MONGO_ADMIN_PASSWORD` и `MESSENGER_DB_PASSWORD`. Для каждого выполните `openssl rand -hex 32`. Второй пароль входит в MongoDB URI. Первый запуск создаёт ключ репликации, одноузловой replica set, прикладного пользователя MongoDB и топик с тремя партициями. Повторный запуск сохраняет данные и применяет индексы.
+
+```bash
+docker compose -f compose.yaml -f compose.messenger.yaml up -d --build api-gateway
+```
+
+Для работающего экземпляра добавьте `-f compose.messenger.yaml` к его текущему набору файлов Compose и сохраните имя проекта. Шлюз переключит раздел `/api/v1/messenger` с локального фасада на Messenger. Сервис начинает с пустой собственной БД. [Контракт, команды проверки и метрики](../backend/messenger/docs/README.md)

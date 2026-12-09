@@ -89,6 +89,32 @@ public sealed class GatewayTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData(true, "GET", "/api/v1/messenger/commands/00000000-0000-0000-0000-000000000001")]
+    [InlineData(true, "POST", "/api/v1/messenger/conversations/office/read")]
+    [InlineData(false, "POST", "/api/v1/messenger/conversations")]
+    public async Task Forward_WithMessengerSwitch_SelectsOneOwnerAsync(bool enabled, string method, string path)
+    {
+        using var upstream = new TcpListener(IPAddress.Loopback, 0);
+        upstream.Start();
+        var owner = enabled ? "messenger" : "portal";
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("Messenger:Enabled", enabled.ToString())
+            .UseSetting("Messenger:BootstrapServers", "unused:9092")
+            .UseSetting($"ReverseProxy:Clusters:{owner}:Destinations:{owner}:Address", $"http://{upstream.LocalEndpoint}"));
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        var pending = client.SendAsync(request);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var socket = await upstream.AcceptTcpClientAsync(deadline.Token);
+        using var stream = socket.GetStream();
+        using var reader = new StreamReader(stream);
+        Assert.Equal($"{method} {path} HTTP/1.1", await reader.ReadLineAsync(deadline.Token));
+        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"u8.ToArray(), deadline.Token);
+        using var response = await pending;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task Routing_WhenContextIsInternal_ReturnsNotFoundAsync()
     {
