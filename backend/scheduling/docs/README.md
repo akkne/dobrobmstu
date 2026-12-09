@@ -10,7 +10,7 @@
 | `Sso__BaseUrl` | Доверенный origin, по умолчанию `http://sso:8080` |
 | `Directory__BaseUrl` | Доверенный origin, по умолчанию `http://academic-directory:8080` |
 
-Из каталога `backend/scheduling` с заданными переменными окружения:
+Настройки валидируются при старте. Доверенный origin содержит схему HTTP(S), хост и необязательный порт. Из каталога `backend/scheduling` выполните команды с заданными переменными окружения.
 
 ```bash
 dotnet restore Scheduling.slnx

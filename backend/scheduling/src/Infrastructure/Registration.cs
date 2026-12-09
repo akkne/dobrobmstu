@@ -1,5 +1,6 @@
 using Confluent.Kafka;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Scheduling.Application;
 using StackExchange.Redis;
 
@@ -9,14 +10,25 @@ public static class Registration
 {
     public static void AddScheduling(this WebApplicationBuilder builder)
     {
-        var config = builder.Configuration;
         var services = builder.Services;
-        services.AddDbContext<SchedulingDb>(options => options.UseNpgsql(config.GetConnectionString("Database") ??
-            throw new InvalidOperationException("Set ConnectionStrings__Database.")));
+        services.AddOptions<SchedulingSettings>().Configure<IConfiguration>((settings, config) =>
+        {
+            settings.Database = config.GetConnectionString("Database") ?? "";
+            settings.Kafka = config["Kafka:BootstrapServers"] ?? "";
+            settings.Redis = config["Redis:ConnectionString"] ?? "";
+            settings.Sso = SchedulingSettings.Origin(config["Sso:BaseUrl"]);
+            settings.Directory = SchedulingSettings.Origin(config["Directory:BaseUrl"]);
+        }).Validate(x => !string.IsNullOrWhiteSpace(x.Database), "Set ConnectionStrings__Database.")
+          .Validate(x => !string.IsNullOrWhiteSpace(x.Kafka), "Set Kafka__BootstrapServers.")
+          .Validate(x => !string.IsNullOrWhiteSpace(x.Redis), "Set Redis__ConnectionString.")
+          .Validate(x => x.Sso != null && x.Directory != null, "Configure trusted SSO and Directory HTTP(S) origins.")
+          .ValidateOnStart();
+        services.AddDbContext<SchedulingDb>((provider, options) =>
+            options.UseNpgsql(provider.GetRequiredService<IOptionsSnapshot<SchedulingSettings>>().Value.Database));
         services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
         services.AddHttpContextAccessor();
-        Owner("sso", "Sso:BaseUrl");
-        Owner("directory", "Directory:BaseUrl");
+        Owner("sso", settings => settings.Sso!);
+        Owner("directory", settings => settings.Directory!);
         services.AddScoped<IOwners, Owners>();
         services.AddScoped<ICommands, CommandStore>();
         services.AddScoped<Placements>();
@@ -25,9 +37,9 @@ public static class Registration
         services.AddScoped<RequestCommands>();
         services.AddScoped<ScheduleReads>();
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IConnectionMultiplexer>(_ =>
+        services.AddSingleton<IConnectionMultiplexer>(provider =>
         {
-            var options = ConfigurationOptions.Parse(config["Redis:ConnectionString"]!);
+            var options = ConfigurationOptions.Parse(provider.GetRequiredService<IOptions<SchedulingSettings>>().Value.Redis);
             options.AbortOnConnectFail = false;
             options.ConnectRetry = 0;
             options.ConnectTimeout = 400;
@@ -36,9 +48,9 @@ public static class Registration
             return ConnectionMultiplexer.Connect(options);
         });
         services.AddSingleton<ScheduleCache>();
-        services.AddSingleton<IProducer<string, string>>(_ => new ProducerBuilder<string, string>(new ProducerConfig
+        services.AddSingleton<IProducer<string, string>>(provider => new ProducerBuilder<string, string>(new ProducerConfig
         {
-            BootstrapServers = config["Kafka:BootstrapServers"],
+            BootstrapServers = provider.GetRequiredService<IOptions<SchedulingSettings>>().Value.Kafka,
             EnableIdempotence = true,
             Acks = Acks.All,
             MessageTimeoutMs = 5000
@@ -47,14 +59,11 @@ public static class Registration
         services.AddScoped<OutboxDispatcher>();
         services.AddHostedService<KafkaPublisher>();
 
-        void Owner(string name, string setting)
+        void Owner(string name, Func<SchedulingSettings, Uri> address)
         {
-            services.AddHttpClient(name, client =>
+            services.AddHttpClient(name, (provider, client) =>
             {
-                var uri = new Uri(config[setting]!, UriKind.Absolute);
-                if (uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0 || uri.PathAndQuery != "/" || uri.Fragment.Length != 0)
-                    throw new InvalidOperationException($"Configure an HTTP(S) origin in {setting}.");
-                client.BaseAddress = uri;
+                client.BaseAddress = address(provider.GetRequiredService<IOptions<SchedulingSettings>>().Value);
                 client.Timeout = TimeSpan.FromSeconds(4);
                 client.MaxResponseContentBufferSize = 256 * 1024;
             }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
