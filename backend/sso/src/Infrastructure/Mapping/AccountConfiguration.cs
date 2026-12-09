@@ -1,0 +1,16 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Sso.Domain;
+
+namespace Sso.Infrastructure.Mapping;
+
+internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
+{
+    public void Configure(EntityTypeBuilder<Account> account)
+    {
+        account.HasIndex(a => a.Email).HasDatabaseName(DatabaseIndexes.AccountEmail).IsUnique();
+        account.Property(a => a.Email).HasMaxLength(AccountLimits.EmailLength);
+        account.Property(a => a.DisplayName).HasMaxLength(AccountLimits.DisplayNameLength);
+        account.Property(a => a.Role).HasConversion<string>();
+    }
+}

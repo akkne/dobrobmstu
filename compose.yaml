@@ -1,9 +1,41 @@
+x-sso: &sso
+  image: burmalstu-sso:local
+  environment:
+    SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
+    SSO_DB_PORT: ${SSO_DB_PORT:-5432}
+    SSO_DB_NAME: ${SSO_DB_NAME:-sso}
+    SSO_DB_USER: ${SSO_DB_USER:-sso}
+    SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+    SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
+
 services:
-  frontend:
-    build: ./frontend
+  sso-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${SSO_DB_NAME:-sso}
+      POSTGRES_USER: ${SSO_DB_USER:-sso}
+      POSTGRES_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+    volumes:
+      - sso-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  sso-migrate:
+    <<: *sso
+    pull_policy: never
+    command: ["migrate"]
+    depends_on:
+      sso-db:
+        condition: service_healthy
+  sso:
+    <<: *sso
+    build: ./backend/sso
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-3000}:${FRONTEND_CONTAINER_PORT:-3000}"
-  backend:
-    build: ./backend
-    ports:
-      - "127.0.0.1:${BACKEND_PORT:-8000}:${BACKEND_CONTAINER_PORT:-8000}"
+      - "127.0.0.1:${SSO_PORT:-8000}:8080"
+    depends_on:
+      sso-migrate:
+        condition: service_completed_successfully
+volumes:
+  sso-data:
