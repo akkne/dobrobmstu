@@ -5,7 +5,7 @@ from datetime import datetime, time
 from typing import Protocol
 
 from .commands import Messenger
-from .messages import render
+from .messages import render, unsubscribe_keyboard
 from .notifications import Delivery, due_notices
 from .preferences import PreferencesStore
 from .schedule import ScheduleFile
@@ -90,7 +90,20 @@ class Deliveries:
                 return
             if not await self.store.finished(key, part):
                 try:
-                    await self.messenger.send(job.chat_id, pages[part])
+                    if notice.kind == "digest":
+                        keyboard = (
+                            unsubscribe_keyboard(group.name, preferences.language)
+                            if part == len(pages) - 1
+                            else None
+                        )
+                        await self.messenger.send(
+                            job.chat_id,
+                            pages[part],
+                            keyboard=keyboard,
+                            parse_mode="HTML",
+                        )
+                    else:
+                        await self.messenger.send(job.chat_id, pages[part])
                 except TelegramError as error:
                     if error.status in {401, 404, 409}:
                         raise
