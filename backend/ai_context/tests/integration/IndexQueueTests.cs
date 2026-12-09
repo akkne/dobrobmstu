@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using AiContext.Search;
 using AiContext.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,25 @@ public sealed class IndexQueueTests
         db.Projections.Add(new() { Source = "planner", EntityType = "task", EntityId = "a", EntityVersion = 2, Facts = "{}" });
         await db.SaveChangesAsync();
         await IndexQueue.ReplayAsync(db, TimeProvider.System, default);
+        var outcomes = new List<string>();
+        var durations = new List<double>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, source) =>
+        {
+            if (instrument.Meter.Name == "AiContext.Index") source.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, value, tags, state) =>
+        {
+            Assert.Equal("ai_context_index_attempts", instrument.Name);
+            Assert.Equal(1, value);
+            outcomes.Add((string)Assert.Single(tags.ToArray()).Value!);
+        });
+        listener.SetMeasurementEventCallback<double>((instrument, value, tags, state) =>
+        {
+            Assert.Equal("ai_context_index_duration", instrument.Name);
+            durations.Add(value);
+        });
+        listener.Start();
         using var metrics = new IndexMetrics();
         var index = new IndexDouble();
         var queue = new IndexQueue(db, index, TimeProvider.System, metrics, NullLogger<IndexQueue>.Instance);
@@ -39,5 +59,8 @@ public sealed class IndexQueueTests
         Assert.Empty(await db.IndexJobs.ToListAsync());
         await IndexQueue.ReplayAsync(db, TimeProvider.System, default);
         Assert.True(await queue.ProcessOneAsync(default));
+        Assert.Equal(["error", "success", "success", "success"], outcomes);
+        Assert.Equal(outcomes.Count, durations.Count);
+        Assert.All(durations, duration => Assert.True(duration >= 0));
     }
 }
