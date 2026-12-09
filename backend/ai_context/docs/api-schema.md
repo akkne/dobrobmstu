@@ -49,4 +49,4 @@ curl -sS -X POST http://ai-context:8080/internal/v1/context/query \
 | 404 | hidden | Точная карточка или запрошенная группа скрыта, удалена или недоступна пользователю |
 | 503 | owner_unavailable, identity_unavailable, search_unavailable, incomplete_schedule, read_unavailable | Ошибка обязательного чтения, тайм-аут, неполное расписание, несовместимый ответ или недоступный поиск |
 
-Тело ошибки содержит code и `message: {ru, en}`. Ответы запросов контекста имеют `Cache-Control: no-store`. [Проверки](../tests/README.md)
+Тело ошибки содержит code, строку message и requestId. Заголовок Accept-Language выбирает ru или en с учётом приоритета, по умолчанию используется русский. Заголовок Content-Language указывает язык сообщения. Ответы запросов контекста имеют `Cache-Control: no-store`. [Проверки](../tests/README.md)

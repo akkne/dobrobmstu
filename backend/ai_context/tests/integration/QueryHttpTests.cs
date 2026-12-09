@@ -102,8 +102,10 @@ public sealed class QueryHttpTests
         await Query(direct, HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Context-Key", "test-key");
         var unauthorized = await Query(direct, HttpStatusCode.Unauthorized);
-        Assert.True(unauthorized.GetProperty("message").TryGetProperty("ru", out _));
-        Assert.True(unauthorized.GetProperty("message").TryGetProperty("en", out _));
+        Assert.Contains("сессия", unauthorized.GetProperty("message").GetString());
+        Assert.False(string.IsNullOrEmpty(unauthorized.GetProperty("requestId").GetString()));
+        client.DefaultRequestHeaders.Add("Accept-Language", "ru;q=0.1, en-US;q=0.9");
+        Assert.Contains("active session", (await Query(direct, HttpStatusCode.Unauthorized)).GetProperty("message").GetString());
         client.DefaultRequestHeaders.Add("Cookie", "other=private; __Host-sso=example");
         client.DefaultRequestHeaders.Add("Authorization", "Bearer example");
         client.DefaultRequestHeaders.Add("X-User-Id", "untrusted");
