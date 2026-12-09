@@ -31,9 +31,9 @@ test("notification preferences retain edits across languages and handle conflict
   expect(values.types.grades.enabled).toBe(false);
   conflict = true;
   await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByRole("alert")).toContainText("another tab");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("another tab");
   await page.getByRole("button", { name: "RU", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("другой вкладке");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("другой вкладке");
   await page.getByRole("button", { name: "Обновить", exact: true }).click();
   await expect(page.getByRole("spinbutton", { name: /Начало занятий/ })).toHaveValue("45");
 });
