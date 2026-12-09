@@ -1,0 +1,122 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Menu, Moon, Search, Sun } from "lucide-react";
+import { Chip, UserAvatar } from "@/components/ui/Badges";
+import { RoundButton } from "@/components/ui/Buttons";
+import { PotokLogo } from "@/components/ui/PotokLogo";
+import { BRAND_NAME, SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
+import { usePortal } from "@/lib/store/PortalContext";
+
+function resolveScreenKey(pathname: string, searchView?: string | null): string {
+  if (pathname === "/") return "overview";
+  if (pathname.startsWith("/lesson")) return "study";
+  if (pathname.startsWith("/room/")) return "room";
+  if (pathname === "/schedule") {
+    return searchView === "calendar" ? "calendar" : "study";
+  }
+  const seg = pathname.split("/")[1] || "overview";
+  return SCREEN_TITLES[seg] ? seg : "overview";
+}
+
+export function TopHeader({ searchView }: { searchView?: string | null }) {
+  const pathname = usePathname();
+  const {
+    authMode,
+    lang,
+    theme,
+    toggleLang,
+    toggleTheme,
+    openDialog,
+    dialog,
+    displayName,
+    profileInfo,
+  } = usePortal();
+
+  const screenKey = resolveScreenKey(pathname, searchView);
+  const crumb = word(lang, SCREEN_TITLES[screenKey] ?? SCREEN_TITLES.overview);
+  const isLogin = pathname === "/login";
+
+  return (
+    <header className="glass-topbar sticky top-0 z-30 min-h-[56px] px-[clamp(14px,2.4vw,26px)] py-2 flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <Link
+          href="/"
+          aria-label={tr(lang, "Поток, обзор", "Potok, overview")}
+          className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
+        >
+          <PotokLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
+          <span>{word(lang, BRAND_NAME)}</span>
+        </Link>
+        {!isLogin && (
+          <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
+            {crumb}
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
+
+        <RoundButton
+          onClick={toggleLang}
+          aria-label={tr(lang, "Переключить язык интерфейса", "Switch interface language")}
+          aria-pressed={lang === "en"}
+          className="bg-glass-strong border border-glass-border text-[12px] font-semibold"
+        >
+          {lang.toUpperCase()}
+        </RoundButton>
+
+        <RoundButton
+          ghost
+          onClick={toggleTheme}
+          aria-label={tr(lang, "Переключить тему оформления", "Toggle color theme")}
+          aria-pressed={theme === "dark"}
+        >
+          {theme === "dark" ? (
+            <Sun className="h-[17px] w-[17px]" aria-hidden="true" />
+          ) : (
+            <Moon className="h-[17px] w-[17px]" aria-hidden="true" />
+          )}
+        </RoundButton>
+
+        {!isLogin && (
+          <>
+            <RoundButton
+              ghost
+              onClick={() => openDialog("search")}
+              aria-label={tr(lang, "Поиск по порталу", "Search portal")}
+            >
+              <Search className="h-[17px] w-[17px]" aria-hidden="true" />
+            </RoundButton>
+
+            <RoundButton
+              ghost
+              onClick={() => openDialog("more")}
+              aria-label={tr(lang, "Другие разделы", "More sections")}
+            >
+              <Menu className="h-[17px] w-[17px]" aria-hidden="true" />
+            </RoundButton>
+
+            <button
+              type="button"
+              onClick={() => openDialog("account-menu")}
+              aria-label={tr(lang, `Профиль: ${displayName}`, `Profile: ${displayName}`)}
+              aria-haspopup="dialog"
+              aria-expanded={dialog === "account-menu"}
+              className="btn-glass-pill !min-h-[36px] !px-1.5 sm:!pr-2.5 sm:!pl-1 cursor-pointer"
+            >
+              <UserAvatar name={displayName} avatarUrl={profileInfo.avatar} size="sm" />
+              <span className="hidden sm:inline max-w-[115px] truncate text-[13px] font-semibold">
+                {displayName}
+              </span>
+              <ChevronDown className="hidden sm:inline h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}

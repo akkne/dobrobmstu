@@ -1,0 +1,289 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Download, Paperclip, Search, Send, X } from "lucide-react";
+import { UserAvatar } from "@/components/ui/Badges";
+import { PrimaryPill, RoundButton } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { TODAY } from "@/lib/domain/demo-data";
+import { decodeBase64Bytes, downloadBlob } from "@/lib/domain/exchange";
+import { tr, word } from "@/lib/i18n/dictionaries";
+import { dateLabel } from "@/lib/i18n/format";
+import type { Attachment } from "@/lib/schemas/portal";
+import { usePortal } from "@/lib/store/PortalContext";
+
+const MAX_ATTACHMENT_BYTES = 256 * 1024;
+
+export function MessagesView() {
+  const {
+    lang,
+    contacts,
+    selectedContactId,
+    setSelectedContactId,
+    sendMessage,
+    announce,
+  } = usePortal();
+
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState("");
+  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [fileError, setFileError] = useState("");
+  const streamRef = useRef<HTMLDivElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const needle = query.trim().toLowerCase();
+  const filteredContacts = contacts.filter((c) =>
+    [word(lang, c.name), word(lang, c.preview), ...c.messages.map((m) => word(lang, m.text))].some(
+      (txt) => txt.toLowerCase().includes(needle),
+    ),
+  );
+
+  const activeContact =
+    contacts.find((c) => c.id === selectedContactId) ?? filteredContacts[0] ?? contacts[0];
+
+  useEffect(() => {
+    if (streamRef.current) {
+      streamRef.current.scrollTop = streamRef.current.scrollHeight;
+    }
+  }, [activeContact?.id, activeContact?.messages.length]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFileError("");
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setFileError(
+        tr(lang, "Файл превышает ограничение 256 КБ.", "File exceeds the 256 KB limit."),
+      );
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const base64 = result.includes(",") ? result.split(",")[1] ?? "" : result;
+      setAttachment({ name: file.name, base64 });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeContact) return;
+    const text = draft.trim();
+    if (!text && !attachment) return;
+    sendMessage(activeContact.id, text, attachment ?? undefined);
+    setDraft("");
+    setAttachment(null);
+    setFileError("");
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  return (
+    <div className="grid gap-5">
+      <div>
+        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
+          {tr(lang, "Мессенджер", "Messages")}
+        </h1>
+      </div>
+
+      <GlassPanel
+        padded={false}
+        interactive={false}
+        className="grid grid-cols-1 md:grid-cols-[minmax(240px,30%)_1fr] overflow-hidden min-h-[540px]"
+      >
+        <aside className="flex flex-col min-w-0 border-b md:border-b-0 md:border-r border-hairline">
+          <div className="p-3 border-b border-hairline">
+            <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
+              <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
+              <label className="sr-only" htmlFor="potok-chat-search">
+                {tr(lang, "Поиск по чатам", "Search chats")}
+              </label>
+              <input
+                id="potok-chat-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tr(lang, "Поиск", "Search")}
+                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink"
+              />
+            </div>
+          </div>
+
+          <div className="grid divide-y divide-hairline overflow-y-auto max-h-[300px] md:max-h-[560px]">
+            {filteredContacts.length === 0 ? (
+              <p className="p-4 text-[13px] text-ink-muted">
+                {tr(lang, "Диалоги не найдены", "No conversations found")}
+              </p>
+            ) : (
+              filteredContacts.map((contact) => {
+                const selected = contact.id === activeContact?.id;
+                const lastMsg = contact.messages[contact.messages.length - 1];
+                const previewText = lastMsg
+                  ? lastMsg.preview || word(lang, lastMsg.text)
+                  : word(lang, contact.preview);
+                const lastTime = lastMsg?.time ?? word(lang, contact.time);
+
+                return (
+                  <button
+                    key={contact.id}
+                    type="button"
+                    aria-current={selected ? "true" : undefined}
+                    onClick={() => setSelectedContactId(contact.id)}
+                    className={`flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                      selected ? "bg-selected" : "hover:bg-hover"
+                    }`}
+                  >
+                    <UserAvatar name={word(lang, contact.initials)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="truncate text-[14px] font-semibold text-ink">
+                          {word(lang, contact.name)}
+                        </strong>
+                        <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">
+                          {lastTime}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <p className="truncate text-[12px] text-ink-muted">{previewText}</p>
+                        {contact.unread && (
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full bg-accent"
+                            aria-label={tr(lang, "Непрочитано", "Unread")}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {activeContact ? (
+          <div className="flex flex-col min-w-0">
+            <header className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserAvatar name={word(lang, activeContact.initials)} />
+                <div className="min-w-0">
+                  <h2 className="truncate text-[15px] font-semibold text-ink">
+                    {word(lang, activeContact.name)}
+                  </h2>
+                  <p className="text-[12px] text-ink-muted">
+                    {tr(lang, "Московское время (MSK)", "Moscow time (MSK)")}
+                  </p>
+                </div>
+              </div>
+            </header>
+
+            <div
+              ref={streamRef}
+              className="flex-1 overflow-y-auto px-4 py-4 grid gap-3 content-start max-h-[420px]"
+            >
+              <div className="justify-self-center glass-inset rounded-full px-3 py-1 text-[11px] font-semibold text-ink-muted">
+                {dateLabel(TODAY, lang)}
+              </div>
+
+              {activeContact.messages.map((msg, idx) => {
+                const body = word(lang, msg.text);
+                return (
+                  <div
+                    key={msg.id ?? `${activeContact.id}-${idx}`}
+                    className={`max-w-[82%] grid gap-1.5 rounded-[16px] px-3.5 py-2.5 text-[14px] ${
+                      msg.own
+                        ? "justify-self-end rounded-br-[6px] bg-selected text-ink"
+                        : "justify-self-start rounded-bl-[6px] glass-strong text-ink"
+                    }`}
+                  >
+                    {body && <p className="wrap-anywhere whitespace-pre-line">{body}</p>}
+                    {msg.file && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadBlob(
+                            msg.file!.name,
+                            decodeBase64Bytes(msg.file!.base64),
+                            "application/octet-stream",
+                          );
+                          announce(
+                            tr(lang, `Файл ${msg.file!.name} загружен`, `Downloaded ${msg.file!.name}`),
+                          );
+                        }}
+                        className="glass-inset inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-hover cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="truncate max-w-[180px]">{msg.file.name}</span>
+                      </button>
+                    )}
+                    <span className="justify-self-end text-[11px] text-ink-muted tabular-nums">
+                      {msg.time}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <footer className="border-t border-hairline p-3 grid gap-2">
+              {attachment && (
+                <div className="glass-inset inline-flex items-center gap-2 justify-self-start rounded-full px-3 py-1 text-[12px] text-ink">
+                  <Paperclip className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  <span className="truncate max-w-[200px]">{attachment.name}</span>
+                  <button
+                    type="button"
+                    aria-label={tr(lang, "Удалить вложение", "Remove attachment")}
+                    onClick={() => setAttachment(null)}
+                    className="text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {fileError && (
+                <p role="alert" className="text-[12px] text-danger font-medium">
+                  {fileError}
+                </p>
+              )}
+
+              <form onSubmit={handleSend} className="flex items-center gap-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  className="hidden"
+                  onChange={handleFileChange}
+                  aria-label={tr(lang, "Прикрепить файл", "Attach file")}
+                />
+                <RoundButton
+                  onClick={() => fileRef.current?.click()}
+                  aria-label={tr(lang, "Прикрепить файл", "Attach file")}
+                >
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
+                </RoundButton>
+                <label className="sr-only" htmlFor="potok-chat-input">
+                  {tr(lang, "Сообщение", "Message")}
+                </label>
+                <input
+                  id="potok-chat-input"
+                  type="text"
+                  maxLength={800}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={tr(lang, "Написать сообщение...", "Write a message...")}
+                  className="glass-inset min-w-0 flex-1 rounded-full px-4 py-2 text-[14px] text-ink"
+                />
+                <PrimaryPill type="submit" disabled={!draft.trim() && !attachment}>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">{tr(lang, "Отправить", "Send")}</span>
+                </PrimaryPill>
+              </form>
+            </footer>
+          </div>
+        ) : (
+          <div className="p-6 text-[13px] text-ink-muted">
+            {tr(lang, "Выберите диалог слева", "Select a conversation on the left")}
+          </div>
+        )}
+      </GlassPanel>
+    </div>
+  );
+}
