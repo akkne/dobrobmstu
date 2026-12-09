@@ -67,15 +67,16 @@ public sealed class GatewayTests
     }
 
     [Theory]
-    [InlineData("/api/v1/groups", "academic-directory")]
-    [InlineData("/api/v1/groups/group-a/schedule", "scheduling")]
-    [InlineData("/api/v1/me/calendar", "planner")]
-    public async Task Forward_AcademicRequest_KeepsPathAndSelectsOwnerAsync(string path, string cluster)
+    [InlineData("/api/v1/groups", "portal-groups", "academic-directory")]
+    [InlineData("/api/v1/groups/group-a/schedule", "group-schedule", "scheduling")]
+    [InlineData("/api/v1/me/calendar", "me-calendar", "planner")]
+    public async Task Forward_WithAcademicRoutes_KeepsPathAndSelectsOwnerAsync(string path, string route, string cluster)
     {
         using var upstream = new TcpListener(IPAddress.Loopback, 0);
         upstream.Start();
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting($"ReverseProxy:Clusters:{cluster}:Destinations:{cluster}:Address", $"http://{upstream.LocalEndpoint}"));
+            builder.UseSetting($"ReverseProxy:Routes:{route}:ClusterId", cluster)
+                .UseSetting($"ReverseProxy:Clusters:{cluster}:Destinations:{cluster}:Address", $"http://{upstream.LocalEndpoint}"));
         using var client = factory.CreateClient();
         var request = client.GetAsync(path);
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));

@@ -24,6 +24,8 @@
 
 ## Учебные сервисы
 
+В базовом Compose публичные маршруты ЛКС обслуживает фасад portal-service. При подключении compose.academic.yaml шлюз выбирает владельцев из таблицы.
+
 | Путь под /api/v1 | Сервис |
 | --- | --- |
 | /academic, /admin/academic, /groups, /offerings, /teachers, /directory и их дочерние пути | Academic Directory |

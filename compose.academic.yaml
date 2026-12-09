@@ -166,6 +166,15 @@ services:
 
   api-gateway:
     environment:
+      ReverseProxy__Routes__portal-groups__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-academic__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-teachers__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-directory__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-rooms__ClusterId: scheduling
+      ReverseProxy__Routes__portal-requests__ClusterId: scheduling
+      ReverseProxy__Routes__portal-planner__ClusterId: planner
+      ReverseProxy__Routes__group-schedule__ClusterId: scheduling
+      ReverseProxy__Routes__me-calendar__ClusterId: planner
       ReverseProxy__Clusters__academic-directory__Destinations__academic-directory__Address: http://academic-directory:8080
       ReverseProxy__Clusters__scheduling__Destinations__scheduling__Address: http://scheduling:8080
       ReverseProxy__Clusters__planner__Destinations__planner__Address: http://planner:8080
