@@ -1,0 +1,315 @@
+.room,
+.outcome {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 24px 0;
+  color: var(--ink);
+}
+.roomHead,
+.sideHead,
+.account,
+.tools,
+.bar,
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.roomHead,
+.sideHead,
+.people li {
+  justify-content: space-between;
+}
+.roomHead {
+  margin-bottom: 20px;
+}
+.roomHead h1,
+.outcome h1 {
+  font-size: clamp(24px, 3vw, 40px);
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.roomHead > span {
+  color: var(--action);
+  font-weight: 650;
+}
+.room button,
+.desk button,
+.account button,
+.accountLink,
+.form button {
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--paper);
+  color: var(--ink);
+}
+.room button:disabled,
+.desk button:disabled,
+.form button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.room button:hover,
+.desk button:hover,
+.accountLink:hover {
+  border-color: var(--action);
+}
+.account,
+.accountLink {
+  margin: 8px 0 18px;
+}
+.account {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.account button,
+.accountLink {
+  color: var(--action);
+}
+.desk,
+.form {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.form {
+  display: grid;
+  gap: 10px;
+}
+.desk .form {
+  padding: 0;
+  border: 0;
+}
+.form label,
+.composer label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+.form input,
+.people input,
+.composer textarea {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  padding: 10px;
+  width: 100%;
+  font-size: 16px;
+}
+.form button,
+.tools > button:first-child,
+.composer button {
+  background: var(--action);
+  color: #fff;
+}
+.room h2,
+.form h2,
+.desk h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+.layout {
+  display: flex;
+  min-height: 420px;
+  gap: 16px;
+  align-items: stretch;
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  background: radial-gradient(ellipse at 60% 48%, #1d436a, #112238 74%);
+  border-radius: 18px;
+  color: #eff6ff;
+  padding: 24px;
+}
+.speaker {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 1;
+  gap: 6px;
+  min-height: 240px;
+  text-align: center;
+}
+.speaker span {
+  color: #c3d7ee;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: #c2e0ff;
+  color: #133861;
+  font-weight: 700;
+  font-size: 40px;
+}
+.bar {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.bar button[aria-pressed="true"] {
+  color: white;
+  background: var(--action);
+}
+.bar .danger {
+  color: var(--error);
+}
+.aside {
+  background: var(--paper);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  width: clamp(290px, 32vw, 400px);
+  display: flex;
+  flex-direction: column;
+  max-height: min(70dvh, 720px);
+  min-height: 420px;
+}
+.aside[hidden],
+.chat[hidden] {
+  display: none;
+}
+.sideHead,
+.composer,
+.people {
+  padding: 16px;
+}
+.sideHead,
+.people li {
+  border-bottom: 1px solid var(--line);
+}
+.people,
+.timeline {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.people ul {
+  list-style: none;
+  padding: 0;
+}
+.people li {
+  padding: 10px 0;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.people small,
+.people strong {
+  display: block;
+}
+.tools {
+  flex-wrap: wrap;
+}
+.tools button,
+.people button {
+  font-size: 14px;
+}
+.people input {
+  margin: 8px 0;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.timeline {
+  flex: 1;
+  padding: 14px 16px;
+}
+.timeline article {
+  padding: 8px 0;
+}
+.timeline article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.timeline time,
+.people small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.composer {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.composer textarea {
+  resize: vertical;
+  min-height: 52px;
+  max-height: 160px;
+}
+.room dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 24px;
+  max-width: min(440px, 90vw);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.room dialog p {
+  margin: 12px 0 18px;
+}
+.room dialog::backdrop {
+  background: #0b1528aa;
+}
+@media (max-width: 767px) {
+  .layout {
+    min-height: 360px;
+  }
+  .stage {
+    padding: 12px;
+  }
+  .room {
+    padding: 14px 0;
+  }
+  .aside {
+    position: fixed;
+    inset: 70px 0 0;
+    z-index: 10;
+    width: 100%;
+    height: calc(100dvh - 70px);
+    max-height: none;
+    min-height: 0;
+    border-radius: 0;
+  }
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .bar button {
+    font-size: 14px;
+  }
+  .speaker {
+    min-height: 170px;
+  }
+  .roomHead {
+    align-items: flex-start;
+  }
+  .roomHead > span {
+    white-space: nowrap;
+  }
+  .people {
+    flex: 1;
+  }
+}
+
+.rosterScroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+}

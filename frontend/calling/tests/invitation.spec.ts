@@ -12,7 +12,6 @@ const translations = [
     open: "Открыть приглашение",
     joinPage: "Вход по приглашению",
     join: "Присоединиться",
-    success: "Допуск подтверждён",
     offline: "Сервис лекций временно недоступен.",
     invalid: "Попросите новую ссылку у преподавателя.",
   },
@@ -24,7 +23,6 @@ const translations = [
     open: "Open invitation",
     joinPage: "Join by invitation",
     join: "Join",
-    success: "Admission confirmed",
     offline: "The lecture service is temporarily unavailable.",
     invalid: "Ask the lecturer for a new invite link.",
   },
@@ -35,6 +33,40 @@ for (const copy of translations) {
     page,
     baseURL,
   }) => {
+    const sessionUser = {
+      id: "af70d6b7-ffff-4402-b9f1-5a0ad4ece55a",
+      displayName: "Student",
+      role: "student",
+    };
+    const exampleRoom = {
+      id: room,
+      title: "Optics",
+      state: "live",
+      startedAt: "2026-01-01T10:00:00Z",
+      endedAt: null,
+      host: {
+        id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
+        displayName: "Lecturer",
+      },
+    };
+    await page.route("**/api/v1/users/me", (route) =>
+      route.fulfill({ json: sessionUser }),
+    );
+    await page.route("**/api/v1/live-rooms/" + room, (route) =>
+      route.fulfill({ json: exampleRoom }),
+    );
+    await page.route("**/participants", (route) =>
+      route.fulfill({ json: { count: 0, items: [] } }),
+    );
+    await page.route("**/presence", (route) =>
+      route.fulfill({ json: { expiresAt: "2099-01-01T00:00:00Z" } }),
+    );
+    await page.route("**/chat/messages*", (route) =>
+      route.fulfill({ json: { items: [], hasMore: false } }),
+    );
+    await page.route("**/connections/*", (route) =>
+      route.fulfill({ status: 409, json: { code: "publisher_unavailable" } }),
+    );
     await page.goto("/");
     await page
       .getByRole("button", { name: copy.language, exact: true })
@@ -95,7 +127,9 @@ for (const copy of translations) {
     expect(requests).toHaveLength(1);
     await page.reload();
     await page.getByRole("button", { name: copy.join, exact: true }).click();
-    await expect(page.getByText(copy.success, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: exampleRoom.title, exact: true }),
+    ).toBeVisible();
     expect(requests).toEqual([requests[0], requests[0]]);
     expect(
       await page.evaluate(

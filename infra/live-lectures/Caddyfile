@@ -1,0 +1,16 @@
+{
+	servers {
+		0rtt off
+	}
+}
+
+{$LIVE_PUBLIC_HOST:localhost}:{$LIVE_HTTPS_PORT:8443} {
+	tls internal
+	header Referrer-Policy no-referrer
+	handle /api/* {
+		reverse_proxy api-gateway:8080
+	}
+	handle {
+		reverse_proxy calling:3000
+	}
+}

@@ -1,0 +1,107 @@
+services:
+  live-lectures:
+    networks: [live-media]
+    environment:
+      Media__Janus: http://janus:8088/janus
+      Media__JanusAdmin: http://janus:7088/admin
+      Media__TurnHost: ${LIVE_MEDIA_IP:-127.0.0.1}
+      Media__TurnTlsHost: ${LIVE_PUBLIC_HOST:-localhost}
+      Media__TurnSecret: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
+  janus:
+    environment:
+      LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
+    build:
+      context: ./infra/live-lectures
+      dockerfile: Dockerfile.janus
+    command: ["--configs-folder=/etc/janus", "--nat-1-1=${LIVE_MEDIA_IP:-127.0.0.1}", "--keep-private-host", "--rtp-port-range=20000-20255", "--session-timeout=12"]
+    ports:
+      - "20000-20255:20000-20255/udp"
+    networks:
+      live-media:
+        ipv4_address: 10.228.92.10
+  coturn:
+    build:
+      context: ./infra/live-lectures
+      dockerfile: Dockerfile.turn
+    user: "65534:65534"
+    depends_on:
+      turn-certificate:
+        condition: service_healthy
+    volumes:
+      - live-turn-cert:/tls:ro
+    command:
+      - --no-tcp-relay
+      - --no-cli
+      - --cert=/tls/chain.pem
+      - --pkey=/tls/key.pem
+      - --tls-listening-port=5349
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --allowed-peer-ip=10.228.92.10
+      - --no-dtls
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
+      - --realm=lectures
+      - --listening-ip=10.228.92.11
+      - --relay-ip=10.228.92.11
+      - --min-port=21000
+      - --max-port=21255
+      - --no-multicast-peers
+      - --log-file=stdout
+    ports:
+      - "5349:5349/tcp"
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+    networks:
+      live-media:
+        ipv4_address: 10.228.92.11
+  turn-certificate:
+    image: alpine:3.22
+    depends_on: [live-edge]
+    environment:
+      CERT_HOST: ${LIVE_PUBLIC_HOST:-localhost}
+    volumes:
+      - live-edge-data:/caddy:ro
+      - live-turn-cert:/tls
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        certdir="/caddy/caddy/certificates/local/$$CERT_HOST"
+        while true; do
+          if test -s "$$certdir/$$CERT_HOST.key" && test -s "$$certdir/$$CERT_HOST.crt" && ! cmp -s "$$certdir/$$CERT_HOST.crt" /tls/chain.pem; then
+            cp "$$certdir/$$CERT_HOST.key" /tls/key.next
+            cp "$$certdir/$$CERT_HOST.crt" /tls/chain.next
+            chown 65534:65534 /tls/*.next
+            chmod 640 /tls/*.next
+            mv /tls/key.next /tls/key.pem
+            mv /tls/chain.next /tls/chain.pem
+          fi
+          if test -s /tls/chain.pem; then sleep 30; else sleep 1; fi
+        done
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /tls/chain.pem && test -s /tls/key.pem"]
+      interval: 2s
+      timeout: 1s
+      retries: 30
+  live-edge:
+    build:
+      context: ./infra/live-lectures
+      dockerfile: Dockerfile.edge
+    environment:
+      LIVE_PUBLIC_HOST: ${LIVE_PUBLIC_HOST:-localhost}
+      LIVE_HTTPS_PORT: ${LIVE_HTTPS_PORT:-8443}
+    volumes:
+      - live-edge-data:/data
+    ports:
+      - "${LIVE_HTTPS_PORT:-8443}:${LIVE_HTTPS_PORT:-8443}/tcp"
+      - "${LIVE_HTTPS_PORT:-8443}:${LIVE_HTTPS_PORT:-8443}/udp"
+volumes:
+  live-edge-data:
+  live-turn-cert:
+networks:
+  live-media:
+    ipam:
+      config:
+        - subnet: 10.228.92.0/24

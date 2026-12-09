@@ -11,6 +11,7 @@ function gatewayOrigin(value: string): string {
 const origin = gatewayOrigin(process.env.CALLING_API_ORIGIN ?? "http://127.0.0.1:8000");
 
 const config: NextConfig = {
+  output: "standalone",
   turbopack: { root: __dirname },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${origin}/api/v1/:path*` }];
