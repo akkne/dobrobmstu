@@ -16,6 +16,16 @@
 
 Более специфичный маршрут сообщений направляется непосредственно в chat-service. Служебные методы проверки допуска и применения ревизий доступны только внутри сети. [API микросервиса чата](../../chat_service/docs/api-schema.md)
 
+## Учебные сервисы
+
+| Путь под /api/v1 | Сервис |
+| --- | --- |
+| /academic, /admin/academic, /groups, /offerings, /teachers, /directory и их дочерние пути | Academic Directory |
+| /groups/{groupId}/schedule, /rooms, /requests, /admin/scheduling | Scheduling |
+| /planner и /me/calendar | Personal Planner |
+
+Точный маршрут расписания имеет приоритет перед общим маршрутом группы. Сервис-владелец получает исходный путь, параметры и сессию. Внутренние методы AI Context доступны в сети сервисов. [Запуск учебного контура](../../../infra/README.md)
+
 ## Запланированные маршруты
 
-Для Academic Directory, Scheduling, Planner, News, Messenger, Notifications и AI Call назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
+Для News, Messenger и Notifications назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
