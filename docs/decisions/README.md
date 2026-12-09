@@ -65,3 +65,5 @@
 | [Квитанции команд Messenger](0059-messenger-command-receipts.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
+
+- [0060. Мобильный клиент burmalstu](0060-burmalstu-mobile.md)
