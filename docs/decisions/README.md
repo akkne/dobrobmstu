@@ -59,5 +59,6 @@
 | [Документация метрик бэкенда](0053-backend-metrics.md) | 2026-12-10 |
 | [Доставка учебных уведомлений](0054-notification-delivery.md) | 2026-12-10 |
 | [Автослияние PR без ожидания CI](0055-immediate-pr-merge.md) | 2026-12-10 |
+| [Интерфейс личного кабинета в `frontend/lks/` и фасад `portal_service`](0056-lks-portal-frontend-and-backend.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
