@@ -16,5 +16,6 @@
 | [Стандарты реализации сервисов](0010-service-code-standards.md) | 2026-12-09 |
 | [Внешний вход через API Gateway](0011-api-gateway.md) | 2026-12-09 |
 | [Kafka и тестовый сервис нотификаций](0012-kafka-notifications.md) | 2026-12-09 |
+| [Дизайн-система «поток.» (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
