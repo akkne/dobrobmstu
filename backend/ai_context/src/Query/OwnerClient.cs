@@ -24,7 +24,7 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
         if (item.GetProperty("entityType").GetString() != kind || item.GetProperty("entityId").GetString() != id ||
             !item.GetProperty("entityVersion").TryGetInt64(out var version) || version < 1 ||
             item.GetProperty("data").ValueKind != JsonValueKind.Object) throw new QueryFailure(503, "owner_unavailable");
-        return new(source, kind, id, version, SafeFacts.Current(item.GetProperty("data")));
+        return new(source, kind, id, version, SafeFacts.Current(source, item.GetProperty("data")));
     }
 
     public async Task VerifyGroupAsync(string group, SessionHeaders session, CancellationToken ct)

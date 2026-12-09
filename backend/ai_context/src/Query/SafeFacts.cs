@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AiContext.Search;
+using AiContext.Events;
 
 namespace AiContext.Query;
 
@@ -12,11 +13,13 @@ public static class SafeFacts
         "at", "date", "capacity", "building", "number", "unit", "program", "termId", "studentProfileId", "department", "officeRoomId", "validFrom", "cancelled", "completed", "revision", "role", "value", "scale", "assessedAt", "assessmentId"
     };
 
-    public static JsonElement Current(JsonElement data)
+    public static JsonElement Current(string source, JsonElement data)
     {
         var output = new Dictionary<string, JsonElement>();
         foreach (var field in data.EnumerateObject())
         {
+            if (source == "planner" && PlannerFacts.Read(field) is { } plannerValue)
+                output[field.Name] = plannerValue;
             if (Scalars.Contains(field.Name) && (field.Value.ValueKind is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False
                 or JsonValueKind.Null || field.Value.ValueKind == JsonValueKind.String && field.Value.GetString()!.Length <= 1024))
                 output[field.Name] = field.Value;

@@ -29,7 +29,7 @@ public sealed class DirectoryEventsTests
         Assert.False(facts.RootElement.TryGetProperty("title", out _));
         Assert.False(facts.RootElement.TryGetProperty("privateMemo", out _));
         Assert.Contains("Main", SearchText.Terms("room", "room.204", facts.RootElement));
-        var current = new CurrentFact("academic_directory", "room", "room.204", 1, SafeFacts.Current(JsonSerializer.SerializeToElement(data)));
+        var current = new CurrentFact("academic_directory", "room", "room.204", 1, SafeFacts.Current("academic_directory", JsonSerializer.SerializeToElement(data)));
         Assert.True(SafeFacts.Matches(current, "Main"));
         Assert.Equal("204", current.Data.GetProperty("number").GetString());
         Assert.False(Streams.Identifier(".."));
