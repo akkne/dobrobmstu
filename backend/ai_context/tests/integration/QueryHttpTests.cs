@@ -106,7 +106,7 @@ public sealed class QueryHttpTests
         Assert.DoesNotContain("previousRoomId", current.GetRawText());
         var changes = new { intent = "changes", from = at.AddHours(-1), to = at.AddHours(1) };
         Assert.Empty((await Query(changes)).GetProperty("facts").EnumerateArray());
-        var sink = new EventSink(db, TimeProvider.System);
+        var sink = new EventSink(db, TimeProvider.System, TestDatabase.Archive());
         await sink.StoreAsync(new("scheduling.events.v1", 0, 0, "lesson/a"u8.ToArray(), JsonSerializer.SerializeToUtf8Bytes(
             new
             {

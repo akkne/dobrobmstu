@@ -147,12 +147,18 @@ namespace AiContext.Storage.Migrations
                     b.Property<long>("Offset")
                         .HasColumnType("bigint");
 
+                    b.Property<byte[]>("Archive")
+                        .HasColumnType("bytea");
+
                     b.Property<Guid?>("EventId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Sha256")
                         .IsRequired()

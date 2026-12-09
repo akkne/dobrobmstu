@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AiContext.Events;
 
-public sealed class EventSink(ContextDb db, TimeProvider clock) : IEventSink
+public sealed class EventSink(ContextDb db, TimeProvider clock, RejectionArchive archive) : IEventSink
 {
     public async Task StoreAsync(Delivery delivery, CancellationToken ct)
     {
@@ -24,7 +24,9 @@ public sealed class EventSink(ContextDb db, TimeProvider clock) : IEventSink
                          x.EntityId == item.EntityId && x.EntityVersion == item.EntityVersion, ct)) reason = "version_conflict";
             else await ApplyAsync(delivery, item, ct);
         }
-        if (reason != null && await db.Rejected.FindAsync([delivery.Topic, delivery.Partition, delivery.Offset], ct) == null)
+        var rejected = await db.Rejected.FindAsync([delivery.Topic, delivery.Partition, delivery.Offset], ct);
+        if (reason != null && rejected == null)
+        {
             db.Rejected.Add(new RejectedDelivery
             {
                 Topic = delivery.Topic,
@@ -32,8 +34,19 @@ public sealed class EventSink(ContextDb db, TimeProvider clock) : IEventSink
                 Offset = delivery.Offset,
                 EventId = item?.EventId,
                 Reason = reason,
-                Sha256 = Convert.ToHexString(SHA256.HashData(delivery.Value ?? []))
+                Sha256 = Convert.ToHexString(SHA256.HashData(delivery.Value ?? [])),
+                Archive = archive.Seal(delivery)
             });
+        }
+        else if (rejected != null)
+        {
+            if (reason == null) rejected.ResolvedAt ??= clock.GetUtcNow();
+            else
+            {
+                rejected.Reason = reason;
+                rejected.Archive ??= archive.Seal(delivery);
+            }
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

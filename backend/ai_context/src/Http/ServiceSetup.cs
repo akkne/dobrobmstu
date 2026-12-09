@@ -15,7 +15,9 @@ public static class ServiceSetup
         services.AddDbContext<ContextDb>(options => options.UseNpgsql(config.GetConnectionString("Database")
             ?? throw new InvalidOperationException("Set ConnectionStrings__Database")));
         services.AddOptions<ContextSettings>().BindConfiguration("Context").Validate(x => !string.IsNullOrWhiteSpace(x.ServiceKey),
-            "Set Context__ServiceKey").ValidateOnStart();
+            "Set Context__ServiceKey").Validate(x => string.IsNullOrEmpty(x.QuarantineKey) ||
+            Convert.TryFromBase64String(x.QuarantineKey, new byte[32], out var size) && size == 32, "Context__QuarantineKey must encode 32 bytes").ValidateOnStart();
+        services.AddSingleton<RejectionArchive>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IndexMetrics>();
         services.AddScoped<ISearchIndex, ElasticIndex>();

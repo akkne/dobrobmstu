@@ -6,6 +6,7 @@ AI Context читает Kafka и предоставляет AI Call провер
 | --- | --- |
 | ConnectionStrings__Database | Обязательная строка подключения к собственной PostgreSQL. При запуске выполняются EF-миграции |
 | Context__ServiceKey | Обязательный внутренний секрет AI Call и AI Context |
+| Context__QuarantineKey | Необязательный ключ AES в Base64 для архива отклонённых сообщений. См. правила восстановления |
 | Kafka__BootstrapServers | kafka:9092, группа ai-context-v1 |
 | Elasticsearch__BaseUrl, Elasticsearch__Index | http://elasticsearch:9200 и ai-context-v1 |
 | Sso__BaseUrl | http://sso:8080 |
