@@ -120,7 +120,8 @@ export async function fetchGroupSchedule(
   lang: Language,
   signal?: AbortSignal,
 ): Promise<Lesson[]> {
-  const url = `/api/v1/groups/${encodeURIComponent(groupId)}/schedule?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
+  const encodedGroupId = encodeURIComponent(groupId).replace(/%2F/gi, "/");
+  const url = `/api/v1/groups/${encodedGroupId}/schedule?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
   const res = await apiJson(url, ScheduleListSchema, { lang, signal });
   return res.items.map(apiLessonToUi);
 }
