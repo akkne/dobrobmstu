@@ -1,7 +1,10 @@
 "use client";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { errorCode, type Request } from "../conference/api";
 import type { Language } from "../lectures/copy";
+import { AlertIcon, BellIcon, CheckIcon, RefreshIcon } from "../ui/icons";
+import { trackPointerSheen } from "../ui/pointerSheen";
 import {
   categories,
   feed,
@@ -33,9 +36,9 @@ const labels = {
     "Timetable digest",
   ],
 };
-const button =
-  "rounded-lg border border-input-border px-3 py-2 disabled:opacity-50";
-const panel = "grid gap-4 rounded-2xl border border-line p-5";
+
+const panel = "glass-panel glass-panel-interactive grid gap-4 p-5 sm:p-6";
+
 type Load<T> =
   | { state: "loading" }
   | { state: "error" }
@@ -56,6 +59,7 @@ export function Settings({
   const [feedback, setFeedback] = useState("");
   const [revision, reload] = useState(0);
   const tr = (ru: string, en: string) => (language === "ru" ? ru : en);
+
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
@@ -87,6 +91,7 @@ export function Settings({
       setBusy(false);
     }
   }
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (prefs.state !== "ok") return;
@@ -110,86 +115,103 @@ export function Settings({
       "saved",
     );
   }
+
   function retry() {
     setFeedback("");
     reload((n) => n + 1);
   }
+
   const linkStatus = async () => {
     const linked = await getLink(request);
     setBinding({ state: "ok", value: linked });
     if (linked) setUrl("");
   };
+
   const failed = tr("Не удалось загрузить данные.", "Could not load data.");
   const retryButton = (
-    <button type="button" className={button} onClick={retry}>
-      {tr("Обновить", "Reload")}
+    <button type="button" className="btn-glass-pill" onClick={retry}>
+      <RefreshIcon className="h-4 w-4 text-accent-text" />
+      <span>{tr("Обновить", "Reload")}</span>
     </button>
   );
   const loading = tr("Загрузка…", "Loading…");
+
   return (
     <>
-      <section className={panel}>
-        <h2 className="text-xl font-semibold">
-          {tr("Типы уведомлений", "Notification types")}
-        </h2>
-        <p className="text-muted">
+      <section className={panel} onPointerMove={trackPointerSheen}>
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-accent-soft text-accent-text"
+          >
+            <BellIcon className="h-4 w-4" />
+          </span>
+          <h2 className="text-[19px] font-bold tracking-tight text-ink">
+            {tr("Типы уведомлений", "Notification types")}
+          </h2>
+        </div>
+        <p className="text-[14px] text-ink-muted">
           {tr(
             "Укажите минуты до события (0–1440). Для изменений расписания 0 означает «сразу». Баллы без даты приходят при публикации.",
             "Choose minutes before the event (0–1440). For timetable changes, 0 means immediately. Unscheduled grade changes arrive when published.",
           )}
         </p>
+
         {prefs.state === "ok" ? (
           <form
             key={prefs.value.revision + "/" + revision}
             onSubmit={save}
             className="grid gap-3"
           >
-            {categories.map((key, index) => (
-              <fieldset
-                key={key}
-                className="grid gap-2 border-b border-line pb-3 sm:grid-cols-2"
-              >
-                <legend className="sr-only">{labels[language][index]}</legend>
-                <label className="flex items-center gap-2">
-                  <input
-                    name={key}
-                    type="checkbox"
-                    defaultChecked={prefs.value.types[key].enabled}
-                  />
-                  {labels[language][index]}
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  {tr("Уведомлять за, мин", "Notify before, min")}
-                  <input
-                    aria-label={
-                      labels[language][index] +
-                      " · " +
-                      tr("Уведомлять за, мин", "Notify before, min")
-                    }
-                    name={key + "-lead"}
-                    required
-                    type="number"
-                    step={1}
-                    min={0}
-                    max={1440}
-                    defaultValue={prefs.value.types[key].leadMinutes}
-                    className="w-20 rounded border border-input-border p-2"
-                  />
-                </label>
-              </fieldset>
-            ))}
-            <button
-              disabled={busy}
-              className="justify-self-start rounded-lg bg-action px-4 py-2 text-white"
-            >
-              {tr("Сохранить настройки", "Save preferences")}
-            </button>
+            <div className="glass-inset grid divide-y divide-hairline overflow-hidden rounded-[18px]">
+              {categories.map((key, index) => (
+                <fieldset
+                  key={key}
+                  className="grid items-center gap-3 px-4 py-3.5 sm:grid-cols-[1fr_auto]"
+                >
+                  <legend className="sr-only">{labels[language][index]}</legend>
+                  <label className="flex min-h-[36px] cursor-pointer items-center gap-3 text-[14px] font-medium text-ink">
+                    <input
+                      name={key}
+                      type="checkbox"
+                      defaultChecked={prefs.value.types[key].enabled}
+                      className="h-5 w-5 accent-[var(--accent-cta)] cursor-pointer"
+                    />
+                    <span>{labels[language][index]}</span>
+                  </label>
+                  <label className="flex items-center justify-between gap-2.5 text-[13px] text-ink-muted">
+                    <span>{tr("Уведомлять за, мин", "Notify before, min")}</span>
+                    <input
+                      aria-label={
+                        labels[language][index] +
+                        " · " +
+                        tr("Уведомлять за, мин", "Notify before, min")
+                      }
+                      name={key + "-lead"}
+                      required
+                      type="number"
+                      step={1}
+                      min={0}
+                      max={1440}
+                      defaultValue={prefs.value.types[key].leadMinutes}
+                      className="tabular-num min-h-[40px] w-24 rounded-[12px] border border-input-border bg-glass-strong px-3 py-1.5 text-right text-[14px] font-semibold text-ink"
+                    />
+                  </label>
+                </fieldset>
+              ))}
+            </div>
+            <div>
+              <button disabled={busy} className="btn-primary-pill">
+                {tr("Сохранить настройки", "Save preferences")}
+              </button>
+            </div>
           </form>
         ) : (
-          <div>
+          <div className="flex flex-wrap items-center gap-3 text-[14px] text-ink-muted">
             {prefs.state === "error" ? (
               <>
-                {failed} {retryButton}
+                <span>{failed}</span>
+                {retryButton}
               </>
             ) : (
               loading
@@ -197,39 +219,62 @@ export function Settings({
           </div>
         )}
       </section>
+
       {feedback && (
-        <div role={feedback === "saved" ? "status" : "alert"}>
-          {feedback === "saved" ? (
-            tr("Настройки сохранены.", "Preferences saved.")
-          ) : feedback === "concurrent_update" ? (
-            <>
-              {tr(
-                "Настройки изменились в другой вкладке. Загрузите текущую версию.",
-                "Preferences changed in another tab. Reload the current version.",
-              )}{" "}
-              {retryButton}
-            </>
-          ) : (
-            tr(
-              "Не удалось выполнить действие. Повторите попытку.",
-              "The action failed. Try again.",
-            )
-          )}
+        <div
+          role={feedback === "saved" ? "status" : "alert"}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-[18px] px-4 py-3 text-[14px] font-medium ${
+            feedback === "saved"
+              ? "border border-success-border bg-success-bg text-success"
+              : "border border-danger-border bg-danger-bg text-danger"
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            {feedback === "saved" ? (
+              <CheckIcon className="h-4 w-4 shrink-0" />
+            ) : (
+              <AlertIcon className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {feedback === "saved"
+                ? tr("Настройки сохранены.", "Preferences saved.")
+                : feedback === "concurrent_update"
+                  ? tr(
+                      "Настройки изменились в другой вкладке. Загрузите текущую версию.",
+                      "Preferences changed in another tab. Reload the current version.",
+                    )
+                  : tr(
+                      "Не удалось выполнить действие. Повторите попытку.",
+                      "The action failed. Try again.",
+                    )}
+            </span>
+          </span>
+          {feedback === "concurrent_update" && retryButton}
         </div>
       )}
-      <section className={panel}>
-        <h2 className="text-xl font-semibold">Telegram</h2>
+
+      <section className={panel} onPointerMove={trackPointerSheen}>
+        <h2 className="text-[19px] font-bold tracking-tight text-ink">
+          Telegram
+        </h2>
         <div className="flex flex-wrap items-center gap-3">
           {binding.state === "ok" ? (
             <>
-              <span>
+              <span
+                className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13px] font-semibold ${
+                  binding.value
+                    ? "border border-success-border bg-success-bg text-success"
+                    : "glass-inset text-ink-muted"
+                }`}
+              >
                 {binding.value
                   ? tr("Чат подключён", "Chat linked")
                   : tr("Чат не подключён", "Chat not linked")}
               </span>
               {binding.value ? (
                 <button
-                  className={button}
+                  type="button"
+                  className="btn-danger-pill"
                   disabled={busy}
                   onClick={() =>
                     act(async () => {
@@ -242,7 +287,8 @@ export function Settings({
                 </button>
               ) : (
                 <button
-                  className={button}
+                  type="button"
+                  className="btn-primary-pill"
                   disabled={busy}
                   onClick={() =>
                     act(async () => setUrl(await issueLink(request)))
@@ -253,13 +299,15 @@ export function Settings({
               )}
             </>
           ) : binding.state === "error" ? (
-            tr("Сервис Telegram недоступен.", "Telegram service unavailable.")
+            <span className="text-[14px] text-danger">
+              {tr("Сервис Telegram недоступен.", "Telegram service unavailable.")}
+            </span>
           ) : (
-            loading
+            <span className="text-[14px] text-ink-muted">{loading}</span>
           )}
           {url && (
             <a
-              className="underline"
+              className="btn-glass-pill text-accent-text no-underline"
               href={url}
               target="_blank"
               rel="noreferrer"
@@ -268,7 +316,8 @@ export function Settings({
             </a>
           )}
           <button
-            className={button}
+            type="button"
+            className="btn-glass-pill"
             disabled={busy}
             onClick={() => act(linkStatus)}
           >
@@ -276,7 +325,7 @@ export function Settings({
           </button>
         </div>
         {binding.state === "ok" && binding.value && (
-          <p className="text-sm text-muted">
+          <p className="text-[13px] text-ink-muted">
             {tr(
               "Для расписания выберите группу командой /group в боте. Баллы подключаются через /grades.",
               "Choose your timetable group with /group in the bot. Use /grades to connect module scores.",
@@ -284,13 +333,15 @@ export function Settings({
           </p>
         )}
       </section>
-      <section className={panel}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">
+
+      <section className={panel} onPointerMove={trackPointerSheen}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[19px] font-bold tracking-tight text-ink">
             {tr("Мои уведомления", "My notifications")}
           </h2>
           <button
-            className={button}
+            type="button"
+            className="btn-glass-pill"
             disabled={busy}
             onClick={() =>
               act(async () =>
@@ -298,24 +349,32 @@ export function Settings({
               )
             }
           >
-            {tr("Обновить ленту", "Refresh feed")}
+            <RefreshIcon className="h-4 w-4 text-accent-text" />
+            <span>{tr("Обновить ленту", "Refresh feed")}</span>
           </button>
         </div>
+
         {items.state === "ok" ? (
           items.value.length ? (
-            <ul className="grid gap-3">
+            <ul className="glass-inset grid divide-y divide-hairline overflow-hidden rounded-[18px]">
               {items.value.map((item) => (
                 <li
                   key={item.id}
-                  className="grid justify-items-start gap-2 border-t border-line pt-3"
+                  className="grid justify-items-start gap-2 px-4 py-3.5"
                 >
-                  <time className="text-sm text-muted" dateTime={item.dueAt}>
+                  <time
+                    className="tabular-num text-[12px] font-medium text-ink-muted"
+                    dateTime={item.dueAt}
+                  >
                     {new Date(item.dueAt).toLocaleString(language)}
                   </time>
-                  <p className="whitespace-pre-line">{item.text}</p>
+                  <p className="whitespace-pre-line text-[14px] text-ink">
+                    {item.text}
+                  </p>
                   {!item.readAt && (
                     <button
-                      className={button}
+                      type="button"
+                      className="btn-glass-pill !min-h-[38px] text-[13px]"
                       disabled={busy}
                       onClick={() =>
                         act(async () => {
@@ -324,19 +383,22 @@ export function Settings({
                         })
                       }
                     >
-                      {tr("Отметить прочитанным", "Mark as read")}
+                      <CheckIcon className="h-4 w-4 text-accent-text" />
+                      <span>{tr("Отметить прочитанным", "Mark as read")}</span>
                     </button>
                   )}
                 </li>
               ))}
             </ul>
           ) : (
-            tr("Уведомлений пока нет.", "No notifications yet.")
+            <p className="text-[14px] text-ink-muted">
+              {tr("Уведомлений пока нет.", "No notifications yet.")}
+            </p>
           )
         ) : items.state === "error" ? (
-          failed
+          <p className="text-[14px] text-danger">{failed}</p>
         ) : (
-          loading
+          <p className="text-[14px] text-ink-muted">{loading}</p>
         )}
       </section>
     </>
