@@ -26,7 +26,7 @@
 
 | Топик или поток | Издатель → получатель | Статус и результат |
 | --- | --- | --- |
-| `notifications.events.v1`, `notifications.telegram.v1` | Учебное событие → Notifications → Telegram | Входное событие на внутреннего адресата, затем ключ попытки доставки |
+| `notifications.events.v1`, `notifications.telegram.v1`, `notifications.telegram-results.v1` | Учебное событие → Notifications → Telegram → Notifications | Входное событие на внутреннего адресата, затем задание доставки и результат попытки |
 | `notifications.probe` | Техническая проба → Notifications | Действует. Потребитель учитывает координаты записи |
 | `telegram.calendar.checkpoints.v1` | Telegram → Kafka | Последний снимок публичного календаря на группу |
 | `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Владелец изменения → независимые группы AI Context и Notifications | Проект. ID и версия события, источник, ID и версия объекта, время, данные изменения. Offset подтверждается после сохранения результата |

@@ -79,6 +79,15 @@ internal sealed class Inbox(NotificationDatabase db, TimeProvider clock)
         await tx.CommitAsync(ct);
     }
 
+    public Task<int> CompleteAsync(DeliveryResult result, CancellationToken ct)
+    {
+        var next = clock.GetUtcNow().AddSeconds(Math.Clamp(result.RetryAfter, 2, 86400));
+        return db.Notices.Where(n => n.Id == result.Id && n.Attempt == result.Attempt && n.State == "sending")
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.State, result.Status == "retry" ? "pending" : result.Status)
+                .SetProperty(n => n.Visible, n => n.Visible && result.Status != "obsolete")
+                .SetProperty(n => n.NextAttempt, next), ct);
+    }
+
     private static bool IsConflict(Exception error) =>
         error.GetBaseException() is PostgresException { SqlState: "23505" or "40001" };
 }

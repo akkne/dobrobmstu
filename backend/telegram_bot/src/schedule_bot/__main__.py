@@ -162,6 +162,7 @@ async def run(settings: Settings) -> None:
                 tasks.create_task(
                     consume(
                         consumer,
+                        producer,
                         users,
                         telegram,
                         session,

@@ -22,7 +22,7 @@ internal sealed class DispatchWorker(IOptions<KafkaOptions> options, IServiceSco
             var now = clock.GetUtcNow();
             var due = db.Notices.Where(n => n.ExpiresAt > now && n.NextAttempt <= now &&
                 (n.State == "pending" || n.State == "queued" || n.State == "sending"));
-            var ids = await due.OrderBy(n => n.NextAttempt).Select(n => new { n.Id, n.State, n.Attempt }).Take(100).ToListAsync(ct);
+            var ids = await due.OrderBy(n => n.NextAttempt).Select(n => new { n.Id, n.State, n.Attempt, n.RecipientId, n.Text, n.Type, n.Group, n.SourceRef, n.ExpiresAt }).Take(100).ToListAsync(ct);
             foreach (var job in ids)
             {
                 var id = job.Id;
@@ -36,7 +36,17 @@ internal sealed class DispatchWorker(IOptions<KafkaOptions> options, IServiceSco
                     await producer.ProduceAsync("notifications.telegram.v1", new()
                     {
                         Key = id.ToString(),
-                        Value = JsonSerializer.Serialize(new { id, attempt })
+                        Value = JsonSerializer.Serialize(new
+                        {
+                            id,
+                            attempt,
+                            recipientId = job.RecipientId,
+                            text = job.Text,
+                            type = job.Type,
+                            group = job.Group,
+                            sourceRef = job.SourceRef,
+                            expiresAt = job.ExpiresAt
+                        })
                     }, ct);
                     await db.Notices.Where(n => n.Id == id && n.Attempt == attempt && n.State == "queued")
                         .ExecuteUpdateAsync(s => s.SetProperty(n => n.NextAttempt, now.AddDays(1)), ct);

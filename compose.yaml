@@ -24,7 +24,7 @@ services:
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
-        for topic in notifications.probe notifications.events.v1 notifications.telegram.v1; do
+        for topic in notifications.probe notifications.events.v1 notifications.telegram.v1 notifications.telegram-results.v1; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
         done
     depends_on:
@@ -169,6 +169,8 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
     networks: [sso-api]
     depends_on:
+      notifications:
+        condition: service_started
       sso:
         condition: service_started
 networks:

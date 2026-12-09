@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 import aiohttp
-from aiokafka import AIOKafkaConsumer
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
 from .messages import render, unsubscribe_keyboard
 from .notifications import Notice, digest
@@ -15,6 +15,7 @@ from .users import Users
 
 async def consume(
     consumer: AIOKafkaConsumer,
+    producer: AIOKafkaProducer,
     users: Users,
     telegram: Telegram,
     session: aiohttp.ClientSession,
@@ -24,8 +25,8 @@ async def consume(
 ) -> None:
     async for record in consumer:
         try:
-            job = json.loads(record.value)
-            path = f"{origin}/internal/telegram/{UUID(job['id'])}/{UUID(job['attempt'])}"
+            body = json.loads(record.value)
+            path = f"{origin}/internal/telegram/{UUID(body['id'])}/{UUID(body['attempt'])}"
         except (ValueError, KeyError, TypeError, AttributeError):
             await consumer.commit()
             continue
@@ -34,7 +35,7 @@ async def consume(
                 await consumer.commit()
                 continue
             response.raise_for_status()
-            body = await response.json()
+
         user = await users.recipient(UUID(body["recipientId"]))
         outcome, delay = "unlinked", 0
         if user is not None:
@@ -84,8 +85,16 @@ async def consume(
                 except TelegramError as error:
                     outcome = "retry" if error.retryable else "rejected"
                     delay = max(10, error.delay)
-        async with session.post(
-            path + "/result", json={"status": outcome, "retryAfter": delay}, allow_redirects=False
-        ) as response:
-            response.raise_for_status()
+        await producer.send_and_wait(
+            "notifications.telegram-results.v1",
+            key=record.key,
+            value=json.dumps(
+                {
+                    "id": body["id"],
+                    "attempt": body["attempt"],
+                    "status": outcome,
+                    "retryAfter": delay,
+                }
+            ).encode(),
+        )
         await consumer.commit()

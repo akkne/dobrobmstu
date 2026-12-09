@@ -21,7 +21,7 @@ internal sealed class EventConsumer(IOptions<KafkaOptions> options, IServiceScop
             EnableAutoCommit = false,
             AutoOffsetReset = AutoOffsetReset.Earliest
         }).Build();
-        consumer.Subscribe("notifications.events.v1");
+        consumer.Subscribe(["notifications.events.v1", "notifications.telegram-results.v1"]);
         try
         {
             while (!ct.IsCancellationRequested)
@@ -34,21 +34,15 @@ internal sealed class EventConsumer(IOptions<KafkaOptions> options, IServiceScop
                     await Task.Delay(TimeSpan.FromSeconds(1), ct);
                     continue;
                 }
-                StudyEvent? message = null;
-                try
-                {
-                    if (record.Message.Value != null)
-                        message = JsonSerializer.Deserialize<StudyEvent>(record.Message.Value, Json);
-                }
-                catch (JsonException) { }
-                if (message?.IsValid() == true)
+                var handler = Parse(record);
+                if (handler != null)
                 {
                     while (true)
                     {
                         try
                         {
                             await using var scope = scopes.CreateAsyncScope();
-                            await scope.ServiceProvider.GetRequiredService<Inbox>().ReceiveAsync(message, ct);
+                            await handler(scope.ServiceProvider.GetRequiredService<Inbox>(), ct);
                             break;
                         }
                         catch (Exception error) when (error.GetBaseException() is PostgresException { SqlState: "23505" or "40001" } ||
@@ -66,4 +60,20 @@ internal sealed class EventConsumer(IOptions<KafkaOptions> options, IServiceScop
         }
         finally { consumer.Close(); }
     }
+    private static Func<Inbox, CancellationToken, Task>? Parse(ConsumeResult<Ignore, byte[]> record)
+    {
+        if (record.Message.Value == null) return null;
+        try
+        {
+            if (record.Topic == "notifications.telegram-results.v1")
+            {
+                var result = JsonSerializer.Deserialize<DeliveryResult>(record.Message.Value, Json);
+                return result?.IsValid() == true ? (inbox, ct) => inbox.CompleteAsync(result, ct) : null;
+            }
+            var message = JsonSerializer.Deserialize<StudyEvent>(record.Message.Value, Json);
+            return message?.IsValid() == true ? (inbox, ct) => inbox.ReceiveAsync(message, ct) : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
 }
