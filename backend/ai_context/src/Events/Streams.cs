@@ -10,5 +10,5 @@ public static class Streams
     };
 
     public static bool Identifier(string? value) => value is { Length: > 0 and <= 128 }
-        && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+        && value is not ("." or "..") && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 }

@@ -74,6 +74,12 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
         fields.Flag("busy");
         if (fields["locationText"] is not null) fields.Text("locationText", 500);
         var period = Input.Interval(fields.Object("interval"));
+        if (fields.Flag("busy"))
+        {
+            var blocks = await store.Active(Types.Block).Where(b => b.OwnerId == user && b.StartsAt < period.End && b.EndsAt > period.Start)
+                .Select(b => new Period(b.StartsAt!.Value, b.EndsAt!.Value)).ToListAsync(ct);
+            EnsureFree(period, blocks, null);
+        }
         entry.StartsAt = period.Start;
         entry.EndsAt = period.End;
         store.Change(entry, fields, "PersonalEventChanged");

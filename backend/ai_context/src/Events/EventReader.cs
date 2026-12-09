@@ -35,13 +35,17 @@ public static class EventReader
             var facts = new JsonObject();
             foreach (var field in data.EnumerateObject())
             {
+                if (field.Name is "groupIds" or "subgroupIds" && field.Value.ValueKind == JsonValueKind.Array &&
+                    field.Value.GetArrayLength() <= 256 && field.Value.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String && Streams.Identifier(x.GetString())))
+                    facts[field.Name] = JsonSerializer.SerializeToNode(field.Value);
                 if (field.Value.ValueKind != JsonValueKind.String) continue;
                 var value = field.Value.GetString();
                 if (field.Name is "roomId" or "groupId" or "subgroupId" or "offeringId" or "previousRoomId"
                     && Streams.Identifier(value)) facts[field.Name] = value;
                 if (field.Name is "startsAt" or "endsAt" or "dueAt" && field.Value.TryGetDateTimeOffset(out var instant))
                     facts[field.Name] = instant.ToUniversalTime().ToString("O");
-                if (source != "planner" && field.Name == "title" && value is { Length: > 0 and <= 200 }) facts["title"] = value;
+                if ((source != "planner" && field.Name == "title" || source == "academic_directory" && kind == "room" && field.Name is "number" or "building")
+                    && value is { Length: > 0 and <= 256 } && !value.Any(char.IsControl)) facts[field.Name] = value;
             }
             parsed = new(eventId, source, kind!, id!, version, type!, new DateTimeOffset(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero), facts.ToJsonString());
             return null;

@@ -96,6 +96,10 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
         if (existing is not null)
         {
             if (existing.Request != signature) throw new PlannerError(409, "idempotency_conflict", "This key already identifies another selection.", "Этот ключ уже относится к другому выбору.");
+            var prior = await access.ReadAsync(Types.Proposal, id, user, ct);
+            var priorTargets = prior.Fields.Array("items", 256).Cast<JsonObject>().Where(item => selected.Contains(item.Uuid("itemId")))
+                .Select(item => item.Object("target")).Where(t => t.Text("kind") == Types.Assignment).DistinctBy(t => t.Uuid("id"));
+            foreach (var target in priorTargets) await access.TargetAsync(target, user, ct);
             return new { blockIds = existing.BlockIds };
         }
         var proposal = await access.ReadAsync(Types.Proposal, id, user, ct);

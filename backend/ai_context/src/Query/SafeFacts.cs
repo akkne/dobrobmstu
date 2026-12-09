@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AiContext.Search;
 
 namespace AiContext.Query;
 
@@ -8,7 +9,7 @@ public static class SafeFacts
     {
         "id", "title", "name", "label", "kind", "status", "code", "room", "roomId", "lessonId", "taskId", "groupId",
         "subgroupId", "offeringId", "assignmentId", "teacherId", "startsAt", "endsAt", "dueAt", "deadline",
-        "at", "date", "capacity", "cancelled", "completed", "revision", "role", "value", "scale", "assessedAt", "assessmentId"
+        "at", "date", "capacity", "building", "number", "unit", "program", "termId", "studentProfileId", "department", "officeRoomId", "validFrom", "cancelled", "completed", "revision", "role", "value", "scale", "assessedAt", "assessmentId"
     };
 
     public static JsonElement Current(JsonElement data)
@@ -28,9 +29,7 @@ public static class SafeFacts
 
     public static bool Matches(CurrentFact fact, string query)
     {
-        var visible = fact.Data.EnumerateObject().Where(p => p.Name is "title" or "roomId" or "groupId" or "offeringId")
-            .Where(p => p.Value.ValueKind == JsonValueKind.String).Select(p => p.Value.GetString())
-            .Prepend(fact.EntityType).Prepend(fact.EntityId);
+        var visible = SearchText.Terms(fact.EntityType, fact.EntityId, fact.Data);
         return query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(word =>
             visible.Any(value => value?.Contains(word, StringComparison.OrdinalIgnoreCase) == true));
     }
