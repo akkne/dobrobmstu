@@ -35,6 +35,8 @@ public static class EventReader
             var facts = new JsonObject();
             foreach (var field in data.EnumerateObject())
             {
+                if (source == "planner" && PlannerFacts.Read(field) is { } plannerValue)
+                    facts[field.Name] = JsonSerializer.SerializeToNode(plannerValue);
                 if (field.Name is "groupIds" or "subgroupIds" && field.Value.ValueKind == JsonValueKind.Array &&
                     field.Value.GetArrayLength() <= 256 && field.Value.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String && Streams.Identifier(x.GetString())))
                     facts[field.Name] = JsonSerializer.SerializeToNode(field.Value);

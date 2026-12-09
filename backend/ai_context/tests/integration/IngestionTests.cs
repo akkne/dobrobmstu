@@ -38,6 +38,8 @@ public sealed class IngestionTests
             await new EventSink(db, TimeProvider.System, TestDatabase.Archive()).StoreAsync(d, default);
         }
         await Store(third);
+        await using (var older = server.Open())
+            await older.History.ExecuteUpdateAsync(set => set.SetProperty(x => x.Facts, "{}"));
         await Store(third with { Offset = 11 });
         await using (var check = server.Open()) Assert.Equal(2, (await check.Projections.SingleAsync()).MissingVersions);
         await Store(Message(1, 12));

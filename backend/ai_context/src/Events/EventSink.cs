@@ -1,6 +1,5 @@
 using System.Data;
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
 using AiContext.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,9 +16,9 @@ public sealed class EventSink(ContextDb db, TimeProvider clock, RejectionArchive
             var known = await db.History.FindAsync([item.EventId], ct);
             if (known != null)
             {
+                // Projected fields can evolve across releases. Deduplicate using immutable envelope identity.
                 if (known.Source != item.Source || known.EntityType != item.EntityType || known.EntityId != item.EntityId ||
-                    known.EntityVersion != item.EntityVersion || known.Type != item.Type || known.OccurredAt != item.OccurredAt ||
-                    !JsonNode.DeepEquals(JsonNode.Parse(known.Facts), JsonNode.Parse(item.Facts)))
+                    known.EntityVersion != item.EntityVersion || known.Type != item.Type || known.OccurredAt != item.OccurredAt)
                     reason = "event_id_conflict";
             }
             else if (await db.History.AnyAsync(x => x.Source == item.Source && x.EntityType == item.EntityType &&
