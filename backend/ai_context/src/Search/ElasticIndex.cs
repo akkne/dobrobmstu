@@ -14,9 +14,7 @@ public sealed class ElasticIndex(IHttpClientFactory factory, IConfiguration conf
     public async Task WriteAsync(Projection projection, CancellationToken ct)
     {
         using var facts = JsonDocument.Parse(projection.Facts);
-        var text = projection.Suppressed ? "" : string.Join(' ', facts.RootElement.EnumerateObject()
-            .Where(x => x.Name is "title" or "roomId" or "groupId" or "offeringId").Select(x => x.Value.GetString())
-            .Prepend(projection.EntityId).Prepend(projection.EntityType));
+        var text = projection.Suppressed ? "" : string.Join(' ', SearchText.Terms(projection.EntityType, projection.EntityId, facts.RootElement));
         var document = new { projection.Source, projection.EntityType, projection.EntityId, projection.EntityVersion, projection.Suppressed, text };
         var id = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{projection.Source}/{projection.EntityType}/{projection.EntityId}"))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
