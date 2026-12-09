@@ -1,0 +1,133 @@
+package rooms
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"burmalstu/calling-service/src/contracts"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Service struct {
+	db     *pgxpool.Pool
+	key    []byte
+	portal string
+	media  contracts.MediaControl
+	chat   contracts.ChatBarrier
+	ready  atomic.Bool
+	writer chan struct{}
+	now    func() time.Time
+}
+
+func Open(ctx context.Context, connection, portalOrigin string, signingKey []byte, media contracts.MediaControl, chat contracts.ChatBarrier, opts ...Option) (*Service, error) {
+	cfg, err := parseConnection(connection)
+	if err != nil {
+		return nil, errors.New("invalid LIVE_DB_CONNECTION")
+	}
+	cfg.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
+		conn.TypeMap().RegisterType(&pgtype.Type{Name: "timestamptz", OID: pgtype.TimestamptzOID, Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC}})
+		return nil
+	}
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, errors.New("invalid LIVE_DB_CONNECTION")
+	}
+	service := &Service{db: db, key: signingKey, portal: strings.TrimRight(portalOrigin, "/"), media: media, chat: chat, writer: make(chan struct{}, 1), now: time.Now}
+	for _, configure := range opts {
+		configure(service)
+	}
+	return service, nil
+}
+
+type Option func(*Service)
+
+func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
+
+func (s *Service) Ready() bool { return s.ready.Load() }
+func (s *Service) Close()      { s.db.Close() }
+
+func dbError(err error) error {
+	var domain *contracts.Error
+	if err == nil || errors.As(err, &domain) || errors.Is(err, context.Canceled) {
+		return err
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return hidden()
+	}
+	return fail(503, "database_unavailable")
+}
+func (s *Service) write(ctx context.Context, c Command, fn func(operation) (Result, error)) (Result, error) {
+	select {
+	case s.writer <- struct{}{}:
+		defer func() { <-s.writer }()
+	case <-ctx.Done():
+		return Result{}, ctx.Err()
+	}
+	for attempt := 0; ; attempt++ {
+		var result Result
+		err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.Serializable}, func(tx pgx.Tx) error {
+			var e error
+			result, e = fn(operation{s, ctx, tx, c, s.now().UTC().Truncate(time.Microsecond)})
+			return e
+		})
+		var pg *pgconn.PgError
+		if attempt < 2 && errors.As(err, &pg) && pg.Code == "40001" {
+			continue
+		}
+		return result, err
+	}
+}
+func (s *Service) read(ctx context.Context, c Command, fn func(operation) (Result, error)) (Result, error) {
+	var result Result
+	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var e error
+		result, e = fn(operation{s, ctx, tx, c, s.now().UTC()})
+		return e
+	})
+	return result, err
+}
+func (s *Service) Do(ctx context.Context, c Command) (Result, error) {
+	var r Result
+	var err error
+	switch c.Operation {
+	case "roster":
+		r, err = s.roster(ctx, c)
+	case "list", "get", "invitation", "removals":
+		r, err = s.read(ctx, c, operation.dispatch)
+	default:
+		r, err = s.write(ctx, c, operation.dispatch)
+	}
+	return r, dbError(err)
+}
+func (o operation) dispatch() (Result, error) {
+	switch o.c.Operation {
+	case "list":
+		return o.list()
+	case "create", "prepare":
+		return o.save()
+	case "get":
+		return o.get()
+	case "end":
+		return o.end()
+	case "invitation", "rotate":
+		return o.general()
+	case "admit":
+		return o.admit()
+	case "presence":
+		return o.heartbeat()
+	case "leave":
+		return o.leave()
+	case "remove", "personal":
+		return o.moderate()
+	case "removals":
+		return o.removals()
+	default:
+		return Result{}, hidden()
+	}
+}
