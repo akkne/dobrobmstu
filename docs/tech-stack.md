@@ -11,7 +11,8 @@
 | Потребители учебных событий | AI Context читает Kafka и хранит историю и проекции в PostgreSQL, поисковый индекс — в Elasticsearch. Notifications хранит ленту и задания доставки в своей PostgreSQL. [Решение по AI Context](decisions/0026-ai-context-storage.md) |
 | Звонки (действующие) | Контроллер live_lectures на Go, pgx и PostgreSQL 17, отдельный chat_service на Go с MongoDB replica set и закрытым S3-хранилищем MinIO, Janus VideoRoom, coturn, Caddy с HTTP/3. [Запуск](live-lectures/RUN.md) |
 | Звонки и чат (цель) | Обмен событиями через общую Kafka запланирован. Сейчас Go-контроллер и Go-чат проверяют доступ и подтверждают отзыв по внутреннему HTTP API |
-| Новости и Messenger (цель) | News на .NET с PostgreSQL, Redis и S3. Messenger на .NET с MongoDB, Redis и Kafka |
+| Новости (цель) | News на .NET с PostgreSQL, Redis и S3 |
+| Messenger | .NET 10, Kafka, отдельная MongoDB 8 в режиме replica set и Redis для истории. [Запуск](../backend/messenger/docs/README.md) |
 | Telegram и доставка | Telegram на Python с PostgreSQL, Notifications на .NET с Kafka и PostgreSQL. Доступны лента и Telegram Bot API. Мобильный push запланирован |
 | Помощник (действующий) | Python 3.12/FastAPI, собственные проекции PostgreSQL 17, локальный Ollama, лимит до 8 млрд параметров включительно |
 | Помощник (цель) | AI Call на Python, Ollama с локальной моделью до 8 млрд параметров включительно, API контекста. Конкретный артефакт выбирается перед интеграцией |
