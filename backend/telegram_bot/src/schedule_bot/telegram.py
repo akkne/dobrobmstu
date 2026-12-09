@@ -26,9 +26,29 @@ class IncomingMessage:
     chat_id: int
     text: str
     reply_prompt: str = ""
+    callback_id: str | None = None
+    message_id: int | None = None
 
 
 def _incoming(update: dict[str, Any]) -> IncomingMessage | None:
+    callback = update.get("callback_query")
+    if isinstance(callback, dict):
+        message = callback.get("message")
+        chat = message.get("chat") if isinstance(message, dict) else None
+        data, callback_id = callback.get("data"), callback.get("id")
+        message_id = message.get("message_id") if isinstance(message, dict) else None
+        if (
+            not isinstance(chat, dict)
+            or chat.get("type") != "private"
+            or type(chat.get("id")) is not int
+            or chat["id"] <= 0
+            or not isinstance(data, str)
+            or not isinstance(callback_id, str)
+            or type(message_id) is not int
+        ):
+            return None
+        return IncomingMessage(chat["id"], data, callback_id=callback_id, message_id=message_id)
+
     message = update.get("message")
     if not isinstance(message, dict):
         return None
@@ -45,7 +65,13 @@ def _incoming(update: dict[str, Any]) -> IncomingMessage | None:
     reply = message.get("reply_to_message") or {}
     sender = reply.get("from") or {}
     prompt = reply.get("text", "") if sender.get("is_bot") else ""
-    return IncomingMessage(chat["id"], text, prompt if isinstance(prompt, str) else "")
+    message_id = message.get("message_id")
+    return IncomingMessage(
+        chat["id"],
+        text,
+        prompt if isinstance(prompt, str) else "",
+        message_id=message_id if type(message_id) is int else None,
+    )
 
 
 class Telegram:
@@ -84,7 +110,8 @@ class Telegram:
 
     async def poll(self, offset: int) -> list[tuple[int, IncomingMessage | None]]:
         updates = await self.call(
-            "getUpdates", {"offset": offset, "timeout": 25, "allowed_updates": ["message"]}
+            "getUpdates",
+            {"offset": offset, "timeout": 25, "allowed_updates": ["message", "callback_query"]},
         )
         if not isinstance(updates, list):
             raise TelegramError(502)
@@ -94,11 +121,40 @@ class Telegram:
             if isinstance(update, dict) and type(update.get("update_id")) is int
         ]
 
-    async def send(self, chat_id: int, text: str, *, prompt: bool = False) -> None:
+    async def send(
+        self,
+        chat_id: int,
+        text: str,
+        *,
+        prompt: bool = False,
+        keyboard: list[list[tuple[str, str]]] | None = None,
+    ) -> None:
         payload: dict[str, object] = {"chat_id": chat_id, "text": text}
         if prompt:
             payload["reply_markup"] = {"force_reply": True}
+        elif keyboard is not None:
+            payload["reply_markup"] = {"inline_keyboard": self._keyboard(keyboard)}
         await self.call("sendMessage", payload)
+
+    async def edit(
+        self, chat_id: int, message_id: int, text: str, keyboard: list[list[tuple[str, str]]]
+    ) -> None:
+        await self.call(
+            "editMessageText",
+            {
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "text": text,
+                "reply_markup": {"inline_keyboard": self._keyboard(keyboard)},
+            },
+        )
+
+    async def answer_callback(self, callback_id: str) -> None:
+        await self.call("answerCallbackQuery", {"callback_query_id": callback_id})
+
+    @staticmethod
+    def _keyboard(buttons: list[list[tuple[str, str]]]) -> list[list[dict[str, str]]]:
+        return [[{"text": label, "callback_data": data} for label, data in row] for row in buttons]
 
 
 async def retry_delay(error: TelegramError, seconds: int) -> int:
