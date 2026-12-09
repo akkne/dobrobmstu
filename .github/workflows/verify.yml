@@ -29,6 +29,7 @@ jobs:
       LIVE_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_DB_PASSWORD: ci-only
+      NEWS_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       AI_DB_PASSWORD: ci-only
       AI_TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/ai_call_test
     steps:
@@ -50,7 +51,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build planned .NET services and their test projects
         run: |
-          for solution in backend/{academic_directory,ai_context,chat_service,messenger,news,planner,scheduling}/*.slnx; do
+          for solution in backend/{academic_directory,ai_context,chat_service,messenger,planner,scheduling}/*.slnx; do
             dotnet build "$solution"
           done
       - run: dotnet restore backend/notifications/Notifications.slnx
@@ -85,6 +86,10 @@ jobs:
       - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
       - run: dotnet build backend/sso/Sso.sln --no-restore
       - run: dotnet test backend/sso/Sso.sln --no-build
+      - run: dotnet restore backend/news/News.slnx
+      - run: dotnet format backend/news/News.slnx --no-restore --verify-no-changes
+      - run: dotnet build backend/news/News.slnx --no-restore
+      - run: dotnet test backend/news/News.slnx --no-build
       - run: dotnet restore backend/api_gateway/ApiGateway.slnx
       - run: dotnet format backend/api_gateway/ApiGateway.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/api_gateway/ApiGateway.slnx --no-restore

@@ -15,7 +15,7 @@
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | — | Учебный профиль, группы, преподаватели и справочные аудитории. `GET /academic/me/grades`; административный CRUD `/admin/academic/grades` и `POST /admin/academic/grades/import` (CSV) |
 | [Scheduling](../backend/scheduling/docs/api-schema.md) | — | `GET /groups/{groupId}/schedule`, `GET /rooms`; создание, чтение, решение и отмена `/requests` |
 | [Personal Planner](../backend/planner/docs/api-schema.md) | — | `/planner/tasks`, задания, личный прогресс, события, блоки, предложения, предпочтения, напоминания и `GET /me/calendar` |
-| [News](../backend/news/docs/api-schema.md) | — | Публичные `GET /news` и `GET /news/{id}`; администратор читает, создаёт, редактирует и удаляет материалы и вложения через `/admin/news` |
+| [News](../backend/news/docs/api-schema.md) | Прямой News API: `GET /news`, `GET /news/{id}` и CRUD `/admin/news` | Маршруты Gateway и операции вложений |
 | [Messenger](../backend/messenger/docs/api-schema.md) | — | `/messenger/conversations`, история и отправка сообщений, `GET /messenger/commands/{id}`. Принятие команды брокером возвращает 202; подтверждённая запись имеет отдельный результат |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | — | Внутреннее `POST /internal/v1/context/query` с подтверждённой сессией и областью. Возвращает facts, sources, completeness |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
