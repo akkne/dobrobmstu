@@ -1,13 +1,3 @@
-x-sso: &sso
-  image: burmalstu-sso:local
-  environment: &sso-env
-    SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
-    SSO_DB_PORT: ${SSO_DB_PORT:-5432}
-    SSO_DB_NAME: ${SSO_DB_NAME:-sso}
-    SSO_DB_USER: ${SSO_DB_USER:-sso}
-    SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
-    SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
-
 services:
   kafka:
     image: apache/kafka:latest
@@ -94,17 +84,29 @@ services:
       retries: 20
   sso-migrate:
     networks: [sso-data]
-    <<: *sso
+    image: burmalstu-sso:local
+    environment:
+      SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
+      SSO_DB_PORT: ${SSO_DB_PORT:-5432}
+      SSO_DB_NAME: ${SSO_DB_NAME:-sso}
+      SSO_DB_USER: ${SSO_DB_USER:-sso}
+      SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+      SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
     pull_policy: never
     command: ["migrate"]
     depends_on:
       sso-db:
         condition: service_healthy
   sso:
-    <<: *sso
+    image: burmalstu-sso:local
     build: ./backend/sso
     environment:
-      <<: *sso-env
+      SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
+      SSO_DB_PORT: ${SSO_DB_PORT:-5432}
+      SSO_DB_NAME: ${SSO_DB_NAME:-sso}
+      SSO_DB_USER: ${SSO_DB_USER:-sso}
+      SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+      SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     networks: [sso-api, sso-data]
     depends_on:
