@@ -51,7 +51,7 @@ func (s *Service) Mount(mux *http.ServeMux, require func(*http.Request, string) 
 			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 			defer cancel()
 			r = r.WithContext(ctx)
-			roomID, id := r.PathValue("roomId"), r.PathValue("connectionId")
+			roomID, id := strings.ToLower(r.PathValue("roomId")), strings.ToLower(r.PathValue("connectionId"))
 			owner, err := require(r, roomID)
 			if err != nil {
 				fail(w, r, err)

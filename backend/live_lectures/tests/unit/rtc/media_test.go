@@ -143,7 +143,7 @@ func TestJanusNegotiationLeaseAndRevocation(t *testing.T) {
 	if !strings.Contains(initial.Body.String(), "turns:localhost:5349?transport=tcp") || initial.Header().Get("Location") == "" {
 		t.Fatal("missing reservation metadata")
 	}
-	request("PUT", "id", "", 200)
+	request("PUT", "ID", "", 200)
 	request("PUT", "other", "", 409)
 	actor.AdmissionID = "stranger"
 	request("DELETE", "id", "", 404)
