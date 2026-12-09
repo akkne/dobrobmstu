@@ -98,12 +98,7 @@ services:
     ports:
       - "127.0.0.1:${TELEGRAM_GRADES_HTTP_PORT:-8092}:${TELEGRAM_GRADES_HTTP_PORT:-8092}"
     volumes:
-      - type: bind
-        source: "${TELEGRAM_SCHEDULE_DIR:-./schedule tables}"
-        target: /schedule
-        read_only: true
-        bind:
-          create_host_path: false
+      - "${TELEGRAM_SCHEDULE_DIR:-telegram-schedule}:/schedule:ro"
       - telegram-bot-state:/state:ro
     depends_on:
       telegram-db:
@@ -186,4 +181,5 @@ volumes:
   notifications-data:
   kafka-data:
   sso-data:
+  telegram-schedule:
   telegram-bot-state:

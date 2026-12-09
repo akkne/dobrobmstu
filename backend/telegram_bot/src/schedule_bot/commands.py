@@ -46,11 +46,15 @@ class Commands:
         self.store = store
         self.schedule = schedule
         self.catalog = GroupCatalog(schedule)
+        self._catalog_groups = schedule.groups
         self.messenger = messenger
         self.clock = clock
         self.digest_time = digest_time
 
     async def handle(self, message: IncomingMessage) -> None:
+        if self.schedule.groups is not self._catalog_groups:
+            self.catalog = GroupCatalog(self.schedule)
+            self._catalog_groups = self.schedule.groups
         preferences = await self.store.get(message.chat_id)
         if message.callback_id:
             await self.messenger.answer_callback(message.callback_id)
@@ -185,6 +189,16 @@ class Commands:
 
     async def _show_faculties(self, chat_id: int, language: Language) -> None:
         faculties = self.catalog.faculties()
+        if not faculties:
+            await self.messenger.send(
+                chat_id,
+                local(
+                    language,
+                    "Расписание групп пока не загружено.",
+                    "The group timetable is not available yet.",
+                ),
+            )
+            return
         keyboard = [
             [(faculty_label(code, language), f"group:faculty:{code}")] for code in faculties
         ]
