@@ -30,5 +30,6 @@
 | [События трёх предметных сервисов через Kafka](0025-domain-events.md) | 2026-12-09 |
 | [PostgreSQL и Elasticsearch для AI Context](0026-ai-context-storage.md) | 2026-12-09 |
 | [Redis у трёх владельцев данных](0027-domain-redis.md) | 2026-12-09 |
+| [Коммит после каждого законченного изменения](0028-commit-completed-changes.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
