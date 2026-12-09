@@ -14,8 +14,12 @@ import aiohttp
 import aiosqlite
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
+from .calendar_monitor import CalendarMonitor
+from .calendar_source import BmstuCalendar
+from .change_store import ChangeStore
 from .commands import Commands
 from .delivery import Deliveries
+from .grades_api import closeable_server, create_app, deliver_grades
 from .kafka import GROUP, TOPIC, KafkaPublisher, consume
 from .schedule import MOSCOW, ScheduleFile
 from .store import SqliteStore
@@ -32,6 +36,9 @@ class Settings:
     db_path: Path
     digest_time: time
     bootstrap_servers: str
+    calendar_minutes: int
+    grade_host: str
+    grade_port: int
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -48,6 +55,12 @@ class Settings:
         bootstrap = os.environ.get("TELEGRAM_KAFKA_BOOTSTRAP_SERVERS", "kafka:9092").strip()
         if not bootstrap:
             raise ValueError("Set TELEGRAM_KAFKA_BOOTSTRAP_SERVERS")
+        raw_calendar = os.environ.get("TELEGRAM_CALENDAR_INTERVAL_MINUTES", "15")
+        if not re.fullmatch(r"[0-9]{1,3}", raw_calendar) or not 5 <= int(raw_calendar) <= 120:
+            raise ValueError("Set TELEGRAM_CALENDAR_INTERVAL_MINUTES between 5 and 120")
+        raw_port = os.environ.get("TELEGRAM_GRADES_HTTP_PORT", "8092")
+        if not re.fullmatch(r"[0-9]{1,5}", raw_port) or not 1 <= int(raw_port) <= 65535:
+            raise ValueError("Set TELEGRAM_GRADES_HTTP_PORT to a TCP port")
         return cls(
             token,
             api_base,
@@ -55,6 +68,9 @@ class Settings:
             Path(os.environ.get("TELEGRAM_STATE_DB", "data/state.sqlite3")),
             time.fromisoformat(raw_time),
             bootstrap,
+            int(raw_calendar),
+            os.environ.get("TELEGRAM_GRADES_BIND_ADDRESS", "127.0.0.1"),
+            int(raw_port),
         )
 
 
@@ -109,13 +125,19 @@ async def run(settings: Settings) -> None:
 
     async with (
         aiosqlite.connect(settings.db_path, isolation_level=None) as connection,
+        aiosqlite.connect(settings.db_path, isolation_level=None) as calendar_connection,
         aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35)) as session,
     ):
         store = SqliteStore(connection)
         await store.initialize()
+        change_store = ChangeStore(calendar_connection)
+        await change_store.initialize()
         telegram = Telegram(session, settings.token, settings.api_base)
         commands = Commands(store, schedule, telegram, clock, settings.digest_time)
         deliveries = Deliveries(store, schedule, telegram, clock, settings.digest_time)
+        calendar = CalendarMonitor(
+            BmstuCalendar(session), schedule, change_store, store, telegram, clock
+        )
         async with (
             AIOKafkaProducer(
                 bootstrap_servers=settings.bootstrap_servers, acks="all", enable_idempotence=True
@@ -127,6 +149,7 @@ async def run(settings: Settings) -> None:
                 enable_auto_commit=False,
                 auto_offset_reset="earliest",
             ) as consumer,
+            closeable_server(create_app(store, clock), settings.grade_host, settings.grade_port),
             asyncio.TaskGroup() as tasks,
         ):
             workers = (
@@ -135,6 +158,8 @@ async def run(settings: Settings) -> None:
                     schedule_notices(schedule, store, deliveries, KafkaPublisher(producer))
                 ),
                 tasks.create_task(consume(consumer, deliveries.deliver)),
+                tasks.create_task(calendar.run(settings.calendar_minutes)),
+                tasks.create_task(deliver_grades(store, telegram, clock)),
             )
             await stop.wait()
             for worker in workers:

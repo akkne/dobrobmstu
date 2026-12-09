@@ -11,15 +11,13 @@ COMMANDS = {
     "tomorrow": ("Расписание на завтра", "Tomorrow's timetable"),
     "time": ("Напоминание перед первой парой", "Reminder before the first class"),
     "para": ("Напоминание перед остальными парами", "Reminder before later classes"),
+    "grades": ("Подключить уведомления о баллах", "Set up module score alerts"),
     "lang": ("Язык сообщений", "Message language"),
-    "stop": ("Отключить рассылку", "Stop notifications"),
+    "help": ("Инструкция по использованию", "How to use the bot"),
+    "stop": ("Отключить уведомления о расписании", "Stop timetable notifications"),
 }
 
 PROMPTS = {
-    "group": (
-        "Напиши код группы, например АК1-11/6.",
-        "Enter your group code, for example АК1-11/6.",
-    ),
     "time": (
         "За сколько минут напомнить о первой паре? Введи от 0 до 180.",
         "How many minutes before the first class? Enter 0 to 180.",

@@ -10,8 +10,10 @@ permissions:
 jobs:
   calling:
     uses: ./.github/workflows/calling.yml
+  conference:
+    uses: ./.github/workflows/conference.yml
   verify:
-    needs: calling
+    needs: [calling, conference]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -24,6 +26,7 @@ jobs:
           --health-cmd pg_isready --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
+      LIVE_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_DB_PASSWORD: ci-only
     steps:
@@ -33,9 +36,8 @@ jobs:
           python3 - <<'PYTHON'
           from pathlib import Path
 
-          decisions = Path("docs/decisions")
           numbers = {}
-          for path in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")):
+          for path in sorted(Path("docs").rglob("[0-9][0-9][0-9][0-9]-*.md")):
               number = path.name[:4]
               if number in numbers:
                   raise SystemExit(f"Duplicate decision {number}: {numbers[number]} and {path.name}")
@@ -52,6 +54,23 @@ jobs:
         run: |
           docker compose up --build -d notifications
           backend/notifications/tests/integration/consume-probe.sh
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/chat_service/go.mod
+          cache-dependency-path: backend/chat_service/go.sum
+      - name: Check Go chat service
+        working-directory: backend/chat_service
+        run: |
+          go mod download
+          go mod verify
+          test -z "$(gofmt -l src tests)"
+          go vet ./...
+          go test -race ./...
+          go build -o "$RUNNER_TEMP/chat-service" ./src
+      - run: dotnet restore backend/live_lectures/LiveLectures.slnx
+      - run: dotnet format backend/live_lectures/LiveLectures.slnx --no-restore --verify-no-changes
+      - run: dotnet build backend/live_lectures/LiveLectures.slnx --no-restore
+      - run: dotnet test backend/live_lectures/LiveLectures.slnx --no-build
       - run: dotnet restore backend/sso/Sso.sln
       - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
       - run: dotnet build backend/sso/Sso.sln --no-restore

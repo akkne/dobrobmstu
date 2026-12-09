@@ -3,6 +3,8 @@ import logging
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 MOSCOW = ZoneInfo("Europe/Moscow")
@@ -49,6 +51,7 @@ class GroupSchedule:
     rules: tuple[ScheduleRule, ...]
     first_day: date | None
     last_day: date | None
+    source_id: UUID | None = None
 
     def lessons_on(self, day: date) -> tuple[Lesson, ...] | None:
         if self.first_day is None or self.last_day is None:
@@ -110,6 +113,21 @@ def _rule(event: object) -> ScheduleRule:
     return ScheduleRule(lesson, until, interval)
 
 
+def _source_id(url: object) -> UUID | None:
+    if not isinstance(url, str):
+        return None
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.netloc != "lks.bmstu.ru":
+        return None
+    segments = parts.path.strip("/").split("/")
+    if len(segments) == 2 and segments[0] == "schedule":
+        try:
+            return UUID(segments[1])
+        except ValueError:
+            pass
+    return None
+
+
 def load_schedule(path: Path) -> dict[str, GroupSchedule]:
     raw = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("timeZone") != MOSCOW.key:
@@ -130,6 +148,7 @@ def load_schedule(path: Path) -> dict[str, GroupSchedule]:
             rules,
             min((rule.lesson.starts_at.date() for rule in rules), default=None),
             max((rule.last_day for rule in rules), default=None),
+            _source_id(group.get("url")),
         )
     return result
 
@@ -138,6 +157,7 @@ class ScheduleFile:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.groups: dict[str, GroupSchedule] = {}
+        self.live: dict[str, GroupSchedule] = {}
         self._file_version: tuple[int, int, int] | None = None
 
     def refresh(self) -> None:
@@ -156,4 +176,8 @@ class ScheduleFile:
             logger.info("Loaded schedule for %d groups", len(self.groups))
 
     def find(self, group: str) -> GroupSchedule | None:
-        return self.groups.get(group_key(group))
+        key = group_key(group)
+        loaded, live = self.groups.get(key), self.live.get(key)
+        if loaded is not None and live is not None and loaded.source_id == live.source_id:
+            return live
+        return loaded
