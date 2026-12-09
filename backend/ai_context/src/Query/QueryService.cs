@@ -11,6 +11,8 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
     {
         await owners.VerifyUserAsync(session, ct);
         if (request.GroupId != null && !Streams.Identifier(request.GroupId)) throw Invalid();
+        if (request.GroupId != null && request.Intent is "changes" or "current" or "search")
+            await owners.VerifyGroupAsync(request.GroupId, session, ct);
         var facts = new List<CurrentFact>();
         var hasGaps = false;
         switch (request.Intent)
@@ -18,29 +20,29 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
             case "current":
                 if (!Streams.Topics.Values.Contains(request.Source) || !Streams.Identifier(request.EntityType) || !Streams.Identifier(request.EntityId)) throw Invalid();
                 var current = await owners.ReadAsync(request.Source!, request.EntityType!, request.EntityId!, session, ct);
-                if (current == null || !SafeFacts.InGroup(current, request.GroupId)) throw new QueryFailure(404, "hidden");
+                if (current == null || !await InGroupAsync(current, request.GroupId, session, ct)) throw new QueryFailure(404, "hidden");
                 facts.Add(current);
                 break;
             case "nextLesson":
                 if (request.GroupId == null) throw Invalid();
                 var start = request.From ?? clock.GetUtcNow();
-                var end = request.To ?? start.AddDays(7);
+                var end = request.To ?? ShiftDays(start, 7);
                 ValidateWindow(start, end);
-                var lessons = await owners.ScheduleAsync(request.GroupId, start, end, session, ct);
-                // The list and the detail read can straddle a move to a different group, time, or room.
-                foreach (var id in lessons)
+                await foreach (var entry in owners.ScheduleAsync(request.GroupId, start, end, session, ct))
                 {
-                    var lesson = await owners.ReadAsync("scheduling", "lesson", id, session, ct);
-                    if (lesson == null || !SafeFacts.InGroup(lesson, request.GroupId)) continue;
-                    if (!lesson.Data.TryGetProperty("startsAt", out var field) || !field.TryGetDateTimeOffset(out var at))
-                        throw new QueryFailure(503, "owner_unavailable");
-                    if (at >= start && at < end && !Cancelled(lesson)) facts.Add(lesson);
+                    var lesson = await owners.ReadAsync("scheduling", "lesson", entry.Id, session, ct);
+                    if (lesson == null) continue;
+                    // The group list authorizes this revision and subgroup. A move requires another list read.
+                    if (lesson.EntityVersion != entry.Revision || !lesson.Data.TryGetProperty("startsAt", out var field) ||
+                        !field.TryGetDateTimeOffset(out var at) || at != entry.StartsAt) throw new QueryFailure(503, "incomplete_schedule");
+                    if (Cancelled(lesson)) continue;
+                    facts.Add(lesson);
+                    break;
                 }
-                facts = facts.OrderBy(x => x.Data.GetProperty("startsAt").GetDateTimeOffset()).ThenBy(x => x.EntityId).Take(1).ToList();
                 break;
             case "changes":
                 var to = request.To ?? clock.GetUtcNow();
-                var since = request.From ?? to.AddDays(-1);
+                var since = request.From ?? ShiftDays(to, -1);
                 ValidateWindow(since, to);
                 var changes = await (from p in db.Projections
                                      join h in db.History on p.LatestEventId equals h.EventId
@@ -51,7 +53,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 foreach (var change in changes)
                 {
                     var fact = await owners.ReadAsync(change.Source, change.EntityType, change.EntityId, session, ct);
-                    if (fact?.EntityVersion != change.EntityVersion || !SafeFacts.InGroup(fact, request.GroupId)) continue;
+                    if (fact?.EntityVersion != change.EntityVersion || !await InGroupAsync(fact, request.GroupId, session, ct)) continue;
                     facts.Add(fact with { EventType = change.Type, OccurredAt = change.OccurredAt });
                     hasGaps |= change.MissingVersions > 0;
                 }
@@ -69,7 +71,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 foreach (var hit in hits)
                 {
                     var fact = await owners.ReadAsync(hit.Source, hit.EntityType, hit.EntityId, session, ct);
-                    if (fact?.EntityVersion == hit.EntityVersion && SafeFacts.InGroup(fact, request.GroupId) && SafeFacts.Matches(fact, request.Query)) facts.Add(fact);
+                    if (fact?.EntityVersion == hit.EntityVersion && SafeFacts.Matches(fact, request.Query) && await InGroupAsync(fact, request.GroupId, session, ct)) facts.Add(fact);
                 }
                 break;
             default: throw Invalid();
@@ -86,6 +88,22 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 observedFrom = facts.Select(x => x.OccurredAt).Min()
             }
         };
+    }
+
+    private async Task<bool> InGroupAsync(CurrentFact fact, string? group, SessionHeaders session, CancellationToken ct)
+    {
+        if (group == null || fact.Source != "scheduling" || fact.EntityType != "lesson") return SafeFacts.InGroup(fact, group);
+        if (!fact.Data.TryGetProperty("startsAt", out var start) || !start.TryGetDateTimeOffset(out var at))
+            throw new QueryFailure(503, "owner_unavailable");
+        await foreach (var entry in owners.ScheduleAsync(group, at, at.AddTicks(10), session, ct))
+            if (entry.Id == fact.EntityId && entry.Revision == fact.EntityVersion) return true;
+        return false;
+    }
+
+    private static DateTimeOffset ShiftDays(DateTimeOffset date, int days)
+    {
+        try { return date.AddDays(days); }
+        catch (ArgumentOutOfRangeException) { throw Invalid(); }
     }
 
     private static bool Cancelled(CurrentFact lesson) =>
