@@ -1,16 +1,18 @@
 import asyncio
+import json
 from datetime import datetime, time
 from pathlib import Path
 
 import aiohttp
-import aiosqlite
 from aiohttp import web
 
 from schedule_bot.commands import Commands
+from schedule_bot.events import Events
 from schedule_bot.grades_api import CHANGES_PATH, LINK_PATH, create_app
 from schedule_bot.schedule import MOSCOW, ScheduleFile
-from schedule_bot.store import SqliteStore
 from schedule_bot.telegram import IncomingMessage
+
+from .support import Producer, database
 
 
 def test_grade_link_binds_one_recipient_and_deduplicates(tmp_path: Path) -> None:
@@ -18,9 +20,8 @@ def test_grade_link_binds_one_recipient_and_deduplicates(tmp_path: Path) -> None
 
 
 async def _scenario(tmp_path: Path) -> None:
-    async with aiosqlite.connect(tmp_path / "bot.sqlite3", isolation_level=None) as conn:
-        store = SqliteStore(conn)
-        await store.initialize()
+    async with database(tmp_path / "bot.sqlite3") as store:
+        publisher = Producer()
         now = datetime(2026, 12, 9, 20, 0, tzinfo=MOSCOW)
 
         def clock() -> datetime:
@@ -39,7 +40,7 @@ async def _scenario(tmp_path: Path) -> None:
         await commands.handle(IncomingMessage(42, "/grades"))
         token = chat.reply.splitlines()[1]
         headers = {"Authorization": f"Bearer {token}"}
-        runner = web.AppRunner(create_app(store, clock))
+        runner = web.AppRunner(create_app(store, clock, Events(publisher)))
         await runner.setup()
         try:
             site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -61,11 +62,11 @@ async def _scenario(tmp_path: Path) -> None:
                         base + CHANGES_PATH, json=event, headers=headers
                     ) as response:
                         assert response.status == 204
-                (alert,) = await store.pending_grades(now)
-                assert alert.chat_id == 42
-                assert alert.message == event["text"]
-                await store.finish_grade(alert.event_id)
-                assert not await store.pending_grades(now)
+                records = [json.loads(value) for _, _, value in publisher.records]
+                assert len(records) == 2
+                assert records[0]["eventId"] == records[1]["eventId"]
+                assert records[0]["recipientId"] == str((await store.identity(42))[0])
+                assert records[0]["text"] == event["text"]
                 await commands.handle(IncomingMessage(42, "/grades off"))
                 async with session.post(
                     base + CHANGES_PATH, json=event, headers=headers

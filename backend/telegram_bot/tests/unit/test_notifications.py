@@ -70,3 +70,13 @@ def test_digest_contains_all_lesson_details_and_distinguishes_empty_days(
         "No timetable data"
         in render(digest(group, date(2027, 1, 7), time(20)), group.name, "en")[0]
     )
+
+
+def test_external_export_can_arrive_after_startup(schedule: ScheduleFile, tmp_path) -> None:
+    target = tmp_path / "external.json"
+    external = ScheduleFile(target)
+    external.refresh()
+    assert external.find("АК1-11/6") is None
+    target.write_bytes(schedule.path.read_bytes())
+    external.refresh()
+    assert external.find("АК1-11/6") is not None

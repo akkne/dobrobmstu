@@ -8,11 +8,11 @@ import aiohttp
 
 from .calendar_changes import change_text, compare_calendars, export_calendar, import_calendar
 from .calendar_source import BmstuCalendar, CalendarWindow
-from .change_delivery import deliver_changes
-from .change_store import ChangeMessage, ChangeStore
-from .commands import Messenger
-from .preferences import Preferences, PreferencesStore
+from .events import Events
+from .preferences import Preferences
 from .schedule import MOSCOW, GroupSchedule, ScheduleFile, ScheduleRule, group_key
+from .snapshots import Snapshots
+from .users import Users
 
 logger = logging.getLogger(__name__)
 
@@ -22,16 +22,16 @@ class CalendarMonitor:
         self,
         source: BmstuCalendar,
         schedule: ScheduleFile,
-        store: ChangeStore,
-        preferences: PreferencesStore,
-        messenger: Messenger,
+        store: Snapshots,
+        preferences: Users,
+        events: Events,
         clock: Callable[[], datetime],
     ) -> None:
         self.source = source
         self.schedule = schedule
         self.store = store
         self.preferences = preferences
-        self.messenger = messenger
+        self.events = events
         self.clock = clock
         self._refresh_at: dict[str, float] = {}
 
@@ -66,7 +66,7 @@ class CalendarMonitor:
             now = self.clock()
             today = now.astimezone(MOSCOW).date()
             source_key = str(group.source_id)
-            last = await self.store.load(source_key)
+            revision, last = self.store.values.get(source_key, (0, ""))
             baseline = import_calendar(last) if last else None
             if (
                 baseline is not None
@@ -82,22 +82,33 @@ class CalendarMonitor:
                 )
                 continue
             events = compare_calendars(baseline, current, now) if baseline else []
-            messages = [
-                ChangeMessage(
-                    user.chat_id, change_text(event, group.name, user.language), group.name
-                )
-                for event in events
-                for user in recipients
-            ]
-            await self.store.record(
-                source_key, export_calendar(current), messages, now + timedelta(days=1)
-            )
+            snapshot = export_calendar(current)
+            if snapshot != last:
+                active_slots = {lesson.starts_at for lesson in current.lessons}
+                for index, event in enumerate(events):
+                    for user in recipients:
+                        identity, _ = await self.preferences.identity(user.chat_id)
+                        when = (
+                            min(event.previous.starts_at, event.updated.starts_at)
+                            if event.updated
+                            else event.previous.starts_at
+                        )
+                        await self.events.publish(
+                            identity,
+                            f"calendar/{source_key}/{revision + 1}/{index}/{event.previous.starts_at.isoformat()}",
+                            "scheduleChange",
+                            change_text(event, group.name, user.language),
+                            max(now, when) + timedelta(days=1),
+                            group=group.name,
+                            scheduled=when,
+                            removed_start=event.previous.starts_at
+                            if event.previous.starts_at not in active_slots
+                            else None,
+                        )
+                await self.store.save(source_key, revision + 1, snapshot)
             self._apply(group, current)
 
     async def run(self, interval_minutes: int) -> None:
         while True:
             await self.refresh(interval_minutes)
-            delay = await deliver_changes(
-                self.store, self.messenger, self.clock(), self.preferences
-            )
-            await asyncio.sleep(max(15, delay))
+            await asyncio.sleep(15)

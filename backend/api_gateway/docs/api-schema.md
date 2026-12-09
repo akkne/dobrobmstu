@@ -16,6 +16,8 @@
 
 Более специфичный маршрут сообщений направляется непосредственно в chat-service. Служебные методы проверки допуска и применения ревизий доступны только внутри сети. [API микросервиса чата](../../chat_service/docs/api-schema.md)
 
+Раздел /api/v1/notifications обслуживает [Notifications](../../notifications/docs/api-schema.md). Точный маршрут /api/v1/users/me/telegram-link обслуживает [Telegram Service](../../telegram_bot/docs/api-schema.md) с проверкой сессии через SSO.
+
 ## Запланированные маршруты
 
-Для Academic Directory, Scheduling, Planner, News, Messenger, Notifications и AI Call назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
+Для Academic Directory, Scheduling, Planner, News, Messenger и AI Call назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
