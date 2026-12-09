@@ -167,6 +167,9 @@ class ScheduleFile:
             if version == self._file_version:
                 return
             self.groups = load_schedule(self.path)
+        except FileNotFoundError:
+            # External timetable exports are optional for portal delivery and account linking.
+            return
         except (OSError, TypeError, ValueError) as error:
             if not self.groups:
                 raise ValueError("Check TELEGRAM_SCHEDULE_FILE and its JSON format") from error

@@ -5,7 +5,7 @@ RUN dotnet restore Notifications.csproj
 COPY src/ ./
 RUN dotnet publish Notifications.csproj --no-restore -c Release -o /app
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app ./
 USER $APP_UID

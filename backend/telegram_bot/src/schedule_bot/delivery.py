@@ -1,108 +1,100 @@
-import asyncio
-import logging
+import json
 from collections.abc import Callable
-from datetime import datetime, time
-from typing import Protocol
+from datetime import datetime, timedelta
+from uuid import UUID
 
-from .commands import Messenger
-from .messages import render
-from .notifications import Delivery, due_notices
-from .preferences import PreferencesStore
+import aiohttp
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+
+from .messages import render, unsubscribe_keyboard
+from .notifications import Notice, digest
 from .schedule import ScheduleFile
-from .telegram import TelegramError
-
-logger = logging.getLogger(__name__)
-
-
-class Publisher(Protocol):
-    async def publish(self, key: bytes) -> None: ...
+from .telegram import Telegram, TelegramError
+from .users import Users
 
 
-class DeliveryStore(PreferencesStore, Protocol):
-    async def finished(self, key: str, part: int) -> bool: ...
-
-    async def mark_finished(self, key: str, part: int, expires_at: datetime) -> None: ...
-
-    async def prune(self, now: datetime) -> None: ...
-
-
-class Deliveries:
-    def __init__(
-        self,
-        store: DeliveryStore,
-        schedule: ScheduleFile,
-        messenger: Messenger,
-        clock: Callable[[], datetime],
-        digest_time: time,
-    ) -> None:
-        self.store = store
-        self.schedule = schedule
-        self.messenger = messenger
-        self.clock = clock
-        self.digest_time = digest_time
-        self._queued: dict[str, datetime] = {}
-
-    async def publish_due(self, publisher: Publisher) -> None:
-        now = self.clock()
-        self._queued = {key: expiry for key, expiry in self._queued.items() if expiry > now}
-        for preferences in await self.store.subscribers():
-            group = self.schedule.find(preferences.group or "")
-            if group is None:
-                continue
-            for notice in due_notices(group, preferences, now, self.digest_time):
-                key = notice.key(preferences)
-                if key not in self._queued:
-                    await publisher.publish(key.encode())
-                    self._queued[key] = notice.expires_at
-
-    async def deliver(self, encoded: bytes | None) -> None:
+async def consume(
+    consumer: AIOKafkaConsumer,
+    producer: AIOKafkaProducer,
+    users: Users,
+    telegram: Telegram,
+    session: aiohttp.ClientSession,
+    origin: str,
+    schedule: ScheduleFile,
+    clock: Callable[[], datetime],
+) -> None:
+    async for record in consumer:
         try:
-            job = Delivery.from_key(encoded)
-        except (ValueError, UnicodeError):
-            logger.warning("Skipped malformed Telegram delivery record")
-            return
-        assert encoded is not None
-        key = encoded.decode()
-        part = 0
-        delay = 1
-        while True:
-            preferences = await self.store.get(job.chat_id)
-            group = self.schedule.find(job.group)
-            if preferences.group != job.group or group is None:
-                return
-            now = self.clock()
-            notice = next(
-                (
-                    candidate
-                    for candidate in due_notices(group, preferences, now, self.digest_time)
-                    if candidate.kind == job.kind
-                    and candidate.day == job.day
-                    and candidate.slot == job.slot
-                ),
-                None,
-            )
-            if notice is None:
-                # A changed lead time can make the same notice eligible again later.
-                self._queued.pop(key, None)
-                return
-            pages = render(notice, group.name, preferences.language)
-            if part >= len(pages):
-                return
-            if not await self.store.finished(key, part):
+            body = json.loads(record.value)
+            path = f"{origin}/internal/telegram/{UUID(body['id'])}/{UUID(body['attempt'])}"
+        except (ValueError, KeyError, TypeError, AttributeError):
+            await consumer.commit()
+            continue
+        async with session.post(path + "/claim", allow_redirects=False) as response:
+            if response.status == 204:
+                await consumer.commit()
+                continue
+            response.raise_for_status()
+
+        user = await users.recipient(UUID(body["recipientId"]))
+        outcome, delay = "unlinked", 0
+        if user is not None:
+            current = not body["group"] or user.group == body["group"]
+            source = body["sourceRef"]
+            if current and body["type"] == "grades" and source:
+                current = await users.grades_recipient(source) == user.chat_id
+            text, keyboard, mode = body["text"], None, None
+            if current and body["type"] in {"classStart", "digest"} and body["group"] and source:
+                group = schedule.find(body["group"])
                 try:
-                    await self.messenger.send(job.chat_id, pages[part])
+                    kind, timestamp, page = source.split("/")
+                    when, part = datetime.fromisoformat(timestamp), int(page)
+                    if group is None or part < 0:
+                        raise ValueError("unavailable group or page")
+                    if kind == "digest":
+                        notice = digest(group, when.date() + timedelta(days=1), when.time())
+                    elif kind in {"first", "next"}:
+                        lessons = tuple(
+                            x for x in group.lessons_on(when.date()) or () if x.starts_at == when
+                        )
+                        if not lessons:
+                            raise ValueError("slot removed")
+                        notice = Notice(
+                            "first" if kind == "first" else "next",
+                            when.date(),
+                            when,
+                            when + timedelta(minutes=1),
+                            lessons,
+                            when.time(),
+                        )
+                    else:
+                        raise ValueError("unknown source")
+                    pages = render(notice, group.name, user.language)
+                    text = pages[part]
+                    if kind == "digest":
+                        mode = "HTML"
+                        if part == len(pages) - 1:
+                            keyboard = unsubscribe_keyboard(group.name, user.language)
+                except (ValueError, IndexError):
+                    current = False
+            outcome = "obsolete"
+            if current and clock() < datetime.fromisoformat(body["expiresAt"]):
+                try:
+                    await telegram.send(user.chat_id, text, keyboard=keyboard, parse_mode=mode)
+                    outcome = "sent"
                 except TelegramError as error:
-                    if error.status in {401, 404, 409}:
-                        raise
-                    if error.retryable:
-                        wait = max(delay, error.delay)
-                        if wait >= (notice.expires_at - now).total_seconds():
-                            return
-                        logger.warning("Telegram delivery retry: %s (%d)", job.kind, error.status)
-                        await asyncio.sleep(wait)
-                        delay = min(delay * 2, 60)
-                        continue
-                    logger.warning("Telegram delivery rejected: %s (%d)", job.kind, error.status)
-                await self.store.mark_finished(key, part, notice.expires_at)
-            delay = 1
-            part += 1
+                    outcome = "retry" if error.retryable else "rejected"
+                    delay = max(10, error.delay)
+        await producer.send_and_wait(
+            "notifications.telegram-results.v1",
+            key=record.key,
+            value=json.dumps(
+                {
+                    "id": body["id"],
+                    "attempt": body["attempt"],
+                    "status": outcome,
+                    "retryAfter": delay,
+                }
+            ).encode(),
+        )
+        await consumer.commit()

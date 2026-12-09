@@ -6,7 +6,7 @@
 
 Модель проектируется так, чтобы быть полностью совместимой:
 1. с контрактом расписания портала [docs/api-schema.md](../api-schema.md) (`id`, `title`, `startsAt`, `endsAt`, `room`, время в ISO 8601 со смещением, полуоткрытый интервал `[start, end)`);
-2. с личным планировщиком и учебным планом ([0016](../decisions/0016-overview-study-plan.md), [0021](../decisions/0021-offline-portal-workflows.md), ссылки на видеовстречи);
+2. с личным планировщиком и учебным планом ([0040](../decisions/0040-overview-study-plan.md), [0043](../decisions/0043-offline-portal-workflows.md), ссылки на видеовстречи);
 3. с Google Calendar API v3 и RFC 5545 (iCalendar / CalDAV).
 
 ```csharp

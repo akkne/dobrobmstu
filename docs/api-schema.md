@@ -8,8 +8,8 @@
 
 | Владелец и подробный контракт | Действует | Проект |
 | --- | --- | --- |
-| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, комнаты и сообщения встреч; `GET /health/ready` проверяет SSO | Маршруты к новым владельцам; публикация команд Messenger в Kafka |
-| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | `POST /users/me/telegram-link`; внутреннее `POST /internal/v1/telegram-links/redeem` |
+| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч; `GET /health/ready` проверяет SSO | Маршруты к новым владельцам; публикация команд Messenger в Kafka |
+| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
 | [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | — | Учебный профиль, группы, преподаватели и справочные аудитории. `GET /academic/me/grades`; административный CRUD `/admin/academic/grades` и `POST /admin/academic/grades/import` (CSV) |
@@ -18,16 +18,17 @@
 | [News](../backend/news/docs/api-schema.md) | — | Публичные `GET /news` и `GET /news/{id}`; администратор читает, создаёт, редактирует и удаляет материалы и вложения через `/admin/news` |
 | [Messenger](../backend/messenger/docs/api-schema.md) | — | `/messenger/conversations`, история и отправка сообщений, `GET /messenger/commands/{id}`. Принятие команды брокером возвращает 202; подтверждённая запись имеет отдельный результат |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | — | Внутреннее `POST /internal/v1/context/query` с подтверждённой сессией и областью. Возвращает facts, sources, completeness |
-| [AI Call](../backend/ai_call_service/docs/api-schema.md) | — | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action |
-| [Notifications](../backend/notifications/docs/api-schema.md) | Consumer `notifications.probe` без публичного HTTP | `/notifications`, отметка прочтения, предпочтения и регистрация push-устройств. Задания каналам после фиксации ленты |
-| [Telegram](../backend/telegram_bot/docs/api-schema.md) | Команды бота, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Привязка по /start, внутренние `POST /internal/v1/telegram/deliveries` и `GET /internal/v1/telegram/deliveries/{id}`; чтение расписания и обращение к помощнику |
+| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
+| [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences | Регистрация мобильных push-устройств |
+| [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link, личный /start, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Чтение расписания и обращение к помощнику |
 
 ## Асинхронный обмен
 
 | Топик или поток | Издатель → получатель | Статус и результат |
 | --- | --- | --- |
+| `notifications.events.v1`, `notifications.telegram.v1`, `notifications.telegram-results.v1` | Учебное событие → Notifications → Telegram → Notifications | Входное событие на внутреннего адресата, затем задание доставки и результат попытки |
 | `notifications.probe` | Техническая проба → Notifications | Действует. Потребитель учитывает координаты записи |
-| `telegram.schedule.v1` | Telegram → собственный consumer | Действует. Ключ задания и формат значения приведены в контракте бота |
+| `telegram.calendar.checkpoints.v1` | Telegram → Kafka | Последний снимок публичного календаря на группу |
 | `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Владелец изменения → независимые группы AI Context и Notifications | Проект. ID и версия события, источник, ID и версия объекта, время, данные изменения. Offset подтверждается после сохранения результата |
 | `calling.room-access.v1` | Calling → Chat | Предложенное имя. Применяется ревизия комнаты, повтор и запоздалый отзыв учитывают конкретный допуск |
 | `messenger.commands.v1` | Gateway → Messenger | Предложенное имя. Повтор commandId не дублирует запись, чтение истории проверяет членство |
@@ -43,7 +44,9 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Приглашения, состав участников, модерация, общий чат и согласование звука описаны в [контракте API онлайн-лекций](live-lectures/API.md).
 
-## Расписание и помощник (проект)
+## Расписание и помощник
+
+[Реализованный контракт AI Call Service](../backend/ai_call_service/docs/api-schema.md) · [Состояние интеграции](../backend/ai_call_service/docs/integration-status.md)
 
 В проекте AI Call получает разрешённые факты и ссылки через внутренний API AI Context. Издатели передают изменения по версионируемому контракту Kafka. [Формат события и чтение контекста](portal-events.md)
 

@@ -48,7 +48,7 @@
 | `Reminders` | **R / W** (`reminders.overrides[]`, `popup`/`email`) | **R / W** (`VALARM` с `ACTION:DISPLAY`) | Опционально (`VALARM`) | При синхронизации из портала ставится default `popup` или настройки пользователя; `email`-алармы не создаются автоматически. |
 | `Recurrence` (`RRULE`, `EXDATE`, `RDATE`) | **R / W** (`recurrence[]`) | **R / W** (`RRULE`, `EXDATE`, `RDATE` в master `VEVENT`) | **W** (`RRULE`, `EXDATE`) | Нормализация невалидных iCalendar `UNTIL` (как в LKS МГТУ). |
 | `RecurrenceExceptions` | **R / W** (отдельные event-ресурсы с `recurringEventId` + `originalStartTime`) | **R / W** (дочерние `VEVENT` с `RECURRENCE-ID` в том же `<uid>.ics`) | **W** (`RECURRENCE-ID` в том же `.ics`) | Различие модели хранения инкапсулируется внутри провайдеров. |
-| `ConferenceLink` | **R** (`hangoutLink` / `conferenceData`) | **R** (`X-APPLE-STRUCTURED-LOCATION` / `URL` / `CONFERENCE`) | **W** (`URL`) | Ссылки видеовстреч из `ADR 0021` / модуля звонков сохраняются без потери `conferenceData` Google. |
+| `ConferenceLink` | **R** (`hangoutLink` / `conferenceData`) | **R** (`X-APPLE-STRUCTURED-LOCATION` / `URL` / `CONFERENCE`) | **W** (`URL`) | Ссылки видеовстреч из `ADR 0043` / модуля звонков сохраняются без потери `conferenceData` Google. |
 | `ExternalETag` / `Revision` | **RO-meta** (`etag`) | **RO-meta** (`DAV:getetag`) | **RO-meta** (HTTP `ETag`) | Используется исключительно для оптимистичных блокировок (`If-Match`) и 3-way conflict detection. |
 | `PotokSyncMetadata` | **R / W** (`extendedProperties.private`) | **R / W** (`X-POTOK-ID`, `X-POTOK-HASH`, `X-POTOK-SRC`) | **W** (`X-POTOK-ID`) | Скрыто от гостей в Google; в CalDAV минимизировано и не содержит ПДн. |
 

@@ -53,12 +53,30 @@ def test_digest_contains_all_lesson_details_and_distinguishes_empty_days(
     (notice,) = due_notices(group, prefs, now, time(20))
     (text,) = render(notice, group.name, "ru")
     assert "Расписание на завтра" in text
-    assert "Аудитория: 401к, 201" in text
-    assert 'Корпус: B4, B4K ЦК "Конгресс-холл", A1 ГУК' in text
-    assert "Преподаватель: Иванов Иван Иванович, Петров Пётр Петрович" in text
-    assert "08:30–10:05" in text
+    header, *rows = [
+        [cell.strip() for cell in line.strip("│").split("│")]
+        for line in text.splitlines()
+        if line.startswith("│")
+    ]
+    assert header == ["Время", "Занятие", "Информация"]
+    assert rows[0][0] == "08:30–10:05"
+    assert "Алгебра" in rows[0][1]
+    details = " ".join(row[2] for row in rows if row[2])
+    assert "Аудитория: 401к, 201" in details
+    assert 'Корпус: B4, B4K ЦК "Конгресс-холл", A1 ГУК' in details
+    assert "Преподаватель: Иванов Иван Иванович, Петров Пётр Петрович" in details
     assert "No classes." in render(digest(group, date(2026, 12, 20), time(20)), group.name, "en")[0]
     assert (
         "No timetable data"
         in render(digest(group, date(2027, 1, 7), time(20)), group.name, "en")[0]
     )
+
+
+def test_external_export_can_arrive_after_startup(schedule: ScheduleFile, tmp_path) -> None:
+    target = tmp_path / "external.json"
+    external = ScheduleFile(target)
+    external.refresh()
+    assert external.find("АК1-11/6") is None
+    target.write_bytes(schedule.path.read_bytes())
+    external.refresh()
+    assert external.find("АК1-11/6") is not None
