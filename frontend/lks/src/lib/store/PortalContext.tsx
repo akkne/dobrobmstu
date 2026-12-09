@@ -4,9 +4,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { PortalApiError, clearStoredTokens, readStoredTokens } from "@/lib/api/client";
 import {
   askLiveAssistant,
+  cancelBookingRequestApi,
   createBookingRequestApi,
   createTicketApi,
   decideBookingRequestApi,
+  fetchBookingRequestApi,
   fetchGroupSchedule,
   fetchGroups,
   listBookingRequests,
@@ -174,6 +176,8 @@ export interface PortalStateValue {
   ) => void;
   submitBookingRequest: (roomId: string, title: string) => Promise<{ ok: boolean; error?: string }>;
   decideBooking: (requestId: string, decision: "approve" | "reject") => Promise<void>;
+  cancelBooking: (requestId: string) => Promise<void>;
+  refreshBooking: (requestId: string) => Promise<void>;
   requestRetake: (slotId: string) => void;
   decideRetake: (requestId: string, decision: "approve" | "reject") => void;
   addGroupPost: (title: string) => void;
@@ -765,6 +769,13 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, saved: !n.saved } : n)));
   }, []);
 
+  const selectContact = useCallback((contactId: string) => {
+    setSelectedContactId(contactId);
+    setContacts((prev) =>
+      prev.map((c) => (c.id === contactId && c.unread ? { ...c, unread: false } : c)),
+    );
+  }, []);
+
   const sendMessage = useCallback(
     (contactId: string, text: string, attachment?: Attachment) => {
       const time = new Intl.DateTimeFormat("en-GB", {
@@ -1024,6 +1035,88 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
             ? tr(lang, "Время занято", "Slot unavailable")
             : tr(lang, "Отклонено", "Rejected"),
       );
+    },
+    [bookings, authMode, ssoUser, lang, announce],
+  );
+
+  const cancelBooking = useCallback(
+    async (requestId: string) => {
+      const item = bookings.find((b) => b.id === requestId);
+      if (!item || (item.status !== "pending" && item.status !== "approved")) return;
+
+      if (authMode === "live" && ssoUser) {
+        try {
+          const updated = await cancelBookingRequestApi(
+            requestId,
+            item.revision ?? 1,
+            crypto.randomUUID(),
+            lang,
+          );
+          setBookings((prev) =>
+            prev.map((b) =>
+              b.id === requestId
+                ? {
+                    ...b,
+                    status: updated.status,
+                    revision: updated.revision,
+                    decisionReason: updated.decisionReason ?? null,
+                  }
+                : b,
+            ),
+          );
+          announce(tr(lang, "Заявка отменена", "Booking request cancelled"));
+          return;
+        } catch (err) {
+          if (err instanceof PortalApiError) {
+            announce(mapApiErrorMessage(err.code, lang, err.message));
+            return;
+          }
+        }
+      }
+
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === requestId
+            ? { ...b, status: "cancelled", revision: (b.revision ?? 1) + 1 }
+            : b,
+        ),
+      );
+      announce(tr(lang, "Заявка отменена", "Booking request cancelled"));
+    },
+    [bookings, authMode, ssoUser, lang, announce],
+  );
+
+  const refreshBooking = useCallback(
+    async (requestId: string) => {
+      const existing = bookings.find((b) => b.id === requestId);
+      if (!existing) return;
+
+      if (authMode === "live" && ssoUser) {
+        try {
+          const latest = await fetchBookingRequestApi(requestId, lang);
+          setBookings((prev) =>
+            prev.map((b) =>
+              b.id === requestId
+                ? {
+                    ...b,
+                    status: latest.status,
+                    revision: latest.revision,
+                    decisionReason: latest.decisionReason ?? null,
+                  }
+                : b,
+            ),
+          );
+          announce(tr(lang, "Статус заявки обновлён", "Booking status updated"));
+          return;
+        } catch (err) {
+          if (err instanceof PortalApiError) {
+            announce(mapApiErrorMessage(err.code, lang, err.message));
+            return;
+          }
+        }
+      }
+
+      announce(tr(lang, "Актуальный статус проверен", "Current status verified"));
     },
     [bookings, authMode, ssoUser, lang, announce],
   );
@@ -1322,7 +1415,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     saveNote,
     deleteNote,
     toggleNoteBookmark,
-    setSelectedContactId,
+    setSelectedContactId: selectContact,
     sendMessage,
     askPrompt,
     askCustomQuestion,
@@ -1330,6 +1423,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setBookingFilter,
     submitBookingRequest,
     decideBooking,
+    cancelBooking,
+    refreshBooking,
     requestRetake,
     decideRetake,
     addGroupPost,

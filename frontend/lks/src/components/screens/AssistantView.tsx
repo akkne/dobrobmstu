@@ -1,0 +1,204 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronRight, Send, Sparkles, Ticket } from "lucide-react";
+import { AssistantReplyCard } from "@/components/shared/AssistantReplyCard";
+import { Chip } from "@/components/ui/Badges";
+import { PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import {
+  buildContextualAssistantAnswer,
+  buildPresetAssistantAnswer,
+} from "@/lib/domain/assistant";
+import { QUICK_PROMPTS } from "@/lib/domain/demo-data";
+import { tr, word } from "@/lib/i18n/dictionaries";
+import { usePortal } from "@/lib/store/PortalContext";
+
+export function AssistantView() {
+  const {
+    lang,
+    group,
+    lessons,
+    pendingTasks,
+    aiHistory,
+    askPrompt,
+    askCustomQuestion,
+    authMode,
+  } = usePortal();
+
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const logRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (logRef.current) {
+      logRef.current.scrollTop = logRef.current.scrollHeight;
+    }
+  }, [aiHistory.length]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = question.trim();
+    if (!clean || asking) return;
+    setQuestion("");
+    setAsking(true);
+    try {
+      await askCustomQuestion(clean);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
+            {tr(lang, "AI-помощник", "AI Assistant")}
+          </h1>
+          <p className="mt-1 text-[13px] text-ink-muted">
+            {tr(
+              lang,
+              `Расписание группы ${group}, дедлайны, кампус и черновики обращений`,
+              `${group} timetable, deadlines, campus locations and ticket drafts`,
+            )}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip neutral>
+            <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            {authMode === "live"
+              ? tr(lang, "Контекстный сервис", "Live context")
+              : tr(lang, "Демоконтекст", "Demo context")}
+          </Chip>
+          <Link href="/tickets" className="btn-glass-pill">
+            <Ticket className="h-4 w-4" aria-hidden="true" />
+            <span>{tr(lang, "Обращения", "Tickets")}</span>
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(250px,30%)_1fr] gap-4 items-start">
+        <GlassPanel as="aside" className="grid gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[16px] font-semibold text-ink">
+              {tr(lang, "Быстрые вопросы", "Quick questions")}
+            </h2>
+          </div>
+          <div className="grid gap-2">
+            {QUICK_PROMPTS.map((pair, idx) => (
+              <button
+                key={pair[1]}
+                type="button"
+                onClick={() => askPrompt(idx, pair)}
+                className="glass-inset flex items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-left text-[13px] font-medium text-ink transition-colors hover:bg-selected hover:text-accent-text cursor-pointer"
+              >
+                <span className="wrap-anywhere">{word(lang, pair)}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+
+          <div className="border-t border-hairline pt-2.5 grid gap-1.5 text-[12px] text-ink-muted">
+            <p>
+              {tr(
+                lang,
+                "Можно спросить про конкретную пару, аудиторию, дедлайн или проблему в корпусе — помощник предложит черновик обращения.",
+                "Ask about a class, classroom, deadline, or campus issue — the assistant can draft a support ticket for confirmation.",
+              )}
+            </p>
+          </div>
+        </GlassPanel>
+
+        <GlassPanel className="grid gap-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2.5">
+            <h2 className="text-[16px] font-semibold text-ink">
+              {tr(lang, "Диалог в текущей сессии", "Current session thread")}
+            </h2>
+            <span className="text-[12px] text-ink-muted tabular-nums">
+              {aiHistory.length}
+            </span>
+          </div>
+
+          <div
+            ref={logRef}
+            className="grid gap-3 max-h-[54dvh] min-h-[260px] overflow-y-auto pr-1 content-start"
+          >
+            {aiHistory.length === 0 ? (
+              <div className="glass-inset rounded-[16px] p-4 text-[13px] text-ink-muted">
+                {tr(
+                  lang,
+                  "Выберите быстрый вопрос слева или введите свой запрос ниже.",
+                  "Pick a quick question on the left or ask your own question below.",
+                )}
+              </div>
+            ) : (
+              aiHistory.map((entry) => {
+                const reply = entry.liveReply
+                  ? undefined
+                  : entry.promptIndex < 4
+                    ? buildPresetAssistantAnswer({
+                        index: entry.promptIndex,
+                        question: entry.question,
+                        lang,
+                        group,
+                        lessons,
+                        pendingTasks,
+                      })
+                    : buildContextualAssistantAnswer({
+                        question: word(lang, entry.question),
+                        lang,
+                        group,
+                        lessons,
+                        pendingTasks,
+                      });
+
+                return (
+                  <div key={entry.id} className="grid gap-2.5">
+                    <div className="justify-self-end max-w-[85%] rounded-[16px_6px_16px_16px] bg-selected px-3.5 py-2.5 text-[14px] font-medium text-ink wrap-anywhere">
+                      {word(lang, entry.question)}
+                    </div>
+                    <AssistantReplyCard
+                      reply={reply}
+                      liveText={entry.liveReply?.text}
+                      liveSources={entry.liveReply?.sources}
+                      liveAction={entry.liveReply?.action ?? null}
+                    />
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-wrap sm:flex-nowrap items-center gap-2 border-t border-hairline pt-3"
+          >
+            <label className="sr-only" htmlFor="potok-ai-input">
+              {tr(lang, "Спросить помощника", "Ask the assistant")}
+            </label>
+            <input
+              id="potok-ai-input"
+              type="text"
+              maxLength={300}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder={tr(
+                lang,
+                "Например: что задано по анализу или где ауд. 637к?",
+                "E.g. what’s due next or where is room 637k?",
+              )}
+              className="glass-inset min-w-[200px] flex-1 rounded-full px-4 py-2.5 text-[14px] text-ink"
+            />
+            <PrimaryPill type="submit" loading={asking} disabled={!question.trim()}>
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Спросить", "Ask")}</span>
+            </PrimaryPill>
+          </form>
+        </GlassPanel>
+      </div>
+    </div>
+  );
+}
