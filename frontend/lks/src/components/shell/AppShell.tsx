@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { TopHeader } from "@/components/shell/TopHeader";
 import { FloatingDock } from "@/components/shell/FloatingDock";
 import { GlobalModals } from "@/components/shell/GlobalModals";
@@ -12,6 +12,7 @@ import { usePortal } from "@/lib/store/PortalContext";
 function ShellChrome({ children }: { children: React.ReactNode }) {
   const params = useSearchParams();
   const view = params.get("view");
+  const isAuth = usePathname() === "/auth";
   const { lang } = usePortal();
 
   return (
@@ -27,12 +28,18 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
       <main
         id="potok-main"
         tabIndex={-1}
-        className="mx-auto max-w-[1360px] px-[clamp(14px,2.3vw,26px)] pt-[25px] pb-[max(112px,calc(92px+env(safe-area-inset-bottom)))] outline-none"
+        className={isAuth
+          ? "grid min-h-[calc(100dvh-56px)] place-items-center px-4 py-8 outline-none"
+          : "mx-auto max-w-[1360px] px-[clamp(14px,2.3vw,26px)] pt-[25px] pb-[max(112px,calc(92px+env(safe-area-inset-bottom)))] outline-none"}
       >
         {children}
       </main>
-      <FloatingDock searchView={view} />
-      <GlobalModals />
+      {!isAuth && (
+        <>
+          <FloatingDock searchView={view} />
+          <GlobalModals />
+        </>
+      )}
       <ToastRegion />
     </div>
   );

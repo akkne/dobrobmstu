@@ -100,11 +100,14 @@ services:
     depends_on:
       live-mongo-init:
         condition: service_completed_successfully
+  lks:
+    networks: [default]
   calling:
     build:
       context: ./frontend/calling
       args:
         CALLING_API_ORIGIN: http://api-gateway:8080
+        CALLING_ASSET_PREFIX: /calling-assets
     networks: [default]
     depends_on:
       api-gateway:

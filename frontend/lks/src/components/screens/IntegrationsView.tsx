@@ -11,6 +11,7 @@ import { ProviderOnboarding } from "@/components/integrations/ProviderOnboarding
 import { IntegrationConflicts } from "@/components/integrations/IntegrationConflicts";
 import { useIntegrationQuery } from "@/components/integrations/useIntegrationQuery";
 import { getIntegrationJob, listIntegrations, type IntegrationJob } from "@/lib/api/integrations";
+import { openAuth } from "@/lib/auth-navigation";
 import { tr } from "@/lib/i18n/dictionaries";
 import { integrationError, integrationJobLabel, integrationStatus } from "@/lib/i18n/integrations";
 import type { Language } from "@/lib/schemas/portal";
@@ -30,7 +31,7 @@ export function IntegrationsView() {
     {authMode === "live" && ssoUser ? <IntegrationWorkspace key={ssoUser.id} lang={lang} oauth={result} />
       : <GlassPanel className="grid gap-3">
         <p className="text-sm text-ink-secondary">{tr(lang, "Войдите, чтобы подключить внешний календарь.", "Sign in to connect an external calendar.")}</p>
-        <div><Link href="/login" className="btn-primary-pill">{tr(lang, "Войти", "Sign in")}</Link></div>
+        <div><PrimaryPill onClick={() => openAuth()}>{tr(lang, "Войти", "Sign in")}</PrimaryPill></div>
       </GlassPanel>}
   </main>;
 }

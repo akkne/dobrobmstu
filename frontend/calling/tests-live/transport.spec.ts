@@ -84,7 +84,7 @@ test("Opus over direct ICE, TURN UDP and TURN TLS with lease expiry", async ({
     });
     expect(join.status()).toBe(201);
     const admission: string = (await join.json()).admissionToken;
-    await page.goto("/");
+    await page.goto("/calls");
 
     for (const mode of ["direct", "udp", "tls"]) {
       await page.reload();

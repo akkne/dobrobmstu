@@ -48,14 +48,13 @@ export function invitePath(input: string): string | null {
       url.origin === location.origin &&
       !url.username &&
       !url.password &&
-      !url.search &&
       parts.length === 4 &&
       parts[1] === "live" &&
       parts[2] === "join" &&
       uuid.test(parts[3]) &&
       readToken(url.hash)
     ) {
-      return url.pathname + url.hash;
+      return url.pathname + url.search + url.hash;
     }
   } catch {
     /* An incomplete URL is invalid. */

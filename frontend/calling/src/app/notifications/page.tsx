@@ -10,7 +10,7 @@ import { Settings } from "../../notifications/Settings";
 export default function NotificationsPage() {
   const [language, setLanguage] = useState<Language>("ru");
   const [user, setUser] = useState<Person | null>(null);
-  const request = useMemo(() => authRequest("ru"), []);
+  const request = useMemo(() => authRequest(language), [language]);
   useEffect(() => {
     const desired =
       new URLSearchParams(location.search).get("lang") ??
@@ -25,7 +25,7 @@ export default function NotificationsPage() {
   return (
     <main className="mx-auto grid max-w-3xl gap-5 p-5 sm:p-8">
       <nav className="flex items-center justify-between">
-        <Link href="/" className="underline">
+        <Link href="/calls" className="underline">
           {language === "ru" ? "На главную" : "Home"}
         </Link>
         <div
@@ -55,7 +55,7 @@ export default function NotificationsPage() {
         t={dictionary[language]}
         user={user}
         onUser={setUser}
-        open
+        language={language}
       />
       {user && <Settings key={user.id} request={request} language={language} />}
     </main>

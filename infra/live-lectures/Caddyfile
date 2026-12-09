@@ -10,7 +10,15 @@
 	handle /api/* {
 		reverse_proxy api-gateway:8080
 	}
-	handle {
+	@calling path /calls /notifications /live/join/*
+	handle @calling {
 		reverse_proxy calling:3000
+	}
+	handle /calling-assets/_next/static/* {
+		uri strip_prefix /calling-assets
+		reverse_proxy calling:3000
+	}
+	handle {
+		reverse_proxy lks:3000
 	}
 }

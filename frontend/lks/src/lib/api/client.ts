@@ -49,6 +49,7 @@ export function saveStoredTokens(tokens: StoredTokens): void {
   memoryTokens = tokens;
   if (typeof window === "undefined") return;
   try {
+    window.sessionStorage.removeItem("lecture-sso");
     if (tokens.refresh) {
       window.sessionStorage.setItem(SSO_STORAGE_KEY, JSON.stringify(tokens));
     } else {

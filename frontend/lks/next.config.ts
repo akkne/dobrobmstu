@@ -21,6 +21,9 @@ const origin = gatewayOrigin(process.env.PORTAL_API_ORIGIN ?? "http://127.0.0.1:
 const config: NextConfig = {
   output: "standalone",
   turbopack: { root: __dirname },
+  async redirects() {
+    return [{ source: "/login", destination: "/auth", permanent: false }];
+  },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${origin}/api/v1/:path*` }];
   },

@@ -97,6 +97,7 @@ export const SHORT_DOCK_LABELS: Record<string, [string, string]> = {
 
 export function mapApiErrorMessage(code: string, lang: Language, fallback?: string): string {
   const table: Record<string, [string, string]> = {
+    invalid_input: ["Проверьте введённые данные.", "Check the information you entered."],
     invalid_credentials: ["Неверный email или пароль.", "Invalid email or password."],
     email_unconfirmed: [
       "Электронная почта не подтверждена. Отправьте письмо повторно.",

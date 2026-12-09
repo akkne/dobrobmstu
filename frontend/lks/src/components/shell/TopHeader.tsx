@@ -37,28 +37,30 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
 
   const screenKey = resolveScreenKey(pathname, searchView);
   const crumb = word(lang, SCREEN_TITLES[screenKey] ?? SCREEN_TITLES.overview);
-  const isLogin = pathname === "/login";
+  const isAuth = pathname === "/auth";
 
   return (
-    <header className="glass-topbar sticky top-0 z-30 min-h-[56px] px-[clamp(14px,2.4vw,26px)] py-2 flex items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3.5">
-        <Link
-          href="/"
-          aria-label={tr(lang, "Поток, обзор", "Potok, overview")}
-          className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
-        >
-          <PotokLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
-          <span>{word(lang, BRAND_NAME)}</span>
-        </Link>
-        {!isLogin && (
+    <header className={`sticky top-0 z-30 min-h-[56px] px-[clamp(14px,2.4vw,26px)] py-2 flex items-center gap-3 ${isAuth ? "justify-end" : "glass-topbar justify-between"}`}>
+      {!isAuth && (
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Link
+            href="/"
+            aria-label={tr(lang, "Поток, обзор", "Potok, overview")}
+            className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
+          >
+            <PotokLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
+            <span>{word(lang, BRAND_NAME)}</span>
+          </Link>
           <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
             {crumb}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="flex items-center gap-1.5 sm:gap-2">
-        <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
+        {!isAuth && (
+          <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
+        )}
 
         <RoundButton
           onClick={toggleLang}
@@ -82,7 +84,7 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
           )}
         </RoundButton>
 
-        {!isLogin && (
+        {!isAuth && (
           <>
             <RoundButton
               ghost
