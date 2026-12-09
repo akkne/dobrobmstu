@@ -30,7 +30,7 @@ public sealed class OAuthStateTests
         await store.CreateAsync(owner, "google_calendar", state, binding, verifier, SyncDirection.ImportOnly,
             null, "/settings/integrations", CancellationToken.None);
 
-        Assert.Equal(IntegrationErrorCategory.InvalidInput,
+        Assert.Equal(IntegrationErrorCategory.InvalidOAuthState,
             (await Assert.ThrowsAsync<IntegrationException>(() => store.ConsumeAsync("google_calendar", state,
                 OAuthProof.Generate(), false, CancellationToken.None))).Error.Category);
         var valid = await store.ConsumeAsync("google_calendar", state, binding, false, CancellationToken.None);

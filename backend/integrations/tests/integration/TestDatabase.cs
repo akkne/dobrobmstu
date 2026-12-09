@@ -19,6 +19,8 @@ internal sealed class TestDatabase : IAsyncDisposable
         }.ConnectionString;
     }
 
+    internal string ConnectionString => _connectionString;
+
     public IntegrationsDatabase Open() =>
         new(new DbContextOptionsBuilder<IntegrationsDatabase>().UseNpgsql(_connectionString).Options);
 

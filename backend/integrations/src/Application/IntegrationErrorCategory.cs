@@ -3,6 +3,9 @@ namespace Integrations.Application;
 public enum IntegrationErrorCategory
 {
     InvalidInput,
+    InvalidOAuthState,
+    Unauthenticated,
+    InvalidProviderCredentials,
     NotFound,
     PermissionDenied,
     ReauthorizationRequired,

@@ -1,17 +1,25 @@
 using Integrations.Application;
+using Integrations.Configuration;
 using Integrations.Domain;
 using Integrations.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Integrations.Infrastructure.Jobs;
 
-internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider timeProvider, ILogger<SyncWorker> logger)
+internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider timeProvider, ILogger<SyncWorker> logger,
+    IOptions<IntegrationSettings> settings)
     : BackgroundService
 {
     private readonly Guid _worker = Guid.NewGuid();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (settings.Value.RunMode == "api")
+        {
+            return;
+        }
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -49,7 +57,22 @@ internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider
         try
         {
             await using var runScope = scopeFactory.CreateAsyncScope();
-            await runScope.ServiceProvider.GetRequiredService<SynchronizationEngine>().RunAsync(job, limit.Token);
+            var services = runScope.ServiceProvider;
+            switch (job.JobKind)
+            {
+                case JobKinds.Disconnect:
+                    await services.GetRequiredService<DisconnectProcessor>().RunAsync(job, limit.Token);
+                    break;
+                case JobKinds.Discover:
+                    await services.GetRequiredService<CalendarDiscovery>().RunAsync(job, limit.Token);
+                    break;
+                case JobKinds.Renew:
+                    await services.GetRequiredService<WebhookManager>().RenewAsync(job, limit.Token);
+                    break;
+                default:
+                    await services.GetRequiredService<SynchronizationEngine>().RunAsync(job, limit.Token);
+                    break;
+            }
         }
         catch (IntegrationException exception)
         {

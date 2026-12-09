@@ -30,20 +30,25 @@ internal sealed partial class AppleCalDavProvider(ProviderHttp http, IcsEventCod
         CancellationToken cancellationToken)
     {
         var account = input.AccountName.Trim();
+        var password = input.AppSpecificPassword;
+        if (password.Length == 16)
+        {
+            password = string.Join("-", password[..4], password[4..8], password[8..12], password[12..]);
+        }
         if (account.Length is 0 or > 254 || !MailAddress.TryCreate(account, out var address) || address.Address != account
-            || !AppPassword().IsMatch(input.AppSpecificPassword))
+            || !AppPassword().IsMatch(password))
         {
             throw ProviderHttp.Error(IntegrationErrorCategory.InvalidInput);
         }
 
-        var initial = new DecryptedCredentials { AccountName = account, AppSpecificPassword = input.AppSpecificPassword };
+        var initial = new DecryptedCredentials { AccountName = account, AppSpecificPassword = password };
         var root = await DiscoveryAsync(AppleCalendarNetwork.DiscoveryEndpoint, initial,
             PropFind(Dav + "current-user-principal"), 0, cancellationToken);
         var principal = RequiredHref(root.Body, Dav + "current-user-principal", root.Uri);
         var credentials = new DecryptedCredentials
         {
             AccountName = account,
-            AppSpecificPassword = input.AppSpecificPassword,
+            AppSpecificPassword = password,
             PrincipalUrl = principal
         };
         var calendars = await ListCalendarsAsync(credentials, null, cancellationToken);

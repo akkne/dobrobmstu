@@ -90,5 +90,5 @@ internal sealed class OAuthStateStore(IntegrationsDatabase database, AesGcmEnvel
     private static string BindState(IntegrationOAuthState row) =>
         $"oauth-state:{row.StateHash}:{row.OwnerAccountId:D}:{row.ProviderKey}:{row.BrowserBindingHash}";
 
-    private static IntegrationException InvalidState() => new(new(IntegrationErrorCategory.InvalidInput));
+    private static IntegrationException InvalidState() => new(new(IntegrationErrorCategory.InvalidOAuthState));
 }
