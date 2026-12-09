@@ -1,0 +1,95 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace PersonalPlanner;
+
+public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor accessor) : IOwners
+{
+    public string? Role { get; private set; }
+    private async Task<JsonNode> ReadAsync(string clientName, string path, CancellationToken ct)
+    {
+        var incoming = accessor.HttpContext!.Request;
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (incoming.Headers.Authorization.Count == 1)
+            request.Headers.TryAddWithoutValidation("Authorization", (string?)incoming.Headers.Authorization);
+        if (incoming.Cookies.TryGetValue("__Host-sso", out var cookie) && cookie.Length <= 8192 &&
+            cookie.All(ch => ch > 32 && ch < 127 && ch is not (';' or ',' or '"' or '\\')))
+            request.Headers.TryAddWithoutValidation("Cookie", $"__Host-sso={cookie}");
+        if (!request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")) throw PlannerError.Session();
+        try
+        {
+            using var response = await clients.CreateClient(clientName).SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized) throw PlannerError.Session();
+            if (clientName == "Sso" && response.StatusCode == HttpStatusCode.Forbidden) throw PlannerError.Session();
+            if (clientName == "Sso" && !response.IsSuccessStatusCode) throw PlannerError.Unavailable();
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) throw PlannerError.Hidden();
+            if (!response.IsSuccessStatusCode) throw PlannerError.Unavailable();
+            return await response.Content.ReadFromJsonAsync<JsonNode>(ct) ?? throw PlannerError.Unavailable();
+        }
+        catch (HttpRequestException) { throw PlannerError.Unavailable(); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw PlannerError.Unavailable(); }
+        catch (JsonException) { throw PlannerError.Unavailable(); }
+    }
+
+    public async Task<Guid> UserAsync(CancellationToken ct)
+    {
+        var data = await ReadAsync("Sso", "/api/v1/users/me", ct);
+        if (data is not JsonObject profile || profile["id"] is not JsonValue idNode || !idNode.TryGetValue<string>(out var rawId) ||
+            !Guid.TryParse(rawId, out var id) || id == Guid.Empty || profile["role"] is not JsonValue roleNode ||
+            !roleNode.TryGetValue<string>(out var role) || string.IsNullOrEmpty(role)) throw PlannerError.Unavailable();
+        Role = role;
+        return id;
+    }
+
+    public async Task<GroupAccess> AccessAsync(string group, CancellationToken ct)
+    {
+        try
+        {
+            var json = await ReadAsync("Directory", $"/internal/v1/groups/{Uri.EscapeDataString(group)}/access", ct);
+            if (json is not JsonObject body) throw PlannerError.Unavailable();
+            return new(body.Flag("canRead"), body.Flag("canPublish"), body.Array("subgroupIds", 1000)
+                .Select(s => s is JsonValue v && v.TryGetValue<string>(out var id) ? id : throw PlannerError.Unavailable()).ToArray());
+        }
+        catch (PlannerError error) when (error.Status == 404) { return new(false, false, []); }
+        catch (PlannerError error) when (error.Status == 400) { throw PlannerError.Unavailable(); }
+    }
+
+    public async Task<string[]> GroupsAsync(CancellationToken ct)
+    {
+        var data = await ReadAsync("Directory", "/api/v1/groups", ct);
+        try { return Items(data).Select(g => g.Identifier("id")).Distinct().ToArray(); }
+        catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
+    }
+
+    private static JsonObject[] Items(JsonNode data)
+    {
+        if (data is JsonObject page && page["nextCursor"] is not null) throw PlannerError.Unavailable();
+        var list = data as JsonArray ?? (data as JsonObject)?["items"] as JsonArray;
+        if (list is null || list.Count > 2000) throw PlannerError.Unavailable();
+        return list.Select(item => item as JsonObject ?? throw PlannerError.Unavailable()).ToArray();
+    }
+
+    public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct)
+    {
+        var path = $"/api/v1/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(period.Start.Stamp())}&to={Uri.EscapeDataString(period.End.Stamp())}";
+        var records = Items(await ReadAsync("Scheduling", path, ct));
+        try
+        {
+            return records.Select(item =>
+            {
+                var slot = Input.Range(item.Instant("startsAt"), item.Instant("endsAt"));
+                return Input.Json(new { id = item.Identifier("id"), title = item.Text("title"), startsAt = slot.Start, endsAt = slot.End, room = item["room"] });
+            }).ToArray();
+        }
+        catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
+    }
+
+    public async Task CheckLinksAsync(JsonObject fields, CancellationToken ct)
+    {
+        if (fields["offeringId"] is not null)
+            await ReadAsync("Directory", $"/api/v1/offerings/{fields.Identifier("offeringId")}", ct);
+        if (fields["lessonId"] is not null)
+            await ReadAsync("Scheduling", $"/internal/v1/context/lesson/{fields.Identifier("lessonId")}", ct);
+    }
+}
