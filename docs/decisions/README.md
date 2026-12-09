@@ -33,6 +33,14 @@
 | [Коммит после каждого законченного изменения](0028-commit-completed-changes.md) | 2026-12-10 |
 | [Каталог сквозной проверки портала](0029-portal-test-directory.md) | 2026-12-10 |
 | [Ссылка до начала урока](../live-lectures/0030-prepared-lesson.md) | 2026-12-10 |
-| [Таблица расписания и отписка в Telegram](0031-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
+| [Целевой контроллер звонков на Go](0031-calling-go.md) | 2026-12-10 |
+| [Целевой чат лекций на .NET](0032-lecture-chat-dotnet.md) | 2026-12-10 |
+| [Публичная лента новостей](0033-news-storage.md) | 2026-12-10 |
+| [Мессенджер вне встреч](0034-portal-messenger.md) | 2026-12-10 |
+| [Хранилище и привязка Telegram](0035-telegram-postgres-link.md) | 2026-12-10 |
+| [Тестовая ведомость оценок](0036-academic-grade-register.md) | 2026-12-10 |
+| [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
+| [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
+| [Таблица расписания и отписка в Telegram](0039-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -1,0 +1,9 @@
+### Расписание без сессии
+GET {{baseUrl}}/api/v1/groups/group-a/schedule?from=2026-12-10T00:00:00Z&to=2026-12-11T00:00:00Z
+Accept: application/json
+
+> {%
+    client.test("HTTP 401", function () {
+        client.assert(response.status === 401, "Unexpected status: " + response.status);
+    });
+%}

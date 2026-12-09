@@ -1,8 +1,39 @@
 # Общий API портала
 
-Проект внешнего HTTP-контракта v1 для обязательной основы и примера с бронью. Базовый путь `/api/v1`. Сессии и управление аккаунтами реализованы в SSO. Расписание, помощник и заявки запланированы.
+Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
 
-В Compose единая точка входа — `http://localhost:8000`. API Gateway передаёт запросы учётных записей и сессий в SSO. Готовность связки проверяет `GET /health/ready`. [Маршруты и ошибки шлюза](../backend/api_gateway/docs/api-schema.md)
+## Реестр HTTP и событий
+
+«Действует» означает, что для контракта есть обработчик в основной ветке. «Проект» описывает ожидаемые входы, ответы и владельца будущего интерфейса. Внутренние пути ниже указаны полностью.
+
+| Владелец и подробный контракт | Действует | Проект |
+| --- | --- | --- |
+| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, комнаты и сообщения встреч; `GET /health/ready` проверяет SSO | Маршруты к новым владельцам; публикация команд Messenger в Kafka |
+| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | `POST /users/me/telegram-link`; внутреннее `POST /internal/v1/telegram-links/redeem` |
+| [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
+| [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
+| [Academic Directory](../backend/academic_directory/docs/api-schema.md) | — | Учебный профиль, группы, преподаватели и справочные аудитории. `GET /academic/me/grades`; административный CRUD `/admin/academic/grades` и `POST /admin/academic/grades/import` (CSV) |
+| [Scheduling](../backend/scheduling/docs/api-schema.md) | — | `GET /groups/{groupId}/schedule`, `GET /rooms`; создание, чтение, решение и отмена `/requests` |
+| [Personal Planner](../backend/planner/docs/api-schema.md) | — | `/planner/tasks`, задания, личный прогресс, события, блоки, предложения, предпочтения, напоминания и `GET /me/calendar` |
+| [News](../backend/news/docs/api-schema.md) | — | Публичные `GET /news` и `GET /news/{id}`; администратор читает, создаёт, редактирует и удаляет материалы и вложения через `/admin/news` |
+| [Messenger](../backend/messenger/docs/api-schema.md) | — | `/messenger/conversations`, история и отправка сообщений, `GET /messenger/commands/{id}`. Принятие команды брокером возвращает 202; подтверждённая запись имеет отдельный результат |
+| [AI Context](../backend/ai_context/docs/api-schema.md) | — | Внутреннее `POST /internal/v1/context/query` с подтверждённой сессией и областью. Возвращает facts, sources, completeness |
+| [AI Call](../backend/ai_call_service/docs/api-schema.md) | — | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action |
+| [Notifications](../backend/notifications/docs/api-schema.md) | Consumer `notifications.probe` без публичного HTTP | `/notifications`, отметка прочтения, предпочтения и регистрация push-устройств. Задания каналам после фиксации ленты |
+| [Telegram](../backend/telegram_bot/docs/api-schema.md) | Команды бота, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Привязка по /start, внутренние `POST /internal/v1/telegram/deliveries` и `GET /internal/v1/telegram/deliveries/{id}`; чтение расписания и обращение к помощнику |
+
+## Асинхронный обмен
+
+| Топик или поток | Издатель → получатель | Статус и результат |
+| --- | --- | --- |
+| `notifications.probe` | Техническая проба → Notifications | Действует. Потребитель учитывает координаты записи |
+| `telegram.schedule.v1` | Telegram → собственный consumer | Действует. Ключ задания и формат значения приведены в контракте бота |
+| `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Владелец изменения → независимые группы AI Context и Notifications | Проект. ID и версия события, источник, ID и версия объекта, время, данные изменения. Offset подтверждается после сохранения результата |
+| `calling.room-access.v1` | Calling → Chat | Предложенное имя. Применяется ревизия комнаты, повтор и запоздалый отзыв учитывают конкретный допуск |
+| `messenger.commands.v1` | Gateway → Messenger | Предложенное имя. Повтор commandId не дублирует запись, чтение истории проверяет членство |
+| Производные события контекста | AI Context → Kafka → Notifications | Проект. Выбор типов и связь с исходным eventId открыты |
+
+Учебные события, команды и технические пробы используют общий брокер и отдельные контракты. [Формат предметного события, порядок, восстановление и повтор](portal-events.md)
 
 ## Учётные записи и сессии
 
@@ -12,7 +43,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Приглашения, состав участников, модерация, общий чат и согласование звука описаны в [контракте API онлайн-лекций](live-lectures/API.md).
 
-## Расписание и помощник
+## Расписание и помощник (проект)
 
 В проекте AI Call получает разрешённые факты и ссылки через внутренний API AI Context. Издатели передают изменения по версионируемому контракту Kafka. [Формат события и чтение контекста](portal-events.md)
 
@@ -39,7 +70,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 При отсутствии группы помощник просит выбрать её. Если занятий впереди нет, сообщает об этом. При неизвестной аудитории сообщает известное время и отсутствие номера. Ошибка чтения отличается от успешного пустого поиска.
 
-## Подача заявки и решение
+## Подача заявки и решение (проект)
 
 | Метод и путь | Доступ и вход | Успех |
 | --- | --- | --- |
@@ -61,4 +92,4 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 {"code":"room_unavailable","message":"Аудитория занята в выбранное время.","requestId":"trace-7","fields":{"roomId":"unavailable"}}
 ```
 
-Для обращений, документов, истории автоматизации и сообщений ожидаемые результаты описаны в [задачах пользователей](features-description.md). Детали HTTP добавляются при выборе профильных сценариев.
+Для обращений, документов и истории автоматизации ожидаемые результаты описаны в [задачах пользователей](features-description.md). Детали HTTP добавляются при выборе профильных сценариев.
