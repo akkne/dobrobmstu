@@ -4,7 +4,7 @@
 
 [SSO](../backend/sso/docs/README.md) — запуск, контракт управления аккаунтами, модель данных и проверка восстановления пароля.
 
-[Сервис нотификаций](../backend/notifications/docs/README.md) — запуск Kafka и проверка чтения технической записи.
+[Сервис нотификаций](../backend/notifications/docs/README.md) — настройки, лента, доставка через Kafka и запуск.
 
 [Telegram-бот расписания](../backend/telegram_bot/docs/README.md) — команды, запуск и доставка напоминаний.
 
