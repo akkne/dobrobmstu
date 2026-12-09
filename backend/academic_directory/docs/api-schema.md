@@ -29,6 +29,8 @@
 | group-role-assignments | personId, groupId, role=headman, validFrom, необязательные validToExclusive и id. DELETE /admin/academic/group-role-assignments/{id}?effectiveOn=YYYY-MM-DD отзывает роль, по умолчанию с сегодняшнего дня, ответ 204 |
 | group-transfers | studentProfileId, fromGroupId, toGroupId, effectiveOn. Дата перевода лежит внутри прежнего периода после его начала. Возвращает id нового членства |
 
+DELETE /admin/academic/subgroup-memberships/{id} и DELETE /admin/academic/teaching-assignments/{id} завершают соответствующую связь. Дата effectiveOn в строке запроса по умолчанию равна сегодняшней. Ответ 204. После завершения связи источник контекста возвращает 404 и справочник пересчитывает доступную область.
+
 Период включает validFrom и исключает validToExclusive. Староста должен быть членом указанной группы в период назначения. Подгрупповое назначение преподавателя разрешает чтение этой подгруппы. Для публикации на всю группу нужно полное назначение преподавателя или полномочие старосты. SSO должен подтвердить роль teacher для преподавательского доступа.
 
 ## Ведомость

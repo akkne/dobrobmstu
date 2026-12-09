@@ -39,6 +39,16 @@ public sealed class MembershipCommands(DirectoryDb db, EventJournal journal, Act
         return id;
     }
 
+    public async Task LeaveSubgroupAsync(string id, DateOnly effectiveOn, CancellationToken ct)
+    {
+        var membership = await db.SubgroupMemberships.FindAsync([id], ct) ?? throw DirectoryError.Missing();
+        if (!Rules.Active(membership.ValidFrom, membership.ValidToExclusive, effectiveOn)) throw DirectoryError.Conflict();
+        var group = await db.Subgroups.Where(s => s.Id == membership.SubgroupId).Select(s => s.GroupId).SingleAsync(ct);
+        db.Entry(membership).CurrentValues.SetValues(membership with { ValidToExclusive = effectiveOn });
+        await journal.AppendAsync("SubgroupMembershipChanged", "subgroupMembership", id,
+            new { groupIds = new[] { group }, membership.SubgroupId, effectiveOn }, ct);
+    }
+
     public async Task<string> GrantAsync(RoleInput input, CancellationToken ct)
     {
         Rules.Period(input.ValidFrom, input.ValidToExclusive);

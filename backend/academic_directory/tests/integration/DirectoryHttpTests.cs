@@ -95,6 +95,34 @@ public sealed class DirectoryHttpTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await c.GetAsync("/internal/v1/context/group/new")).StatusCode);
     }
 
+    [Fact]
+    public async Task Subgroup_EndDatedLinks_RemoveStudentAndTeacherScopeImmediately()
+    {
+        await using var app = new TestApp();
+        using var c = await app.StartAsync();
+        await SeedAsync(app, c);
+        await AddAsync(c, "teachers", new { id = "t", name = "Teacher", accountId = app.Sso.Teacher });
+        await AddAsync(c, "subgroups", new { id = "sub", name = "Lab", groupId = "g", offeringId = "o" });
+        await AddAsync(c, "subgroup-memberships", new { id = "sm", subgroupId = "sub", studentProfileId = "s", validFrom = "2026-09-01" });
+        await AddAsync(c, "teaching-assignments", new { id = "a", teacherId = "t", subgroupId = "sub", offeringId = "o", validFrom = "2026-09-01" });
+        As(c, "teacher");
+        var before = await GetAsync(c, "/internal/v1/groups/g/access");
+        Assert.True(before.GetProperty("canRead").GetBoolean());
+        Assert.False(before.GetProperty("canPublish").GetBoolean());
+        Assert.Equal("sub", before.GetProperty("subgroupIds")[0].GetString());
+        As(c, "admin");
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync(Admin + "subgroup-memberships/sm")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync(Admin + "teaching-assignments/a")).StatusCode);
+        As(c, "student");
+        var after = await GetAsync(c, "/internal/v1/groups/g/access");
+        Assert.True(after.GetProperty("canRead").GetBoolean());
+        Assert.Empty(after.GetProperty("subgroupIds").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/internal/v1/context/subgroup/sub")).StatusCode);
+        As(c, "teacher");
+        Assert.False((await GetAsync(c, "/internal/v1/groups/g/access")).GetProperty("canRead").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/internal/v1/context/teachingAssignment/a")).StatusCode);
+    }
+
     private static Task<HttpResponseMessage> ImportAsync(HttpClient c, string key, string csv)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, Admin + "grades/import");
