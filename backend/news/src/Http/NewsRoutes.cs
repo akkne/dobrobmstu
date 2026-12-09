@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
+using Microsoft.Extensions.Options;
+using News.Configuration;
 using News.Application;
 using News.Domain;
 using News.Infrastructure;
@@ -27,11 +29,14 @@ internal static class NewsRoutes
         admin.MapPost("", CreateAsync);
         admin.MapPatch("/{id:guid}", ReviseAsync);
         admin.MapDelete("/{id:guid}", DeleteAsync);
+        MediaRoutes.Map(published, admin);
 
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
-        app.MapGet("/health/ready", async (NewsDb db, CancellationToken ct) =>
+        app.MapGet("/health/ready", async (NewsDb db, IMediaObjects media, IOptions<MediaOptions> options, CancellationToken ct) =>
         {
             await db.Articles.AnyAsync(ct);
+            if (options.Value.Enabled)
+                await media.ProbeAsync(ct);
             return Results.Ok(new { status = "ready" });
         });
     }
@@ -49,13 +54,18 @@ internal static class NewsRoutes
 
     private static async Task<IResult> DeleteAsync(Guid id, HttpRequest request, NewsService news, CancellationToken ct)
     {
+        await news.DeleteAsync(id, ReadRevision(request), ct);
+        return Results.NoContent();
+    }
+
+    internal static long ReadRevision(HttpRequest request)
+    {
         if (!request.Headers.TryGetValue(HeaderNames.IfMatch, out var values) || values.Count != 1 ||
             values[0] is not { Length: > 2 } tag || tag[0] != '"' || tag[^1] != '"' ||
-            !long.TryParse(tag.AsSpan(1, tag.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var revision))
+            !long.TryParse(tag.AsSpan(1, tag.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var revision) || revision <= 0)
             throw new NewsException(NewsError.InvalidInput);
 
-        await news.DeleteAsync(id, revision, ct);
-        return Results.NoContent();
+        return revision;
     }
 
     private static async Task<NewsPage<T>> ListAsync<T>(NewsService news, int? limit, string? cursor,

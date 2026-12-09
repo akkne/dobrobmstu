@@ -50,7 +50,7 @@ public sealed class NewsStore(NewsDb db) : INewsStore
 
     private IQueryable<Article> Visible(bool publicOnly)
     {
-        var rows = db.Articles.Where(x => x.DeletedAt == null);
+        var rows = db.Articles.Include(x => x.Attachments).Where(x => x.DeletedAt == null);
         return publicOnly ? rows.Where(x => x.Status == NewsStatus.Published) : rows;
     }
 }

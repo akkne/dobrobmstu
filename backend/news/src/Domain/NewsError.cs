@@ -7,5 +7,10 @@ public enum NewsError
     ConcurrentUpdate,
     Unauthorized,
     Forbidden,
+    MediaTooLarge,
+    UnsupportedMedia,
+    MediaUnavailable,
+    UploadBusy,
+    AttachmentInUse,
     IdentityUnavailable
 }

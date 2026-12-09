@@ -17,6 +17,8 @@ public sealed class Article
     public DateTimeOffset? PublishedAt { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
     public long Revision { get; private set; }
+    public Guid? CoverAttachmentId { get; private set; }
+    public List<Attachment> Attachments { get; private set; } = [];
 
     public static Article Create(Guid id, Guid authorId, string title, string body, NewsStatus status, DateTimeOffset now)
     {
@@ -42,10 +44,54 @@ public sealed class Article
     {
         RequireRevision(revision);
         DeletedAt = UpdatedAt = now;
+        CoverAttachmentId = null;
         Revision++;
     }
 
-    private void RequireRevision(long revision)
+    public void AddAttachment(Attachment attachment, long revision, DateTimeOffset now)
+    {
+        RequireRevision(revision);
+        if (attachment.NewsId != Id)
+            throw new NewsException(NewsError.InvalidInput);
+        Attachments.Add(attachment);
+        UpdatedAt = now;
+        Revision++;
+    }
+
+    public Attachment RemoveAttachment(Guid id, long revision, DateTimeOffset now)
+    {
+        RequireRevision(revision);
+        var attachment = Attachments.Find(x => x.Id == id) ?? throw new NewsException(NewsError.NotFound);
+        if (Body.Contains($"attachment:{id:D}", StringComparison.OrdinalIgnoreCase))
+            throw new NewsException(NewsError.AttachmentInUse);
+        Attachments.Remove(attachment);
+        if (CoverAttachmentId == id)
+            CoverAttachmentId = null;
+        UpdatedAt = now;
+        Revision++;
+        return attachment;
+    }
+
+    public void SetMedia(long revision, Guid? cover, IReadOnlyList<AttachmentEdit> edits, DateTimeOffset now)
+    {
+        RequireRevision(revision);
+        if (cover is { } id && !Attachments.Any(x => x.Id == id && x.MediaType.StartsWith("image/", StringComparison.Ordinal)))
+            throw new NewsException(NewsError.InvalidInput);
+        if (edits.Count != Attachments.Count || edits.Select(x => x.Id).Distinct().Count() != edits.Count)
+            throw new NewsException(NewsError.InvalidInput);
+        var existing = Attachments.ToDictionary(x => x.Id);
+        if (edits.Any(x => !existing.ContainsKey(x.Id) || x.AltText?.Length > 500 || x.AltText?.Contains('\0') == true))
+            throw new NewsException(NewsError.InvalidInput);
+
+        for (var index = 0; index < edits.Count; index++)
+            existing[edits[index].Id].Describe(index, edits[index].AltText);
+
+        CoverAttachmentId = cover;
+        UpdatedAt = now;
+        Revision++;
+    }
+
+    public void RequireRevision(long revision)
     {
         if (DeletedAt is not null)
             throw new NewsException(NewsError.NotFound);

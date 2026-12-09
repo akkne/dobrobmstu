@@ -2,10 +2,11 @@ using News.Domain;
 
 namespace News.Application;
 
-public sealed class NewsService(INewsStore store, TimeProvider time, NewsMetrics metrics)
+public sealed class NewsService(INewsStore store, TimeProvider time, NewsMetrics metrics, IMediaStore jobs)
 {
     public async Task<Article> CreateAsync(Guid author, string title, string body, NewsStatus status, CancellationToken ct)
     {
+        MarkdownPolicy.Validate(body, []);
         var article = Article.Create(Guid.NewGuid(), author, title, body, status, CurrentTime());
         store.Add(article);
         await store.SaveAsync(ct);
@@ -17,6 +18,9 @@ public sealed class NewsService(INewsStore store, TimeProvider time, NewsMetrics
     public async Task<Article> ReviseAsync(Guid id, long revision, string? title, string? body, NewsStatus? status, CancellationToken ct)
     {
         var article = await GetForEditAsync(id, ct);
+        article.RequireRevision(revision);
+        if (body is not null)
+            MarkdownPolicy.Validate(body, article.Attachments);
         var wasPublished = article.Status == NewsStatus.Published;
         article.Revise(revision, title, body, status, CurrentTime());
         await store.SaveAsync(ct);
@@ -28,7 +32,11 @@ public sealed class NewsService(INewsStore store, TimeProvider time, NewsMetrics
     public async Task DeleteAsync(Guid id, long revision, CancellationToken ct)
     {
         var article = await GetForEditAsync(id, ct);
-        article.Delete(revision, CurrentTime());
+        var now = CurrentTime();
+        article.Delete(revision, now);
+        foreach (var attachment in article.Attachments)
+            jobs.Enqueue(new CleanupJob(attachment.ObjectKey, now));
+        article.Attachments.Clear();
         await store.SaveAsync(ct);
     }
 

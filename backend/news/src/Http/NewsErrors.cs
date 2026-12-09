@@ -25,6 +25,11 @@ internal sealed class NewsErrors(RequestDelegate next, ILogger<NewsErrors> log, 
                 NewsError.ConcurrentUpdate => (409, "concurrent_update", "Публикация была изменена.", "Publication was changed."),
                 NewsError.Unauthorized => (401, "unauthorized", "Войдите в систему.", "Sign in."),
                 NewsError.Forbidden => (403, "forbidden", "Недостаточно прав.", "Access denied."),
+                NewsError.MediaTooLarge => (413, "media_too_large", "Превышен лимит вложений.", "Attachment limit exceeded."),
+                NewsError.UnsupportedMedia => (415, "unsupported_media", "Формат файла не поддерживается.", "Unsupported file format."),
+                NewsError.MediaUnavailable => (503, "media_unavailable", "Хранилище вложений недоступно.", "Media storage unavailable."),
+                NewsError.AttachmentInUse => (409, "attachment_in_use", "Вложение используется в тексте.", "The body still refers to this attachment."),
+                NewsError.UploadBusy => (429, "busy", "Загрузка временно недоступна.", "Uploads are busy."),
                 _ => (503, "identity_unavailable", "Сервис входа недоступен.", "Sign-in service unavailable.")
             };
             await WriteAsync(context, status, code, ru, en);
