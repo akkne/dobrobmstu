@@ -52,11 +52,13 @@ def test_digest_contains_all_lesson_details_and_distinguishes_empty_days(
     now = datetime(2026, 12, 9, 20, 0, tzinfo=MOSCOW)
     (notice,) = due_notices(group, prefs, now, time(20))
     (text,) = render(notice, group.name, "ru")
+    flat_text = " ".join(text.split())
     assert "Расписание на завтра" in text
-    assert "Аудитория: 401к, 201" in text
-    assert 'Корпус: B4, B4K ЦК "Конгресс-холл", A1 ГУК' in text
-    assert "Преподаватель: Иванов Иван Иванович, Петров Пётр Петрович" in text
-    assert "08:30–10:05" in text
+    assert "Время" in text and "Занятие" in text and "Информация" in text
+    assert "Аудитория: 401к, 201" in flat_text
+    assert 'Корпус: B4, B4K ЦК "Конгресс-холл", A1 ГУК' in flat_text
+    assert "Преподаватель: Иванов Иван Иванович, Петров Пётр Петрович" in flat_text
+    assert "08:30–10:05" in flat_text
     assert "No classes." in render(digest(group, date(2026, 12, 20), time(20)), group.name, "en")[0]
     assert (
         "No timetable data"
