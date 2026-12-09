@@ -11,13 +11,11 @@ from .group_catalog import (
     department_label,
     faculty_label,
 )
-from .messages import PROMPTS, local, render
+from .messages import PROMPTS, Keyboard, local, render, unsubscribe_keyboard
 from .notifications import digest
 from .preferences import Language, Preferences, PreferencesStore
 from .schedule import MOSCOW, ScheduleFile
 from .telegram import IncomingMessage
-
-Keyboard = list[list[tuple[str, str]]]
 
 
 class Messenger(Protocol):
@@ -28,6 +26,7 @@ class Messenger(Protocol):
         *,
         prompt: bool = False,
         keyboard: Keyboard | None = None,
+        parse_mode: str | None = None,
     ) -> None: ...
 
     async def edit(self, chat_id: int, message_id: int, text: str, keyboard: Keyboard) -> None: ...
@@ -124,8 +123,21 @@ class Commands:
             )
             return
         response = await self._execute(command, value, preferences)
-        for reply in response:
-            await self.messenger.send(message.chat_id, reply)
+        schedule_group = (
+            self.schedule.find(preferences.group or "") if command == "tomorrow" else None
+        )
+        for index, reply in enumerate(response):
+            if schedule_group is not None:
+                keyboard = (
+                    unsubscribe_keyboard(schedule_group.name, language)
+                    if index == len(response) - 1
+                    else None
+                )
+                await self.messenger.send(
+                    message.chat_id, reply, keyboard=keyboard, parse_mode="HTML"
+                )
+            else:
+                await self.messenger.send(message.chat_id, reply)
 
     @staticmethod
     def _reply_command(prompt: str) -> str:
@@ -152,7 +164,8 @@ class Commands:
             "6. /grades — подключить уведомления об изменении модульных баллов. Нужен отдельный "
             "проверяющий процесс на компьютере с входом в ЛК МГТУ. /grades off отзывает ключ.\n\n"
             "/lang — выбрать язык.\n\n"
-            "/stop — отключить рассылку расписания. Чтобы включить её снова, отправь /group.",
+            "Под расписанием есть красная кнопка «Отписаться», чтобы отключить рассылку. "
+            "Чтобы включить её снова, отправь /group.",
             "📚 How to use the bot\n\n"
             "1. /group — choose your faculty, department, course and group with the buttons. "
             "The bot then subscribes you to the timetable.\n\n"
@@ -166,7 +179,8 @@ class Commands:
             "6. /grades — connect module score change alerts. A separate checker must run on a computer "
             "where you sign in to the BMSTU student cabinet. /grades off revokes the key.\n\n"
             "/lang — choose the message language.\n\n"
-            "/stop — turn off timetable messages. Send /group to subscribe again.",
+            "Tap the red Unsubscribe button below a timetable to turn off messages. "
+            "Send /group to subscribe again.",
         )
 
     async def _show_faculties(self, chat_id: int, language: Language) -> None:
@@ -195,6 +209,27 @@ class Commands:
     async def _handle_callback(self, message: IncomingMessage, prefs: Preferences) -> None:
         data = message.text
         language = prefs.language
+        if data.startswith("unsubscribe:"):
+            group = data.removeprefix("unsubscribe:")
+            if prefs.group == group:
+                await self.store.save(replace(prefs, group=None))
+                text = local(
+                    language,
+                    f"🔕 Рассылка расписания для {group} отключена. Чтобы включить её снова, отправь /group.",
+                    f"🔕 Timetable messages for {group} are off. Send /group to subscribe again.",
+                )
+            else:
+                text = local(
+                    language,
+                    "Эта кнопка относится к прежней группе. Текущая подписка не изменена.",
+                    "This button belongs to an earlier group. Your current subscription is unchanged.",
+                )
+            if message.message_id is not None:
+                await self.messenger.edit(message.chat_id, message.message_id, text, [])
+            else:
+                await self.messenger.send(message.chat_id, text)
+            return
+
         if data in {"language:ru", "language:en"}:
             selected_language: Language = "en" if data == "language:en" else "ru"
             await self.store.save(replace(prefs, language=selected_language))

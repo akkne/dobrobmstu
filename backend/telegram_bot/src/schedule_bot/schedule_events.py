@@ -1,7 +1,9 @@
 import asyncio
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, time, timedelta
+from html import unescape
 
 from .events import Events
 from .messages import render
@@ -61,12 +63,12 @@ async def publish_schedule(
                         recipient,
                         identity,
                         kind,
-                        text,
+                        unescape(re.sub(r"</?(?:b|pre)>", "", text)) if kind == "digest" else text,
                         notice.expires_at if kind == "digest" else when + timedelta(minutes=1),
                         scheduled=when,
                         lead=None if linked else max(0, lead),
                         group=group.name,
-                        source=when.isoformat() if notice.slot else None,
+                        source=f"{notice.kind}/{when.isoformat()}/{part}",
                     )
                     published[key] = notice.expires_at
         await asyncio.sleep(10)
