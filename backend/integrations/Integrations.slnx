@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Integrations.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/unit/Integrations.Unit.Tests.csproj" />
+  </Folder>
+</Solution>
