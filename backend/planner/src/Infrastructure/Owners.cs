@@ -57,23 +57,37 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
 
     public async Task<string[]> GroupsAsync(CancellationToken ct)
     {
-        var data = await ReadAsync("Directory", "/api/v1/groups", ct);
-        try { return Items(data).Select(g => g.Identifier("id")).Distinct().ToArray(); }
+        var items = await ReadPagesAsync("Directory", "/api/v1/groups", ct);
+        try { return items.Select(g => g.Identifier("id")).Distinct().ToArray(); }
         catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
     }
 
-    private static JsonObject[] Items(JsonNode data)
+    private async Task<List<JsonObject>> ReadPagesAsync(string owner, string path, CancellationToken ct)
     {
-        if (data is JsonObject page && page["nextCursor"] is not null) throw PlannerError.Unavailable();
-        var list = data as JsonArray ?? (data as JsonObject)?["items"] as JsonArray;
-        if (list is null || list.Count > 2000) throw PlannerError.Unavailable();
-        return list.Select(item => item as JsonObject ?? throw PlannerError.Unavailable()).ToArray();
+        const int maxItems = 2000;
+        const int maxPages = 64;
+        var items = new List<JsonObject>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var pagePath = path;
+        for (var pageNumber = 0; pageNumber < maxPages; pageNumber++)
+        {
+            var data = await ReadAsync(owner, pagePath, ct);
+            var page = data as JsonObject;
+            var rows = data as JsonArray ?? page?["items"] as JsonArray;
+            if (rows is null || rows.Count > maxItems - items.Count) throw PlannerError.Unavailable();
+            items.AddRange(rows.Select(row => row as JsonObject ?? throw PlannerError.Unavailable()));
+            if (page?["nextCursor"] is null) return items;
+            if (page["nextCursor"] is not JsonValue value || !value.TryGetValue<string>(out var cursor) ||
+                string.IsNullOrWhiteSpace(cursor) || cursor.Length > 2048 || !seen.Add(cursor)) throw PlannerError.Unavailable();
+            pagePath = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, "cursor", cursor);
+        }
+        throw PlannerError.Unavailable();
     }
 
     public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct)
     {
         var path = $"/api/v1/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(period.Start.Stamp())}&to={Uri.EscapeDataString(period.End.Stamp())}";
-        var records = Items(await ReadAsync("Scheduling", path, ct));
+        var records = await ReadPagesAsync("Scheduling", path, ct);
         try
         {
             return records.Select(item =>
