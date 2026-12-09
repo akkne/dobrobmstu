@@ -7,6 +7,72 @@ permissions:
   contents: read
 
 jobs:
+  academic:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s
+          --health-timeout 2s --health-retries 20
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    env:
+      CI_PG: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      SSO_DB_PASSWORD: sso-ci-only
+      ACADEMIC_DIRECTORY_DB_PASSWORD: directory-ci-only
+      SCHEDULING_DB_PASSWORD: schedule-ci-only
+      PLANNER_DB_PASSWORD: planner-ci-only
+      AI_CONTEXT_DB_PASSWORD: context-ci-only
+      CONTEXT_SERVICE_KEY: integration-test-only-internal-context-key
+      SSO_ADMIN_EMAIL: academic-smoke-admin@example.test
+      SSO_ADMIN_PASSWORD: academic-smoke-password-ci
+      COMPOSE_FILE: compose.yaml:compose.academic.yaml:tests/academic/compose.yaml
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Start infrastructure for service integration tests
+        run: |
+          docker compose up -d --wait kafka
+          docker compose up --exit-code-from academic-topics --no-deps academic-topics
+          PGPASSWORD=ci-only createdb -h localhost -U postgres scheduling_tests
+          PGPASSWORD=ci-only createdb -h localhost -U postgres planner_tests
+      - name: Check four service solutions with PostgreSQL
+        run: |
+          export AI_CONTEXT_TEST_DATABASE="$CI_PG"
+          export ConnectionStrings__Database="${CI_PG%Database=*}Database=planner_tests"
+          export SCHEDULING_TEST_DATABASE="${CI_PG%Database=*}Database=scheduling_tests"
+          export ACADEMIC_DIRECTORY_TEST_CONNECTION="$CI_PG"
+          export SCHEDULING_TEST_KAFKA=127.0.0.1:19092 PLANNER_TEST_KAFKA=127.0.0.1:19092 ACADEMIC_DIRECTORY_TEST_KAFKA=127.0.0.1:19092
+          export SCHEDULING_TEST_REDIS=127.0.0.1:6379
+          export PLANNER_TEST_REDIS="$SCHEDULING_TEST_REDIS" ACADEMIC_DIRECTORY_TEST_REDIS="$SCHEDULING_TEST_REDIS"
+          for solution in backend/{academic_directory,scheduling,planner,ai_context}/*.slnx; do
+            dotnet restore "$solution"
+            dotnet format "$solution" --no-restore --verify-no-changes
+            dotnet build "$solution" --no-restore
+            dotnet test "$solution" --no-build
+          done
+      - name: Verify the three Kafka streams end to end
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context
+          docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+          python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)"
+          python3 tests/academic/kafka_replay.py
+      - name: Show container state on failure
+        if: failure()
+        run: docker compose ps --all
   calling:
     uses: ./.github/workflows/calling.yml
   conference:
@@ -53,7 +119,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build planned .NET services and their test projects
         run: |
-          for solution in backend/{academic_directory,ai_context,messenger,news,planner,scheduling}/*.slnx; do
+          for solution in backend/{messenger,news}/*.slnx; do
             dotnet build "$solution"
           done
       - run: dotnet restore backend/notifications/Notifications.slnx
@@ -110,7 +176,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
           ruff check src tests
           ruff format --check src tests
-          mypy src
+          mypy --python-version 3.12 src
           pytest
       - name: Check Telegram schedule bot
         working-directory: backend/telegram_bot
