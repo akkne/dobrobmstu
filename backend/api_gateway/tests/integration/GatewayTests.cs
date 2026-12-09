@@ -71,7 +71,7 @@ public sealed class GatewayTests
     {
         using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
-        using var response = await client.GetAsync("/api/v1/groups");
+        using var response = await client.GetAsync("/api/v1/unmapped-contract-probe");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
