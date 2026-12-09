@@ -4,6 +4,7 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -11,16 +12,15 @@ from uuid import UUID
 import aiohttp
 import aiosqlite
 from dotenv import load_dotenv
+from playwright.async_api import Error as BrowserError
 from playwright.async_api import Page, Response, async_playwright
-from playwright.async_api import TimeoutError as BrowserTimeout
 
 from .calendar_source import LKS_ORIGIN
-from .change_delivery import deliver_changes
 from .change_store import ChangeMessage, ChangeStore
 from .grades import ModuleScore, grade_messages, grade_snapshot, read_modules
+from .grades_api import CHANGES_PATH, LINK_PATH
 from .preferences import Language
 from .schedule import MOSCOW
-from .telegram import Telegram, TelegramError
 
 PROGRESS_PAGE = f"{LKS_ORIGIN}/progress"
 PROGRESS_PATH = re.compile(r"/lks-back/api/v1/student/([0-9a-fA-F-]{36})/progress/?")
@@ -54,33 +54,82 @@ async def read_progress(page: Page) -> tuple[UUID, list[ModuleScore]]:
     return owner, read_modules(await response.json())
 
 
+def _url() -> str:
+    port = os.environ.get("TELEGRAM_GRADES_HTTP_PORT", "8092")
+    url = os.environ.get("TELEGRAM_GRADES_URL", f"http://127.0.0.1:{port}").rstrip("/")
+    parts = urlsplit(url)
+    local_http = parts.scheme == "http" and parts.hostname in {"localhost", "127.0.0.1", "::1"}
+    if (
+        not (parts.scheme == "https" or local_http)
+        or not parts.hostname
+        or parts.username is not None
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError("Set TELEGRAM_GRADES_URL to a local address or an HTTPS endpoint")
+    return url
+
+
+async def _binding(session: aiohttp.ClientSession, url: str) -> tuple[int, Language]:
+    async with session.get(url + LINK_PATH, allow_redirects=False) as response:
+        if response.status == 401:
+            raise ValueError("Obtain a new TELEGRAM_GRADES_LINK_KEY with /grades")
+        if response.status != 200:
+            raise aiohttp.ClientError("Grade alert service unavailable")
+        payload = await response.json()
+    chat_id = payload.get("chat_id") if isinstance(payload, dict) else None
+    if type(chat_id) is not int or chat_id <= 0:
+        raise ValueError("The grade alert service returned an invalid recipient")
+    language: Language = "en" if payload.get("language") == "en" else "ru"
+    return chat_id, language
+
+
+async def _publish(
+    session: aiohttp.ClientSession, url: str, store: ChangeStore, now: datetime
+) -> None:
+    await store.discard_expired(now)
+    for row in await store.pending():
+        identity = f"{row.chat_id}:{row.id}:{row.expires_at}:{row.message}"
+        event_id = sha256(identity.encode()).hexdigest()
+        async with session.post(
+            url + CHANGES_PATH,
+            json={"event_id": event_id, "text": row.message},
+            allow_redirects=False,
+        ) as response:
+            if response.status == 401:
+                raise ValueError("Obtain a new TELEGRAM_GRADES_LINK_KEY with /grades")
+            if response.status != 204:
+                raise aiohttp.ClientError("Grade alert service did not accept the notification")
+        await store.finish(row.id)
+
+
 async def _watch(page: Page, directory: Path) -> None:
-    raw_chat = os.environ.get("TELEGRAM_GRADES_CHAT_ID", "").strip()
-    if not re.fullmatch(r"[1-9][0-9]{0,15}", raw_chat) or int(raw_chat) >= 2**52:
-        raise ValueError("Set TELEGRAM_GRADES_CHAT_ID to the number shown by /grades")
-    chat_id = int(raw_chat)
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
-        raise ValueError("Set TELEGRAM_BOT_TOKEN in .env")
+    key = os.environ.get("TELEGRAM_GRADES_LINK_KEY", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", key):
+        raise ValueError("Set TELEGRAM_GRADES_LINK_KEY to the key shown by /grades")
+    url = _url()
     raw_interval = os.environ.get("TELEGRAM_GRADES_INTERVAL_MINUTES", "15")
     if not re.fullmatch(r"[0-9]{1,3}", raw_interval) or not 5 <= int(raw_interval) <= 120:
         raise ValueError("Set TELEGRAM_GRADES_INTERVAL_MINUTES between 5 and 120")
     minutes = int(raw_interval)
-    language: Language = "en" if os.environ.get("TELEGRAM_GRADES_LANGUAGE") == "en" else "ru"
     async with (
-        aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35)) as session,
+        aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=35), headers={"Authorization": f"Bearer {key}"}
+        ) as session,
         aiosqlite.connect(directory / "changes.sqlite3", isolation_level=None) as connection,
     ):
-        telegram = Telegram(session, token, "https://api.telegram.org")
-        chat = await telegram.call("getChat", {"chat_id": chat_id})
-        if not isinstance(chat, dict) or chat.get("type") != "private" or chat.get("id") != chat_id:
-            raise ValueError("Use the ID from your private conversation with the bot")
         store = ChangeStore(connection)
         await store.initialize()
         while True:
             try:
+                chat_id, language = await _binding(session, url)
+            except (aiohttp.ClientError, TimeoutError):
+                logger.warning("Grade alert service unavailable. The checker will retry.")
+                await asyncio.sleep(minutes * 60)
+                continue
+            try:
                 owner, modules = await read_progress(page)
-            except (BrowserTimeout, TypeError, ValueError):
+            except (BrowserError, TypeError, ValueError):
                 logger.warning(
                     "LKS progress missing. Check the connection or sign in again with --login."
                 )
@@ -88,8 +137,7 @@ async def _watch(page: Page, directory: Path) -> None:
                 continue
             current = grade_snapshot(owner, chat_id, modules)
             previous = await store.load(SOURCE_KEY)
-            # An empty set can mean that the university has not published the current semester.
-            # Keep the last reading and do not send pending grades until the account is confirmed.
+            # A blank term can mean that the university has not published its module list yet.
             if not modules:
                 await asyncio.sleep(minutes * 60)
                 continue
@@ -101,9 +149,12 @@ async def _watch(page: Page, directory: Path) -> None:
                 [ChangeMessage(chat_id, text) for text in texts],
                 now + timedelta(days=1),
             )
-            delay = await deliver_changes(store, telegram, now, chat_id=chat_id)
+            try:
+                await _publish(session, url, store, now)
+            except (aiohttp.ClientError, TimeoutError):
+                logger.warning("Grade alerts saved. Delivery will retry when the bot is available.")
             logger.info("Module scores checked")
-            await asyncio.sleep(max(minutes * 60, delay))
+            await asyncio.sleep(minutes * 60)
 
 
 async def run(*, login: bool) -> None:
@@ -128,7 +179,7 @@ async def run(*, login: bool) -> None:
                 )
                 try:
                     await read_progress(page)
-                except BrowserTimeout as error:
+                except (BrowserError, TypeError, ValueError) as error:
                     raise ValueError("ЛК не подтвердил вход. Повтори --login.") from error
                 logger.info("LKS session saved")
             await _watch(page, directory)
@@ -145,7 +196,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         asyncio.run(run(login=bool(args.login)))
-    except (TypeError, ValueError, TelegramError) as error:
+    except (TypeError, ValueError) as error:
         raise SystemExit(str(error)) from None
     except KeyboardInterrupt:
         pass

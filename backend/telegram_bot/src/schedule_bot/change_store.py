@@ -31,6 +31,7 @@ class PendingChange:
     chat_id: int
     message: str
     group: str | None
+    expires_at: int
 
 
 class ChangeStore:
@@ -85,9 +86,10 @@ class ChangeStore:
 
     async def pending(self) -> list[PendingChange]:
         async with self.connection.execute(
-            "SELECT id, chat_id, message, group_name FROM change_outbox ORDER BY id LIMIT 30"
+            "SELECT id, chat_id, message, group_name, expires_at "
+            "FROM change_outbox ORDER BY id LIMIT 30"
         ) as cursor:
-            return [PendingChange(row[0], row[1], row[2], row[3]) async for row in cursor]
+            return [PendingChange(row[0], row[1], row[2], row[3], row[4]) async for row in cursor]
 
     async def finish(self, change_id: int) -> None:
         async with self.connection.execute("DELETE FROM change_outbox WHERE id = ?", (change_id,)):

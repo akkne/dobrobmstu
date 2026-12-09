@@ -19,6 +19,7 @@ from .calendar_source import BmstuCalendar
 from .change_store import ChangeStore
 from .commands import Commands
 from .delivery import Deliveries
+from .grades_api import closeable_server, create_app, deliver_grades
 from .kafka import GROUP, TOPIC, KafkaPublisher, consume
 from .schedule import MOSCOW, ScheduleFile
 from .store import SqliteStore
@@ -36,6 +37,8 @@ class Settings:
     digest_time: time
     bootstrap_servers: str
     calendar_minutes: int
+    grade_host: str
+    grade_port: int
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -55,6 +58,9 @@ class Settings:
         raw_calendar = os.environ.get("TELEGRAM_CALENDAR_INTERVAL_MINUTES", "15")
         if not re.fullmatch(r"[0-9]{1,3}", raw_calendar) or not 5 <= int(raw_calendar) <= 120:
             raise ValueError("Set TELEGRAM_CALENDAR_INTERVAL_MINUTES between 5 and 120")
+        raw_port = os.environ.get("TELEGRAM_GRADES_HTTP_PORT", "8092")
+        if not re.fullmatch(r"[0-9]{1,5}", raw_port) or not 1 <= int(raw_port) <= 65535:
+            raise ValueError("Set TELEGRAM_GRADES_HTTP_PORT to a TCP port")
         return cls(
             token,
             api_base,
@@ -63,6 +69,8 @@ class Settings:
             time.fromisoformat(raw_time),
             bootstrap,
             int(raw_calendar),
+            os.environ.get("TELEGRAM_GRADES_BIND_ADDRESS", "127.0.0.1"),
+            int(raw_port),
         )
 
 
@@ -141,6 +149,7 @@ async def run(settings: Settings) -> None:
                 enable_auto_commit=False,
                 auto_offset_reset="earliest",
             ) as consumer,
+            closeable_server(create_app(store, clock), settings.grade_host, settings.grade_port),
             asyncio.TaskGroup() as tasks,
         ):
             workers = (
@@ -150,6 +159,7 @@ async def run(settings: Settings) -> None:
                 ),
                 tasks.create_task(consume(consumer, deliveries.deliver)),
                 tasks.create_task(calendar.run(settings.calendar_minutes)),
+                tasks.create_task(deliver_grades(store, telegram, clock)),
             )
             await stop.wait()
             for worker in workers:

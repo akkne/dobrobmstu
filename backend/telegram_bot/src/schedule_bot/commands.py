@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, time, timedelta
+from hashlib import sha256
+from secrets import token_urlsafe
 from typing import Protocol
 
 from .messages import PROMPTS, local, render
@@ -100,13 +102,20 @@ class Commands:
                 )
             ]
         if command == "grades":
+            if value.lower() == "off":
+                await self.store.set_grades_link(prefs.chat_id, None)
+                return [
+                    local(language, "Уведомления о баллах отключены.", "Grade alerts turned off.")
+                ]
+            key = token_urlsafe(32)
+            await self.store.set_grades_link(prefs.chat_id, sha256(key.encode()).hexdigest())
             return [
                 local(
                     language,
-                    f"Код этого чата для уведомлений о баллах: {prefs.chat_id}. "
-                    "Укажи его при подключении проверки личного кабинета на своём компьютере.",
-                    f"Your grade alert chat ID is {prefs.chat_id}. "
-                    "Use it when setting up the student cabinet checker on your computer.",
+                    f"Ключ для подключения уведомлений о баллах:\n{key}\n\n"
+                    "Вставь его в настройках проверки ЛК на своём компьютере. Отключение: /grades off.",
+                    f"Your grade alert key:\n{key}\n\n"
+                    "Enter it in the student cabinet checker on your computer. Turn off with /grades off.",
                 )
             ]
         if command == "tomorrow":

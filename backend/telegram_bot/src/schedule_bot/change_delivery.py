@@ -13,18 +13,13 @@ async def deliver_changes(
     changes: ChangeStore,
     messenger: Messenger,
     now: datetime,
-    preferences: PreferencesStore | None = None,
-    *,
-    chat_id: int | None = None,
+    preferences: PreferencesStore,
 ) -> int:
     await changes.discard_expired(now)
     for change in await changes.pending():
-        if change.group is not None:
-            current = await preferences.get(change.chat_id) if preferences else None
-            if current is None or current.group != change.group:
-                await changes.finish(change.id)
-                continue
-        elif change.chat_id != chat_id:
+        current = await preferences.get(change.chat_id)
+        if change.group is None or current.group != change.group:
+            await changes.finish(change.id)
             continue
         try:
             await messenger.send(change.chat_id, change.message)
