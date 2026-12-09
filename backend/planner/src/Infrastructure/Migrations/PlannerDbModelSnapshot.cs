@@ -146,6 +146,8 @@ namespace PersonalPlanner.Infrastructure.Migrations
 
                     b.HasIndex("Kind", "GroupId", "Removed");
 
+                    b.HasIndex("Kind", "OfferingId", "Removed");
+
                     b.HasIndex("Kind", "Removed", "DueAt");
 
                     b.HasIndex("TargetId", "OwnerId", "Kind");

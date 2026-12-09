@@ -18,7 +18,7 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
         try
         {
             var groups = await owners.GroupsAsync(ct);
-            assignments = await access.AssignmentsAsync(user, groups, ct);
+            assignments = await access.AssignmentsAsync(groups, await owners.OfferingsAsync(ct), ct);
             foreach (var group in groups)
             {
                 try

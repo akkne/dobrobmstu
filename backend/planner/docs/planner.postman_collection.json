@@ -25,6 +25,10 @@
     {
       "key": "groupId",
       "value": ""
+    },
+    {
+      "key": "offeringId",
+      "value": ""
     }
   ],
   "item": [
@@ -369,6 +373,28 @@
           }
         }
       ]
+    },
+    {
+      "name": "Publish offering assignment as its authorized teacher",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/planner/assignments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Course report\",\n  \"kind\": \"academic\",\n  \"audience\": {\n    \"kind\": \"offering\",\n    \"id\": \"{{offeringId}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
     }
   ]
 }

@@ -5,24 +5,49 @@ namespace PersonalPlanner;
 
 public sealed class Access(PlannerStore store, IOwners owners)
 {
-    public static string AudienceGroup(JsonObject audience)
+    public static void SetAudience(PlannerEntry entry, JsonObject fields)
     {
-        if (audience.Choice("kind", "group", "subgroup") == "group")
+        var audience = fields.Object("audience");
+        var kind = audience.Choice("kind", "group", "subgroup", "offering");
+        var id = audience.Identifier("id");
+        if (kind == "subgroup") audience.Only("kind", "id", "groupId");
+        else audience.Only("kind", "id");
+        entry.GroupId = kind switch { "subgroup" => audience.Identifier("groupId"), "group" => id, _ => null };
+        entry.OfferingId = kind == "offering" ? id : null;
+        if (kind == "offering")
         {
-            audience.Only("kind", "id");
-            return audience.Identifier("id");
+            if (fields["offeringId"] is not null && fields.Identifier("offeringId") != id) throw PlannerError.Invalid("offeringId");
+            fields["offeringId"] = id;
         }
-        audience.Only("kind", "id", "groupId");
-        audience.Identifier("id");
-        return audience.Identifier("groupId");
     }
 
-    public async Task<bool> AssignmentAsync(PlannerEntry e, bool publish, CancellationToken ct)
+    private static bool WithinGroup(PlannerEntry entry, GroupAccess access)
     {
-        var access = await owners.AccessAsync(e.GroupId!, ct);
-        var audience = e.Fields.Object("audience");
-        return access.CanRead && (!publish || access.CanPublish) &&
-            (audience.Text("kind") == "group" || access.SubgroupIds.Contains(audience.Text("id"), StringComparer.Ordinal));
+        var audience = entry.Fields.Object("audience");
+        return access.CanRead && (audience.Text("kind") switch
+        {
+            "group" => audience.Text("id") == entry.GroupId,
+            "subgroup" => audience.Text("groupId") == entry.GroupId && access.SubgroupIds.Contains(audience.Text("id")),
+            _ => false
+        });
+    }
+
+    private static bool WithinOffering(PlannerEntry entry)
+    {
+        var audience = entry.Fields.Object("audience");
+        return entry.GroupId is null && audience.Text("kind") == "offering" && audience.Text("id") == entry.OfferingId;
+    }
+
+    public async Task<bool> AssignmentAsync(PlannerEntry entry, bool publish, CancellationToken ct)
+    {
+        if (entry.OfferingId is { } offeringId && WithinOffering(entry))
+        {
+            var permission = await owners.OfferingAccessAsync(offeringId, ct);
+            return permission.CanRead && (!publish || permission.CanPublish);
+        }
+        if (entry.GroupId is null) return false;
+        var group = await owners.AccessAsync(entry.GroupId, ct);
+        return WithinGroup(entry, group) && (!publish || group.CanPublish);
     }
 
     public async Task<PlannerEntry> ReadAsync(string kind, Guid id, Guid user, CancellationToken ct)
@@ -50,19 +75,21 @@ public sealed class Access(PlannerStore store, IOwners owners)
         return ReadAsync(target.Choice("kind", Types.Task, Types.Assignment), target.Uuid("id"), user, ct);
     }
 
-    public async Task<List<PlannerEntry>> AssignmentsAsync(Guid user, string[] groups, CancellationToken ct)
+    public async Task<List<PlannerEntry>> AssignmentsAsync(string[] groups, string[] offerings, CancellationToken ct)
     {
-        var candidates = await store.Active(Types.Assignment).Where(a => groups.Contains(a.GroupId!)).ToListAsync(ct);
+        var assignments = store.Active(Types.Assignment);
         var visible = new List<PlannerEntry>();
-        foreach (var group in candidates.GroupBy(a => a.GroupId!))
+        var groupRows = await assignments.Where(a => a.GroupId != null && groups.Contains(a.GroupId)).ToListAsync(ct);
+        foreach (var group in groupRows.GroupBy(a => a.GroupId!))
         {
-            var access = await owners.AccessAsync(group.Key, ct);
-            if (!access.CanRead) continue;
-            visible.AddRange(group.Where(a =>
-            {
-                var audience = a.Fields.Object("audience");
-                return audience.Text("kind") == "group" || access.SubgroupIds.Contains(audience.Text("id"));
-            }));
+            var permission = await owners.AccessAsync(group.Key, ct);
+            visible.AddRange(group.Where(entry => WithinGroup(entry, permission)));
+        }
+        var offeringRows = await assignments.Where(a => a.GroupId == null && a.OfferingId != null && offerings.Contains(a.OfferingId)).ToListAsync(ct);
+        foreach (var offering in offeringRows.GroupBy(a => a.OfferingId!))
+        {
+            var permission = await owners.OfferingAccessAsync(offering.Key, ct);
+            if (permission.CanRead) visible.AddRange(offering.Where(WithinOffering));
         }
         return visible;
     }
