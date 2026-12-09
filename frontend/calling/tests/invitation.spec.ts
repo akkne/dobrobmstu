@@ -12,6 +12,8 @@ const translations = [
     open: "Открыть приглашение",
     joinPage: "Вход по приглашению",
     join: "Присоединиться",
+    waiting: "Преподаватель ещё не начал урок.",
+    check: "Проверить снова",
     offline: "Сервис лекций временно недоступен.",
     invalid: "Попросите новую ссылку у преподавателя.",
   },
@@ -23,13 +25,15 @@ const translations = [
     open: "Open invitation",
     joinPage: "Join by invitation",
     join: "Join",
+    waiting: "The lecturer hasn’t started the lesson yet.",
+    check: "Check again",
     offline: "The lecture service is temporarily unavailable.",
     invalid: "Ask the lecturer for a new invite link.",
   },
 ];
 
 for (const copy of translations) {
-  test(`${copy.language}: open an invitation and join with the service offline`, async ({
+  test(`${copy.language}: retry an offline invitation, wait for the lesson, then join`, async ({
     page,
     baseURL,
   }) => {
@@ -87,6 +91,10 @@ for (const copy of translations) {
         await route.abort("connectionrefused");
         return;
       }
+      if (requests.length === 2) {
+        await route.fulfill({ status: 409, json: { code: "room_not_started" } });
+        return;
+      }
       await route.fulfill({
         json: {
           admissionId: requests[0].split("/").pop(),
@@ -127,10 +135,13 @@ for (const copy of translations) {
     expect(requests).toHaveLength(1);
     await page.reload();
     await page.getByRole("button", { name: copy.join, exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: copy.waiting })).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}${path}`);
+    await page.getByRole("button", { name: copy.check }).click();
     await expect(
       page.getByRole("heading", { name: exampleRoom.title, exact: true }),
     ).toBeVisible();
-    expect(requests).toEqual([requests[0], requests[0]]);
+    expect(requests).toEqual([requests[0], requests[0], requests[0]]);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
