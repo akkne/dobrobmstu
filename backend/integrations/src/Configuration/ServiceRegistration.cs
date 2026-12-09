@@ -22,6 +22,7 @@ public static class ServiceRegistration
         services.AddDbContext<IntegrationsDatabase>(options => options.UseNpgsql(connectionString));
         services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("database");
         services.AddSingleton(TimeProvider.System);
+        services.AddCalendarProviders();
         services.AddSingleton<ProviderRegistry>();
         services.AddSingleton<ICapabilityRegistry>(services => services.GetRequiredService<ProviderRegistry>());
         services.AddSingleton<ProviderAvailability>();

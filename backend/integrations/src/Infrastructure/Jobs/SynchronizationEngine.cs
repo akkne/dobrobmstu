@@ -94,7 +94,8 @@ internal sealed class SynchronizationEngine(IntegrationsDatabase database, Provi
 
         var writer = config.Direction == SyncDirection.ImportOnly ? null : provider as ICalendarWriteProvider;
         if (config.Direction != SyncDirection.ImportOnly
-            && (writer is null || resource.AccessRole is not (CalendarAccessRole.Writer or CalendarAccessRole.Owner)))
+            && (writer is null || resource.AccessRole is not (CalendarAccessRole.Writer or CalendarAccessRole.Owner)
+                || !resource.SupportedCapabilities.Contains(nameof(ProviderCapability.CalendarWrite))))
         {
             throw Error(IntegrationErrorCategory.PermissionDenied);
         }
