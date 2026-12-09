@@ -1,3 +1,7 @@
+*
+!go.mod
+!go.sum
+!src/
+!src/**
 **/bin
 **/obj
-tests

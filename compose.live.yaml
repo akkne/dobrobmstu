@@ -64,7 +64,7 @@ services:
     build: ./backend/live_lectures
     networks: [default, sso-api, live-data, chat-api]
     environment:
-      ASPNETCORE_URLS: http://+:8080
+      LIVE_LISTEN_ADDR: ":8080"
       LIVE_DB_CONNECTION: Host=live-db;Database=live_lectures;Username=live;Password=${LIVE_DB_PASSWORD}
       LIVE_SSO_ORIGIN: http://sso:8080
       LIVE_PORTAL_ORIGIN: ${LIVE_PORTAL_ORIGIN:-https://localhost:8443}

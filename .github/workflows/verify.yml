@@ -94,7 +94,7 @@ jobs:
           --health-cmd pg_isready --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
-      LIVE_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      LIVE_TEST_CONNECTION: postgres://postgres:ci-only@localhost:5432/postgres?sslmode=disable
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_DB_PASSWORD: ci-only
       AI_DB_PASSWORD: ci-only
@@ -119,7 +119,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build planned .NET services and their test projects
         run: |
-          for solution in backend/{chat_service,messenger,news}/*.slnx; do
+          for solution in backend/{messenger,news}/*.slnx; do
             dotnet build "$solution"
           done
       - run: dotnet restore backend/notifications/Notifications.slnx
@@ -133,10 +133,18 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: backend/chat_service/go.mod
-          cache-dependency-path: backend/chat_service/go.sum
-      - name: Check planned Go calling service
+          cache-dependency-path: |
+            backend/chat_service/go.sum
+            backend/live_lectures/go.sum
+      - name: Check Go lecture controller with PostgreSQL
         working-directory: backend/live_lectures
-        run: go test ./...
+        run: |
+          go mod download
+          go mod verify
+          test -z "$(gofmt -l src tests)"
+          go vet ./...
+          go test -race -count=1 ./...
+          go build -o "$RUNNER_TEMP/live-lectures" ./src
       - name: Check Go chat service
         working-directory: backend/chat_service
         run: |
@@ -146,10 +154,6 @@ jobs:
           go vet ./...
           go test -race ./...
           go build -o "$RUNNER_TEMP/chat-service" ./src
-      - run: dotnet restore backend/live_lectures/LiveLectures.slnx
-      - run: dotnet format backend/live_lectures/LiveLectures.slnx --no-restore --verify-no-changes
-      - run: dotnet build backend/live_lectures/LiveLectures.slnx --no-restore
-      - run: dotnet test backend/live_lectures/LiveLectures.slnx --no-build
       - run: dotnet restore backend/sso/Sso.sln
       - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
       - run: dotnet build backend/sso/Sso.sln --no-restore
