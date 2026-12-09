@@ -4,7 +4,7 @@
 
 | Операция | Вход и доступ | Результат |
 | --- | --- | --- |
-| GET /news, GET /news/{id} | Читатель ленты, cursor/limit для списка. Для лендинга предлагается публичный доступ к published | 200, id, title, body в карточке, publishedAt и разрешённые вложения. Черновик скрыт (404) |
+| GET /news, GET /news/{id} | Без сессии, cursor/limit для списка. Лендингу доступны только published | 200, id, title, body в карточке, publishedAt и разрешённые вложения. Черновик скрыт (404) |
 | GET /admin/news, GET /admin/news/{id} | Администратор | 200, включая черновики, status и revision |
 | POST /admin/news | Администратор, title, body, status | 201, карточка и revision |
 | PATCH /admin/news/{id} | Администратор, revision и изменённые поля | 200, новая ревизия, устаревшая даёт 409 |
