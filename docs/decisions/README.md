@@ -56,5 +56,6 @@
 | [Envelope Encryption (AES-256-GCM) и распределённый refresh mutex](../integrations/adr/0050-envelope-encryption-and-credential-isolation.md) | 2026-12-09 |
 | [Трёхсторонний diff конфликтов с резервной копией и 3-уровневый Sync Loop Guard](../integrations/adr/0051-three-way-sync-conflict-resolution-and-loop-prevention.md) | 2026-12-09 |
 | [Подавление рассылки приглашений участникам и lossless round-trip](../integrations/adr/0052-attendee-notification-suppression-and-roundtrip-fidelity.md) | 2026-12-09 |
+| [Документация метрик бэкенда](0053-backend-metrics.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
