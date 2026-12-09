@@ -1,0 +1,59 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace ApiGateway.Tests.Integration;
+
+public sealed class GatewayTests
+{
+    [Theory]
+    [InlineData("/api/v1/session/refresh", "ru", "Сервис недоступен.")]
+    [InlineData("/health/ready", "en", "The service is unavailable.")]
+    public async Task Forward_WhenSsoIsOffline_ReturnsLocalizedFailureAsync(string path, string language, string message)
+    {
+        // Reserve an unused destination port without accepting connections.
+        using var offline = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        offline.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("ReverseProxy:Clusters:sso:Destinations:sso:Address", $"http://{offline.LocalEndPoint}"));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal(language, Assert.Single(response.Content.Headers.ContentLanguage));
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("upstream_unavailable", error.GetProperty("code").GetString());
+        Assert.Equal(message, error.GetProperty("message").GetString());
+        Assert.False(string.IsNullOrEmpty(error.GetProperty("requestId").GetString()));
+    }
+
+    [Fact]
+    public async Task Forward_WhenSsoStopsResponding_ReturnsGatewayTimeoutAsync()
+    {
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ReverseProxy:Clusters:sso:Destinations:sso:Address", $"http://{silent.LocalEndpoint}");
+            builder.UseSetting("ReverseProxy:Clusters:sso:HttpRequest:ActivityTimeout", "00:00:01");
+        });
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("upstream_timeout", error.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Routing_WhenServiceIsUnmapped_ReturnsNotFoundAsync()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/api/v1/groups");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+}
