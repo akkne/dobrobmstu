@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, time, timedelta
+from hashlib import sha256
+from secrets import token_urlsafe
 from typing import Protocol
 
 from .messages import PROMPTS, local, render
@@ -68,12 +70,14 @@ class Commands:
                     "/tomorrow — посмотреть расписание на завтра\n"
                     "/time 60 — напомнить за час до первой пары\n"
                     "/para 10 — напомнить за 10 минут до остальных пар\n"
+                    "/grades — подключить уведомления о баллах\n"
                     "/lang en — English · /stop — отписаться",
                     "📚 BMSTU timetable\n\n"
                     "/group — choose a group and subscribe\n"
                     "/tomorrow — see tomorrow's timetable\n"
                     "/time 60 — remind me one hour before the first class\n"
                     "/para 10 — remind me 10 minutes before later classes\n"
+                    "/grades — set up module score alerts\n"
                     "/lang ru — Русский · /stop — unsubscribe",
                 )
             ]
@@ -95,6 +99,23 @@ class Commands:
                     "Посмотреть сейчас: /tomorrow.",
                     f"Subscribed to {group.name}. The next day's timetable arrives at "
                     f"{self.digest_time:%H:%M} MSK. View now with /tomorrow.",
+                )
+            ]
+        if command == "grades":
+            if value.lower() == "off":
+                await self.store.set_grades_link(prefs.chat_id, None)
+                return [
+                    local(language, "Уведомления о баллах отключены.", "Grade alerts turned off.")
+                ]
+            key = token_urlsafe(32)
+            await self.store.set_grades_link(prefs.chat_id, sha256(key.encode()).hexdigest())
+            return [
+                local(
+                    language,
+                    f"Ключ для подключения уведомлений о баллах:\n{key}\n\n"
+                    "Вставь его в настройках проверки ЛК на своём компьютере. Отключение: /grades off.",
+                    f"Your grade alert key:\n{key}\n\n"
+                    "Enter it in the student cabinet checker on your computer. Turn off with /grades off.",
                 )
             ]
         if command == "tomorrow":
