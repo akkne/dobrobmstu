@@ -13,7 +13,8 @@
 | Звонки и чат (цель) | Calling на Go, Chat на .NET, общая Kafka. Действующие контроллер и чат сохраняют собственные каталоги и контракт |
 | Новости и Messenger (цель) | News на .NET с PostgreSQL, Redis и S3. Messenger на .NET с MongoDB, Redis и Kafka |
 | Telegram и доставка (цель) | Telegram на Python с PostgreSQL, Notifications на .NET с Kafka и PostgreSQL. Каналы — Telegram Bot API и мобильный push |
-| Помощник (цель) | AI Call на Python, Ollama с локальной моделью менее 8 млрд параметров, API контекста. Конкретный артефакт выбирается перед интеграцией |
+| Помощник (действующий) | Python 3.12/FastAPI, собственные проекции PostgreSQL 17, локальный Ollama, лимит до 8 млрд параметров включительно |
+| Помощник (цель) | AI Call на Python, Ollama с локальной моделью до 8 млрд параметров включительно, API контекста. Конкретный артефакт выбирается перед интеграцией |
 | Проверки | Unit и integration на уровне микросервиса, e2e через портал. Правила инструментов по языкам приведены в стиле кода |
 | Окружение | Docker Compose для локального запуска, GitHub Actions для проверок PR. SSO собирается и проверяется с PostgreSQL 17 |
 

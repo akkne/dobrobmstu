@@ -48,6 +48,24 @@ public sealed class GatewayTests
         Assert.Equal("upstream_timeout", error.GetProperty("code").GetString());
     }
 
+    [Theory]
+    [InlineData("/api/v1/assistant/questions", "ru")]
+    [InlineData("/health/assistant/ready", "en")]
+    public async Task Forward_WhenAssistantIsOffline_UsesAssistantClusterAsync(string path, string language)
+    {
+        using var offline = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        offline.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("ReverseProxy:Clusters:assistant:Destinations:assistant:Address", $"http://{offline.LocalEndPoint}"));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal(language, Assert.Single(response.Content.Headers.ContentLanguage));
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("upstream_unavailable", error.GetProperty("code").GetString());
+    }
+
     [Fact]
     public async Task Routing_WhenServiceIsUnmapped_ReturnsNotFoundAsync()
     {

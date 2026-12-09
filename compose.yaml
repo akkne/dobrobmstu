@@ -114,6 +114,7 @@ services:
     build: ./backend/api_gateway
     environment:
       ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
+      ReverseProxy__Clusters__assistant__Destinations__assistant__Address: ${GATEWAY_AI_URL:-http://ai-call-service:8080}
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
     networks: [sso-api]
