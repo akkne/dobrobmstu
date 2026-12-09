@@ -43,6 +43,41 @@ services:
     depends_on:
       notifications-topic:
         condition: service_completed_successfully
+  telegram-schedule-topic:
+    image: apache/kafka:latest
+    profiles: [telegram]
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "telegram.schedule.v1", "--partitions", "1", "--replication-factor", "1", "--config", "retention.ms=86400000", "--config", "segment.ms=3600000"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+  telegram-bot:
+    build: ./backend/telegram_bot
+    profiles: [telegram]
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
+      TELEGRAM_DIGEST_TIME: ${TELEGRAM_DIGEST_TIME:-20:00}
+      TELEGRAM_CALENDAR_INTERVAL_MINUTES: ${TELEGRAM_CALENDAR_INTERVAL_MINUTES:-15}
+      TELEGRAM_GRADES_BIND_ADDRESS: 0.0.0.0
+      TELEGRAM_GRADES_HTTP_PORT: ${TELEGRAM_GRADES_HTTP_PORT:-8092}
+      TELEGRAM_KAFKA_BOOTSTRAP_SERVERS: ${TELEGRAM_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      TELEGRAM_SCHEDULE_FILE: /schedule/bmstu-schedule.json
+      TELEGRAM_STATE_DB: /state/state.sqlite3
+    ports:
+      - "127.0.0.1:${TELEGRAM_GRADES_HTTP_PORT:-8092}:${TELEGRAM_GRADES_HTTP_PORT:-8092}"
+    volumes:
+      - type: bind
+        source: "${TELEGRAM_SCHEDULE_DIR:-./schedule tables}"
+        target: /schedule
+        read_only: true
+        bind:
+          create_host_path: false
+      - telegram-bot-state:/state
+    depends_on:
+      telegram-schedule-topic:
+        condition: service_completed_successfully
   sso-db:
     networks: [sso-data]
     image: postgres:17
@@ -92,3 +127,4 @@ networks:
 volumes:
   kafka-data:
   sso-data:
+  telegram-bot-state:

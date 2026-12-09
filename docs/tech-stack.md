@@ -2,11 +2,14 @@
 
 | Часть | Соглашение для реализации |
 | --- | --- |
-| Интерфейс | Next.js, TypeScript, Tailwind CSS 4. ESLint, TypeScript и сборка проверяют изменения |
-| Сервер | C#/.NET и Python. Каждый микросервис фиксирует свой язык, поддерживаемую версию среды, зависимости и команды запуска в собственном каталоге |
+| Интерфейс | Клиент звонков в frontend/calling использует Next.js App Router, React, строгий TypeScript и Tailwind CSS 4. ESLint, сборка и Playwright проверяются в CI. [Запуск и версии](live-lectures/FRONTEND.md) |
+| Сервер | C#/.NET, Go и Python. Каждый микросервис фиксирует свой язык, поддерживаемую версию среды, зависимости и команды запуска в собственном каталоге |
 | API Gateway | ASP.NET Core 10 и YARP 2.3. Маршруты и адреса сервисов задаются конфигурацией |
 | Данные | Database per service. Для SSO выбраны PostgreSQL 17, Npgsql и миграции EF Core 10 |
 | Транспорт событий | Apache Kafka (`apache/kafka:latest`, одноузловой KRaft). Тестовый сервис нотификаций — .NET 10 и Confluent.Kafka |
+| Учебные данные и планировщик (проект) | `academic_directory`, `scheduling` и `planner` используют собственные базы PostgreSQL, каждый кэширует чтение в Redis и публикует события через Kafka. [Инфраструктура и потоки](portal-events.md) |
+| Потребители учебных событий (проект) | Notifications хранит ленту и задания доставки в PostgreSQL. AI Context хранит историю и проекции в PostgreSQL, поисковый индекс — в Elasticsearch. [Решение по AI Context](decisions/0026-ai-context-storage.md) |
+| Звонки | ASP.NET Core 10, EF Core/Npgsql и отдельная PostgreSQL, отдельный chat_service на Go с MongoDB replica set и закрытым S3-хранилищем MinIO, Janus VideoRoom, coturn, Caddy с HTTP/3. [Запуск](live-lectures/RUN.md) |
 | Помощник | Локальная обработка базового вопроса и чтение актуальных разрешённых данных. Выбор модели и среды исполнения открыт |
 | Проверки | Unit и integration на уровне микросервиса, e2e через портал. Правила инструментов по языкам приведены в стиле кода |
 | Окружение | Docker Compose для локального запуска, GitHub Actions для проверок PR. SSO собирается и проверяется с PostgreSQL 17 |

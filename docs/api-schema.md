@@ -8,7 +8,15 @@
 
 SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm, /password/forgot и /password/reset. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. Контракт задаёт тела запросов и ответов, сроки токенов, cookie и поведение отключённой почты. [HTTP API SSO](../backend/sso/docs/api-schema.md)
 
+## Онлайн-лекции
+
+Приглашения, состав участников, модерация, общий чат и согласование звука описаны в [контракте API онлайн-лекций](live-lectures/API.md).
+
 ## Расписание и помощник
+
+В проекте AI Call получает разрешённые факты и ссылки через внутренний API AI Context. Издатели передают изменения по версионируемому контракту Kafka. [Формат события и чтение контекста](portal-events.md)
+
+Учебный профиль, членство на дату, состав подгрупп и карточки помещений описаны в [проекте API учебного справочника](academic-directory.md). Сборка личного календаря, задания, напоминания, запрос и подтверждение плана описаны в [проекте API планировщика](personal-planner.md).
 
 | Метод и путь | Доступ и вход | Успех |
 | --- | --- | --- |

@@ -8,7 +8,7 @@
 - **Unit (`backend/integrations/tests/unit/`):** чистая логика домена, нормализация дат/DST/RRULE, 3-way diff, трансляция ошибок, маскирование логов, валидация SSRF и XML (с фейковым `TimeProvider`).
 - **Provider Contract Tests (`tests/unit/` + golden fixtures):** тестирование `GoogleCalendarProvider` и `AppleCalDavProvider` против эталонных JSON/XML/ICS фикстур и WireMock / локального CalDAV-сервера (Radicale/mock) для проверки точных HTTP-заголовков (`If-Match`, `sendUpdates=none`, `PROPFIND Depth`, `DAV:sync-collection`).
 - **Integration (`backend/integrations/tests/integration/`):** прогон через `WebApplicationFactory` и реальную тестовую БД **PostgreSQL 17** (изолированная БД со случайным именем на тест, двойное применение миграций EF Core, проверка `DbContext` против снимка, `SKIP LOCKED`, конкурентные транзакции, AES-GCM шифрование, `SsrfSafeHttpHandlerFactory`).
-- **API & E2E (`тесты/` + Playwright в `frontend/`):** прохождение через `api_gateway` + `sso` + `integrations`, проверка интерфейса на **RU и EN** с переключением темы Light/Dark (`Playwright` по роли и доступному имени).
+- **API & E2E (`tests/` + Playwright в `frontend/`):** прохождение через `api_gateway` + `sso` + `integrations`, проверка интерфейса на **RU и EN** с переключением темы Light/Dark (`Playwright` по роли и доступному имени).
 - **Security, Chaos & Load:** проверка запрета SSRF/XXE/IDOR/CSRF, отказоустойчивость при падении воркера/БД и нагрузочное тестирование очереди `SKIP LOCKED`.
 
 ---

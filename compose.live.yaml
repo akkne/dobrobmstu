@@ -1,0 +1,125 @@
+services:
+  api-gateway:
+    networks: [default, sso-api, chat-api]
+    environment:
+      ReverseProxy__Clusters__live__Destinations__live__Address: http://live-lectures:8080
+      ReverseProxy__Clusters__chat__Destinations__chat__Address: http://chat-service:8080
+  live-db:
+    image: postgres:17
+    networks: [live-data]
+    environment:
+      POSTGRES_DB: live_lectures
+      POSTGRES_USER: live
+      POSTGRES_PASSWORD: ${LIVE_DB_PASSWORD:?Set LIVE_DB_PASSWORD}
+    volumes: [live-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "live", "-d", "live_lectures"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  live-mongo-key:
+    image: mongo:8.0
+    networks: [chat-data]
+    volumes: [live-mongo-key:/keys]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -s /keys/replica.key ]; then
+          umask 077
+          openssl rand -base64 512 > /keys/new.key
+          chown mongodb:mongodb /keys/new.key
+          mv /keys/new.key /keys/replica.key
+        fi
+  live-mongo:
+    image: mongo:8.0
+    networks: [chat-data]
+    volumes:
+      - live-chat:/data/db
+      - live-mongo-key:/keys:ro
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: live_admin
+      MONGO_INITDB_ROOT_PASSWORD: ${LIVE_MONGO_ADMIN_PASSWORD:?Set LIVE_MONGO_ADMIN_PASSWORD}
+    command: ["--replSet", "livechat", "--keyFile", "/keys/replica.key", "--bind_ip_all"]
+    depends_on:
+      live-mongo-key:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host live-mongo --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  live-mongo-init:
+    build: ./backend/chat_service/infra
+    networks: [chat-data]
+    environment:
+      LIVE_MONGO_ADMIN_PASSWORD: ${LIVE_MONGO_ADMIN_PASSWORD:?Set LIVE_MONGO_ADMIN_PASSWORD}
+      LIVE_CHAT_PASSWORD: ${LIVE_CHAT_PASSWORD:?Set LIVE_CHAT_PASSWORD}
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ['exec mongosh --quiet --host live-mongo --username live_admin --password "$$LIVE_MONGO_ADMIN_PASSWORD" --authenticationDatabase admin /init.js']
+    depends_on:
+      live-mongo:
+        condition: service_healthy
+  live-lectures:
+    restart: unless-stopped
+    build: ./backend/live_lectures
+    networks: [default, sso-api, live-data, chat-api]
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      LIVE_DB_CONNECTION: Host=live-db;Database=live_lectures;Username=live;Password=${LIVE_DB_PASSWORD}
+      LIVE_SSO_ORIGIN: http://sso:8080
+      LIVE_PORTAL_ORIGIN: ${LIVE_PORTAL_ORIGIN:-https://localhost:8443}
+      LIVE_SIGNING_KEY: ${LIVE_SIGNING_KEY:?Set LIVE_SIGNING_KEY}
+      CHAT_SERVICE_ORIGIN: http://chat-service:8080
+      CHAT_SERVICE_KEY: ${CHAT_SERVICE_KEY:?Set CHAT_SERVICE_KEY}
+    depends_on:
+      live-db:
+        condition: service_healthy
+      sso:
+        condition: service_started
+  minio:
+    build: ./backend/chat_service/infra/minio
+    networks: [chat-data]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: "off"
+    volumes: [chat-objects:/data]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  chat-service:
+    build: ./backend/chat_service
+    networks: [chat-api, chat-data]
+    environment:
+      LIVE_ACCESS_ORIGIN: http://live-lectures:8080
+      LIVE_CHAT_MONGO_URI: mongodb://live-mongo:27017/?replicaSet=livechat
+      LIVE_CHAT_PASSWORD: ${LIVE_CHAT_PASSWORD:?Set LIVE_CHAT_PASSWORD}
+      CHAT_SERVICE_KEY: ${CHAT_SERVICE_KEY:?Set CHAT_SERVICE_KEY}
+    depends_on:
+      live-mongo-init:
+        condition: service_completed_successfully
+  calling:
+    build:
+      context: ./frontend/calling
+      args:
+        CALLING_API_ORIGIN: http://api-gateway:8080
+    networks: [default]
+    depends_on:
+      api-gateway:
+        condition: service_started
+      live-lectures:
+        condition: service_started
+networks:
+  chat-api:
+    internal: true
+  chat-data:
+    internal: true
+  live-data:
+    internal: true
+volumes:
+  chat-objects:
+  live-db:
+  live-chat:
+  live-mongo-key:

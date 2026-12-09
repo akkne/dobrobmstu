@@ -18,10 +18,24 @@
 | [Kafka и тестовый сервис нотификаций](0012-kafka-notifications.md) | 2026-12-09 |
 | [Дизайн-система «поток.» (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
 | [Обновление рабочих веток](0014-sync-pr-branches.md) | 2026-12-09 |
+| [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
+| [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
 | [Задачи из AI-плана на «Обзоре»](0016-overview-study-plan.md) | 2026-12-09 |
+| [Отдельное приложение интерфейса звонков](../live-lectures/0017-calling-frontend.md) | 2026-12-09 |
 | [Вкладка «Университет» в доке](0017-university-dock.md) | 2026-12-09 |
+| [Изменения расписания и баллов в Telegram](0018-study-update-notifications.md) | 2026-12-09 |
 | [Меню профиля и настройки](0020-account-navigation.md) | 2026-12-09 |
+| [Управление конференцией и допуском](../live-lectures/0020-conference-control.md) | 2026-12-09 |
 | [Сценарии автономного портала](0021-offline-portal-workflows.md) | 2026-12-09 |
+| [Звук WebRTC и внешний HTTP/3](../live-lectures/0021-media-transport.md) | 2026-12-09 |
+| [Отдельный микросервис сообщений](../live-lectures/0022-chat-service.md) | 2026-12-09 |
 | [Платформа внешних интеграций и календарей](0022-integration-platform.md) | 2026-12-09 |
+| [S3-хранилище вложений чата](../live-lectures/0023-chat-storage.md) | 2026-12-09 |
+| [Значения команд напоминаний](0024-reminder-command-values.md) | 2026-12-09 |
+| [События трёх предметных сервисов через Kafka](0025-domain-events.md) | 2026-12-09 |
+| [PostgreSQL и Elasticsearch для AI Context](0026-ai-context-storage.md) | 2026-12-09 |
+| [Redis у трёх владельцев данных](0027-domain-redis.md) | 2026-12-09 |
+| [Коммит после каждого законченного изменения](0028-commit-completed-changes.md) | 2026-12-10 |
+| [Каталог сквозной проверки портала](0029-portal-test-directory.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

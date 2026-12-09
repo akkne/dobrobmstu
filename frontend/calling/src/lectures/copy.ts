@@ -1,0 +1,61 @@
+export const copy = {
+  ru: {
+    receipt:
+      "Войдите в аккаунт, чтобы вернуться в лекцию.",
+    service: "Лекторий",
+    language: "Язык интерфейса",
+    home: "Аудиолекции",
+    join: "Вход по приглашению",
+    label: "Ссылка-приглашение",
+    intro:
+      "Вставьте ссылку от преподавателя, чтобы открыть приглашение на лекцию.",
+    explanation:
+      "Для участия нужен студенческий аккаунт портала. Нажмите кнопку, чтобы проверить приглашение.",
+    open: "Открыть приглашение",
+    submit: "Присоединиться",
+    loading: "Проверяем приглашение…",
+    invalid: "Попросите новую ссылку у преподавателя.",
+    invalidUrl: "Введите полную ссылку-приглашение с этого портала.",
+    unavailable: "Сервис лекций временно недоступен.",
+    unauthorized: "Войдите в студенческий аккаунт портала и повторите попытку.",
+    forbidden: "Вашему аккаунту недоступен вход в эту лекцию.",
+    room_full: "Все места на лекции заняты.",
+    admission_exists: "Лекция уже открыта в другой вкладке.",
+    room_closed: "Лекция завершена.",
+    participant_removed: "Преподаватель отключил вас от лекции.",
+    rate_limited: "Слишком много попыток. Попробуйте позже.",
+    back: "На главную",
+    preparing: "Открываем приглашение…",
+    title: "Лекторий · Университетский портал",
+  },
+  en: {
+    receipt:
+      "Sign in to your account to return to the lecture.",
+    service: "Lecture hall",
+    language: "Interface language",
+    home: "Audio lectures",
+    join: "Join by invitation",
+    label: "Invitation link",
+    intro: "Paste the link from your lecturer to open your lecture invitation.",
+    explanation:
+      "Use your student portal account to attend. Select Join to check your invitation.",
+    open: "Open invitation",
+    submit: "Join",
+    loading: "Checking invitation…",
+    invalid: "Ask the lecturer for a new invite link.",
+    invalidUrl: "Enter a full invitation link from this portal.",
+    unavailable: "The lecture service is temporarily unavailable.",
+    unauthorized: "Sign in to your student portal account and try again.",
+    forbidden: "Your account cannot join this lecture.",
+    room_full: "All seats in this lecture are taken.",
+    admission_exists: "This lecture is already open in another tab.",
+    room_closed: "The lecture has ended.",
+    participant_removed: "The lecturer removed you from this lecture.",
+    rate_limited: "Too many attempts. Try again later.",
+    back: "Back to home",
+    preparing: "Opening invitation…",
+    title: "Lecture hall · University portal",
+  },
+} as const;
+
+export type Language = keyof typeof copy;

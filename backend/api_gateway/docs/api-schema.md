@@ -9,3 +9,7 @@
 ```json
 {"code":"upstream_unavailable","message":"The service is unavailable.","requestId":"trace-7"}
 ```
+
+Внешний раздел `/api/v1/live-rooms/{**rest}` передаётся сервису конференций. В конфигурации лекций в Compose адрес назначения — http://live-lectures:8080. [Контракт онлайн-лекций](../../../docs/live-lectures/API.md)
+
+Более специфичный маршрут сообщений направляется непосредственно в chat-service. Служебные методы проверки допуска и применения ревизий доступны только внутри сети. [API микросервиса чата](../../chat_service/docs/api-schema.md)

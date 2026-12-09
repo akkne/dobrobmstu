@@ -13,4 +13,10 @@ npm-debug.log*
 bin/
 obj/
 TestResults/
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+/backend/telegram_bot/data/
 .agents/skills/web-design-atlas/

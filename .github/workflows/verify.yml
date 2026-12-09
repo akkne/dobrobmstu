@@ -8,7 +8,12 @@ permissions:
   contents: read
 
 jobs:
+  calling:
+    uses: ./.github/workflows/calling.yml
+  conference:
+    uses: ./.github/workflows/conference.yml
   verify:
+    needs: [calling, conference]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -21,6 +26,7 @@ jobs:
           --health-cmd pg_isready --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
+      LIVE_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_DB_PASSWORD: ci-only
     steps:
@@ -30,9 +36,8 @@ jobs:
           python3 - <<'PYTHON'
           from pathlib import Path
 
-          decisions = Path("docs/decisions")
           numbers = {}
-          for path in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")):
+          for path in sorted(Path("docs").rglob("[0-9][0-9][0-9][0-9]-*.md")):
               number = path.name[:4]
               if number in numbers:
                   raise SystemExit(f"Duplicate decision {number}: {numbers[number]} and {path.name}")
@@ -49,6 +54,23 @@ jobs:
         run: |
           docker compose up --build -d notifications
           backend/notifications/tests/integration/consume-probe.sh
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/chat_service/go.mod
+          cache-dependency-path: backend/chat_service/go.sum
+      - name: Check Go chat service
+        working-directory: backend/chat_service
+        run: |
+          go mod download
+          go mod verify
+          test -z "$(gofmt -l src tests)"
+          go vet ./...
+          go test -race ./...
+          go build -o "$RUNNER_TEMP/chat-service" ./src
+      - run: dotnet restore backend/live_lectures/LiveLectures.slnx
+      - run: dotnet format backend/live_lectures/LiveLectures.slnx --no-restore --verify-no-changes
+      - run: dotnet build backend/live_lectures/LiveLectures.slnx --no-restore
+      - run: dotnet test backend/live_lectures/LiveLectures.slnx --no-build
       - run: dotnet restore backend/sso/Sso.sln
       - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
       - run: dotnet build backend/sso/Sso.sln --no-restore
@@ -57,27 +79,22 @@ jobs:
       - run: dotnet format backend/api_gateway/ApiGateway.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/api_gateway/ApiGateway.slnx --no-restore
       - run: dotnet test backend/api_gateway/ApiGateway.slnx --no-build
-      - uses: actions/setup-node@v6
-        if: hashFiles('frontend/package.json') != ''
+      - uses: actions/setup-python@v6
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: npm run lint
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: npx tsc --noEmit
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: npm run build
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: docker compose config --quiet
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/telegram_bot/requirements*.txt
+      - name: Check Telegram schedule bot
+        working-directory: backend/telegram_bot
+        run: |
+          python -m pip install -r requirements-dev.txt
+          ruff check src tests
+          ruff format --check src tests
+          mypy src
+          pytest
+      - run: docker compose --profile telegram config --quiet
       - name: Check gateway with SSO and PostgreSQL
         run: |
           docker compose up --build -d api-gateway
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
-          python3 тесты/gateway_sso.py http://localhost:8000
+          python3 tests/gateway_sso.py http://localhost:8000
