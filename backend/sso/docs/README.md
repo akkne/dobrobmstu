@@ -7,11 +7,11 @@ SSO управляет пользователями, паролями, роля�
 В корне клона скопируйте `.env.example` в `.env`, если локального файла ещё нет. Задайте случайный `SSO_DB_PASSWORD`. Значения `SSO_DB_NAME` и `SSO_DB_USER` используются при создании пустого тома. По умолчанию почта отключена.
 
 ```bash
-docker compose up -d --build sso
+docker compose up -d --build api-gateway
 curl -f http://localhost:8000/health/ready
 ```
 
-Compose сохраняет БД в томе sso-data и выполняет миграции перед стартом HTTP. Порт на хосте задаёт `SSO_PORT`. Для запуска напрямую экспортируйте значения из доверенного .env в окружение процесса и задайте `SSO_DB_HOST`, `SSO_DB_PORT` для своего PostgreSQL. SSO проверяет параметры подключения при старте. Задайте все пять переменных `SSO_DB_*` или передайте полную строку `ConnectionStrings__Sso`, которая имеет приоритет. Выполните `dotnet run --project backend/sso/src -- migrate`, затем `dotnet run --project backend/sso/src --urls http://localhost:8000`.
+Compose сохраняет БД в томе sso-data и выполняет миграции перед стартом HTTP. На хосте запросы принимает [API Gateway](../../api_gateway/docs/README.md), его порт задаёт `GATEWAY_PORT`. Для запуска напрямую экспортируйте значения из доверенного .env в окружение процесса и задайте `SSO_DB_HOST`, `SSO_DB_PORT` для своего PostgreSQL. SSO проверяет параметры подключения при старте. Задайте все пять переменных `SSO_DB_*` или передайте полную строку `ConnectionStrings__Sso`, которая имеет приоритет. Выполните `dotnet run --project backend/sso/src -- migrate`, затем `dotnet run --project backend/sso/src --urls http://127.0.0.1:8001`.
 
 Первого администратора создаёт оператор. Задайте `SSO_ADMIN_EMAIL` и `SSO_ADMIN_PASSWORD` в окружении оболочки и выполните `docker compose run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin`. Повтор для занятого адреса завершается ошибкой. Публичная регистрация создаёт только студентов.
 

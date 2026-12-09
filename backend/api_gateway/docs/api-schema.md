@@ -1,0 +1,11 @@
+# HTTP API шлюза
+
+Шлюз сохраняет методы, пути и параметры запроса для разделов `/users`, `/session`, `/sessions`, `/password`, `/email` и `/admin/users` под общим префиксом `/api/v1`. Заголовки Authorization, Cookie и Accept-Language, а также тело запроса доходят до SSO. Клиент получает его HTTP-статус, тело, Set-Cookie и Cache-Control. Для cookie браузера используется HTTPS. Список операций, правила доступа и примеры приведены в [контракте SSO](../../sso/docs/api-schema.md).
+
+`GET /health/ready` передаёт результат проверки готовности SSO, включая 503 при недоступности PostgreSQL. Для пути вне настроенных маршрутов шлюз возвращает 404.
+
+При ошибке подключения шлюз отвечает 502 с кодом `upstream_unavailable`, при истечении 30 секунд без активности — 504 с кодом `upstream_timeout`. Ответ содержит `code`, `message` и `requestId`. Заголовок Accept-Language выбирает русский (по умолчанию) или английский язык сообщения. Пример для `Accept-Language: en`
+
+```json
+{"code":"upstream_unavailable","message":"The service is unavailable.","requestId":"trace-7"}
+```
