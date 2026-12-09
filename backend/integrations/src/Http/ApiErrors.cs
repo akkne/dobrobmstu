@@ -60,6 +60,8 @@ internal static class ApiErrors
                 "Проверьте адрес и пароль приложения.", "Check the email and app-specific password."),
             IntegrationErrorCategory.PermissionDenied => (403, "forbidden", "Недостаточно прав.", "Access denied."),
             IntegrationErrorCategory.NotFound => (404, "not_found", "Ресурс не найден.", "Resource not found."),
+            IntegrationErrorCategory.IdempotencyConflict => (409, "idempotency_conflict",
+                "Ключ уже использован для другого запроса.", "This key was already used for a different request."),
             IntegrationErrorCategory.Conflict => (409, "concurrent_update", "Обновите данные и повторите.", "Refresh and try again."),
             IntegrationErrorCategory.ReauthorizationRequired => (409, "reauthorization_required", "Обновите доступ к календарю.",
                 "Reconnect to the calendar."),

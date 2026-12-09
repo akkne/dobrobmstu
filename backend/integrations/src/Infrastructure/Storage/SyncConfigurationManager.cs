@@ -101,7 +101,7 @@ internal sealed class SyncConfigurationManager(IntegrationsDatabase database, Co
     }
 
     internal async Task<IntegrationSyncJob> RequestAsync(Guid owner, Guid configId, bool full, string idempotencyKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Action<IntegrationSyncJob>? beforeSave = null)
     {
         var config = await database.IntegrationSyncConfigs.AsNoTracking().SingleOrDefaultAsync(row => row.Id == configId
             && row.OwnerAccountId == owner, cancellationToken) ?? throw Error(IntegrationErrorCategory.NotFound);
@@ -112,8 +112,14 @@ internal sealed class SyncConfigurationManager(IntegrationsDatabase database, Co
             row.OwnerAccountId == owner && row.IdempotencyKey == idempotencyKey, cancellationToken);
         if (existing is not null)
         {
-            return existing.SyncConfigId == configId && existing.JobKind == jobKind ? existing
-                : throw Error(IntegrationErrorCategory.Conflict);
+            if (existing.SyncConfigId != configId || existing.JobKind != jobKind)
+            {
+                throw Error(IntegrationErrorCategory.IdempotencyConflict);
+            }
+            beforeSave?.Invoke(existing);
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return existing;
         }
 
         var connection = await connections.GetAsync(owner, config.ConnectionId, cancellationToken);
@@ -133,6 +139,7 @@ internal sealed class SyncConfigurationManager(IntegrationsDatabase database, Co
         }
 
         var job = await queue.EnqueueAsync(owner, connection.Id, config.Id, jobKind, cancellationToken, idempotencyKey);
+        beforeSave?.Invoke(job);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return job;

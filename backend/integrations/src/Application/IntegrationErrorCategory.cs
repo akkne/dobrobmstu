@@ -13,6 +13,7 @@ public enum IntegrationErrorCategory
     Transient,
     CursorExpired,
     Conflict,
+    IdempotencyConflict,
     ProviderUnavailable,
     Unsupported,
     InvalidProviderResponse

@@ -11,7 +11,7 @@ internal sealed class AuthenticationManager(ProviderRegistry providers, Provider
     internal const string ReturnPath = "/settings/integrations";
 
     internal async Task<OAuthStart> BeginAsync(Guid owner, string providerKey, SyncDirection direction,
-        string binding, Guid? reconnect, CancellationToken cancellationToken)
+        string binding, Guid? reconnect, CancellationToken cancellationToken, Action<OAuthStart>? beforeSave = null)
     {
         var provider = Require<IOAuth2InteractiveProvider>(providerKey);
         if (reconnect is { } id)
@@ -27,7 +27,7 @@ internal sealed class AuthenticationManager(ProviderRegistry providers, Provider
         var verifier = OAuthProof.Generate();
         var url = provider.BuildAuthorizationUrl(new(CallbackUri(providerKey), state, OAuthProof.Challenge(verifier), direction));
         var expiry = await states.CreateAsync(owner, providerKey, state, binding, verifier, direction, reconnect, ReturnPath,
-            cancellationToken);
+            cancellationToken, expires => beforeSave?.Invoke(new OAuthStart(url, expires)));
         return new OAuthStart(url, expiry);
     }
 
@@ -54,7 +54,7 @@ internal sealed class AuthenticationManager(ProviderRegistry providers, Provider
     }
 
     internal async Task<Guid> ConnectAsync(Guid owner, string providerKey, InteractiveCredentialInput credentials,
-        Guid? reconnect, CancellationToken cancellationToken)
+        Guid? reconnect, CancellationToken cancellationToken, Action<IntegrationConnection>? beforeSave = null)
     {
         var provider = Require<ICredentialInteractiveProvider>(providerKey);
         if (reconnect is { } id)
@@ -67,7 +67,7 @@ internal sealed class AuthenticationManager(ProviderRegistry providers, Provider
         }
 
         var external = await provider.AuthenticateAndDiscoverAsync(credentials, cancellationToken);
-        return await authorization.CompleteAsync(owner, provider, external, reconnect, cancellationToken);
+        return await authorization.CompleteAsync(owner, provider, external, reconnect, cancellationToken, beforeSave);
     }
 
     private T Require<T>(string providerKey) where T : class, IIntegrationProvider

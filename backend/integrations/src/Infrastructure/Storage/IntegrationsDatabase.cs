@@ -18,6 +18,7 @@ public sealed class IntegrationsDatabase(DbContextOptions<IntegrationsDatabase> 
     public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
     public DbSet<IntegrationAuditLog> IntegrationAuditLogs => Set<IntegrationAuditLog>();
 
+    internal DbSet<IntegrationCommandReceipt> IntegrationCommandReceipts => Set<IntegrationCommandReceipt>();
     internal DbSet<IntegrationCalendarEvent> IntegrationCalendarEvents => Set<IntegrationCalendarEvent>();
 
     internal IQueryable<JobCandidate> ReadJobCandidate(DateTimeOffset instant) =>

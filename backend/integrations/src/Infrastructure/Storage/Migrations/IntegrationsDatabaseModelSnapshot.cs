@@ -299,6 +299,49 @@ namespace Integrations.Infrastructure.Storage.Migrations
                     b.ToTable("IntegrationCalendarEvents");
                 });
 
+            modelBuilder.Entity("Integrations.Infrastructure.Storage.IntegrationCommandReceipt", b =>
+                {
+                    b.Property<Guid>("OwnerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<byte[]>("EncryptedResponse")
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Reservation")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("OwnerAccountId", "Key");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("IntegrationCommandReceipts");
+                });
+
             modelBuilder.Entity("Integrations.Infrastructure.Storage.IntegrationConflict", b =>
                 {
                     b.Property<Guid>("Id")

@@ -38,6 +38,7 @@ public static class ServiceRegistration
         services.AddSingleton<AesGcmEnvelopeProtector>();
         services.AddSingleton<CredentialProtector>();
         services.AddScoped<CredentialManager>();
+        services.AddScoped<CommandReceipts>();
         services.AddScoped<OAuthStateStore>();
         services.AddScoped<ConnectionAuthorizationStore>();
         services.AddScoped<AuthenticationManager>();

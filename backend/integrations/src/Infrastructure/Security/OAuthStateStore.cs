@@ -11,7 +11,8 @@ namespace Integrations.Infrastructure.Security;
 internal sealed class OAuthStateStore(IntegrationsDatabase database, AesGcmEnvelopeProtector protector, TimeProvider timeProvider)
 {
     internal async Task<DateTimeOffset> CreateAsync(Guid owner, string providerKey, string state, string binding,
-        string verifier, SyncDirection direction, Guid? reconnect, string redirectPath, CancellationToken cancellationToken)
+        string verifier, SyncDirection direction, Guid? reconnect, string redirectPath, CancellationToken cancellationToken,
+        Action<DateTimeOffset>? beforeSave = null)
     {
         var row = new IntegrationOAuthState
         {
@@ -35,6 +36,7 @@ internal sealed class OAuthStateStore(IntegrationsDatabase database, AesGcmEnvel
         }
 
         database.IntegrationOAuthStates.Add(row);
+        beforeSave?.Invoke(row.ExpiresAt);
         await database.SaveChangesAsync(cancellationToken);
         return row.ExpiresAt;
     }

@@ -82,6 +82,32 @@ public sealed class ApiTests
         Assert.Equal(1, body.GetProperty("revision").GetInt32());
         Assert.NotEqual(Guid.Empty, body.GetProperty("initialSyncJobId").GetGuid());
         Assert.Single(await db.IntegrationCredentials.ToListAsync());
+
+        var repeat = await client.PostAsJsonAsync("/api/v1/integrations/connections/test_calendar/init", new
+        {
+            email = "test@example.invalid",
+            appSpecificPassword = "abcd-efgh-ijkl-mnop"
+        });
+        Assert.Equal(HttpStatusCode.Created, repeat.StatusCode);
+        var repeated = await repeat.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(id, repeated.GetProperty("connection").GetProperty("id").GetGuid());
+
+        var changed = await client.PostAsJsonAsync("/api/v1/integrations/connections/test_calendar/init", new
+        {
+            email = "other@example.invalid",
+            appSpecificPassword = "abcd-efgh-ijkl-mnop"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        Assert.Equal("idempotency_conflict", (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+
+        client.DefaultRequestHeaders.Remove("Idempotency-Key");
+        client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var syncPath = $"/api/v1/integrations/sync-configs/{body.GetProperty("id").GetGuid():D}/sync";
+        var firstSync = await client.PostAsJsonAsync(syncPath, new { mode = "incremental" });
+        var secondSync = await client.PostAsJsonAsync(syncPath, new { mode = "incremental" });
+        Assert.Equal(HttpStatusCode.Accepted, firstSync.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, secondSync.StatusCode);
+        Assert.Equal(await firstSync.Content.ReadAsStringAsync(), await secondSync.Content.ReadAsStringAsync());
     }
 
     private static WebApplicationFactory<Program> Application(TestDatabase test) =>

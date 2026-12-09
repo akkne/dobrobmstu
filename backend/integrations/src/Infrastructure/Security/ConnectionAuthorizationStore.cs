@@ -14,7 +14,7 @@ internal sealed class ConnectionAuthorizationStore(IntegrationsDatabase database
     TimeProvider timeProvider, IOptions<IntegrationSettings> settings)
 {
     internal async Task<Guid> CompleteAsync(Guid owner, IIntegrationProvider provider, ProviderAuthorization authorization,
-        Guid? reconnect, CancellationToken cancellationToken)
+        Guid? reconnect, CancellationToken cancellationToken, Action<IntegrationConnection>? beforeSave = null)
     {
         if (authorization.ExternalAccountId.Length is 0 or > 255 || authorization.AccountLabel.Length is 0 or > 255)
         {
@@ -67,6 +67,7 @@ internal sealed class ConnectionAuthorizationStore(IntegrationsDatabase database
                 Outcome = "success",
                 OccurredAt = now
             });
+            beforeSave?.Invoke(connection);
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return connection.Id;

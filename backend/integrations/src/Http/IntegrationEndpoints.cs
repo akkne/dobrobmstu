@@ -67,44 +67,58 @@ internal static class IntegrationEndpoints
         Results.Ok(IntegrationViews.Connection(await manager.GetAsync(Owner(context), id, token)));
 
     private static Task<IResult> StartConnectionAsync(string providerKey, ConnectInput input, HttpContext context,
-        AuthenticationManager authentication, ProviderRegistry providers, ConnectionManager connections, CancellationToken token)
-    {
-        ReadIdempotencyKey(context);
-        return AuthorizeAsync(providerKey, input, context, authentication, providers, connections, null, token);
-    }
+        AuthenticationManager authentication, ProviderRegistry providers, ConnectionManager connections, CommandReceipts receipts,
+        TimeProvider timeProvider, CancellationToken token) =>
+        AuthorizeAsync(providerKey, input, context, authentication, providers, connections, receipts, timeProvider, null, token);
 
     private static async Task<IResult> ReconnectAsync(Guid id, ConnectInput input, HttpContext context,
-        AuthenticationManager authentication, ProviderRegistry providers, ConnectionManager connections, CancellationToken token)
+        AuthenticationManager authentication, ProviderRegistry providers, ConnectionManager connections, CommandReceipts receipts,
+        TimeProvider timeProvider, CancellationToken token)
     {
         var connection = await connections.GetAsync(Owner(context), id, token);
-        return await AuthorizeAsync(connection.ProviderKey, input, context, authentication, providers, connections, id, token);
+        return await AuthorizeAsync(connection.ProviderKey, input, context, authentication, providers, connections,
+            receipts, timeProvider, id, token);
     }
 
     private static async Task<IResult> AuthorizeAsync(string providerKey, ConnectInput input, HttpContext context,
-        AuthenticationManager authentication, ProviderRegistry providers, ConnectionManager connections, Guid? reconnect, CancellationToken token)
+        AuthenticationManager authentication, ProviderRegistry providers, ConnectionManager connections,
+        CommandReceipts receipts, TimeProvider timeProvider, Guid? reconnect, CancellationToken token)
     {
+        var key = ReadIdempotencyKey(context);
         if (input.RedirectPath is not (null or AuthenticationManager.ReturnPath))
         {
             throw Error(IntegrationErrorCategory.InvalidInput);
         }
 
+        var owner = Owner(context);
+        var command = new { providerKey, reconnect, input };
         if (providers.Find(providerKey) is IOAuth2InteractiveProvider)
         {
-            var binding = context.Request.Cookies["__Host-potok-oauth"];
-            if (binding is not { Length: 43 })
+            var result = await receipts.ExecuteAsync<ConnectReply>(owner, key, command, async complete =>
             {
-                binding = OAuthProof.Generate();
+                var binding = context.Request.Cookies["__Host-potok-oauth"];
+                if (binding is not { Length: 43 })
+                {
+                    binding = OAuthProof.Generate();
+                }
+                var started = await authentication.BeginAsync(owner, providerKey, input.RequestedDirection, binding, reconnect,
+                    token, response => complete(new ConnectReply(null, response.AuthorizationUrl, response.ExpiresAt, binding)));
+                return new ConnectReply(null, started.AuthorizationUrl, started.ExpiresAt, binding);
+            }, TimeSpan.FromMinutes(10), token);
+            var remaining = result.ExpiresAt!.Value - timeProvider.GetUtcNow();
+            if (remaining <= TimeSpan.Zero)
+            {
+                throw Error(IntegrationErrorCategory.InvalidOAuthState);
             }
-            var started = await authentication.BeginAsync(Owner(context), providerKey, input.RequestedDirection, binding, reconnect, token);
-            context.Response.Cookies.Append("__Host-potok-oauth", binding, new CookieOptions
+            context.Response.Cookies.Append("__Host-potok-oauth", result.BrowserBinding!, new CookieOptions
             {
                 HttpOnly = true,
                 Secure = true,
                 SameSite = SameSiteMode.Lax,
                 Path = "/",
-                MaxAge = TimeSpan.FromMinutes(10)
+                MaxAge = remaining
             });
-            return Results.Ok(new { flow = "oauth_redirect", authorizationUrl = started.AuthorizationUrl, started.ExpiresAt });
+            return Results.Ok(new { flow = "oauth_redirect", authorizationUrl = result.AuthorizationUrl, result.ExpiresAt });
         }
 
         if (input.Email is not { Length: > 0 and <= 254 } email
@@ -112,12 +126,19 @@ internal static class IntegrationEndpoints
         {
             throw Error(IntegrationErrorCategory.InvalidInput);
         }
+
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            var id = await authentication.ConnectAsync(Owner(context), providerKey, new(email, password), reconnect, limit.Token);
-            var connection = await connections.GetAsync(Owner(context), id, token);
+            var result = await receipts.ExecuteAsync<ConnectReply>(owner, key, command, async complete =>
+            {
+                var authorized = await authentication.ConnectAsync(owner, providerKey, new(email, password), reconnect,
+                    limit.Token, connection => complete(new ConnectReply(connection.Id, null, null, null)));
+                return new ConnectReply(authorized, null, null, null);
+            }, TimeSpan.FromDays(1), limit.Token);
+            var id = result.ConnectionId!.Value;
+            var connection = await connections.GetAsync(owner, id, token);
             var response = new { flow = "direct_connected", connection = IntegrationViews.Connection(connection) };
             return reconnect is null ? Results.Created($"/api/v1/integrations/connections/{id:D}", response) : Results.Ok(response);
         }
@@ -205,15 +226,22 @@ internal static class IntegrationEndpoints
     }
 
     private static async Task<IResult> SyncAsync(Guid id, SyncInput? input, HttpContext context,
-        SyncConfigurationManager configurations, CancellationToken token)
+        SyncConfigurationManager configurations, CommandReceipts receipts, CancellationToken token)
     {
         if (input?.Mode is not (null or "incremental" or "full_resync"))
         {
             throw Error(IntegrationErrorCategory.InvalidInput);
         }
         var key = ReadIdempotencyKey(context);
-        var job = await configurations.RequestAsync(Owner(context), id, input?.Mode == "full_resync", key, token);
-        return Results.Accepted($"/api/v1/integrations/jobs/{job.Id:D}", new { jobId = job.Id, job.Status });
+        var owner = Owner(context);
+        var full = input?.Mode == "full_resync";
+        var reply = await receipts.ExecuteAsync<SyncReply>(owner, key, new { operation = "sync", id, full }, async complete =>
+        {
+            var job = await configurations.RequestAsync(owner, id, full, key, token,
+                value => complete(new SyncReply(value.Id, value.Status)));
+            return new SyncReply(job.Id, job.Status);
+        }, TimeSpan.FromDays(1), token);
+        return Results.Accepted($"/api/v1/integrations/jobs/{reply.JobId:D}", reply);
     }
 
     private static async Task<IResult> JobAsync(Guid id, HttpContext context, IntegrationsDatabase database, CancellationToken token)

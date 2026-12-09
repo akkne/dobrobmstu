@@ -24,6 +24,7 @@ internal sealed class IntegrationMaintenance(IServiceScopeFactory services, Time
                 await using var scope = services.CreateAsyncScope();
                 var database = scope.ServiceProvider.GetRequiredService<IntegrationsDatabase>();
                 var now = timeProvider.GetUtcNow();
+                await database.IntegrationCommandReceipts.Where(row => row.ExpiresAt < now).ExecuteDeleteAsync(stoppingToken);
                 await database.IntegrationOAuthStates.Where(row => row.ExpiresAt < now).ExecuteDeleteAsync(stoppingToken);
                 await database.IntegrationWebhookSubscriptions.Where(row => row.ExpiresAt < now.AddDays(-1))
                     .ExecuteDeleteAsync(stoppingToken);
