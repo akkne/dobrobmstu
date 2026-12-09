@@ -1,5 +1,6 @@
 using Integrations.Application;
 using Integrations.Application.Abstractions;
+using Integrations.Infrastructure.Security;
 using Integrations.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,8 +21,20 @@ public static class ServiceRegistration
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ProviderRegistry>();
         services.AddSingleton<ICapabilityRegistry>(services => services.GetRequiredService<ProviderRegistry>());
+        services.AddSingleton<ProviderAvailability>();
+        services.AddSingleton<IMasterKeyProvider>(_ => ReadMasterKeys(configuration));
+        services.AddSingleton<AesGcmEnvelopeProtector>();
+        services.AddSingleton<CredentialProtector>();
+        services.AddScoped<CredentialManager>();
+        services.AddScoped<OAuthStateStore>();
+        services.AddScoped<ConnectionAuthorizationStore>();
+        services.AddScoped<AuthenticationManager>();
         services.AddScoped<IConnectionStore, ConnectionStore>();
         services.AddScoped<ConnectionManager>();
         return services;
     }
+
+    internal static IMasterKeyProvider ReadMasterKeys(IConfiguration configuration) =>
+        new EnvironmentMasterKeyProvider(configuration["INTEGRATIONS_MASTER_KEYS"],
+            configuration["INTEGRATIONS_ACTIVE_MASTER_KEY_ID"]);
 }
