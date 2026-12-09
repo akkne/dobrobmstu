@@ -96,7 +96,7 @@ func (s *Store) Send(ctx context.Context, access Access, key, text string) (Mess
 	}, transaction)
 	if err != nil {
 		var serverError mongo.ServerError
-		uncertain := errors.Is(err, context.DeadlineExceeded) || errors.As(err, &serverError) && serverError.HasErrorLabel("UnknownTransactionCommitResult")
+		uncertain := mongo.IsTimeout(err) || errors.As(err, &serverError) && serverError.HasErrorLabel("UnknownTransactionCommitResult")
 		if !(mongo.IsDuplicateKeyError(err) || uncertain) || ctx.Err() != nil {
 			return Message{}, false, err
 		}

@@ -36,9 +36,8 @@ jobs:
           python3 - <<'PYTHON'
           from pathlib import Path
 
-          decisions = Path("docs/decisions")
           numbers = {}
-          for path in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")):
+          for path in sorted(Path("docs").rglob("[0-9][0-9][0-9][0-9]-*.md")):
               number = path.name[:4]
               if number in numbers:
                   raise SystemExit(f"Duplicate decision {number}: {numbers[number]} and {path.name}")

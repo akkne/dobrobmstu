@@ -7,6 +7,45 @@ permissions:
   contents: read
 
 jobs:
+  chat-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/chat_service/go.mod
+          cache-dependency-path: backend/chat_service/go.sum
+      - name: Verify BSON compatibility and revocation against an isolated replica set
+        working-directory: backend/chat_service
+        env:
+          CHAT_STORE_TEST_URI: mongodb://127.0.0.1:27018/?replicaSet=chat-test
+        run: |
+          set -euo pipefail
+          mongo=$(docker run --rm -d -p 127.0.0.1:27018:27018 mongo:8.0 \
+            --replSet chat-test --bind_ip_all --port 27018)
+          trap 'docker rm -f "$mongo" >/dev/null' EXIT
+          local_uri='mongodb://127.0.0.1:27018/?directConnection=true&serverSelectionTimeoutMS=1000'
+          for attempt in {1..30}; do
+            if docker exec "$mongo" mongosh "$local_uri" --quiet --eval 'quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)'; then break; fi
+            sleep 1
+          done
+          docker exec "$mongo" mongosh "$local_uri" --quiet --eval \
+            'const result = rs.initiate({_id: "chat-test", members: [{_id: 0, host: "127.0.0.1:27018"}]}); if (!result.ok) throw Error(result.errmsg);'
+          for attempt in {1..30}; do
+            if docker exec "$mongo" mongosh "$local_uri" --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then break; fi
+            sleep 1
+          done
+          go test -race -count=1 -json ./tests/integration | tee "$RUNNER_TEMP/chat-store-tests.jsonl"
+          python3 - "$RUNNER_TEMP/chat-store-tests.jsonl" <<'PYTHON'
+          import json, sys
+
+          with open(sys.argv[1]) as results:
+              passed = {event.get("Test") for line in results if (event := json.loads(line))["Action"] == "pass"}
+          required = {"TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart", "TestStoreBarrierDuringSendRejectsStaleTransaction"}
+          if missing := required - passed:
+              raise SystemExit(f"MongoDB tests did not pass: {sorted(missing)}")
+          PYTHON
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -39,6 +78,12 @@ jobs:
           docker compose up -d --build janus coturn live-edge calling chat-service
           curl --retry 30 --retry-all-errors --retry-delay 2 --fail --insecure https://localhost:8443/ --output /dev/null
           curl --retry 30 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
+      - name: Verify HTTP/3 signaling with the local Caddy CA
+        run: |
+          docker compose cp live-edge:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/lecture-ca.crt"
+          python3 -m venv "$RUNNER_TEMP/lecture-quic"
+          "$RUNNER_TEMP/lecture-quic/bin/pip" install aioquic==1.9.3
+          "$RUNNER_TEMP/lecture-quic/bin/python" e2e/live_http3.py --ca "$RUNNER_TEMP/lecture-ca.crt"
       - name: Prepare test SSO operator
         run: |
           SSO_ADMIN_EMAIL="$LIVE_TEST_ADMIN_EMAIL" SSO_ADMIN_PASSWORD="$LIVE_TEST_ADMIN_PASSWORD" docker compose exec -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso dotnet Sso.dll create-admin

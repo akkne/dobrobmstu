@@ -21,7 +21,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	mongoOptions := options.Client().ApplyURI(cfg.MongoURI).SetConnectTimeout(4 * time.Second).SetServerSelectionTimeout(4 * time.Second)
+	mongoOptions := options.Client().ApplyURI(cfg.MongoURI).SetConnectTimeout(4 * time.Second).SetServerSelectionTimeout(4 * time.Second).SetTimeout(3 * time.Second)
 	if cfg.MongoPassword != "" {
 		mongoOptions.SetAuth(options.Credential{AuthSource: "live_lecture_chat", Username: "live_chat", Password: cfg.MongoPassword})
 	}

@@ -33,11 +33,7 @@ type Store struct {
 }
 
 func New(client *mongo.Client, now func() time.Time) *Store {
-	return newStore(client, now, "live_lecture_chat")
-}
-
-func newStore(client *mongo.Client, now func() time.Time, name string) *Store {
-	db := client.Database(name, options.Database().SetReadConcern(readconcern.Majority()).SetWriteConcern(writeconcern.Majority()).SetReadPreference(readpref.Primary()))
+	db := client.Database("live_lecture_chat", options.Database().SetReadConcern(readconcern.Majority()).SetWriteConcern(writeconcern.Majority()).SetReadPreference(readpref.Primary()))
 	return &Store{client: client, db: db, messages: db.Collection("messages"), rooms: db.Collection("chatRooms"), now: now}
 }
 

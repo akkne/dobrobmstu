@@ -1,11 +1,15 @@
-package chatstore
+package integration_test
 
 import (
+	"burmalstu/chat-service/src/chatstore"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -16,33 +20,62 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-func testStore(t *testing.T) (*Store, context.Context) {
-	t.Helper()
-	return testStoreWithMonitor(t, nil)
+type storeFixture struct {
+	*chatstore.Store
+	client          *mongo.Client
+	rooms, messages *mongo.Collection
+	roomID          string
+	now             func() time.Time
 }
 
-func testStoreWithMonitor(t *testing.T, monitor *event.CommandMonitor) (*Store, context.Context) {
+func fixtureUUID(t *testing.T) (string, bson.Binary) {
+	t.Helper()
+	data := make([]byte, 16)
+	if _, err := rand.Read(data); err != nil {
+		t.Fatal(err)
+	}
+	data[6] = data[6]&0x0f | 0x40
+	data[8] = data[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", data[:4], data[4:6], data[6:8], data[8:10], data[10:]), bson.Binary{Subtype: 4, Data: data}
+}
+
+func standardBinary(t *testing.T, id string) bson.Binary {
+	t.Helper()
+	data, err := hex.DecodeString(strings.ReplaceAll(id, "-", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bson.Binary{Subtype: 4, Data: data}
+}
+
+func testStore(t *testing.T) (*storeFixture, context.Context) {
+	t.Helper()
+	return testStoreWithOptions(t, options.Client())
+}
+
+func testStoreWithOptions(t *testing.T, opts *options.ClientOptions) (*storeFixture, context.Context) {
 	t.Helper()
 	uri := os.Getenv("CHAT_STORE_TEST_URI")
 	if uri == "" {
 		t.Skip("set CHAT_STORE_TEST_URI to run against a disposable MongoDB replica set")
 	}
-	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetMonitor(monitor).SetServerSelectionTimeout(4 * time.Second))
+	roomID, roomBinary := fixtureUUID(t)
+	client, err := mongo.Connect(opts.ApplyURI(uri).SetAppName("store-test-" + roomID).SetTimeout(3 * time.Second).SetServerSelectionTimeout(4 * time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := newUUID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	s := newStore(client, func() time.Time { return now }, fmt.Sprintf("chat_go_test_%x", id.Data))
+	now := func() time.Time { return time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC) }
+	db := client.Database("live_lecture_chat")
+	s := &storeFixture{Store: chatstore.New(client, now), client: client, rooms: db.Collection("chatRooms"), messages: db.Collection("messages"), roomID: roomID, now: now}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	t.Cleanup(func() {
 		cleanup, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
-		if err := s.db.Drop(cleanup); err != nil {
-			t.Errorf("drop isolated database: %v", err)
+		if _, err := s.messages.DeleteMany(cleanup, bson.M{"roomId": roomBinary}); err != nil {
+			t.Errorf("remove fixture messages: %v", err)
+		}
+		if _, err := s.rooms.DeleteOne(cleanup, bson.M{"_id": roomBinary}); err != nil {
+			t.Errorf("remove fixture room: %v", err)
 		}
 		if err := client.Disconnect(cleanup); err != nil {
 			t.Errorf("disconnect: %v", err)
@@ -57,14 +90,14 @@ func testStoreWithMonitor(t *testing.T, monitor *event.CommandMonitor) (*Store, 
 
 func TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart(t *testing.T) {
 	s, ctx := testStore(t)
-	const room = "11111111-2222-4333-8444-555555555555"
+	room := s.roomID
 	const user = "ee112233-4455-4677-8899-aabbccddeeff"
 	const legacyKey = "11111111-2222-4333-8444-000000000001"
 	// The existing .NET store uses UUID subtype 4, lower camel case and UTC BSON dates.
-	r, _ := uuidBinary(room)
-	a, _ := uuidBinary(user)
-	key, _ := uuidBinary(legacyKey)
-	id, _ := newUUID()
+	r := standardBinary(t, room)
+	a := standardBinary(t, user)
+	key := standardBinary(t, legacyKey)
+	_, id := fixtureUUID(t)
 	_, err := s.rooms.InsertOne(ctx, bson.M{"_id": r, "lastSeq": int64(1), "accessRevision": int64(0), "closed": false})
 	if err != nil {
 		t.Fatal(err)
@@ -73,12 +106,12 @@ func TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	access := Access{RoomID: room, UserID: user, DisplayName: "Current name", ExpiresAt: s.now().Add(time.Hour)}
+	access := chatstore.Access{RoomID: room, UserID: user, DisplayName: "Current name", ExpiresAt: s.now().Add(time.Hour)}
 	legacy, created, err := s.Send(ctx, access, legacyKey, "Earlier")
 	if err != nil || created || legacy.Seq != 1 || legacy.Author.DisplayName != "Former name" {
 		t.Fatalf("existing message: %+v created=%v error=%v", legacy, created, err)
 	}
-	if _, _, err = s.Send(ctx, access, legacyKey, "Conflict"); !errors.Is(err, ErrMessageConflict) {
+	if _, _, err = s.Send(ctx, access, legacyKey, "Conflict"); !errors.Is(err, chatstore.ErrMessageConflict) {
 		t.Fatalf("conflicting retry: %v", err)
 	}
 	freshKey := "11111111-2222-4333-8444-000000000002"
@@ -86,7 +119,7 @@ func TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart(t *testing.T) {
 	if err != nil || !created || fresh.Seq != 2 || fresh.Author.DisplayName != "Current name" {
 		t.Fatalf("new message: %+v created=%v error=%v", fresh, created, err)
 	}
-	restored := newStore(s.client, s.now, s.db.Name())
+	restored := chatstore.New(s.client, s.now)
 	retry, created, err := restored.Send(ctx, access, freshKey, "Later")
 	if err != nil || created || retry != fresh {
 		t.Fatalf("retry after reopening store: %+v created=%v error=%v", retry, created, err)
@@ -98,13 +131,13 @@ func TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	third := "11111111-2222-4333-8444-000000000003"
-	if _, _, err = restored.Send(ctx, access, third, "Revoked"); !errors.Is(err, ErrUnavailable) {
+	if _, _, err = restored.Send(ctx, access, third, "Revoked"); !errors.Is(err, chatstore.ErrUnavailable) {
 		t.Fatalf("old revision: %v", err)
 	}
 	access.Revision = 2
 	expired := access
 	expired.ExpiresAt = s.now()
-	if _, _, err = restored.Send(ctx, expired, third, "Expired"); !errors.Is(err, ErrAdmissionExpired) {
+	if _, _, err = restored.Send(ctx, expired, third, "Expired"); !errors.Is(err, chatstore.ErrAdmissionExpired) {
 		t.Fatalf("expired admission: %v", err)
 	}
 	last, created, err := restored.Send(ctx, access, third, "Current")
@@ -130,17 +163,17 @@ func TestStoreReadsExistingBSONAndEnforcesFenceAfterRestart(t *testing.T) {
 		}
 	}
 	access.Revision = 4
-	if _, _, err = restored.Send(ctx, access, "11111111-2222-4333-8444-000000000004", "Closed"); !errors.Is(err, ErrUnavailable) {
+	if _, _, err = restored.Send(ctx, access, "11111111-2222-4333-8444-000000000004", "Closed"); !errors.Is(err, chatstore.ErrUnavailable) {
 		t.Fatalf("closed room reopened: %v", err)
 	}
 }
 
 func TestStoreConcurrentDuplicateGetsSingleSequence(t *testing.T) {
 	s, ctx := testStore(t)
-	access := Access{RoomID: "11111111-2222-4333-8444-000000000000", UserID: "00112233-4455-4677-8899-aabbccddeeff", DisplayName: "Student", ExpiresAt: s.now().Add(time.Hour)}
+	access := chatstore.Access{RoomID: s.roomID, UserID: "00112233-4455-4677-8899-aabbccddeeff", DisplayName: "Student", ExpiresAt: s.now().Add(time.Hour)}
 	const key = "11111111-2222-4333-8444-000000000001"
 	type result struct {
-		m       Message
+		m       chatstore.Message
 		created bool
 		err     error
 	}
@@ -195,8 +228,8 @@ func TestStoreBarrierDuringSendRejectsStaleTransaction(t *testing.T) {
 			})
 		}
 	}}
-	s, ctx := testStoreWithMonitor(t, monitor)
-	access := Access{RoomID: "6c36dc34-2590-4777-9491-e08b517388b7", UserID: "8ce54fc8-5de0-471f-97d9-84df81e23be9", DisplayName: "Student", ExpiresAt: s.now().Add(time.Hour)}
+	s, ctx := testStoreWithOptions(t, options.Client().SetMonitor(monitor))
+	access := chatstore.Access{RoomID: s.roomID, UserID: "8ce54fc8-5de0-471f-97d9-84df81e23be9", DisplayName: "Student", ExpiresAt: s.now().Add(time.Hour)}
 	const key = "3148c0cd-3b2b-47ea-bea4-e0f086385633"
 	result := make(chan error, 1)
 	go func() { _, _, err := s.Send(ctx, access, key, "Before removal"); result <- err }()
@@ -212,7 +245,7 @@ func TestStoreBarrierDuringSendRejectsStaleTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = <-result; !errors.Is(err, ErrUnavailable) {
+	if err = <-result; !errors.Is(err, chatstore.ErrUnavailable) {
 		t.Fatalf("stale send completed after barrier: %v", err)
 	}
 	history, err := s.Page(ctx, access.RoomID, nil, nil, 2)
@@ -223,5 +256,39 @@ func TestStoreBarrierDuringSendRejectsStaleTransaction(t *testing.T) {
 	m, created, err := s.Send(ctx, access, key, "After readmission")
 	if err != nil || !created || m.Seq != 1 {
 		t.Fatalf("fresh send: %+v created=%v error=%v", m, created, err)
+	}
+}
+
+func TestStoreRejectsNonstandardUUIDInHistory(t *testing.T) {
+	s, ctx := testStore(t)
+	_, id := fixtureUUID(t)
+	id.Subtype = 3
+	r := standardBinary(t, s.roomID)
+	_, err := s.messages.InsertOne(ctx, bson.M{"_id": id, "roomId": r, "seq": int64(1), "authorId": r, "clientMessageId": r, "sentAt": s.now(), "text": "Corrupt legacy UUID", "authorDisplayName": "Lecturer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Page(ctx, s.roomID, nil, nil, 10); err == nil {
+		t.Fatal("accepted nonstandard UUID subtype")
+	}
+}
+
+// Lose only replies on this client's own commit connections after MongoDB responds.
+func TestStoreReconcilesUnacknowledgedCommitByKey(t *testing.T) {
+	dialer := new(lostCommitDialer)
+	s, ctx := testStoreWithOptions(t, options.Client().SetDialer(dialer))
+	access := chatstore.Access{RoomID: s.roomID, UserID: "00112233-4455-4677-8899-aabbccddeeff", DisplayName: "Student", ExpiresAt: s.now().Add(time.Hour)}
+	const key = "03228eac-f067-4146-90e6-d5e17de2ea26"
+	start := time.Now()
+	msg, created, err := s.Send(ctx, access, key, "One durable message")
+	if err != nil || created || dialer.lost.Load() == 0 || msg.Seq != 1 || msg.ClientMessageID != key {
+		t.Fatalf("majority lookup after unknown commit: %+v created=%v error=%v", msg, created, err)
+	}
+	if elapsed := time.Since(start); elapsed > 8*time.Second {
+		t.Fatalf("write exceeded the HTTP budget: %s", elapsed)
+	}
+	page, err := s.Page(ctx, s.roomID, nil, nil, 10)
+	if err != nil || len(page.Items) != 1 || page.Items[0] != msg {
+		t.Fatalf("confirmed history: %+v %v", page, err)
 	}
 }

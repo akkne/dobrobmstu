@@ -26,4 +26,6 @@ go build -o /tmp/burmalstu-chat-service ./src
 
 Команда `go run ./src` поднимает HTTP-сервис на порту 8080 с указанными переменными окружения. Образ Docker содержит скомпилированный бинарный файл для Linux и системные корневые сертификаты. Процесс работает от непривилегированного пользователя.
 
+Тесты `TestStore` в tests/integration подключаются к отдельному тестовому replica set, если в CHAT_STORE_TEST_URI передан URI с правом readWrite для базы live_lecture_chat. Они создают случайные комнаты, проверяют совместимость BSON UUID и транзакционные гонки, затем очищают свои данные. CI запускает их на отдельном одноразовом MongoDB 8 replica set, доступном только на loopback тестового runner. [Проверка на replica set](../../../.github/workflows/conference.yml)
+
 Сквозной тест на отдельном стенде с тестовым SSO-администратором проходит через YARP, chat_service, live_lectures, SSO и MongoDB. Он проверяет содержимое, повторы, отключение, отказ чата и восстановление. [Инструкция](../../../docs/live-lectures/RUN.md)
