@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Infrastructure.Storage;
 
-internal sealed class CalendarEventCommands(IntegrationsDatabase database, ICalendarDomainPort domain, SyncJobQueue queue)
+internal sealed class CalendarEventCommands(IntegrationsDatabase database, ICalendarDomainPort domain, SyncJobQueue queue,
+    IntegrationOutbox outbox)
 {
     internal async Task<InternalCalendarEvent> ApplyAsync(Guid owner, Guid target, Guid id, long? revision, UnifiedCalendarEvent? value,
         CancellationToken cancellationToken)
@@ -35,6 +36,8 @@ internal sealed class CalendarEventCommands(IntegrationsDatabase database, ICale
             throw new IntegrationException(new(IntegrationErrorCategory.NotFound));
         }
         var saved = await domain.ApplyAsync(owner, target, id, revision, value, current?.OriginSyncConfigId, cancellationToken);
+        outbox.Record(owner, value is null ? "IntegrationCalendarEventDeleted" : "IntegrationCalendarEventChanged",
+            saved.Id, saved.Revision, null, new { syncConfigId = target });
         if (config.AutomaticSync)
         {
             await queue.EnqueueAsync(owner, config.ConnectionId, target, JobKinds.Outbound, cancellationToken);

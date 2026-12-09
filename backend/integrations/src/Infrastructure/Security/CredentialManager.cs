@@ -60,7 +60,15 @@ internal sealed class CredentialManager(IntegrationsDatabase database, Credentia
                     .SetProperty(record => record.RefreshLeaseOwner, (Guid?)null)
                     .SetProperty(record => record.RefreshLeaseUntil, (DateTimeOffset?)null), cancellationToken);
 
+            IntegrationTelemetry.CredentialRefreshes.Add(1,
+                new KeyValuePair<string, object?>("outcome", saved == 1 ? "succeeded" : "superseded"));
             return saved == 1 ? refreshed : throw Error(IntegrationErrorCategory.Transient);
+        }
+        catch (IntegrationException exception)
+        {
+            IntegrationTelemetry.CredentialRefreshes.Add(1,
+                new KeyValuePair<string, object?>("outcome", exception.Error.Category.ToString()));
+            throw;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

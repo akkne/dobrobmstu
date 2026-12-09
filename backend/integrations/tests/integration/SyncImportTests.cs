@@ -77,7 +77,7 @@ public sealed class SyncImportTests
             var job = Assert.IsType<IntegrationSyncJob>(await queue.ClaimAsync(worker, token));
             var domain = new IntegrationCalendarStore(db, time);
             var guard = new SyncWriteGuard(db, time);
-            var reconciler = new SyncEventReconciler(db, domain, guard, time);
+            var reconciler = new SyncEventReconciler(db, domain, guard, time, new IntegrationOutbox(db, time));
             var engine = new SynchronizationEngine(db, registry, availability, new CredentialManager(db, protector, time),
                 domain, reconciler, guard, time);
             await engine.RunAsync(job, token);
@@ -98,7 +98,7 @@ public sealed class SyncImportTests
     private sealed class ImportProvider : ICalendarReadProvider, ICalendarIncrementalSyncProvider, ICredentialInteractiveProvider
     {
         private static readonly ExternalCalendarEvent Item = new("id", "etag",
-            new UnifiedCalendarEvent("Fixture", null, null, new(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 11),
+            new UnifiedCalendarEvent("Fixture", null, null, new(DateOnly.FromDateTime(DateTime.UtcNow), DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1),
                 null, null, null, null, null)));
         public bool Expire { get; set; }
         public ProviderDescriptor Descriptor { get; } =

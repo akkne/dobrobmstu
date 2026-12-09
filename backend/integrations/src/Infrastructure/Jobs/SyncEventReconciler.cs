@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Integrations.Infrastructure.Jobs;
 
 internal sealed class SyncEventReconciler(IntegrationsDatabase database, ICalendarDomainPort domain,
-    SyncWriteGuard guard, TimeProvider timeProvider)
+    SyncWriteGuard guard, TimeProvider timeProvider, IntegrationOutbox outbox)
 {
     internal async Task ApplyExternalAsync(SyncSession session, ExternalCalendarEvent external, Guid? snapshotId,
         CancellationToken cancellationToken)
@@ -90,7 +90,7 @@ internal sealed class SyncEventReconciler(IntegrationsDatabase database, ICalend
             return;
         }
 
-        if (session.Config.Direction == SyncDirection.ExportOnly)
+        if (session.Config.Direction == SyncDirection.ExportOnly || !WithinImportWindow(session, external.Event))
         {
             return;
         }
@@ -163,7 +163,12 @@ internal sealed class SyncEventReconciler(IntegrationsDatabase database, ICalend
 
         var common = mapping.LastSyncedSnapshotJson is null ? null
             : JsonSerializer.Deserialize<UnifiedCalendarEvent>(mapping.LastSyncedSnapshotJson);
-        var decision = CalendarDiff.Decide(common, local?.Value, external.IsDeleted ? null : external.Event,
+        var outside = external.IsDeleted ? null : external.Event;
+        if (!external.IsDeleted && external.ETag is not null && external.ETag == mapping.ExternalETag)
+        {
+            outside = common;
+        }
+        var decision = CalendarDiff.Decide(common, local?.Value, outside,
             session.Config.Direction, session.Config.ConflictPolicy);
         if (external.IsDeleted && !mapping.Imported && local?.Value is not null
             && decision.Action is SyncAction.Import or SyncAction.ImportWithBackup)
@@ -252,15 +257,34 @@ internal sealed class SyncEventReconciler(IntegrationsDatabase database, ICalend
             CreatedAt = timeProvider.GetUtcNow()
         };
         database.IntegrationConflicts.Add(conflict);
-        database.IntegrationOutboxMessages.Add(new()
+        outbox.Record(mapping.OwnerAccountId, "IntegrationConflictDetected", conflict.Id, 1, mapping.SyncConfigId,
+            new { conflictId = conflict.Id, syncConfigId = mapping.SyncConfigId });
+    }
+
+    private bool WithinImportWindow(SyncSession session, UnifiedCalendarEvent value)
+    {
+        if (value.Recurrence is { Count: > 0 })
         {
-            Id = Guid.NewGuid(),
-            Topic = "integrations.events.v1",
-            PartitionKey = mapping.OwnerAccountId,
-            EventType = "IntegrationConflictDetected",
-            CreatedAt = conflict.CreatedAt,
-            PayloadJson = JsonSerializer.Serialize(new { conflictId = conflict.Id, syncConfigId = mapping.SyncConfigId })
-        });
+            return true;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var from = now.AddDays(-session.Config.SyncWindowPastDays);
+        var to = now.AddDays(session.Config.SyncWindowFutureDays);
+        if (value.Time.StartDateTime is { } start && value.Time.EndDateTime is { } end)
+        {
+            return start < to && end >= from;
+        }
+
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(session.Calendar.TimeZone ?? "Europe/Moscow", out var zone))
+        {
+            from = TimeZoneInfo.ConvertTime(from, zone);
+            to = TimeZoneInfo.ConvertTime(to, zone);
+        }
+        var firstDate = DateOnly.FromDateTime(from.DateTime);
+        var lastDate = DateOnly.FromDateTime(to.DateTime);
+        return value.Time.IsAllDay ? value.Time.StartDate <= lastDate && value.Time.EndDateExclusive > firstDate
+            : value.Time.FloatingStart < to.DateTime && value.Time.FloatingEnd >= from.DateTime;
     }
 
     private static string? Serialize(UnifiedCalendarEvent? value) => value is null ? null : JsonSerializer.Serialize(value);

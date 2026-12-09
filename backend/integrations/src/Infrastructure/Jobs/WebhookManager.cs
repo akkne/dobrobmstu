@@ -62,6 +62,7 @@ internal sealed class WebhookManager(IntegrationsDatabase database, ProviderRegi
             }
         }
         await transaction.CommitAsync(cancellationToken);
+        IntegrationTelemetry.Webhooks.Add(1, new KeyValuePair<string, object?>("outcome", updated == 0 ? "duplicate" : "accepted"));
     }
 
     internal async Task RenewAsync(IntegrationSyncJob job, CancellationToken cancellationToken)

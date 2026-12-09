@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Integrations.Application;
 using Integrations.Configuration;
 using Integrations.Domain;
@@ -11,30 +12,31 @@ internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider
     IOptions<IntegrationSettings> settings)
     : BackgroundService
 {
-    private readonly Guid _worker = Guid.NewGuid();
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        settings.Value.RunMode == "api" ? Task.CompletedTask
+            : Task.WhenAll(Enumerable.Range(0, 4).Select(lane => RunLaneAsync(lane, stoppingToken)));
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private async Task RunLaneAsync(int lane, CancellationToken stoppingToken)
     {
-        if (settings.Value.RunMode == "api")
-        {
-            return;
-        }
-
+        var worker = Guid.NewGuid();
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<PeriodicSyncScheduler>().ScheduleAsync(stoppingToken);
+                if (lane == 0)
+                {
+                    await scope.ServiceProvider.GetRequiredService<PeriodicSyncScheduler>().ScheduleAsync(stoppingToken);
+                }
                 var queue = scope.ServiceProvider.GetRequiredService<SyncJobQueue>();
-                var job = await queue.ClaimAsync(_worker, stoppingToken);
+                var job = await queue.ClaimAsync(worker, stoppingToken);
                 if (job is null)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
                     continue;
                 }
 
-                await RunJobAsync(job, stoppingToken);
+                await RunJobAsync(job, worker, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -48,8 +50,11 @@ internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider
         }
     }
 
-    private async Task RunJobAsync(IntegrationSyncJob job, CancellationToken stoppingToken)
+    private async Task RunJobAsync(IntegrationSyncJob job, Guid worker, CancellationToken stoppingToken)
     {
+        using var trace = IntegrationTelemetry.Traces.StartActivity("integrations.job");
+        trace?.SetTag("job.kind", job.JobKind);
+        var started = Stopwatch.GetTimestamp();
         IntegrationError? error = null;
         var cancelled = false;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
@@ -77,6 +82,7 @@ internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider
         catch (IntegrationException exception)
         {
             error = exception.Error;
+            trace?.SetStatus(ActivityStatusCode.Error, error.Category.ToString());
         }
         catch (OperationCanceledException) when (!limit.IsCancellationRequested)
         {
@@ -108,6 +114,8 @@ internal sealed class SyncWorker(IServiceScopeFactory scopeFactory, TimeProvider
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, ConnectionStatus.ReauthorizationRequired)
                     .SetProperty(row => row.LastErrorCode, "reauthorization_required"), stoppingToken);
         }
-        await finishScope.ServiceProvider.GetRequiredService<SyncJobQueue>().FinishAsync(job.Id, _worker, error, cancelled, stoppingToken);
+        await finishScope.ServiceProvider.GetRequiredService<SyncJobQueue>().FinishAsync(job.Id, worker, error, cancelled, stoppingToken);
+        IntegrationTelemetry.RecordJob(job.JobKind, cancelled ? "cancelled" : error?.Category.ToString() ?? "succeeded",
+            Stopwatch.GetElapsedTime(started).TotalSeconds);
     }
 }

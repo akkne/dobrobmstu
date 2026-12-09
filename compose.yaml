@@ -153,6 +153,24 @@ services:
     depends_on:
       sso-migrate:
         condition: service_completed_successfully
+  integrations-topic:
+    profiles: [integrations]
+    image: apache/kafka:latest
+    entrypoint:
+      - /opt/kafka/bin/kafka-topics.sh
+      - --bootstrap-server
+      - kafka:9092
+      - --create
+      - --if-not-exists
+      - --topic
+      - integrations.events.v1
+      - --partitions
+      - "1"
+      - --replication-factor
+      - "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
   integrations-db:
     profiles: [integrations]
     image: postgres:17
@@ -195,10 +213,14 @@ services:
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       APPLE_CALDAV_ENABLED: ${APPLE_CALDAV_ENABLED:-false}
-    networks: [integrations-data, sso-api]
+      Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    networks: [default, integrations-data, sso-api]
     depends_on:
       integrations-migrate:
         condition: service_completed_successfully
+      integrations-topic:
+        condition: service_started
       sso:
         condition: service_started
   api-gateway:

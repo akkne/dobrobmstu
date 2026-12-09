@@ -4,7 +4,7 @@
 
 ## 1. Интеграция в Docker Compose и CI
 
-По правилам [infra/README.md](../../infra/README.md) и [backend/api_gateway/docs/README.md](../../backend/api_gateway/docs/README.md) при переходе к реализации будут добавлены:
+По правилам [infra/README.md](../../infra/README.md) и [backend/api_gateway/docs/README.md](../../backend/api_gateway/docs/README.md) профиль `integrations` включает:
 1. **`integrations-db`** (`postgres:17`, изолированная внутренняя сеть `integrations-data`, отдельный том `integrations-data`, healthcheck `pg_isready`).
 2. **`integrations-migrate`** (одноразовый init-сервис `command: ["migrate"]`, как `sso-migrate` в `compose.yaml`).
 3. **`integrations`** (или `integrations-api` с `--mode=api` и `integrations-worker` с `--mode=worker` в Production; в локальном Compose — один сервис `--mode=all`, подключённый к сетям `integrations-api`, `integrations-data`, `sso-api` и к общему брокеру `kafka:9092`).
@@ -53,3 +53,10 @@
   - для OAuth callback допустим `http://localhost:8000/...` в GCP Web Client;
   - для push-уведомлений в dev — HTTPS-туннель (напр. `cloudflared` / `ngrok` с временным `INTEGRATIONS_PUBLIC_BASE_URL`) **либо** резервный ручной/интервальный sync.
 - **Apple iCloud:** Не требует регистрации приложения в Apple Developer Program. Разработчику/тестировщику нужен тестовый Apple Account с включённой 2FA и выпущенным App-Specific Password на `account.apple.com`.
+
+
+## Рабочие настройки
+
+[Паспорт сервиса](../../backend/integrations/docs/README.md) описывает фактические команды запуска и ротации ключей. Профиль идёт через `docker compose --profile integrations`. Переменная `Kafka__BootstrapServers` включает публикацию событий, а `OTEL_EXPORTER_OTLP_ENDPOINT` включает отправку [метрик и трасс](../../backend/integrations/docs/metrics.md). Фиксированный CalDAV origin определяется адаптером. Публичный ingress направляет OAuth callback и webhook напрямую на Gateway и исключает строки запроса из access logs. Остальной интерфейс работает через текущий Next.js.
+
+Для отключения установите флаг соответствующего провайдера в false и перезапустите процессы интеграций. Настройки и курсоры остаются в собственной базе. Ключи хранения сохраняйте до завершения отключений и ротации.

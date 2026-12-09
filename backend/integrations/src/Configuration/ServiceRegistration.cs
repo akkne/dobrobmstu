@@ -6,6 +6,9 @@ using Integrations.Infrastructure.Jobs;
 using Integrations.Infrastructure.Security;
 using Integrations.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 namespace Integrations.Configuration;
 
@@ -75,7 +78,20 @@ public static class ServiceRegistration
                     Window = TimeSpan.FromMinutes(1)
                 }));
         });
+        services.AddScoped<IntegrationOutbox>();
         services.AddHostedService<SyncWorker>();
+        services.AddHostedService<IntegrationMaintenance>();
+        if (configuration["Kafka:BootstrapServers"] is { Length: > 0 })
+        {
+            services.AddSingleton<IIntegrationEventTransport, KafkaIntegrationEventTransport>();
+            services.AddHostedService<IntegrationOutboxPublisher>();
+        }
+        if (configuration["OTEL_EXPORTER_OTLP_ENDPOINT"] is { Length: > 0 })
+        {
+            services.AddOpenTelemetry().ConfigureResource(resource => resource.AddService("integrations"))
+                .WithMetrics(metrics => metrics.AddMeter(IntegrationTelemetry.InstrumentationName).AddOtlpExporter())
+                .WithTracing(traces => traces.AddSource(IntegrationTelemetry.InstrumentationName).AddOtlpExporter());
+        }
         return services;
     }
 

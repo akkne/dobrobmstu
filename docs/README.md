@@ -6,6 +6,8 @@
 
 [Messenger](../backend/messenger/docs/README.md) — переписка вне лекций, команды Kafka, история и [метрика сохранённых сообщений](../backend/messenger/docs/metrics.md).
 
+[Платформа интеграций](../backend/integrations/docs/README.md) — запуск, календарные подключения и [метрики](../backend/integrations/docs/metrics.md).
+
 [Сервис нотификаций](../backend/notifications/docs/README.md) — настройки, лента, доставка через Kafka и запуск.
 
 [Telegram-бот расписания](../backend/telegram_bot/docs/README.md) — команды, запуск и доставка напоминаний.
