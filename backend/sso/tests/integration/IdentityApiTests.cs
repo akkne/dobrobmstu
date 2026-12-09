@@ -111,6 +111,7 @@ public sealed class IdentityApiTests
         using var client = await app.StartAsync();
         await RegisterAsync(client, Email);
         var student = await LoginAsync(client, Email);
+        Assert.Equal(Role.Student, student.User.Role);
         UseToken(client, student.AccessToken);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("admin/users")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PatchAsJsonAsync("users/me", new { displayName = "A", role = "admin" })).StatusCode);
@@ -136,7 +137,15 @@ public sealed class IdentityApiTests
         await client.PatchAsJsonAsync(path, new { disabled = false });
         UseToken(client, student.AccessToken);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("users/me")).StatusCode);
-        Assert.Equal(Role.Teacher, (await LoginAsync(client, Email)).User.Role);
+        var promoted = await LoginAsync(client, Email);
+        Assert.Equal(Role.Teacher, promoted.User.Role);
+        UseToken(client, promoted.AccessToken);
+        using var profile = await client.GetAsync("users/me");
+        profile.EnsureSuccessStatusCode();
+        var identity = await profile.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(student.User.Id, identity.GetProperty("id").GetGuid());
+        Assert.Equal("teacher", identity.GetProperty("role").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("admin/users")).StatusCode);
     }
 
     [Fact]
