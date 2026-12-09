@@ -21,6 +21,7 @@ from ai_call_service.domain.errors import ServiceError
 from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
+from ai_call_service.http.request_slots import RequestSlots
 from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
@@ -44,7 +45,9 @@ def build_app(
     lifespan: Lifespan[FastAPI] | None = None,
 ) -> FastAPI:
     questions = Questions(projections, planner, settings.timezone)
-    slots = asyncio.Semaphore(2)
+    slots = RequestSlots(
+        settings.max_concurrent_requests, settings.max_queued_requests, settings.queue_timeout_ms
+    )
     model_ready = False
     check_lock = asyncio.Lock()
 
@@ -115,11 +118,7 @@ def build_app(
         user = await sessions.authenticate(
             request.headers.get("Authorization"), request.cookies.get(SSO_COOKIE)
         )
-        try:
-            await asyncio.wait_for(slots.acquire(), timeout=0.05)
-        except TimeoutError:
-            raise ServiceError("busy", 429) from None
-        try:
+        async with slots.acquire():
             if body.groupId is not None:
                 # Reject unauthorized groups before capability probes or planning.
                 await projections.authorize(user, body.groupId, clock())
@@ -139,8 +138,6 @@ def build_app(
                     for s in answer.sources
                 ],
             )
-        finally:
-            slots.release()
 
     @app.get("/health/ready")
     async def ready() -> dict[str, str]:

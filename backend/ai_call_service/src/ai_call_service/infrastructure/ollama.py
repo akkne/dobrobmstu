@@ -1,4 +1,3 @@
-import asyncio
 import json
 from datetime import date, datetime
 from typing import Any
@@ -21,7 +20,6 @@ class OllamaPlanner:
     def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
         self.client = client
         self.settings = settings
-        self.lock = asyncio.Lock()
 
     async def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -116,24 +114,20 @@ class OllamaPlanner:
             raise ServiceError("model_invalid_response") from None
 
     async def check(self) -> None:
-        async with self.lock:
-            await self.metadata()
-            for question, language in [
-                ("Кто ведёт мою следующую пару?", "ru"),
-                ("Who teaches my next class?", "en"),
-            ]:
-                plan = await self.generate(
-                    question, datetime.fromisoformat("2026-12-09T12:00:00+03:00"), language
-                )
-                if plan != Plan(Operation.NEXT_LESSON_TEACHER):
-                    raise ServiceError("model_capabilities_rejected")
+        await self.metadata()
+        for question, language in [
+            ("Кто ведёт мою следующую пару?", "ru"),
+            ("Who teaches my next class?", "en"),
+        ]:
+            plan = await self.generate(
+                question, datetime.fromisoformat("2026-12-09T12:00:00+03:00"), language
+            )
+            if plan != Plan(Operation.NEXT_LESSON_TEACHER):
+                raise ServiceError("model_capabilities_rejected")
 
     async def available(self) -> None:
-        async with self.lock:
-            await self.metadata()
+        await self.metadata()
 
     async def plan(self, question: str, now: datetime, language: str) -> Plan:
-        # Serial generation matches the 12 GB deployment. No credentials or database rows enter LLM.
-        async with self.lock:
-            await self.metadata()
-            return await self.generate(question, now, language)
+        await self.metadata()
+        return await self.generate(question, now, language)

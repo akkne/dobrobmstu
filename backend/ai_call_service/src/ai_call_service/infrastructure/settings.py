@@ -41,13 +41,16 @@ class Settings:
     freshness_seconds: int = 900
     keep_alive: str | int = "30m"
     temperature: float = 0
+    max_concurrent_requests: int = 1
+    max_queued_requests: int = 1
+    queue_timeout_ms: int = 50
 
     @classmethod
     def load(cls) -> "Settings":
-        def integer(name: str, default: int, maximum: int) -> int:
+        def integer(name: str, default: int, maximum: int | None = None, minimum: int = 1) -> int:
             try:
                 value = int(os.getenv(name, str(default)))
-                if not 0 < value <= maximum:
+                if value < minimum or (maximum is not None and value > maximum):
                     raise ValueError
                 return value
             except ValueError:
@@ -97,4 +100,7 @@ class Settings:
             integer("AI_FRESHNESS_SECONDS", 900, 3600),
             int(keep_alive) if keep_alive in {"-1", "0"} else keep_alive,
             temperature,
+            integer("LLM_MAX_CONCURRENT_REQUESTS", 1),
+            integer("LLM_MAX_QUEUED_REQUESTS", 1, minimum=0),
+            integer("LLM_QUEUE_TIMEOUT_MS", 50),
         )
