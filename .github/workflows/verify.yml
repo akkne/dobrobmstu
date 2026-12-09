@@ -8,7 +8,10 @@ permissions:
   contents: read
 
 jobs:
+  calling:
+    uses: ./.github/workflows/calling.yml
   verify:
+    needs: calling
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -70,24 +73,6 @@ jobs:
           ruff format --check src tests
           mypy src
           pytest
-      - uses: actions/setup-node@v6
-        if: hashFiles('frontend/package.json') != ''
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: npm run lint
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: npx tsc --noEmit
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-      - run: npm run build
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
       - run: docker compose --profile telegram config --quiet
       - name: Check gateway with SSO and PostgreSQL
         run: |
