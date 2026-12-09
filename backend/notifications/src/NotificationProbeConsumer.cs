@@ -17,7 +17,7 @@ internal sealed class NotificationProbeConsumer(
             BootstrapServers = options.Value.BootstrapServers,
             GroupId = "notifications-probe",
             AutoOffsetReset = AutoOffsetReset.Earliest,
-            AllowAutoCreateTopics = true,
+            AllowAutoCreateTopics = false,
             EnableAutoOffsetStore = false
         };
 

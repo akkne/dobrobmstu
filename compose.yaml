@@ -29,13 +29,20 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 5
+  notifications-topic:
+    image: apache/kafka:latest
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "notifications.probe", "--partitions", "1", "--replication-factor", "1"]
+    depends_on:
+      kafka:
+        condition: service_healthy
   notifications:
     build: ./backend/notifications
     environment:
       Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
     depends_on:
-      kafka:
-        condition: service_healthy
+      notifications-topic:
+        condition: service_completed_successfully
   sso-db:
     image: postgres:17
     environment:

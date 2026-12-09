@@ -13,7 +13,6 @@ partition_end() {
 }
 
 # Одна партиция позволяет сравнить смещение опубликованной пробы со смещением группы.
-kafka_cli kafka-topics --create --if-not-exists --topic "$topic" --partitions 1 --replication-factor 1
 before=$(partition_end)
 [[ "$before" =~ ^[0-9]+$ ]]
 printf 'probe-%s\n' "$$" | kafka_cli kafka-console-producer --topic "$topic" --sync --command-property acks=all
