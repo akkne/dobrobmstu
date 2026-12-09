@@ -21,31 +21,71 @@ services:
       retries: 5
   notifications-topic:
     image: apache/kafka:latest
-    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
-    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "notifications.probe", "--partitions", "1", "--replication-factor", "1"]
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for topic in notifications.probe notifications.events.v1 notifications.telegram.v1 notifications.telegram-results.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
     depends_on:
       kafka:
         condition: service_healthy
+  notifications-db:
+    image: postgres:17
+    networks: [notifications-data]
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    volumes:
+      - notifications-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "notifications"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   notifications:
     build: ./backend/notifications
+    restart: unless-stopped
+    networks: [default, sso-api, notifications-data]
     environment:
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-${SSO_DB_PASSWORD}}
       Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
     depends_on:
+      notifications-db:
+        condition: service_healthy
       notifications-topic:
         condition: service_completed_successfully
-  telegram-schedule-topic:
+  telegram-db:
+    profiles: [telegram]
+    image: postgres:17
+    networks: [telegram-data]
+    environment:
+      POSTGRES_DB: telegram
+      POSTGRES_USER: telegram
+      POSTGRES_PASSWORD: ${TELEGRAM_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    volumes:
+      - telegram-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "telegram"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  telegram-calendar-topic:
     image: apache/kafka:latest
     profiles: [telegram]
     entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
-    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "telegram.schedule.v1", "--partitions", "1", "--replication-factor", "1", "--config", "retention.ms=86400000", "--config", "segment.ms=3600000"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "telegram.calendar.checkpoints.v1", "--partitions", "1", "--replication-factor", "1", "--config", "cleanup.policy=compact"]
     depends_on:
       kafka:
         condition: service_healthy
   telegram-bot:
+    networks: [default, sso-api, telegram-data]
     build: ./backend/telegram_bot
     profiles: [telegram]
     restart: unless-stopped
     environment:
+      TELEGRAM_DB_PASSWORD: ${TELEGRAM_DB_PASSWORD:-${SSO_DB_PASSWORD}}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
       TELEGRAM_DIGEST_TIME: ${TELEGRAM_DIGEST_TIME:-20:00}
@@ -58,15 +98,16 @@ services:
     ports:
       - "127.0.0.1:${TELEGRAM_GRADES_HTTP_PORT:-8092}:${TELEGRAM_GRADES_HTTP_PORT:-8092}"
     volumes:
-      - type: bind
-        source: "${TELEGRAM_SCHEDULE_DIR:-./schedule tables}"
-        target: /schedule
-        read_only: true
-        bind:
-          create_host_path: false
-      - telegram-bot-state:/state
+      - "${TELEGRAM_SCHEDULE_DIR:-telegram-schedule}:/schedule:ro"
+      - telegram-bot-state:/state:ro
     depends_on:
-      telegram-schedule-topic:
+      telegram-db:
+        condition: service_healthy
+      notifications:
+        condition: service_started
+      sso:
+        condition: service_started
+      telegram-calendar-topic:
         condition: service_completed_successfully
   sso-db:
     networks: [sso-data]
@@ -115,19 +156,30 @@ services:
   api-gateway:
     build: ./backend/api_gateway
     environment:
+      ReverseProxy__Clusters__telegram__Destinations__telegram__Address: http://telegram-bot:${TELEGRAM_GRADES_HTTP_PORT:-8092}
+      ReverseProxy__Clusters__notifications__Destinations__notifications__Address: http://notifications:8080
       ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
       ReverseProxy__Clusters__assistant__Destinations__assistant__Address: ${GATEWAY_AI_URL:-http://ai-call-service:8080}
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
     networks: [sso-api]
     depends_on:
+      notifications:
+        condition: service_started
       sso:
         condition: service_started
 networks:
+  telegram-data:
+    internal: true
+  notifications-data:
+    internal: true
   sso-api:
   sso-data:
     internal: true
 volumes:
+  telegram-data:
+  notifications-data:
   kafka-data:
   sso-data:
+  telegram-schedule:
   telegram-bot-state:
