@@ -1,0 +1,56 @@
+from dataclasses import dataclass
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Literal
+
+
+class Operation(StrEnum):
+    NEXT_LESSON = "next_lesson"
+    NEXT_LESSON_TEACHER = "next_lesson_teacher"
+    SCHEDULE_ON_DATE = "schedule_on_date"
+    UNSUPPORTED = "unsupported"
+
+
+@dataclass(frozen=True)
+class Plan:
+    operation: Operation
+    day: date | None = None
+
+
+@dataclass(frozen=True)
+class Lesson:
+    id: str
+    group_id: str
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+    room: str | None
+    teacher_id: str | None
+
+
+@dataclass(frozen=True)
+class Teacher:
+    id: str
+    display_name: str
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    lessons: tuple[Lesson, ...]
+    teachers: tuple[Teacher, ...]
+    coverage_end: datetime
+
+
+@dataclass(frozen=True)
+class Source:
+    kind: Literal["lesson", "teacher"]
+    id: str
+    group_id: str
+    starts_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Answer:
+    text: str
+    sources: tuple[Source, ...] = ()
+    action: None = None

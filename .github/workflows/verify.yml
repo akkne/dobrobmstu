@@ -20,6 +20,7 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ai_call_test
         ports:
           - 5432:5432
         options: >-
@@ -29,6 +30,8 @@ jobs:
       LIVE_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_DB_PASSWORD: ci-only
+      AI_DB_PASSWORD: ci-only
+      AI_TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/ai_call_test
     steps:
       - uses: actions/checkout@v6
       - name: Check decision numbers
@@ -91,10 +94,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/telegram_bot/requirements*.txt
-      - name: Check planned Python assistant package
-        working-directory: backend/ai_call_service
-        run: python -m compileall -q src tests
+          cache-dependency-path: |
+            backend/telegram_bot/requirements*.txt
+            backend/ai_call_service/requirements*.txt
       - name: Check Telegram schedule bot
         working-directory: backend/telegram_bot
         run: |
@@ -103,6 +105,16 @@ jobs:
           ruff format --check src tests
           mypy src
           pytest
+      - name: Check AI Call Service
+        working-directory: backend/ai_call_service
+        run: |
+          python -m pip install -r requirements-dev.txt
+          ruff check src tests
+          ruff format --check src tests
+          mypy src
+          pytest
+      - run: docker compose -f compose.yaml -f compose.ai.yaml config --quiet
+      - run: docker build -t dobrobmstu-ai-call:ci backend/ai_call_service
       - run: docker compose --profile telegram config --quiet
       - name: Check gateway with SSO and PostgreSQL
         run: |
