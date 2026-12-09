@@ -9,7 +9,7 @@ using Xunit;
 
 namespace AcademicDirectory.Tests;
 
-internal sealed class TestApp : WebApplicationFactory<DirectoryDb>
+internal sealed class TestApp(bool liveTransport = false) : WebApplicationFactory<DirectoryDb>
 {
     private readonly string _connection = new NpgsqlConnectionStringBuilder(
         Environment.GetEnvironmentVariable("ACADEMIC_DIRECTORY_TEST_CONNECTION") ??
@@ -22,10 +22,11 @@ internal sealed class TestApp : WebApplicationFactory<DirectoryDb>
     {
         builder.UseSetting("ConnectionStrings:Database", _connection);
         builder.UseSetting("Sso:BaseUrl", "http://sso.test");
-        builder.UseSetting("Redis:ConnectionString", "127.0.0.1:1");
+        builder.UseSetting("Redis:ConnectionString", liveTransport ? Environment.GetEnvironmentVariable("ACADEMIC_DIRECTORY_TEST_REDIS") : "127.0.0.1:1");
+        if (liveTransport) builder.UseSetting("Kafka:BootstrapServers", Environment.GetEnvironmentVariable("ACADEMIC_DIRECTORY_TEST_KAFKA"));
         builder.ConfigureServices(services =>
         {
-            services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(OutboxPublisher)));
+            if (!liveTransport) services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(OutboxPublisher)));
             services.AddHttpClient<SsoClient>().ConfigurePrimaryHttpMessageHandler(() => Sso);
             services.AddSingleton<TimeProvider>(new TestClock());
         });

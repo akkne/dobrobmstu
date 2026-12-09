@@ -1,6 +1,4 @@
 using Confluent.Kafka;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Scheduling.Infrastructure;
 
@@ -15,7 +13,7 @@ public sealed class KafkaPublisher(IServiceScopeFactory scopes, ILogger<KafkaPub
                 await using var scope = scopes.CreateAsyncScope();
                 if (await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>().SendNextAsync(stoppingToken)) continue;
             }
-            catch (Exception ex) when (ex is KafkaException or NpgsqlException or DbUpdateException or TimeoutException)
+            catch (Exception ex) when (ex is KafkaException || DatabaseErrors.IsUnavailable(ex))
             {
                 log.LogWarning("Outbox publication will retry ({Category})", ex.GetType().Name);
             }
