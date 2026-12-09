@@ -51,7 +51,7 @@ class Settings:
         return cls(
             token,
             api_base,
-            Path(os.environ.get("TELEGRAM_SCHEDULE_FILE", "data/schedule.json")),
+            Path(os.environ.get("TELEGRAM_SCHEDULE_FILE", "schedule tables/bmstu-schedule.json")),
             Path(os.environ.get("TELEGRAM_STATE_DB", "data/state.sqlite3")),
             time.fromisoformat(raw_time),
             bootstrap,

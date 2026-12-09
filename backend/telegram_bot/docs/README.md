@@ -19,7 +19,7 @@
 ## Запуск
 
 1. Создайте бота через [@BotFather](https://t.me/BotFather). Возьмите токен и запишите его в `TELEGRAM_BOT_TOKEN` в корневом `.env`. Если файла ещё нет, скопируйте `.env.example` и задайте локальный `SSO_DB_PASSWORD`. Общий Compose требует этот параметр при разборе файла.
-2. Положите выгрузку расписания МГТУ в `backend/telegram_bot/data/schedule.json`. Для другой папки задайте `TELEGRAM_SCHEDULE_DIR`. Ожидается JSON с `timeZone: Europe/Moscow` и массивом `groups`. У каждой группы есть `name` и массив `events` с полями `title`, `start`, `end` и необязательными `recurrence`, `description`, `location`, `teachers`.
+2. По умолчанию бот читает [выгрузку расписания из репозитория](../../../schedule%20tables/README.md). Для своей выгрузки укажите в `TELEGRAM_SCHEDULE_DIR` папку с файлом `bmstu-schedule.json`. Ожидается JSON с `timeZone: Europe/Moscow` и массивом `groups`. У каждой группы есть `name` и массив `events` с полями `title`, `start`, `end` и необязательными `recurrence`, `description`, `location`, `teachers`.
 3. Из корня репозитория запустите:
 
    ```sh
