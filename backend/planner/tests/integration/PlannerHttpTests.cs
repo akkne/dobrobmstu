@@ -78,6 +78,23 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
     }
 
     [Fact]
+    public async Task TaskPage_AfterRevisionOrOwnerChange_UsesCurrentVisibleRows()
+    {
+        var user = Guid.NewGuid();
+        var task = await SendAsync(HttpMethod.Post, Api + "/tasks", user, new { title = "Before" }, HttpStatusCode.Created);
+        var path = Api + "/tasks?limit=1";
+        var first = await SendAsync(HttpMethod.Get, path, user);
+        var cached = await SendAsync(HttpMethod.Get, path, user);
+        Assert.True(JsonNode.DeepEquals(first, cached));
+        Assert.Empty((await SendAsync(HttpMethod.Get, path, Guid.NewGuid())).Array("items", 1));
+        await SendAsync(HttpMethod.Patch, Api + $"/tasks/{task.Uuid("id")}", user, new { revision = 1, title = "After" });
+        var updated = await SendAsync(HttpMethod.Get, path, user);
+        Assert.Equal("After", (string?)updated["items"]![0]!["title"]);
+        await SendAsync(HttpMethod.Delete, Api + $"/tasks/{task.Uuid("id")}?revision=2", user, expected: HttpStatusCode.NoContent);
+        Assert.Empty((await SendAsync(HttpMethod.Get, path, user)).Array("items", 1));
+    }
+
+    [Fact]
     public async Task Assignment_DelegationAndRevocation_IsolateProgressAndContext()
     {
         var audience = new { kind = "subgroup", id = "second", groupId = Owners.Group };
