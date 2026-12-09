@@ -49,6 +49,11 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - name: Build planned .NET services and their test projects
+        run: |
+          for solution in backend/{academic_directory,ai_context,chat_service,messenger,news,planner,scheduling}/*.slnx; do
+            dotnet build "$solution"
+          done
       - run: dotnet restore backend/notifications/Notifications.slnx
       - run: dotnet format backend/notifications/Notifications.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/notifications/Notifications.slnx --no-restore
@@ -61,6 +66,9 @@ jobs:
         with:
           go-version-file: backend/chat_service/go.mod
           cache-dependency-path: backend/chat_service/go.sum
+      - name: Check planned Go calling service
+        working-directory: backend/live_lectures
+        run: go test ./...
       - name: Check Go chat service
         working-directory: backend/chat_service
         run: |

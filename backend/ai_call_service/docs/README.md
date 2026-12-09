@@ -78,3 +78,5 @@ AI_LIVE_OLLAMA_URL=http://127.0.0.1:11434 LLM_MODEL=qwen3.5:4b \
 ```
 
 HTTP-контракт и адаптеры SSO/Ollama также проверяются контролируемыми транспортами **только внутри тестов**. Реальная SSO-сессия проверяется существующим контрактом `/users/me`; приёмка с серверной моделью и согласованной синхронизацией остаётся отдельной стадией. Для прямого запуска экспортируйте `AI_DATABASE_URL`, `AI_SSO_URL`, `LLM_BASE_URL` с локальными адресами, выполните `PYTHONPATH=src alembic upgrade head`, затем `PYTHONPATH=src uvicorn ai_call_service.http.app:create_app --factory --port 8004 --no-access-log`.
+
+Переход с собственных проекций на внутренний API AI Context описан в [общем плане бэкенда](../../../docs/backend-plan.md).
