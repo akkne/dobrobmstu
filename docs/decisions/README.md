@@ -42,6 +42,19 @@
 | [Тестовая ведомость оценок](0036-academic-grade-register.md) | 2026-12-10 |
 | [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
 | [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
-| [Документация метрик бэкенда](0045-backend-metrics.md) | 2026-12-10 |
+| [Задачи из AI-плана на «Обзоре»](0040-overview-study-plan.md) | 2026-12-09 |
+| [Вкладка «Университет» в доке](0041-university-dock.md) | 2026-12-09 |
+| [Меню профиля и настройки](0042-account-navigation.md) | 2026-12-09 |
+| [Сценарии автономного портала](0043-offline-portal-workflows.md) | 2026-12-09 |
+| [Платформа внешних интеграций и календарей](0044-integration-platform.md) | 2026-12-09 |
+| [Граница сервиса `backend/integrations` и модульная архитектура](../integrations/adr/0045-service-boundary-and-modular-architecture.md) | 2026-12-09 |
+| [Прямые адаптеры провайдеров вместо сторонних агрегаторов](../integrations/adr/0046-direct-providers-vs-unified-aggregators.md) | 2026-12-09 |
+| [Стратегия интеграции с Apple Calendar через CalDAV и ICS](../integrations/adr/0047-apple-calendar-caldav-and-ics-strategy.md) | 2026-12-09 |
+| [Capability-based контракты провайдеров](../integrations/adr/0048-capability-based-provider-contracts.md) | 2026-12-09 |
+| [Очереди на PostgreSQL (`SKIP LOCKED`) и Kafka Outbox](../integrations/adr/0049-postgresql-jobs-locks-and-kafka-outbox.md) | 2026-12-09 |
+| [Envelope Encryption (AES-256-GCM) и распределённый refresh mutex](../integrations/adr/0050-envelope-encryption-and-credential-isolation.md) | 2026-12-09 |
+| [Трёхсторонний diff конфликтов с резервной копией и 3-уровневый Sync Loop Guard](../integrations/adr/0051-three-way-sync-conflict-resolution-and-loop-prevention.md) | 2026-12-09 |
+| [Подавление рассылки приглашений участникам и lossless round-trip](../integrations/adr/0052-attendee-notification-suppression-and-roundtrip-fidelity.md) | 2026-12-09 |
+| [Документация метрик бэкенда](0053-backend-metrics.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
