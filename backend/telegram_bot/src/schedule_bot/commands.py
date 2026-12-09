@@ -71,6 +71,33 @@ class Commands:
             return
 
         language = preferences.language
+        if command == "start" and value:
+            linked = await self.store.redeem(value, message.chat_id)
+            confirmation = (
+                local(
+                    language,
+                    "Telegram подключён к личному кабинету.",
+                    "Telegram is linked to your portal account.",
+                )
+                if linked
+                else local(
+                    language,
+                    "Ссылка недействительна или чат уже связан. Проверь привязку в кабинете.",
+                    "Link expired, used, or chat already linked. Check your portal settings.",
+                )
+            )
+            await self.messenger.send(message.chat_id, confirmation)
+            return
+        if command in {"time", "para"} and await self.store.has_portal(message.chat_id):
+            await self.messenger.send(
+                message.chat_id,
+                local(
+                    language,
+                    "Измени время в настройках уведомлений личного кабинета.",
+                    "Change the reminder time in your portal notification settings.",
+                ),
+            )
+            return
         if command == "start":
             await self.messenger.send(
                 message.chat_id,

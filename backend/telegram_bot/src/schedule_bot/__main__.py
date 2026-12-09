@@ -11,19 +11,21 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import aiohttp
-import aiosqlite
+import asyncpg
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
 from .calendar_monitor import CalendarMonitor
 from .calendar_source import BmstuCalendar
-from .change_store import ChangeStore
 from .commands import Commands
-from .delivery import Deliveries
-from .grades_api import closeable_server, create_app, deliver_grades
-from .kafka import GROUP, TOPIC, KafkaPublisher, consume
+from .delivery import consume
+from .events import Events
+from .grades_api import closeable_server, create_app
+from .linking import add_link_routes
 from .schedule import MOSCOW, ScheduleFile
-from .store import SqliteStore
+from .schedule_events import publish_schedule
+from .snapshots import Snapshots
 from .telegram import Telegram, TelegramError, retry_delay
+from .users import Users
 
 logger = logging.getLogger(__name__)
 
@@ -104,16 +106,6 @@ async def poll_commands(telegram: Telegram, commands: Commands) -> None:
             seconds = await retry_delay(error, seconds)
 
 
-async def schedule_notices(
-    schedule: ScheduleFile, store: SqliteStore, deliveries: Deliveries, publisher: KafkaPublisher
-) -> None:
-    while True:
-        await asyncio.to_thread(schedule.refresh)
-        await store.prune(clock())
-        await deliveries.publish_due(publisher)
-        await asyncio.sleep(10)
-
-
 async def run(settings: Settings) -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -121,45 +113,64 @@ async def run(settings: Settings) -> None:
         loop.add_signal_handler(signum, stop.set)
     schedule = ScheduleFile(settings.schedule_path)
     await asyncio.to_thread(schedule.refresh)
-    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-
     async with (
-        aiosqlite.connect(settings.db_path, isolation_level=None) as connection,
-        aiosqlite.connect(settings.db_path, isolation_level=None) as calendar_connection,
-        aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35)) as session,
+        asyncpg.create_pool(
+            host=os.getenv("TELEGRAM_DB_HOST", "telegram-db"),
+            port=int(os.getenv("TELEGRAM_DB_PORT", "5432")),
+            database="telegram",
+            user="telegram",
+            password=os.environ["TELEGRAM_DB_PASSWORD"],
+        ) as pool,
+        aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=35), cookie_jar=aiohttp.DummyCookieJar()
+        ) as session,
+        AIOKafkaProducer(
+            bootstrap_servers=settings.bootstrap_servers, acks="all", enable_idempotence=True
+        ) as producer,
+        AIOKafkaConsumer(
+            "notifications.telegram.v1",
+            bootstrap_servers=settings.bootstrap_servers,
+            group_id="telegram-delivery-v1",
+            enable_auto_commit=False,
+            auto_offset_reset="earliest",
+        ) as consumer,
     ):
-        store = SqliteStore(connection)
-        await store.initialize()
-        change_store = ChangeStore(calendar_connection)
-        await change_store.initialize()
+        users = Users(pool)
+        await users.initialize(settings.db_path)
         telegram = Telegram(session, settings.token, settings.api_base)
-        commands = Commands(store, schedule, telegram, clock, settings.digest_time)
-        deliveries = Deliveries(store, schedule, telegram, clock, settings.digest_time)
+        events = Events(producer)
+        snapshots = Snapshots(producer)
+        await snapshots.restore(settings.bootstrap_servers)
         calendar = CalendarMonitor(
-            BmstuCalendar(session), schedule, change_store, store, telegram, clock
+            BmstuCalendar(session), schedule, snapshots, users, events, clock
+        )
+        commands = Commands(users, schedule, telegram, clock, settings.digest_time)
+        app = create_app(users, clock, events)
+        me = await telegram.call("getMe", {})
+        add_link_routes(
+            app, users, session, os.getenv("SSO_ORIGIN", "http://sso:8080"), me["username"]
         )
         async with (
-            AIOKafkaProducer(
-                bootstrap_servers=settings.bootstrap_servers, acks="all", enable_idempotence=True
-            ) as producer,
-            AIOKafkaConsumer(
-                TOPIC,
-                bootstrap_servers=settings.bootstrap_servers,
-                group_id=GROUP,
-                enable_auto_commit=False,
-                auto_offset_reset="earliest",
-            ) as consumer,
-            closeable_server(create_app(store, clock), settings.grade_host, settings.grade_port),
+            closeable_server(app, settings.grade_host, settings.grade_port),
             asyncio.TaskGroup() as tasks,
         ):
             workers = (
                 tasks.create_task(poll_commands(telegram, commands)),
                 tasks.create_task(
-                    schedule_notices(schedule, store, deliveries, KafkaPublisher(producer))
+                    publish_schedule(schedule, users, events, clock, settings.digest_time)
                 ),
-                tasks.create_task(consume(consumer, deliveries.deliver)),
+                tasks.create_task(
+                    consume(
+                        consumer,
+                        users,
+                        telegram,
+                        session,
+                        os.getenv("NOTIFICATIONS_ORIGIN", "http://notifications:8080"),
+                        schedule,
+                        clock,
+                    )
+                ),
                 tasks.create_task(calendar.run(settings.calendar_minutes)),
-                tasks.create_task(deliver_grades(store, telegram, clock)),
             )
             await stop.wait()
             for worker in workers:

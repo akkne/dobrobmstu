@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator, Callable
@@ -8,16 +7,15 @@ from hashlib import sha256
 
 from aiohttp import web
 
-from .commands import Messenger
-from .store import GradeAlert, SqliteStore
-from .telegram import TelegramError
+from .events import Events
+from .users import Users
 
 LINK_PATH = "/v1/grades/link"
 CHANGES_PATH = "/v1/grades/changes"
 logger = logging.getLogger(__name__)
 
 
-def create_app(store: SqliteStore, clock: Callable[[], datetime]) -> web.Application:
+def create_app(store: Users, clock: Callable[[], datetime], events: Events) -> web.Application:
     async def authenticate(request: web.Request) -> tuple[str, int]:
         authorization = request.headers.get("Authorization", "")
         if re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", authorization) is None:
@@ -52,9 +50,14 @@ def create_app(store: SqliteStore, clock: Callable[[], datetime]) -> web.Applica
             or not 1 <= length <= 3800
         ):
             raise web.HTTPUnprocessableEntity()
-        await store.enqueue_grade(
-            GradeAlert(f"{chat_id}:{event_id}", link_hash, chat_id, text),
+        recipient, _ = await store.identity(chat_id)
+        await events.publish(
+            recipient,
+            "grades/" + event_id,
+            "grades",
+            text,
             clock() + timedelta(days=1),
+            source=link_hash,
         )
         return web.Response(status=204)
 
@@ -73,25 +76,3 @@ async def closeable_server(app: web.Application, host: str, port: int) -> AsyncI
         yield
     finally:
         await runner.cleanup()
-
-
-async def deliver_grades(
-    store: SqliteStore, messenger: Messenger, clock: Callable[[], datetime]
-) -> None:
-    while True:
-        seconds = 5
-        for alert in await store.pending_grades(clock()):
-            if await store.grades_recipient(alert.link_hash) != alert.chat_id:
-                await store.finish_grade(alert.event_id)
-                continue
-            try:
-                await messenger.send(alert.chat_id, alert.message)
-            except TelegramError as error:
-                if error.retryable:
-                    seconds = max(seconds, error.delay)
-                    break
-                if error.status in {401, 404, 409}:
-                    raise
-                logger.warning("Grade notification rejected (%d)", error.status)
-            await store.finish_grade(alert.event_id)
-        await asyncio.sleep(seconds)
