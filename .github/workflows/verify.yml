@@ -10,6 +10,13 @@ jobs:
   academic:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s
+          --health-timeout 2s --health-retries 20
       postgres:
         image: postgres:17-alpine
         env:
@@ -37,7 +44,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Start infrastructure for service integration tests
         run: |
-          docker compose up -d --wait kafka scheduling-redis
+          docker compose up -d --wait kafka
           docker compose up --exit-code-from academic-topics --no-deps academic-topics
           PGPASSWORD=ci-only createdb -h localhost -U postgres scheduling_tests
           PGPASSWORD=ci-only createdb -h localhost -U postgres planner_tests
@@ -48,7 +55,7 @@ jobs:
           export SCHEDULING_TEST_DATABASE="${CI_PG%Database=*}Database=scheduling_tests"
           export ACADEMIC_DIRECTORY_TEST_CONNECTION="$CI_PG"
           export SCHEDULING_TEST_KAFKA=127.0.0.1:19092 PLANNER_TEST_KAFKA=127.0.0.1:19092 ACADEMIC_DIRECTORY_TEST_KAFKA=127.0.0.1:19092
-          export SCHEDULING_TEST_REDIS="$(docker compose port scheduling-redis 6379)"
+          export SCHEDULING_TEST_REDIS=127.0.0.1:6379
           export PLANNER_TEST_REDIS="$SCHEDULING_TEST_REDIS" ACADEMIC_DIRECTORY_TEST_REDIS="$SCHEDULING_TEST_REDIS"
           for solution in backend/{academic_directory,scheduling,planner,ai_context}/*.slnx; do
             dotnet restore "$solution"
@@ -165,7 +172,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
           ruff check src tests
           ruff format --check src tests
-          mypy src
+          mypy --python-version 3.12 src
           pytest
       - name: Check Telegram schedule bot
         working-directory: backend/telegram_bot
