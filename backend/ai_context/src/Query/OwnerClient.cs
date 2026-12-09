@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AiContext.Events;
 
@@ -25,21 +27,36 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
         return new(source, kind, id, version, SafeFacts.Current(item.GetProperty("data")));
     }
 
-    public async Task<IReadOnlyList<string>> ScheduleAsync(string group, DateTimeOffset from, DateTimeOffset to, SessionHeaders session, CancellationToken ct)
+    public async Task VerifyGroupAsync(string group, SessionHeaders session, CancellationToken ct)
     {
-        var path = $"/api/v1/groups/{group}/schedule?from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}";
-        var json = await GetAsync("scheduling", path, session, ct) ?? throw new QueryFailure(404, "hidden");
-        var items = json.GetProperty("items").EnumerateArray().Select(x =>
-        {
-            var id = x.GetProperty("id").GetString();
-            if (!Streams.Identifier(id) || !x.GetProperty("startsAt").TryGetDateTimeOffset(out var start))
-                throw new QueryFailure(503, "owner_unavailable");
-            return (Id: id!, Start: start);
-        });
-        if (json.TryGetProperty("nextCursor", out var cursor) && cursor.ValueKind != JsonValueKind.Null)
-            throw new QueryFailure(503, "incomplete_schedule");
-        return items.Where(x => x.Start >= from && x.Start < to).OrderBy(x => x.Start).ThenBy(x => x.Id).Select(x => x.Id).ToArray();
+        var access = await GetAsync("academic_directory", $"/internal/v1/groups/{group}/access", session, ct);
+        if (!access.HasValue || !access.Value.GetProperty("canRead").GetBoolean()) throw new QueryFailure(404, "hidden");
     }
+
+    public async IAsyncEnumerable<ScheduledLesson> ScheduleAsync(string group, DateTimeOffset from, DateTimeOffset to,
+        SessionHeaders session, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var path = $"/api/v1/groups/{group}/schedule?from={ScheduleInstant(from)}&to={ScheduleInstant(to)}&limit=100";
+        var cursor = 0;
+        while (true)
+        {
+            var json = await GetAsync("scheduling", $"{path}&cursor={cursor}", session, ct) ?? throw new QueryFailure(404, "hidden");
+            foreach (var item in json.GetProperty("items").EnumerateArray())
+            {
+                var id = item.GetProperty("id").GetString();
+                if (!Streams.Identifier(id) || !item.GetProperty("startsAt").TryGetDateTimeOffset(out var start) ||
+                    !item.GetProperty("revision").TryGetInt64(out var revision) || revision < 1)
+                    throw new QueryFailure(503, "owner_unavailable");
+                if (start >= from && start < to) yield return new(id!, start, revision);
+            }
+            if (!json.TryGetProperty("nextCursor", out var next) || next.ValueKind == JsonValueKind.Null) yield break;
+            if (!int.TryParse(next.GetString(), out var nextCursor) || nextCursor <= cursor) throw new QueryFailure(503, "incomplete_schedule");
+            cursor = nextCursor;
+        }
+    }
+
+    private static string ScheduleInstant(DateTimeOffset value) =>
+        value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", CultureInfo.InvariantCulture);
 
     private async Task<JsonElement?> GetAsync(string owner, string path, SessionHeaders session, CancellationToken ct)
     {

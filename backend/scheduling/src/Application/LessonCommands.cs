@@ -45,6 +45,8 @@ public sealed class LessonCommands(SchedulingDb db, IOwners owners, Placements p
         lesson.RoomId = room?.Id;
         lesson.Room = room?.Label;
         lesson.Status = "scheduled";
+        if (previous != null && db.Entry(lesson).State == EntityState.Unchanged)
+            return CommandResult.Ok(LessonView.From(lesson));
         lesson.Revision++;
         bool moved = previous != null && (previous.RoomId != lesson.RoomId || previous.StartsAt != lesson.StartsAt || previous.EndsAt != lesson.EndsAt);
         events.LessonChanged(previous == null ? "LessonCreated" : moved ? "LessonRescheduled" : "LessonUpdated", lesson, previous);

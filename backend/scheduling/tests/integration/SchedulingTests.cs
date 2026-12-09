@@ -122,6 +122,44 @@ public sealed class SchedulingTests
     }
 
     [Fact]
+    public async Task Import_ChangedAudience_PreventsStaleTransferAndHidesPastPlacement()
+    {
+        await using var app = new SchedulingApp();
+        using var client = app.CreateClient();
+        var api = new Api(client);
+        var id = "series-" + Guid.NewGuid().ToString("N");
+        var room = "room-" + id;
+        var path = "/api/v1/admin/scheduling/lessons/" + id;
+        var context = "/internal/v1/context/lesson/" + id;
+        object Occurrence(int revision, string subgroup, string roomId, Guid teacherAccountId) => new
+        {
+            revision, title = "Series lab", roomId, teacherAccountId, groupIds = new[] { id }, subgroupIds = new[] { subgroup },
+            offeringId = id, seriesId = id, recurrenceAt = Start, startsAt = Start, endsAt = End
+        };
+        await api.CallAsync(HttpMethod.Put, path, "admin", 201, Occurrence(0, "lab", room, app.Owner.Teacher));
+        var same = await api.CallAsync(HttpMethod.Put, path, "admin", 200, Occurrence(1, "lab", room, app.Owner.Teacher));
+        Assert.Equal(1, same.GetProperty("revision").GetInt64());
+        await api.CallAsync(HttpMethod.Put, path + "-duplicate", "admin", 409, Occurrence(0, "lab", room, app.Owner.Teacher));
+        var transfer = new { kind = "transfer", lessonId = id, roomId = room + "-target", startsAt = Start, endsAt = End };
+        var request = await api.CallAsync(HttpMethod.Post, "/api/v1/requests", "teacher", 201, transfer);
+        var edited = await api.CallAsync(HttpMethod.Put, path, "admin", 200, Occurrence(1, "other", room + "-other", Guid.NewGuid()));
+        Assert.Equal(2, edited.GetProperty("revision").GetInt64());
+        await api.CallAsync(HttpMethod.Post, "/api/v1/requests", "teacher", 404, transfer);
+        await api.CallAsync(HttpMethod.Get, context, "student", 404);
+        app.Owner.Subgroups = ["other"];
+        var current = await api.CallAsync(HttpMethod.Get, context, "student", 200);
+        Assert.Equal(room + "-other", current.GetProperty("data").GetProperty("roomId").GetString());
+        var decision = "/api/v1/requests/" + request.GetProperty("id").GetString() + "/decision";
+        var stale = await api.CallAsync(HttpMethod.Post, decision, "admin", 409, new { decision = "approve", revision = 1 });
+        Assert.Equal("revision_conflict", stale.GetProperty("code").GetString());
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SchedulingDb>();
+        var payload = await db.Outbox.Where(x => x.EntityId == id && x.EntityVersion == 2).Select(x => x.Payload).SingleAsync();
+        using var json = JsonDocument.Parse(payload);
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("data").GetProperty("previousRoomId").ValueKind);
+    }
+
+    [Fact]
     public async Task Readiness_WhenDatabaseDisconnects_Returns503ThenRecovers()
     {
         await using var app = new SchedulingApp();

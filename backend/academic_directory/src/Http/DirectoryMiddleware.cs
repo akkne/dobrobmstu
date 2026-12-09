@@ -1,5 +1,3 @@
-using Npgsql;
-
 namespace AcademicDirectory.Http;
 
 public sealed class DirectoryMiddleware(RequestDelegate next)
@@ -21,7 +19,7 @@ public sealed class DirectoryMiddleware(RequestDelegate next)
         catch (DirectoryError e) { await WriteErrorAsync(http, e); }
         catch (BadHttpRequestException e) { await WriteErrorAsync(http, new(e.StatusCode, "invalid_input", "request")); }
         catch (InvalidDataException) { await WriteErrorAsync(http, DirectoryError.Invalid("file")); }
-        catch (Exception ex) when (ex.GetBaseException() is NpgsqlException || ex is NpgsqlException or TimeoutException)
+        catch (Exception ex) when (DatabaseFailures.IsUnavailable(ex))
         {
             await WriteErrorAsync(http, DirectoryError.Unavailable());
         }

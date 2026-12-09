@@ -6,6 +6,7 @@ using AiContext.Http;
 using AiContext.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,7 @@ public sealed class QueryHttpTests
         var version = 1;
         var ownerCalls = 0;
         var scheduleEmpty = false;
+        var groupReadable = true;
         var at = DateTimeOffset.UtcNow;
         var title = "Lab";
         var builder = WebApplication.CreateBuilder();
@@ -42,9 +44,14 @@ public sealed class QueryHttpTests
         });
         builder.AddContextService();
         builder.Services.RemoveAll<IHostedService>();
-        foreach (var name in new[] { "sso", "scheduling", "elastic" })
+        foreach (var name in new[] { "sso", "scheduling", "elastic", "academic_directory" })
             builder.Services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new PeerHandler(request =>
             {
+                if (name == "academic_directory")
+                {
+                    Assert.Equal("/internal/v1/groups/g/access", request.RequestUri!.AbsolutePath);
+                    return Json(new { canRead = groupReadable });
+                }
                 if (name == "sso")
                 {
                     Assert.Equal("/api/v1/users/me", request.RequestUri!.AbsolutePath);
@@ -64,14 +71,18 @@ public sealed class QueryHttpTests
                 ownerCalls++;
                 if (ownerStatus != HttpStatusCode.OK) return new(ownerStatus);
                 if (request.RequestUri!.AbsolutePath == "/api/v1/groups/g/schedule")
-                    return Json(new { items = scheduleEmpty ? [] : new[] { new { id = "a", startsAt = at } } });
+                {
+                    var parameters = QueryHelpers.ParseQuery(request.RequestUri.Query);
+                    Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$", parameters["from"].ToString());
+                    return Json(new { items = scheduleEmpty ? [] : new[] { new { id = "a", startsAt = at, revision = version } } });
+                }
                 Assert.Equal("/internal/v1/context/lesson/a", request.RequestUri.AbsolutePath);
                 return Json(new
                 {
                     entityType = "lesson",
                     entityId = "a",
                     entityVersion = version,
-                    data = new { title, groupId = "g", startsAt = at, roomId = "new", note = "secret", previousRoomId = "old" }
+                    data = new { title, startsAt = at, roomId = "new", note = "secret", previousRoomId = "old" }
                 });
             }));
         await using var app = builder.Build();
@@ -144,7 +155,13 @@ public sealed class QueryHttpTests
         searchStatus = HttpStatusCode.ServiceUnavailable;
         await Query(search, HttpStatusCode.ServiceUnavailable);
         Assert.Single((await Query(next)).GetProperty("facts").EnumerateArray());
+        var groupChanges = new { changes.intent, changes.from, changes.to, groupId = "g" };
+        Assert.Single((await Query(groupChanges)).GetProperty("facts").EnumerateArray());
+        groupReadable = false;
+        await Query(groupChanges, HttpStatusCode.NotFound);
+        groupReadable = true;
         scheduleEmpty = true;
+        Assert.Empty((await Query(groupChanges)).GetProperty("facts").EnumerateArray());
         Assert.Empty((await Query(next)).GetProperty("facts").EnumerateArray());
         await Query(new { intent = "current", source = "http://external", entityType = "lesson", entityId = "a" }, HttpStatusCode.BadRequest);
         await Query(new { intent = "current", source = "scheduling", entityType = "..", entityId = "a" }, HttpStatusCode.BadRequest);

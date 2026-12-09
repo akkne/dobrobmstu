@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Options;
 
 namespace AcademicDirectory.Infrastructure;
 
@@ -6,11 +7,22 @@ public static class DirectoryServices
 {
     public static IServiceCollection AddDirectory(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<DirectoryDb>(b => b.UseNpgsql(config.GetConnectionString("Database")
-            ?? throw new InvalidOperationException("Set ConnectionStrings__Database.")));
-        services.AddHttpClient<SsoClient>(c =>
+        services.AddOptions<DirectorySettings>().Configure(o =>
         {
-            c.BaseAddress = new Uri(config["Sso:BaseUrl"] ?? throw new InvalidOperationException("Set Sso__BaseUrl."));
+            o.Database = config.GetConnectionString("Database") ?? "";
+            o.SsoBaseUrl = config["Sso:BaseUrl"] ?? "";
+            o.BootstrapServers = config["Kafka:BootstrapServers"] ?? "";
+            o.Redis = config["Redis:ConnectionString"] ?? "";
+        })
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Database), "Set ConnectionStrings__Database.")
+            .Validate(o => DirectorySettings.IsHttpOrigin(o.SsoBaseUrl), "Set Sso__BaseUrl to an HTTP(S) origin.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.BootstrapServers), "Set Kafka__BootstrapServers.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Redis), "Set Redis__ConnectionString.")
+            .ValidateOnStart();
+        services.AddDbContext<DirectoryDb>((sp, b) => b.UseNpgsql(sp.GetRequiredService<IOptions<DirectorySettings>>().Value.Database));
+        services.AddHttpClient<SsoClient>((sp, c) =>
+        {
+            c.BaseAddress = new Uri(sp.GetRequiredService<IOptions<DirectorySettings>>().Value.SsoBaseUrl);
             c.Timeout = TimeSpan.FromSeconds(4);
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = GradeCsv.MaxBytes + 8192);
