@@ -27,6 +27,12 @@
 | [Отдельный микросервис сообщений](../live-lectures/0022-chat-service.md) | 2026-12-09 |
 | [S3-хранилище вложений чата](../live-lectures/0023-chat-storage.md) | 2026-12-09 |
 | [Значения команд напоминаний](0024-reminder-command-values.md) | 2026-12-09 |
-| [Таблица расписания и отписка в Telegram](0025-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
+| [События трёх предметных сервисов через Kafka](0025-domain-events.md) | 2026-12-09 |
+| [PostgreSQL и Elasticsearch для AI Context](0026-ai-context-storage.md) | 2026-12-09 |
+| [Redis у трёх владельцев данных](0027-domain-redis.md) | 2026-12-09 |
+| [Коммит после каждого законченного изменения](0028-commit-completed-changes.md) | 2026-12-10 |
+| [Каталог сквозной проверки портала](0029-portal-test-directory.md) | 2026-12-10 |
+| [Ссылка до начала урока](../live-lectures/0030-prepared-lesson.md) | 2026-12-10 |
+| [Таблица расписания и отписка в Telegram](0031-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

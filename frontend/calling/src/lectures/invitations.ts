@@ -16,6 +16,7 @@ export type Failure =
   | "forbidden"
   | "room_full"
   | "admission_exists"
+  | "room_not_started"
   | "room_closed"
   | "participant_removed"
   | "rate_limited";
@@ -186,6 +187,7 @@ export async function exchange(
       case "forbidden":
       case "room_full":
       case "admission_exists":
+      case "room_not_started":
       case "room_closed":
       case "participant_removed":
       case "rate_limited":

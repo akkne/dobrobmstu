@@ -97,4 +97,4 @@ jobs:
         run: |
           docker compose up --build -d api-gateway
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
-          python3 тесты/gateway_sso.py http://localhost:8000
+          python3 tests/gateway_sso.py http://localhost:8000

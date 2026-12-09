@@ -313,3 +313,36 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+.deskActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.deskActions > button + button {
+  background: var(--paper);
+  color: var(--action);
+}
+.preparedLesson {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+}
+.preparedLesson h4 {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.lessonLink {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  justify-items: start;
+}
+.lessonLink label, .lessonLink input {
+  width: 100%;
+}
+.lessonLink small {
+  color: var(--muted);
+}

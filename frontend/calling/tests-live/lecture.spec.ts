@@ -470,3 +470,118 @@ test("mobile English interface replaces an invitation and lets the lecturer retu
       });
   }
 });
+
+test("lecturer shares a lesson link before starting and a waiting student joins after reload", async ({
+  page: teacherPage,
+  browser,
+  request,
+  baseURL,
+}) => {
+  const email = process.env.LIVE_TEST_ADMIN_EMAIL;
+  const password = process.env.LIVE_TEST_ADMIN_PASSWORD;
+  if (!email || !password)
+    throw new Error("Provide the live SSO administrator environment.");
+
+  const admin = await loginApi(request, { email, password });
+  const accounts: Account[] = [];
+  const listener = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: true,
+  });
+  const studentPage = await listener.newPage();
+  let apiRoom = "";
+  let teacherBearer = "";
+  try {
+    const teacher = await createAccount(request, admin, "teacher");
+    accounts.push(teacher);
+    const student = await createAccount(request, admin, "student");
+    accounts.push(student);
+    teacherBearer = await loginApi(request, teacher);
+    const title = "Акустика " + randomUUID().slice(0, 8);
+
+    await teacherPage
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await teacherPage.goto("/");
+    await loginUi(teacherPage, teacher);
+    await expect(teacherPage.getByLabel("Название лекции")).toBeVisible();
+    await teacherPage.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(
+      teacherPage.getByRole("button", {
+        name: "Create lesson link",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await teacherPage.getByRole("button", { name: "RU", exact: true }).click();
+    await teacherPage.getByLabel("Название лекции").fill(title);
+    await teacherPage
+      .getByRole("button", { name: "Создать ссылку на урок", exact: true })
+      .click();
+    const linkInput = teacherPage.getByLabel("Ссылка на урок", { exact: true });
+    await expect(linkInput).toBeVisible();
+    const invitation = await linkInput.inputValue();
+    const url = new URL(invitation);
+    expect(url.origin).toBe(new URL(baseURL!).origin);
+    expect(url.hash).toMatch(/^#invite=.+/);
+    apiRoom = api + "/live-rooms/" + url.pathname.split("/").pop();
+    await teacherPage
+      .getByRole("button", { name: "Скопировать ссылку", exact: true })
+      .click();
+    await expect
+      .poll(() => teacherPage.evaluate(() => navigator.clipboard.readText()))
+      .toBe(invitation);
+
+    await teacherPage.reload();
+    await expect(linkInput).toHaveValue(invitation);
+    await studentPage.goto(invitation);
+    await loginUi(studentPage, student);
+    await studentPage
+      .getByRole("button", { name: "Присоединиться", exact: true })
+      .click();
+    await expect(
+      studentPage.getByText("Преподаватель ещё не начал урок.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await studentPage.getByRole("button", { name: "EN", exact: true }).click();
+    const checkAgain = studentPage.getByRole("button", {
+      name: "Check again",
+      exact: true,
+    });
+    await expect(checkAgain).toBeVisible();
+    await studentPage.reload();
+    await studentPage
+      .getByRole("button", { name: "Join", exact: true })
+      .click();
+    await expect(
+      studentPage.getByText("The lecturer hasn’t started the lesson yet.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(checkAgain).toBeVisible();
+
+    await teacherPage
+      .getByRole("button", { name: "Начать урок", exact: true })
+      .click();
+    await expect(
+      teacherPage.getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
+    await checkAgain.click();
+    await expect(
+      studentPage.getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
+    await expect(
+      studentPage.getByRole("button", { name: /Participants.*2/ }),
+    ).toBeVisible();
+  } finally {
+    await listener.close();
+    if (apiRoom && teacherBearer)
+      await request.put(apiRoom + "/end", {
+        headers: { Authorization: "Bearer " + teacherBearer },
+      });
+    for (const account of accounts)
+      await request.delete(api + "/admin/users/" + account.id, {
+        headers: { Authorization: "Bearer " + admin },
+      });
+  }
+});

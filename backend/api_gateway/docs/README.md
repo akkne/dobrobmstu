@@ -27,4 +27,4 @@ dotnet test backend/api_gateway/ApiGateway.slnx --no-build
 docker compose config --quiet
 ```
 
-После запуска с тестовой БД и отключённой почтой выполните `python3 тесты/gateway_sso.py http://localhost:8000`. Проверка создаёт временного студента и удаляет его в конце. [Сквозные проверки](../../../тесты/README.md)
+После запуска с тестовой БД и отключённой почтой выполните `python3 tests/gateway_sso.py http://localhost:8000`. Проверка создаёт временного студента и удаляет его в конце. [Сквозные проверки](../../../tests/README.md)

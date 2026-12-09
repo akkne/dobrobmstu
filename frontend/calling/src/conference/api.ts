@@ -10,7 +10,7 @@ export type Room = {
   id: string;
   title: string;
   host: { id: string; displayName: string };
-  state: "live" | "ending" | "ended";
+  state: "prepared" | "live" | "ending" | "ended";
 };
 export type Participant = {
   userId: string;
@@ -59,7 +59,7 @@ export function room(v: unknown): Room {
     record(v.host) &&
     id(v.host.id) &&
     str(v.host.displayName) &&
-    (v.state === "live" || v.state === "ending" || v.state === "ended")
+    (v.state === "prepared" || v.state === "live" || v.state === "ending" || v.state === "ended")
   )
     return {
       id: v.id,
