@@ -18,6 +18,8 @@
 
 [Telegram-бот расписания](backend/telegram_bot/docs/README.md) присылает расписание на завтра и напоминает о парах выбранной группы.
 
+Учебные сервисы доступны через API Gateway. Academic Directory хранит справочник и оценки, Scheduling — занятия и заявки, Personal Planner — личные записи и общие задания. Их изменения поступают через Kafka в AI Context. [Запуск учебного контура](infra/README.md#учебные-сервисы-и-доставка-в-ai-context) · [События и права чтения](docs/portal-events.md)
+
 ## Локальная работа
 
 Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
