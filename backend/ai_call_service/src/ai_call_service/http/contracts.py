@@ -1,0 +1,23 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class QuestionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=2000)
+    groupId: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class SourceOutput(BaseModel):
+    kind: Literal["lesson", "teacher"]
+    id: str
+    groupId: str
+    startsAt: datetime | None = None
+
+
+class AnswerOutput(BaseModel):
+    text: str
+    sources: list[SourceOutput]
+    action: None = None

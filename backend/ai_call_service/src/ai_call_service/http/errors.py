@@ -1,0 +1,19 @@
+MESSAGES = {
+    "invalid_input": ("Некорректный запрос.", "Invalid request."),
+    "unauthorized": ("Войдите в систему.", "Sign in."),
+    "not_found": ("Группа не найдена или недоступна.", "Group not found or inaccessible."),
+    "data_not_synchronized": ("Данные ещё не синхронизированы.", "Data is not synchronized yet."),
+    "data_stale": ("Данные устарели. Повторите позже.", "Data is stale. Try again later."),
+    "data_outside_coverage": ("Интервал не покрыт данными.", "Interval is outside data coverage."),
+    "too_many_results": ("Слишком много занятий в интервале.", "Too many classes in the interval."),
+    "sso_unavailable": ("Сервис входа недоступен.", "Sign-in service unavailable."),
+    "database_unavailable": ("Хранилище недоступно.", "Database unavailable."),
+    "model_unavailable": ("Модель недоступна.", "Model unavailable."),
+    "model_invalid_response": ("Некорректный ответ модели.", "Invalid model response."),
+    "model_parameters_rejected": ("Размер модели не прошёл проверку.", "Model size check failed."),
+    "model_capabilities_rejected": (
+        "Возможности модели не прошли проверку.",
+        "Model capability check failed.",
+    ),
+    "busy": ("Сервис занят. Повторите позже.", "Service busy. Try again later."),
+}
