@@ -24,7 +24,8 @@ internal sealed class Notice
 
     public void Schedule(Rule rule)
     {
-        var due = ScheduledAt?.AddMinutes(-rule.LeadMinutes) ?? CreatedAt;
+        var immediate = Type == "scheduleChange" && rule.LeadMinutes == 0;
+        var due = immediate ? CreatedAt : ScheduledAt?.AddMinutes(-rule.LeadMinutes) ?? CreatedAt;
         DueAt = due > CreatedAt ? due : CreatedAt;
         Visible = rule.Enabled;
         State = rule.Enabled ? "pending" : "muted";

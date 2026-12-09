@@ -22,13 +22,14 @@ internal sealed class DispatchWorker(IOptions<KafkaOptions> options, IServiceSco
             var now = clock.GetUtcNow();
             var due = db.Notices.Where(n => n.ExpiresAt > now && n.NextAttempt <= now &&
                 (n.State == "pending" || n.State == "queued" || n.State == "sending"));
-            var ids = await due.OrderBy(n => n.NextAttempt).Select(n => n.Id).Take(100).ToListAsync(ct);
-            foreach (var id in ids)
+            var ids = await due.OrderBy(n => n.NextAttempt).Select(n => new { n.Id, n.State, n.Attempt }).Take(100).ToListAsync(ct);
+            foreach (var job in ids)
             {
-                var attempt = Guid.NewGuid();
-                var changed = await due.Where(n => n.Id == id).ExecuteUpdateAsync(set => set
+                var id = job.Id;
+                var attempt = job.State == "queued" ? job.Attempt : Guid.NewGuid();
+                var changed = await due.Where(n => n.Id == id && n.State == job.State && n.Attempt == job.Attempt).ExecuteUpdateAsync(set => set
                     .SetProperty(n => n.State, "queued").SetProperty(n => n.Attempt, attempt)
-                    .SetProperty(n => n.NextAttempt, now.AddMinutes(5)), ct);
+                    .SetProperty(n => n.NextAttempt, now.AddMinutes(1)), ct);
                 if (changed == 0) continue;
                 try
                 {
@@ -37,6 +38,8 @@ internal sealed class DispatchWorker(IOptions<KafkaOptions> options, IServiceSco
                         Key = id.ToString(),
                         Value = JsonSerializer.Serialize(new { id, attempt })
                     }, ct);
+                    await db.Notices.Where(n => n.Id == id && n.Attempt == attempt && n.State == "queued")
+                        .ExecuteUpdateAsync(s => s.SetProperty(n => n.NextAttempt, now.AddDays(1)), ct);
                 }
                 catch (ProduceException<string, string> error)
                 {

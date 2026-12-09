@@ -2,6 +2,8 @@ using System.Text.Json;
 using Confluent.Kafka;
 using Microsoft.Extensions.Options;
 using Notifications.Domain;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Notifications.Infrastructure;
 
@@ -24,7 +26,14 @@ internal sealed class EventConsumer(IOptions<KafkaOptions> options, IServiceScop
         {
             while (!ct.IsCancellationRequested)
             {
-                var record = consumer.Consume(ct);
+                ConsumeResult<Ignore, byte[]> record;
+                try { record = consumer.Consume(ct); }
+                catch (ConsumeException error) when (!error.Error.IsFatal)
+                {
+                    logger.LogWarning("Kafka consume failed: {Code}", error.Error.Code);
+                    await Task.Delay(TimeSpan.FromSeconds(1), ct);
+                    continue;
+                }
                 StudyEvent? message = null;
                 try
                 {
@@ -34,8 +43,21 @@ internal sealed class EventConsumer(IOptions<KafkaOptions> options, IServiceScop
                 catch (JsonException) { }
                 if (message?.IsValid() == true)
                 {
-                    await using var scope = scopes.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<Inbox>().ReceiveAsync(message, ct);
+                    while (true)
+                    {
+                        try
+                        {
+                            await using var scope = scopes.CreateAsyncScope();
+                            await scope.ServiceProvider.GetRequiredService<Inbox>().ReceiveAsync(message, ct);
+                            break;
+                        }
+                        catch (Exception error) when (error.GetBaseException() is PostgresException { SqlState: "23505" or "40001" } ||
+                            error is NpgsqlException { IsTransient: true } || error is DbUpdateException { InnerException: NpgsqlException { IsTransient: true } })
+                        {
+                            logger.LogWarning("Inbox retry at {Partition} offset {Offset}", record.Partition, record.Offset);
+                            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+                        }
+                    }
                 }
                 else
                     logger.LogWarning("Invalid event at {Partition} offset {Offset}", record.Partition, record.Offset);

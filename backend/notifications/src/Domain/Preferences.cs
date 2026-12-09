@@ -1,6 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace Notifications.Domain;
 
-public sealed record Preferences(int Revision, Dictionary<string, Rule> Types)
+public sealed record Preferences([property: JsonRequired] int Revision, Dictionary<string, Rule> Types)
 {
     public static readonly IReadOnlyDictionary<string, int> Defaults = new Dictionary<string, int>
     {
