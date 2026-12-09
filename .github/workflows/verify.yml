@@ -10,23 +10,48 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    env:
+      SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      SSO_DB_PASSWORD: ci-only
     steps:
       - uses: actions/checkout@v6
-      - name: Backend checks
-        run: |
-          echo "::error::TODO — настройте установку зависимостей, линтер, форматирование, тесты и проверку миграций"
-          exit 1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore backend/sso/Sso.sln
+      - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
+      - run: dotnet build backend/sso/Sso.sln --no-restore
+      - run: dotnet test backend/sso/Sso.sln --no-build
       - uses: actions/setup-node@v6
+        if: hashFiles('frontend/package.json') != ''
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npm run lint
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npx tsc --noEmit
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npm run build
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: docker compose config --quiet
+      - name: Check SSO container and migrations
+        run: |
+          docker compose up --build -d sso
+          curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
