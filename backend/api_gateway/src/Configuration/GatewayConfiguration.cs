@@ -1,3 +1,5 @@
+using ApiGateway.Messenger;
+
 namespace ApiGateway.Configuration;
 
 internal static class GatewayConfiguration
@@ -12,6 +14,7 @@ internal static class GatewayConfiguration
             .Bind(builder.Configuration.GetSection("ReverseProxy:Clusters:assistant:Destinations:assistant"))
             .Validate(destination => destination.IsValid(), "GATEWAY_AI_URL must be an HTTP(S) origin.")
             .ValidateOnStart();
+        builder.AddMessengerCommands();
         builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetRequiredSection("ReverseProxy"));
     }
 }
