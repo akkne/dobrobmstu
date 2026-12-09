@@ -1,6 +1,6 @@
 x-sso: &sso
   image: burmalstu-sso:local
-  environment:
+  environment: &sso-env
     SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
     SSO_DB_PORT: ${SSO_DB_PORT:-5432}
     SSO_DB_NAME: ${SSO_DB_NAME:-sso}
@@ -10,6 +10,7 @@ x-sso: &sso
 
 services:
   sso-db:
+    networks: [sso-data]
     image: postgres:17
     environment:
       POSTGRES_DB: ${SSO_DB_NAME:-sso}
@@ -23,6 +24,7 @@ services:
       timeout: 3s
       retries: 20
   sso-migrate:
+    networks: [sso-data]
     <<: *sso
     pull_policy: never
     command: ["migrate"]
@@ -32,10 +34,26 @@ services:
   sso:
     <<: *sso
     build: ./backend/sso
-    ports:
-      - "127.0.0.1:${SSO_PORT:-8000}:8080"
+    environment:
+      <<: *sso-env
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    networks: [sso-api, sso-data]
     depends_on:
       sso-migrate:
         condition: service_completed_successfully
+  api-gateway:
+    build: ./backend/api_gateway
+    environment:
+      ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
+    networks: [sso-api]
+    depends_on:
+      sso:
+        condition: service_started
+networks:
+  sso-api:
+  sso-data:
+    internal: true
 volumes:
   sso-data:
