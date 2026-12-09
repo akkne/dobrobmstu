@@ -46,7 +46,7 @@ internal static class IntegrationEndpoints
         {
             providerKey = provider.Descriptor.ProviderKey,
             category = IntegrationViews.Name(provider.Descriptor.Category),
-            authKind = IntegrationViews.Name(provider.Descriptor.AuthKind),
+            authKind = provider.Descriptor.AuthKind == AuthKind.OAuth2Pkce ? "oauth2_pkce" : "app_specific_password",
             displayName = english ? provider.Descriptor.DisplayNameEn : provider.Descriptor.DisplayNameRu,
             capabilities = provider.Capabilities.Flags.Select(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString())).Order(),
             supportedDirections = provider is ICalendarWriteProvider
@@ -280,11 +280,16 @@ internal static class IntegrationEndpoints
     }
 
     private static async Task<IResult> CalendarEventsAsync(HttpContext context, IntegrationsDatabase database, Guid? cursor, int? limit,
-        CancellationToken token)
+        Guid? syncConfigId, CancellationToken token)
     {
         var owner = Owner(context);
         var count = Limit(limit);
         var query = database.IntegrationCalendarEvents.AsNoTracking().Where(row => row.OwnerAccountId == owner && row.EventJson != null);
+        if (syncConfigId is { } configId)
+        {
+            query = query.Where(row => row.TargetSyncConfigId == configId);
+        }
+
         if (cursor is { } key)
         {
             query = query.Where(row => row.Id.CompareTo(key) > 0);

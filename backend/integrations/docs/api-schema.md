@@ -18,7 +18,7 @@
 | GET | `/conflicts` | Конфликты владельца с курсором и лимитом |
 | POST | `/conflicts/{id}/resolve` | `keep_internal`, `accept_external` или `dismiss` |
 | POST | `/webhooks/{providerKey}` | Уведомление провайдера, 202 после проверки и постановки задачи |
-| GET | `/calendar-events` | События локальной проекции владельца |
+| GET | `/calendar-events` | События локальной проекции владельца. Поддерживает `syncConfigId`, `cursor` и `limit`. |
 | POST | `/sync-configs/{id}/events` | Создание локального события выбранного календаря |
 | PUT, DELETE | `/sync-configs/{id}/events/{eventId}` | Изменение или удаление записи с `expectedRevision` |
 
