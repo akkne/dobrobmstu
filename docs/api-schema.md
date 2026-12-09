@@ -8,6 +8,10 @@
 
 SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm, /password/forgot и /password/reset. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. Контракт задаёт тела запросов и ответов, сроки токенов, cookie и поведение отключённой почты. [HTTP API SSO](../backend/sso/docs/api-schema.md)
 
+## Онлайн-лекции (проект)
+
+Приглашения, состав участников, модерация, общий чат и согласование звука описаны в [проекте API онлайн-лекций](live-lectures/API.md).
+
 ## Расписание и помощник
 
 | Метод и путь | Доступ и вход | Успех |
