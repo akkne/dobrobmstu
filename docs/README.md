@@ -25,3 +25,5 @@
 | [Платформа интеграций и карточки моделей](integrations/README.md) | Архитектура внешних сервисов (Google/Apple Calendar и др.) и регламент AI-адаптеров |
 | [Git и CI](git/README.md), [Docker и выкладка](../infra/README.md) | При изменении проверок, настроек репозитория или порядка запуска |
 | [Сквозная приёмка](../tests/README.md), [проверки сервиса](../backend/sso/tests/README.md) | При изменении ожидаемого результата или порядка проверки |
+
+[AI Call Service](../backend/ai_call_service/docs/README.md) — локальные вопросы, проекции и блокеры синхронизации.
