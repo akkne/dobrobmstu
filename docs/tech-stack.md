@@ -2,10 +2,11 @@
 
 | Часть | Соглашение для реализации |
 | --- | --- |
-| Интерфейс | Next.js, TypeScript, Tailwind CSS 4. ESLint, TypeScript и сборка проверяют изменения |
+| Интерфейс | Клиент звонков в frontend/calling использует Next.js App Router, React, строгий TypeScript и Tailwind CSS 4. ESLint, сборка и Playwright проверяются в CI. [Запуск и версии](live-lectures/FRONTEND.md) |
 | Сервер | C#/.NET и Python. Каждый микросервис фиксирует свой язык, поддерживаемую версию среды, зависимости и команды запуска в собственном каталоге |
 | API Gateway | ASP.NET Core 10 и YARP 2.3. Маршруты и адреса сервисов задаются конфигурацией |
 | Данные | Database per service. Для SSO выбраны PostgreSQL 17, Npgsql и миграции EF Core 10 |
+| Транспорт событий | Apache Kafka (`apache/kafka:latest`, одноузловой KRaft). Тестовый сервис нотификаций — .NET 10 и Confluent.Kafka |
 | Помощник | Локальная обработка базового вопроса и чтение актуальных разрешённых данных. Выбор модели и среды исполнения открыт |
 | Проверки | Unit и integration на уровне микросервиса, e2e через портал. Правила инструментов по языкам приведены в стиле кода |
 | Окружение | Docker Compose для локального запуска, GitHub Actions для проверок PR. SSO собирается и проверяется с PostgreSQL 17 |

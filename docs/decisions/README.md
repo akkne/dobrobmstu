@@ -15,5 +15,11 @@
 | [Код, документация и тесты рядом с сервисом](0009-service-directories.md) | 2026-12-09 |
 | [Стандарты реализации сервисов](0010-service-code-standards.md) | 2026-12-09 |
 | [Внешний вход через API Gateway](0011-api-gateway.md) | 2026-12-09 |
+| [Kafka и тестовый сервис нотификаций](0012-kafka-notifications.md) | 2026-12-09 |
+| [Дизайн-система «поток.» (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
+| [Обновление рабочих веток](0014-sync-pr-branches.md) | 2026-12-09 |
+| [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
+| [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
+| [Отдельное приложение интерфейса звонков](../live-lectures/0017-calling-frontend.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

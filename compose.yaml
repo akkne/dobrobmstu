@@ -9,6 +9,70 @@ x-sso: &sso
     SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
 
 services:
+  kafka:
+    image: apache/kafka:latest
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+  notifications-topic:
+    image: apache/kafka:latest
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "notifications.probe", "--partitions", "1", "--replication-factor", "1"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+  notifications:
+    build: ./backend/notifications
+    environment:
+      Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
+    depends_on:
+      notifications-topic:
+        condition: service_completed_successfully
+  telegram-schedule-topic:
+    image: apache/kafka:latest
+    profiles: [telegram]
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "telegram.schedule.v1", "--partitions", "1", "--replication-factor", "1", "--config", "retention.ms=86400000", "--config", "segment.ms=3600000"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+  telegram-bot:
+    build: ./backend/telegram_bot
+    profiles: [telegram]
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
+      TELEGRAM_DIGEST_TIME: ${TELEGRAM_DIGEST_TIME:-20:00}
+      TELEGRAM_KAFKA_BOOTSTRAP_SERVERS: ${TELEGRAM_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      TELEGRAM_SCHEDULE_FILE: /schedule/bmstu-schedule.json
+      TELEGRAM_STATE_DB: /state/state.sqlite3
+    volumes:
+      - type: bind
+        source: "${TELEGRAM_SCHEDULE_DIR:-./schedule tables}"
+        target: /schedule
+        read_only: true
+        bind:
+          create_host_path: false
+      - telegram-bot-state:/state
+    depends_on:
+      telegram-schedule-topic:
+        condition: service_completed_successfully
   sso-db:
     networks: [sso-data]
     image: postgres:17
@@ -56,4 +120,6 @@ networks:
   sso-data:
     internal: true
 volumes:
+  kafka-data:
   sso-data:
+  telegram-bot-state:
