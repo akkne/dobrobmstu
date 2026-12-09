@@ -1,10 +1,15 @@
 const admin = db.getSiblingDB("admin");
 if (!admin.runCommand({ hello: 1 }).setName) {
-  assert.commandWorked(admin.runCommand({
+  const result = admin.runCommand({
     replSetInitiate: { _id: "messenger", members: [{ _id: 0, host: "messenger-mongo:27017" }] }
-  }));
+  });
+  if (!result.ok && result.codeName !== "AlreadyInitialized") throw new Error(result.errmsg);
 }
-assert.soon(() => admin.runCommand({ hello: 1 }).isWritablePrimary, "primary election timed out", 60000);
+const deadline = Date.now() + 60000;
+while (!admin.runCommand({ hello: 1 }).isWritablePrimary) {
+  if (Date.now() >= deadline) throw new Error("primary election timed out");
+  sleep(500);
+}
 const messenger = db.getSiblingDB("messenger");
 if (!messenger.getUser("messenger")) {
   messenger.createUser({
