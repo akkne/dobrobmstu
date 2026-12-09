@@ -151,8 +151,8 @@ class Commands:
         if not minutes:
             return local(
                 language,
-                "Заблаговременное напоминание отключено. Сообщение о начале пары останется.",
-                "Advance reminder off. You will still get a message when class starts.",
+                "Напоминание отключено.",
+                "Reminder turned off.",
             )
         return local(
             language,

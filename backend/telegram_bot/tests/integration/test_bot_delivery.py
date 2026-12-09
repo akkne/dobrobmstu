@@ -79,12 +79,9 @@ async def _scenario(schedule: ScheduleFile, tmp_path: Path) -> None:
             await deliveries.deliver(await _publish(deliveries))
             assert "first class is coming up" in str(responses[-1]["text"])
             now = datetime(2026, 12, 10, 10, 10, tzinfo=MOSCOW)
-            await deliveries.deliver(await _publish(deliveries))
+            next_key = await _publish(deliveries)
+            await deliveries.deliver(next_key)
             assert "A class is coming up" in str(responses[-1]["text"])
-            now = datetime(2026, 12, 10, 10, 15, tzinfo=MOSCOW)
-            start_key = await _publish(deliveries)
-            await deliveries.deliver(start_key)
-            assert "Class has started" in str(responses[-1]["text"])
 
         async with (
             aiohttp.ClientSession() as session,
@@ -94,7 +91,11 @@ async def _scenario(schedule: ScheduleFile, tmp_path: Path) -> None:
             telegram = Telegram(session, "123:synthetic", address)
             deliveries = Deliveries(store, schedule, telegram, clock, time(20))
             count = len(responses)
-            await deliveries.deliver(start_key)
+            await deliveries.deliver(next_key)
+            assert len(responses) == count
+            now = datetime(2026, 12, 10, 10, 15, tzinfo=MOSCOW)
+            legacy_start = json.dumps([42, "АК1-11/6", "start", "2026-12-10", "10:15:00"])
+            await deliveries.deliver(legacy_start.encode())
             assert len(responses) == count
             commands = Commands(store, schedule, telegram, clock, time(20))
             updates[:] = [
@@ -108,7 +109,7 @@ async def _scenario(schedule: ScheduleFile, tmp_path: Path) -> None:
             await commands.handle(incoming)
             assert (await store.get(42)).group is None
             count = len(responses)
-            await deliveries.deliver(start_key)
+            await deliveries.deliver(next_key)
             assert len(responses) == count
     finally:
         await runner.cleanup()

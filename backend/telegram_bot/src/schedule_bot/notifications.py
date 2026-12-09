@@ -9,8 +9,8 @@ from typing import Literal, cast
 from .preferences import Preferences
 from .schedule import MOSCOW, GroupSchedule, Lesson
 
-Kind = Literal["digest", "first", "next", "start"]
-KINDS = {"digest", "first", "next", "start"}
+Kind = Literal["digest", "first", "next"]
+KINDS = {"digest", "first", "next"}
 
 
 @dataclass(frozen=True)
@@ -88,13 +88,11 @@ def due_notices(
         for index, (starts_at, simultaneous) in enumerate(
             groupby(lessons, key=lambda x: x.starts_at)
         ):
-            slot = starts_at.time()
-            same_time = tuple(simultaneous)
-            start_expires = min(starts_at + timedelta(minutes=5), min(x.ends_at for x in same_time))
-            notices.append(Notice("start", day, starts_at, start_expires, same_time, slot))
             minutes = preferences.next_minutes if index else preferences.first_minutes
             if minutes:
                 kind: Kind = "next" if index else "first"
                 due_at = starts_at - timedelta(minutes=minutes)
-                notices.append(Notice(kind, day, due_at, starts_at, same_time, slot))
+                notices.append(
+                    Notice(kind, day, due_at, starts_at, tuple(simultaneous), starts_at.time())
+                )
     return [notice for notice in notices if notice.due_at <= now < notice.expires_at]
