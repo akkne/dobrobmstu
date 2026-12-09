@@ -31,8 +31,10 @@ public sealed class LiveTransportTests
 
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {
-            BootstrapServers = Environment.GetEnvironmentVariable("ACADEMIC_DIRECTORY_TEST_KAFKA"), GroupId = $"directory-test-{id}",
-            AutoOffsetReset = AutoOffsetReset.Earliest, EnableAutoCommit = false
+            BootstrapServers = Environment.GetEnvironmentVariable("ACADEMIC_DIRECTORY_TEST_KAFKA"),
+            GroupId = $"directory-test-{id}",
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false
         }).Build();
         consumer.Subscribe("academic-directory.events.v1");
         var versions = new List<int>();
