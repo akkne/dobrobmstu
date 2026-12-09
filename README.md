@@ -11,7 +11,7 @@
 | [Общий контракт API](docs/api-schema.md) | Предлагаемый интерфейс портала |
 | `frontend/`, `backend/<service_name>/` | Каталоги интерфейса и серверных микросервисов |
 | [Документация микросервиса](docs/microservices/README.md) | Порядок ведения собственного API и схемы БД |
-| [тесты/](тесты/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
+| [tests/](tests/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
 
 [Тестовый сервис нотификаций](backend/notifications/docs/README.md) читает технические записи из Kafka. Запуск после настройки `.env` — `docker compose up -d --build notifications`.
 
