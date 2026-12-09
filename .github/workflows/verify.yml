@@ -25,6 +25,19 @@ jobs:
       SSO_DB_PASSWORD: ci-only
     steps:
       - uses: actions/checkout@v6
+      - name: Check decision numbers
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+
+          decisions = Path("docs/decisions")
+          numbers = {}
+          for path in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")):
+              number = path.name[:4]
+              if number in numbers:
+                  raise SystemExit(f"Duplicate decision {number}: {numbers[number]} and {path.name}")
+              numbers[number] = path.name
+          PYTHON
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
