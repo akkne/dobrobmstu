@@ -17,8 +17,8 @@
 | [Messenger](../backend/messenger/docs/README.md) | Каркас | .NET 10, MongoDB, Redis, Kafka | Переписка портала вне встреч. Из команд Gateway формируются диалоги, членство, сообщения и результаты обработки |
 | [AI Context](../backend/ai_context/docs/README.md) | Каркас | .NET 10, Kafka, PostgreSQL, Elasticsearch | Из событий и снимков справочника, расписания и планировщика строит версионированные факты, историю и поисковый индекс |
 | [AI Call](../backend/ai_call_service/docs/README.md) | Реализован HTTP-сервис с собственными проекциями. Подключение общего AI Context остаётся целевой стадией | Python 3.12, локальная Ollama, модель до 8 млрд параметров включительно | Вопрос из портала или Telegram, сессия SSO, разрешённые факты из AI Context. Кэш повторного ответа учитывает контекст и право |
-| [Notifications](../backend/notifications/docs/README.md) | Consumer технических проб Kafka | .NET 10, Kafka, PostgreSQL, Telegram и мобильный push | Учебное событие, аудитория от владельца, предпочтения пользователя, устройство из мобильного клиента. Сервис владеет лентой и попытками доставки |
-| [Telegram](../backend/telegram_bot/docs/README.md) | Python-бот, SQLite, Kafka, расписание и оповещения о баллах | Python, PostgreSQL, Telegram Bot API, Kafka | Команды пользователя, подтверждение привязки в SSO, расписание из Scheduling, задание от Notifications, ответ из AI Call |
+| [Notifications](../backend/notifications/docs/README.md) | Лента, настройки, приём событий и отправка в Telegram через Kafka | .NET 10, Kafka, PostgreSQL, Telegram и мобильный push | Учебное событие, аудитория от владельца, предпочтения пользователя, устройство из мобильного клиента. Сервис владеет лентой и попытками доставки |
+| [Telegram](../backend/telegram_bot/docs/README.md) | Python-бот, PostgreSQL, Kafka, привязка SSO, расписание и оповещения о баллах | Python, PostgreSQL, Telegram Bot API, Kafka | Команды пользователя, проверка сессии через SSO, расписание из Scheduling, задание от Notifications, ответ из AI Call |
 
 ## Как данные проходят между сервисами
 

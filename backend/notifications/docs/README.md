@@ -13,3 +13,5 @@ backend/notifications/tests/integration/consume-probe.sh
 ```
 
 [HTTP и Kafka](api-schema.md) · [Модель хранения](database-schema.md) · [Бот](../../telegram_bot/docs/README.md)
+
+[Проверка показателей в PostgreSQL](metrics.md) доступна оператору стенда.

@@ -87,3 +87,5 @@ pytest
 ## Связь с личным кабинетом
 
 Войдите в портал, откройте настройки уведомлений, создайте ссылку и нажмите Start в личном чате бота. В кабинете можно проверить статус или отключить Telegram. Для совместного запуска используйте `docker compose --profile telegram up -d --build api-gateway telegram-bot`. Отдельный пароль базы задаёт TELEGRAM_DB_PASSWORD. [Контракт](api-schema.md) · [Миграция пользователей](database-schema.md)
+
+[Проверка показателей в PostgreSQL](metrics.md) доступна оператору стенда.
