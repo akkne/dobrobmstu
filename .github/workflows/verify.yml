@@ -12,8 +12,10 @@ jobs:
     uses: ./.github/workflows/calling.yml
   conference:
     uses: ./.github/workflows/conference.yml
+  lks:
+    uses: ./.github/workflows/lks.yml
   verify:
-    needs: [calling, conference]
+    needs: [calling, conference, lks]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -95,6 +97,14 @@ jobs:
       - name: Check planned Python assistant package
         working-directory: backend/ai_call_service
         run: python -m compileall -q src tests
+      - name: Check Python portal facade service
+        working-directory: backend/portal_service
+        run: |
+          python -m pip install -r requirements-dev.txt
+          ruff check src tests
+          ruff format --check src tests
+          mypy src
+          pytest
       - name: Check Telegram schedule bot
         working-directory: backend/telegram_bot
         run: |

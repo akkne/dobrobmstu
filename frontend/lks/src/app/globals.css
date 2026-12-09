@@ -294,6 +294,10 @@
     border: 1px solid var(--border-hairline);
   }
 
+  .glass-inset:has(input:focus-visible) {
+    border-color: var(--focus-ring);
+  }
+
   .glass-strong {
     background-color: var(--surface-glass-strong);
     backdrop-filter: blur(24px) saturate(165%);

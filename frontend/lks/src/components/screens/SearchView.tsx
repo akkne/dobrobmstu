@@ -45,14 +45,15 @@ export function SearchView() {
   );
 
   const matchedFaculty = useMemo(() => {
-    const names = Array.from(
-      new Set(
-        lessons
-          .map((l) => l.teacher)
-          .filter((t): t is string => Boolean(t && t.trim().length > 0)),
-      ),
+    const map = new Map<string, string>();
+    for (const l of lessons) {
+      if (l.teacher && l.teacher.trim().length > 0 && !map.has(l.teacher)) {
+        map.set(l.teacher, l.id);
+      }
+    }
+    return Array.from(map.entries()).filter(
+      ([name]) => !needle || name.toLowerCase().includes(needle),
     );
-    return names.filter((n) => !needle || n.toLowerCase().includes(needle));
   }, [lessons, needle]);
 
   const matchedLessons = useMemo(
@@ -117,7 +118,7 @@ export function SearchView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr(lang, "Например: 637к, ИУ5-12/4, Воронов...", "E.g. 637k, calculus, room...")}
-            className="w-full bg-transparent text-[15px] text-ink outline-none"
+            className="w-full rounded-md bg-transparent text-[15px] text-ink"
           />
         </div>
       </GlassPanel>
@@ -205,11 +206,11 @@ export function SearchView() {
             <span>{tr(lang, "Преподаватели и заметки", "Faculty & notes")}</span>
           </h2>
           <div className="grid divide-y divide-hairline">
-            {matchedFaculty.map((name) => (
+            {matchedFaculty.map(([name, lessonId]) => (
               <button
                 key={name}
                 type="button"
-                onClick={() => openDialog("faculty-profile", name)}
+                onClick={() => openDialog("faculty-profile", lessonId)}
                 className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
               >
                 <span className="text-[14px] font-medium text-ink">{name}</span>

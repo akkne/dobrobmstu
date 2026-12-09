@@ -92,7 +92,7 @@ export function MessagesView() {
         interactive={false}
         className="grid grid-cols-1 md:grid-cols-[minmax(240px,30%)_1fr] overflow-hidden min-h-[540px]"
       >
-        <aside className="flex flex-col border-b md:border-b-0 md:border-r border-hairline">
+        <aside className="flex flex-col min-w-0 border-b md:border-b-0 md:border-r border-hairline">
           <div className="p-3 border-b border-hairline">
             <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
               <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
@@ -105,7 +105,7 @@ export function MessagesView() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={tr(lang, "Поиск", "Search")}
-                className="w-full bg-transparent text-[13px] text-ink outline-none"
+                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink"
               />
             </div>
           </div>
@@ -130,7 +130,7 @@ export function MessagesView() {
                     type="button"
                     aria-current={selected ? "true" : undefined}
                     onClick={() => setSelectedContactId(contact.id)}
-                    className={`flex items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                    className={`flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
                       selected ? "bg-selected" : "hover:bg-hover"
                     }`}
                   >

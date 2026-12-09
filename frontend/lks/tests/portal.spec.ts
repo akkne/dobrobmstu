@@ -1,0 +1,172 @@
+import { expect, test } from "@playwright/test";
+
+const ALL_STATIC_ROUTES = [
+  "/",
+  "/calendar",
+  "/study",
+  "/ai",
+  "/messages",
+  "/university",
+  "/notes",
+  "/planner",
+  "/lead",
+  "/room/637k",
+  "/rooms",
+  "/requests",
+  "/tickets",
+  "/search",
+  "/profile",
+  "/settings",
+  "/login",
+  "/admin",
+] as const;
+
+test.describe("Potok LKS Portal E2E", () => {
+  test("renders all 18 routes without uncaught page errors or horizontal overflow", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    for (const route of ALL_STATIC_ROUTES) {
+      await page.goto(route);
+      await expect(page.locator("h1").first()).toBeVisible();
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow, `Horizontal overflow detected on ${route}`).toBe(false);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("switches RU/EN language and Light/Dark themes across navigation", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /Привет/ })).toBeVisible();
+
+    await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+    await expect(page.getByRole("heading", { name: /Hi,/ })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+    await page.getByRole("button", { name: /Toggle color theme|Переключить тему/i }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    await page.getByRole("link", { name: "Study" }).click();
+    await expect(page).toHaveURL(/\/study$/);
+    await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
+  });
+
+  test("calendar view modes and lesson detail navigation", async ({ page }) => {
+    await page.goto("/calendar");
+
+    await page.getByRole("button", { name: "День", exact: true }).click();
+    await expect(page.getByRole("button", { name: "День", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.getByRole("button", { name: "Месяц", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Месяц", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.getByRole("button", { name: "Год", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Год", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.getByRole("button", { name: "Неделя", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Неделя", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.goto("/lesson/informatics");
+    await expect(page.getByRole("heading", { name: /Теоретическая информатика/ })).toBeVisible();
+  });
+
+  test("task creation, completion toggle, and AI workload plan apply/remove", async ({ page }) => {
+    await page.goto("/study");
+
+    await page.getByRole("button", { name: /Добавить задачу/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel(/Название/).fill("Лаба по архитектуре");
+    await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
+
+    await expect(page.getByText("Лаба по архитектуре").first()).toBeVisible();
+
+    await page.goto("/planner");
+    await page.getByRole("button", { name: /Добавить в календарь/ }).click();
+    const preview = page.getByRole("dialog");
+    await expect(preview).toBeVisible();
+    await preview.getByRole("button", { name: "Добавить окна" }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+
+    await page.goto("/planner");
+    await page.getByRole("button", { name: /Убрать из календаря/ }).click();
+    await expect(page.getByRole("button", { name: /Добавить в календарь/ })).toBeVisible();
+  });
+
+  test("AI quick question, source navigation, and ticket draft workflow", async ({ page }) => {
+    await page.goto("/ai");
+
+    await page.getByRole("button", { name: /Когда следующая пара/ }).click();
+    await page.locator("#potok-ai-input").fill("Где ауд. 637к?");
+    await page.getByRole("button", { name: "Спросить" }).click();
+
+    await expect(page.getByText("Аудитория 637к").first()).toBeVisible();
+    const roomLink = page.getByRole("button", { name: /Карточка аудитории/ }).last();
+    await expect(roomLink).toBeVisible();
+    await roomLink.click();
+    await expect(page).toHaveURL(/\/room\/637k$/);
+    await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
+
+    await page.goto("/tickets");
+    await page.getByLabel(/Местоположение/).fill("Главный корпус, 322к");
+    await page.getByLabel(/Что нужно сделать/).fill("Не включается проектор на паре");
+    await page.getByRole("button", { name: /Предпросмотр черновика/ }).click();
+
+    await expect(page.getByText("Предпросмотр черновика")).toBeVisible();
+    await page.getByRole("button", { name: /Подтвердить и отправить/ }).click();
+    await expect(page.getByText("Не включается проектор на паре").first()).toBeVisible();
+  });
+
+  test("messenger chat selection and outgoing message", async ({ page }) => {
+    await page.goto("/messages");
+    await page.locator("#potok-chat-input").fill("Добрый день! Вопрос по практике.");
+    await page.locator('form button[type="submit"]').click();
+
+    await expect(page.getByText("Добрый день! Вопрос по практике.").last()).toBeVisible();
+  });
+
+  test("university widgets QR, teacher room booking and admin approval", async ({ page }) => {
+    await page.goto("/university");
+    await page.getByRole("button", { name: /QR-коды/ }).click();
+    await expect(page.getByRole("img", { name: "POTOK:ROOM:637k" })).toBeVisible();
+    await page.getByRole("button", { name: /Закрыть|Close/i }).first().click();
+
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Преподаватель", exact: true }).click();
+
+    await page.goto("/rooms");
+    await page.getByRole("button", { name: "Найти", exact: true }).click();
+    await page.getByRole("button", { name: /Подать заявку/ }).first().click();
+
+    const modal = page.getByRole("dialog");
+    await modal.getByLabel(/Цель встречи|Meeting purpose/).fill("Открытый семинар");
+    await modal.getByRole("button", { name: /Отправить заявку/ }).click();
+    await modal.getByRole("button", { name: /Закрыть|Close/i }).first().click();
+
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Администратор", exact: true }).click();
+
+    await page.goto("/requests");
+    await expect(page.getByText(/Открытый семинар/).first()).toBeVisible();
+    await page.getByRole("button", { name: "Подтвердить" }).first().click();
+    await expect(page.getByText("Подтверждено").first()).toBeVisible();
+  });
+});

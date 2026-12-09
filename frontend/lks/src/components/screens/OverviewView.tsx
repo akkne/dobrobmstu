@@ -325,7 +325,7 @@ export function OverviewView() {
               onChange={(e) => setContactQuery(e.target.value)}
               placeholder={tr(lang, "Поиск сообщений", "Search messages")}
               aria-label={tr(lang, "Поиск сообщений", "Search messages")}
-              className="w-full min-w-0 bg-transparent outline-none"
+              className="w-full min-w-0 rounded-md bg-transparent"
             />
           </label>
 
