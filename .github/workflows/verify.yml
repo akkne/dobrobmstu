@@ -39,16 +39,17 @@ jobs:
         run: |
           docker compose up -d --wait kafka scheduling-redis
           docker compose up --exit-code-from academic-topics --no-deps academic-topics
-          PGPASSWORD=ci-only createdb -h localhost -U postgres academic_service_tests
+          PGPASSWORD=ci-only createdb -h localhost -U postgres scheduling_tests
+          PGPASSWORD=ci-only createdb -h localhost -U postgres planner_tests
       - name: Check four service solutions with PostgreSQL
         run: |
           export AI_CONTEXT_TEST_DATABASE="$CI_PG"
-          export ConnectionStrings__Database="${CI_PG%Database=*}Database=academic_service_tests"
-          export SCHEDULING_TEST_DATABASE="$ConnectionStrings__Database"
+          export ConnectionStrings__Database="${CI_PG%Database=*}Database=planner_tests"
+          export SCHEDULING_TEST_DATABASE="${CI_PG%Database=*}Database=scheduling_tests"
           export ACADEMIC_DIRECTORY_TEST_CONNECTION="$CI_PG"
-          export SCHEDULING_TEST_KAFKA=127.0.0.1:19092 PLANNER_TEST_KAFKA=127.0.0.1:19092
+          export SCHEDULING_TEST_KAFKA=127.0.0.1:19092 PLANNER_TEST_KAFKA=127.0.0.1:19092 ACADEMIC_DIRECTORY_TEST_KAFKA=127.0.0.1:19092
           export SCHEDULING_TEST_REDIS="$(docker compose port scheduling-redis 6379)"
-          export PLANNER_TEST_REDIS="$SCHEDULING_TEST_REDIS"
+          export PLANNER_TEST_REDIS="$SCHEDULING_TEST_REDIS" ACADEMIC_DIRECTORY_TEST_REDIS="$SCHEDULING_TEST_REDIS"
           for solution in backend/{academic_directory,scheduling,planner,ai_context}/*.slnx; do
             dotnet restore "$solution"
             dotnet format "$solution" --no-restore --verify-no-changes
