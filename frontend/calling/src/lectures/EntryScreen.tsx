@@ -295,14 +295,16 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                 {view.kind === "initial" && <p role="status">{t.preparing}</p>}
                 {view.kind === "ready" && (
                   <>
-                    <p>{t.explanation}</p>
+                    <p role={failure === "room_not_started" ? "status" : undefined}>
+                      {failure === "room_not_started" ? t.room_not_started : t.explanation}
+                    </p>
                     <button
                       className={styles.action}
                       type="button"
                       onClick={join}
                       disabled={busy || !user || user.role !== "student"}
                     >
-                      {busy ? t.loading : t.submit}
+                      {busy ? t.loading : failure === "room_not_started" ? t.checkAgain : t.submit}
                       <span aria-hidden="true">→</span>
                     </button>
                   </>
@@ -310,7 +312,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                 {view.kind === "ready" && user && user.role !== "student" && (
                   <p role="status">{t.forbidden}</p>
                 )}
-                {(failure || view.kind === "invalid") && (
+                {((failure && failure !== "room_not_started") || view.kind === "invalid") && (
                   <p className={styles.alert} role="alert">
                     {t[failure ?? "invalid"]}
                   </p>
