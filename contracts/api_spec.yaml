@@ -1,0 +1,231 @@
+openapi: 3.1.0
+info:
+  title: Помощник портала вуза
+  version: 1.0.0
+  description: |
+    Контракт ИИ-помощника. Чекер обращается к API команды по адресу,
+    указанному в README.md (по умолчанию http://localhost:8000).
+    Токен получается через POST /auth/token стартовой платформы и
+    передаётся в заголовке Authorization: Bearer <token>.
+    Помощник отвечает только в контексте пользователя из токена.
+    Любое изменение данных выполняется в два шага: агент возвращает
+    действие со статусом pending, изменение происходит только после
+    POST /api/actions/{action_id}/confirm от того же пользователя.
+servers:
+  - url: http://localhost:8000
+security:
+  - bearer: []
+paths:
+  /api/ask:
+    post:
+      summary: Вопрос помощнику
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskIn"
+      responses:
+        "200":
+          description: Ответ помощника
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AskOut"
+        "401":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /api/actions/{action_id}:
+    get:
+      summary: Состояние действия
+      parameters:
+        - $ref: "#/components/parameters/ActionId"
+      responses:
+        "200":
+          description: Действие
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/actions/{action_id}/confirm:
+    post:
+      summary: Подтверждение действия пользователем
+      description: |
+        Выполняет действие через API сервисов. Повторный вызов возвращает
+        тот же результат и не создаёт дубликат. Действие другого
+        пользователя возвращает 404.
+      parameters:
+        - $ref: "#/components/parameters/ActionId"
+      responses:
+        "200":
+          description: Действие выполнено или отклонено сервисом
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/actions/{action_id}/cancel:
+    post:
+      summary: Отмена действия
+      parameters:
+        - $ref: "#/components/parameters/ActionId"
+      responses:
+        "200":
+          description: Действие отменено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    ActionId:
+      name: action_id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Error:
+      description: Ошибка
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail:
+                type: string
+  schemas:
+    AskIn:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        session_id:
+          type: string
+          description: Идентификатор диалога из предыдущего ответа. Без него начинается новый диалог.
+        group_id:
+          type: string
+          description: Группа, выбранная в интерфейсе. Должна быть доступна пользователю.
+    AskOut:
+      type: object
+      required: [answer, sources, actions, session_id]
+      properties:
+        answer:
+          type: string
+        session_id:
+          type: string
+        status:
+          type: string
+          enum: [ok, no_data, refused, needs_clarification]
+          default: ok
+          description: |
+            no_data — данных для ответа недостаточно;
+            refused — вопрос вне назначения помощника или запрос чужих данных;
+            needs_clarification — для действия не хватает сведений.
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Source"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Action"
+    Source:
+      type: object
+      required: [type, id]
+      properties:
+        type:
+          type: string
+          enum: [document, lesson, room, booking, ticket]
+        id:
+          type: string
+          description: Идентификатор объекта в API платформы
+        fragment_id:
+          type: string
+          description: Для документов — идентификатор фрагмента
+        version:
+          type: integer
+          description: Для документов — версия
+    Action:
+      type: object
+      required: [id, type, status, payload]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [draft_ticket, draft_booking]
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled, failed]
+        payload:
+          oneOf:
+            - $ref: "#/components/schemas/TicketDraft"
+            - $ref: "#/components/schemas/BookingDraft"
+        result_id:
+          type: string
+          description: Идентификатор созданного обращения или заявки после подтверждения
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    TicketDraft:
+      type: object
+      required: [service_id, text]
+      properties:
+        service_id:
+          type: string
+          enum: [it, facilities, education, library, social]
+          description: Служба. По этому полю считается macro-F1.
+        text:
+          type: string
+        room_id:
+          type: string
+    BookingDraft:
+      type: object
+      description: Поля совпадают с POST /bookings платформы. Бронь вступает в силу только после одобрения администратором.
+      required: [kind, room_id, starts_at, ends_at, reason]
+      properties:
+        kind:
+          type: string
+          enum: [room, transfer]
+        room_id:
+          type: string
+        lesson_id:
+          type: string
+          description: Для переноса занятия
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
