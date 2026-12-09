@@ -151,6 +151,9 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
             Assert.False(await scope.ServiceProvider.GetRequiredService<PlannerDb>().Entries.AnyAsync(e => e.Kind == Types.Block && e.TargetId == target.id));
         }
         finally { Owners.Lessons = []; }
+        Owners.RepeatScheduleCursor = true;
+        try { await SendAsync(HttpMethod.Post, path, user, confirm, HttpStatusCode.ServiceUnavailable, key); }
+        finally { Owners.RepeatScheduleCursor = false; }
         Owners.SchedulingDown = true;
         try
         {
