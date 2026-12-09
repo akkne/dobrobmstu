@@ -1,4 +1,4 @@
-# ADR-0006: Envelope Encryption (AES-256-GCM) и распределённый refresh mutex
+# ADR-0050: Envelope Encryption (AES-256-GCM) и распределённый refresh mutex
 
 - **Статус:** Принято
 - **Дата:** 2026-12-09

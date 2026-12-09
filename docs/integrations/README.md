@@ -47,7 +47,7 @@
 | 18 | [18-risks-and-limitations.md](18-risks-and-limitations.md) | Реестр технических, продуктовых и операционных рисков, митигация и планы обхода |
 | 19 | [19-adding-new-providers.md](19-adding-new-providers.md) | Руководство по добавлению нового провайдера (Outlook, CalDAV, Notion, Slack, Todoist, Jira) без изменения ядра и других адаптеров |
 | 20 | [20-acceptance-criteria.md](20-acceptance-criteria.md) | Сводные критерии готовности (DoD) для всех слоёв и прослеживаемость требований |
-| ADR | [adr/README.md](adr/README.md) | Индекс 8 архитектурных решений платформы интеграций ([общепортальное решение 0022](../decisions/0022-integration-platform.md)) |
+| ADR | [adr/README.md](adr/README.md) | Индекс 8 архитектурных решений платформы интеграций ([общепортальное решение 0044](../decisions/0044-integration-platform.md)) |
 
 ### Связь с документацией портала
 

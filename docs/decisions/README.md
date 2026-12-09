@@ -20,16 +20,11 @@
 | [Обновление рабочих веток](0014-sync-pr-branches.md) | 2026-12-09 |
 | [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
 | [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
-| [Задачи из AI-плана на «Обзоре»](0016-overview-study-plan.md) | 2026-12-09 |
 | [Отдельное приложение интерфейса звонков](../live-lectures/0017-calling-frontend.md) | 2026-12-09 |
-| [Вкладка «Университет» в доке](0017-university-dock.md) | 2026-12-09 |
 | [Изменения расписания и баллов в Telegram](0018-study-update-notifications.md) | 2026-12-09 |
-| [Меню профиля и настройки](0020-account-navigation.md) | 2026-12-09 |
 | [Управление конференцией и допуском](../live-lectures/0020-conference-control.md) | 2026-12-09 |
-| [Сценарии автономного портала](0021-offline-portal-workflows.md) | 2026-12-09 |
 | [Звук WebRTC и внешний HTTP/3](../live-lectures/0021-media-transport.md) | 2026-12-09 |
 | [Отдельный микросервис сообщений](../live-lectures/0022-chat-service.md) | 2026-12-09 |
-| [Платформа внешних интеграций и календарей](0022-integration-platform.md) | 2026-12-09 |
 | [S3-хранилище вложений чата](../live-lectures/0023-chat-storage.md) | 2026-12-09 |
 | [Значения команд напоминаний](0024-reminder-command-values.md) | 2026-12-09 |
 | [События трёх предметных сервисов через Kafka](0025-domain-events.md) | 2026-12-09 |
@@ -46,5 +41,18 @@
 | [Тестовая ведомость оценок](0036-academic-grade-register.md) | 2026-12-10 |
 | [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
 | [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
+| [Задачи из AI-плана на «Обзоре»](0040-overview-study-plan.md) | 2026-12-09 |
+| [Вкладка «Университет» в доке](0041-university-dock.md) | 2026-12-09 |
+| [Меню профиля и настройки](0042-account-navigation.md) | 2026-12-09 |
+| [Сценарии автономного портала](0043-offline-portal-workflows.md) | 2026-12-09 |
+| [Платформа внешних интеграций и календарей](0044-integration-platform.md) | 2026-12-09 |
+| [Граница сервиса `backend/integrations` и модульная архитектура](../integrations/adr/0045-service-boundary-and-modular-architecture.md) | 2026-12-09 |
+| [Прямые адаптеры провайдеров вместо сторонних агрегаторов](../integrations/adr/0046-direct-providers-vs-unified-aggregators.md) | 2026-12-09 |
+| [Стратегия интеграции с Apple Calendar через CalDAV и ICS](../integrations/adr/0047-apple-calendar-caldav-and-ics-strategy.md) | 2026-12-09 |
+| [Capability-based контракты провайдеров](../integrations/adr/0048-capability-based-provider-contracts.md) | 2026-12-09 |
+| [Очереди на PostgreSQL (`SKIP LOCKED`) и Kafka Outbox](../integrations/adr/0049-postgresql-jobs-locks-and-kafka-outbox.md) | 2026-12-09 |
+| [Envelope Encryption (AES-256-GCM) и распределённый refresh mutex](../integrations/adr/0050-envelope-encryption-and-credential-isolation.md) | 2026-12-09 |
+| [Трёхсторонний diff конфликтов с резервной копией и 3-уровневый Sync Loop Guard](../integrations/adr/0051-three-way-sync-conflict-resolution-and-loop-prevention.md) | 2026-12-09 |
+| [Подавление рассылки приглашений участникам и lossless round-trip](../integrations/adr/0052-attendee-notification-suppression-and-roundtrip-fidelity.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

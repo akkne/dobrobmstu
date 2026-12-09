@@ -1,4 +1,4 @@
-# ADR-0005: Очереди на PostgreSQL (`SKIP LOCKED`) и Kafka Outbox
+# ADR-0049: Очереди на PostgreSQL (`SKIP LOCKED`) и Kafka Outbox
 
 - **Статус:** Принято
 - **Дата:** 2026-12-09
