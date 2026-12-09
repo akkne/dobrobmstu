@@ -46,5 +46,6 @@
 | [Тестовая ведомость оценок](0036-academic-grade-register.md) | 2026-12-10 |
 | [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
 | [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
+| [Интерфейс личного кабинета в `frontend/lks/` и фасад `portal_service`](0039-lks-portal-frontend-and-backend.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
