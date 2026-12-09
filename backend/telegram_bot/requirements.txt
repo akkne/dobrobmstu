@@ -4,3 +4,4 @@ aiosqlite==0.22.1
 tzdata==2026.6
 icalendar==7.3.3
 recurring-ical-events==3.10.3
+asyncpg==0.32.0

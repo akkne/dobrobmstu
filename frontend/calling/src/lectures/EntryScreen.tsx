@@ -252,6 +252,16 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                 !!roomId && view.kind !== "invalid" && view.kind !== "initial"
               }
             />
+            {!roomId && user && (
+              <Link
+                className={styles.back}
+                href={`/notifications?lang=${language}`}
+              >
+                {language === "ru"
+                  ? "Настройки уведомлений"
+                  : "Notification preferences"}
+              </Link>
+            )}
             {!roomId && user?.role === "teacher" && (
               <TeacherDesk
                 key={user.id}
@@ -295,8 +305,14 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                 {view.kind === "initial" && <p role="status">{t.preparing}</p>}
                 {view.kind === "ready" && (
                   <>
-                    <p role={failure === "room_not_started" ? "status" : undefined}>
-                      {failure === "room_not_started" ? t.room_not_started : t.explanation}
+                    <p
+                      role={
+                        failure === "room_not_started" ? "status" : undefined
+                      }
+                    >
+                      {failure === "room_not_started"
+                        ? t.room_not_started
+                        : t.explanation}
                     </p>
                     <button
                       className={styles.action}
@@ -304,7 +320,11 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                       onClick={join}
                       disabled={busy || !user || user.role !== "student"}
                     >
-                      {busy ? t.loading : failure === "room_not_started" ? t.checkAgain : t.submit}
+                      {busy
+                        ? t.loading
+                        : failure === "room_not_started"
+                          ? t.checkAgain
+                          : t.submit}
                       <span aria-hidden="true">→</span>
                     </button>
                   </>
@@ -312,7 +332,8 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                 {view.kind === "ready" && user && user.role !== "student" && (
                   <p role="status">{t.forbidden}</p>
                 )}
-                {((failure && failure !== "room_not_started") || view.kind === "invalid") && (
+                {((failure && failure !== "room_not_started") ||
+                  view.kind === "invalid") && (
                   <p className={styles.alert} role="alert">
                     {t[failure ?? "invalid"]}
                   </p>

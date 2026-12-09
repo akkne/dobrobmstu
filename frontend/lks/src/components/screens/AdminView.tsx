@@ -1,0 +1,294 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { CalendarPlus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
+import { Chip } from "@/components/ui/Badges";
+import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PortalApiError } from "@/lib/api/client";
+import { createAdminUser, listAdminUsers, updateAdminUserAccess } from "@/lib/api/sso";
+import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
+import type { SsoRole, SsoUser } from "@/lib/schemas/portal";
+import { usePortal } from "@/lib/store/PortalContext";
+
+export function AdminView() {
+  const { lang, authMode, ssoUser, effectiveRole, bookings, setRole, announce } = usePortal();
+
+  const [users, setUsers] = useState<SsoUser[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [newRole, setNewRole] = useState<SsoRole>("student");
+  const [creating, setCreating] = useState(false);
+
+  const loadUsers = useCallback(async () => {
+    if (authMode !== "live" || !ssoUser || effectiveRole !== "admin") return;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const list = await listAdminUsers(lang);
+      setUsers(list);
+    } catch (err) {
+      setLoadError(
+        err instanceof PortalApiError
+          ? mapApiErrorMessage(err.code, lang, err.message)
+          : tr(lang, "Не удалось загрузить пользователей SSO.", "Could not load SSO users."),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [authMode, ssoUser, effectiveRole, lang]);
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUser || effectiveRole !== "admin") return;
+    let active = true;
+    void listAdminUsers(lang)
+      .then((list) => {
+        if (active) {
+          setUsers(list);
+          setLoadError("");
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(
+          err instanceof PortalApiError
+            ? mapApiErrorMessage(err.code, lang, err.message)
+            : tr(lang, "Не удалось загрузить пользователей SSO.", "Could not load SSO users."),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [authMode, ssoUser, effectiveRole, lang]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const created = await createAdminUser(
+        { email: email.trim(), displayName: displayName.trim(), password, role: newRole },
+        lang,
+      );
+      setUsers((prev) => [created, ...prev]);
+      setEmail("");
+      setDisplayName("");
+      setPassword("");
+      announce(tr(lang, "Пользователь создан", "User created"));
+    } catch (err) {
+      announce(
+        err instanceof PortalApiError
+          ? mapApiErrorMessage(err.code, lang, err.message)
+          : tr(lang, "Не удалось создать пользователя.", "Failed to create user."),
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handlePatch = async (userId: string, patch: { role?: SsoRole; disabled?: boolean }) => {
+    try {
+      const updated = await updateAdminUserAccess(userId, patch, lang);
+      setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+      announce(tr(lang, "Права обновлены", "User access updated"));
+    } catch (err) {
+      announce(
+        err instanceof PortalApiError
+          ? mapApiErrorMessage(err.code, lang, err.message)
+          : tr(lang, "Не удалось обновить права.", "Could not update user."),
+      );
+    }
+  };
+
+  const pendingBookingsCount = bookings.filter((b) => b.status === "pending").length;
+
+  return (
+    <div className="grid gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
+            {tr(lang, "Администрирование", "Administration")}
+          </h1>
+          <p className="mt-1 text-[13px] text-ink-muted">
+            {tr(
+              lang,
+              "Учётные записи Поток SSO, роли доступа и очередь аудиторных заявок",
+              "Potok SSO user accounts, access roles and classroom booking queue",
+            )}
+          </p>
+        </div>
+
+        <Link href="/requests" className="btn-glass-pill">
+          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {tr(lang, `Очередь заявок (${pendingBookingsCount})`, `Requests queue (${pendingBookingsCount})`)}
+          </span>
+        </Link>
+      </div>
+
+      {effectiveRole !== "admin" ? (
+        <GlassPanel className="grid gap-3 max-w-[600px]">
+          <div className="flex items-center gap-2 font-semibold text-ink">
+            <ShieldCheck className="h-5 w-5 text-accent" aria-hidden="true" />
+            <span>{tr(lang, "Требуются права администратора", "Administrator access required")}</span>
+          </div>
+          <p className="text-[14px] text-ink-muted">
+            {tr(
+              lang,
+              "Управление пользователями и подтверждение бронирований доступны с ролью Администратор.",
+              "User management and booking approval require the Administrator role.",
+            )}
+          </p>
+          {authMode === "demo" && (
+            <div>
+              <PrimaryPill onClick={() => setRole("admin")}>
+                {tr(lang, "Включить демороль «Администратор»", "Switch to Administrator demo role")}
+              </PrimaryPill>
+            </div>
+          )}
+        </GlassPanel>
+      ) : authMode !== "live" || !ssoUser ? (
+        <GlassPanel className="grid gap-3 max-w-[680px]">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold text-ink">
+              {tr(lang, "Режим администратора (Демо)", "Administrator mode (Demo)")}
+            </h2>
+            <Chip neutral>{tr(lang, "Офлайн", "Offline")}</Chip>
+          </div>
+          <p className="text-[14px] text-ink-muted">
+            {tr(
+              lang,
+              "Управление пользователями SSO (/api/v1/admin/users) активно при подключённом сервере авторизации. В деморежиме вы можете подтверждать и отклонять заявки на аудитории и пересдачи.",
+              "SSO user directory management (/api/v1/admin/users) requires an active live SSO session. In demo mode you can approve/reject classroom and retake requests.",
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/requests" className="btn-primary-pill">
+              {tr(lang, "Открыть очередь заявок", "Open requests queue")}
+            </Link>
+            <Link href="/login" className="btn-glass-pill">
+              {tr(lang, "Войти через SSO", "Sign in via SSO")}
+            </Link>
+          </div>
+        </GlassPanel>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
+          <GlassPanel className="grid gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[17px] font-semibold text-ink">
+                {tr(lang, "Пользователи SSO", "SSO Users")}
+              </h2>
+              <GlassPill onClick={() => void loadUsers()} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+                <span>{tr(lang, "Обновить", "Refresh")}</span>
+              </GlassPill>
+            </div>
+
+            {loadError && (
+              <p role="alert" className="text-[13px] text-danger font-medium">
+                {loadError}
+              </p>
+            )}
+
+            <div className="grid divide-y divide-hairline">
+              {users.map((u) => (
+                <div key={u.id} className="grid gap-2 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <strong className="block truncate text-[14px] text-ink">{u.displayName}</strong>
+                      <span className="block truncate text-[12px] text-ink-muted">{u.email}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Chip neutral={u.disabled}>
+                        {u.disabled ? tr(lang, "Отключён", "Disabled") : u.role}
+                      </Chip>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={tr(lang, `Роль для ${u.email}`, `Role for ${u.email}`)}
+                      value={u.role}
+                      onChange={(e) => void handlePatch(u.id, { role: e.target.value as SsoRole })}
+                      className="glass-inset rounded-[8px] px-2.5 py-1 text-[13px] text-ink"
+                    >
+                      <option value="student">student</option>
+                      <option value="teacher">teacher</option>
+                      <option value="admin">admin</option>
+                    </select>
+                    <DangerPill
+                      onClick={() => void handlePatch(u.id, { disabled: !u.disabled })}
+                      className="!min-h-[30px] !px-3 !text-[12px]"
+                    >
+                      {u.disabled ? tr(lang, "Включить", "Enable") : tr(lang, "Отключить", "Disable")}
+                    </DangerPill>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </GlassPanel>
+
+          <GlassPanel className="grid gap-3">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
+              <UserPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+              <span>{tr(lang, "Создать пользователя", "Create user")}</span>
+            </h2>
+            <form onSubmit={handleCreate} className="grid gap-2.5">
+              <label className="grid gap-1 text-[13px] text-ink-secondary">
+                {tr(lang, "Имя", "Display name")}
+                <input
+                  type="text"
+                  required
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
+                />
+              </label>
+              <label className="grid gap-1 text-[13px] text-ink-secondary">
+                Email
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
+                />
+              </label>
+              <label className="grid gap-1 text-[13px] text-ink-secondary">
+                {tr(lang, "Пароль", "Password")}
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
+                />
+              </label>
+              <label className="grid gap-1 text-[13px] text-ink-secondary">
+                {tr(lang, "Роль", "Role")}
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as SsoRole)}
+                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
+                >
+                  <option value="student">student</option>
+                  <option value="teacher">teacher</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <div>
+                <PrimaryPill type="submit" loading={creating}>
+                  {tr(lang, "Добавить пользователя", "Add user")}
+                </PrimaryPill>
+              </div>
+            </form>
+          </GlassPanel>
+        </div>
+      )}
+    </div>
+  );
+}

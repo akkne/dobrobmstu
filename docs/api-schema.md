@@ -1,6 +1,6 @@
 # Общий API портала
 
-Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
+Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. До запуска отдельных целевых микросервисов локальный фасад [Portal Service](../backend/portal_service/docs/api-schema.md) обслуживает маршруты портала через шлюз ([Решение 0039](decisions/0039-lks-portal-frontend-and-backend.md)). [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
 
 ## Реестр HTTP и событий
 
@@ -9,7 +9,7 @@
 | Владелец и подробный контракт | Действует | Проект |
 | --- | --- | --- |
 | [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч; `GET /health/ready` проверяет SSO | Маршруты к новым владельцам; публикация команд Messenger в Kafka |
-| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | `POST /users/me/telegram-link`; внутреннее `POST /internal/v1/telegram-links/redeem` |
+| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
 | [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | — | Учебный профиль, группы, преподаватели и справочные аудитории. `GET /academic/me/grades`; административный CRUD `/admin/academic/grades` и `POST /admin/academic/grades/import` (CSV) |
@@ -19,15 +19,16 @@
 | [Messenger](../backend/messenger/docs/api-schema.md) | — | `/messenger/conversations`, история и отправка сообщений, `GET /messenger/commands/{id}`. Принятие команды брокером возвращает 202; подтверждённая запись имеет отдельный результат |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | — | Внутреннее `POST /internal/v1/context/query` с подтверждённой сессией и областью. Возвращает facts, sources, completeness |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
-| [Notifications](../backend/notifications/docs/api-schema.md) | Consumer `notifications.probe` без публичного HTTP | `/notifications`, отметка прочтения, предпочтения и регистрация push-устройств. Задания каналам после фиксации ленты |
-| [Telegram](../backend/telegram_bot/docs/api-schema.md) | Команды бота, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Привязка по /start, внутренние `POST /internal/v1/telegram/deliveries` и `GET /internal/v1/telegram/deliveries/{id}`; чтение расписания и обращение к помощнику |
+| [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences | Регистрация мобильных push-устройств |
+| [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link, личный /start, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Чтение расписания и обращение к помощнику |
 
 ## Асинхронный обмен
 
 | Топик или поток | Издатель → получатель | Статус и результат |
 | --- | --- | --- |
+| `notifications.events.v1`, `notifications.telegram.v1`, `notifications.telegram-results.v1` | Учебное событие → Notifications → Telegram → Notifications | Входное событие на внутреннего адресата, затем задание доставки и результат попытки |
 | `notifications.probe` | Техническая проба → Notifications | Действует. Потребитель учитывает координаты записи |
-| `telegram.schedule.v1` | Telegram → собственный consumer | Действует. Ключ задания и формат значения приведены в контракте бота |
+| `telegram.calendar.checkpoints.v1` | Telegram → Kafka | Последний снимок публичного календаря на группу |
 | `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Владелец изменения → независимые группы AI Context и Notifications | Проект. ID и версия события, источник, ID и версия объекта, время, данные изменения. Offset подтверждается после сохранения результата |
 | `calling.room-access.v1` | Calling → Chat | Предложенное имя. Применяется ревизия комнаты, повтор и запоздалый отзыв учитывают конкретный допуск |
 | `messenger.commands.v1` | Gateway → Messenger | Предложенное имя. Повтор commandId не дублирует запись, чтение истории проверяет членство |

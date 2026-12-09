@@ -11,8 +11,10 @@ jobs:
     uses: ./.github/workflows/calling.yml
   conference:
     uses: ./.github/workflows/conference.yml
+  lks:
+    uses: ./.github/workflows/lks.yml
   verify:
-    needs: [calling, conference]
+    needs: [calling, conference, lks]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -31,6 +33,7 @@ jobs:
       SSO_DB_PASSWORD: ci-only
       NEWS_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       AI_DB_PASSWORD: ci-only
+      TELEGRAM_TEST_DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
       AI_TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/ai_call_test
     steps:
       - uses: actions/checkout@v6
@@ -101,6 +104,15 @@ jobs:
           cache-dependency-path: |
             backend/telegram_bot/requirements*.txt
             backend/ai_call_service/requirements*.txt
+            backend/portal_service/requirements*.txt
+      - name: Check Python portal facade service
+        working-directory: backend/portal_service
+        run: |
+          python -m pip install -r requirements-dev.txt
+          ruff check src tests
+          ruff format --check src tests
+          mypy src
+          pytest
       - name: Check Telegram schedule bot
         working-directory: backend/telegram_bot
         run: |
@@ -125,3 +137,9 @@ jobs:
           docker compose up --build -d api-gateway
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
           python3 tests/gateway_sso.py http://localhost:8000
+      - name: Check idempotent notification delivery and Telegram account linking
+        env:
+          COMPOSE_FILE: compose.yaml:tests/notifications/compose.yaml
+        run: |
+          docker compose up -d --build api-gateway telegram-bot
+          python3 tests/notifications_flow.py http://localhost:8000

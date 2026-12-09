@@ -2087,6 +2087,10 @@ ZW50LnhtbFBLBQYAAAAAAwADALkAAADmAwAAAAA=
               extra:'aria-haspopup="dialog"'})}
         </div>
         <div class="p-settings-row">
+          <h2>${tr("Уведомления","Notifications")}</h2>
+          <a class="p-pill" href="${location.protocol === 'file:' ? 'https://localhost:8443' : ''}/notifications?lang=${state.lang}">${tr("Настроить уведомления","Notification preferences")}</a>
+        </div>
+        <div class="p-settings-row">
           <h2>${tr("Обмен данными","Data exchange")}</h2>
           ${btn("integrations",tr("Импорт и экспорт","Import and export"),{glyph:"download"})}
         </div>
