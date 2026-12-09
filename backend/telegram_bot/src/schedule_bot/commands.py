@@ -5,15 +5,34 @@ from hashlib import sha256
 from secrets import token_urlsafe
 from typing import Protocol
 
+from .group_catalog import (
+    GroupCatalog,
+    course_label,
+    department_label,
+    faculty_label,
+)
 from .messages import PROMPTS, local, render
 from .notifications import digest
-from .preferences import Preferences, PreferencesStore
+from .preferences import Language, Preferences, PreferencesStore
 from .schedule import MOSCOW, ScheduleFile
 from .telegram import IncomingMessage
 
+Keyboard = list[list[tuple[str, str]]]
+
 
 class Messenger(Protocol):
-    async def send(self, chat_id: int, text: str, *, prompt: bool = False) -> None: ...
+    async def send(
+        self,
+        chat_id: int,
+        text: str,
+        *,
+        prompt: bool = False,
+        keyboard: Keyboard | None = None,
+    ) -> None: ...
+
+    async def edit(self, chat_id: int, message_id: int, text: str, keyboard: Keyboard) -> None: ...
+
+    async def answer_callback(self, callback_id: str) -> None: ...
 
 
 class Commands:
@@ -27,11 +46,18 @@ class Commands:
     ) -> None:
         self.store = store
         self.schedule = schedule
+        self.catalog = GroupCatalog(schedule)
         self.messenger = messenger
         self.clock = clock
         self.digest_time = digest_time
 
     async def handle(self, message: IncomingMessage) -> None:
+        preferences = await self.store.get(message.chat_id)
+        if message.callback_id:
+            await self.messenger.answer_callback(message.callback_id)
+            await self._handle_callback(message, preferences)
+            return
+
         text = message.text.strip()
         if text == "/":
             return
@@ -44,51 +70,244 @@ class Commands:
         else:
             return
 
-        preferences = await self.store.get(message.chat_id)
         language = preferences.language
+        if command == "start":
+            await self.messenger.send(
+                message.chat_id,
+                "Выберите язык / Choose your language:",
+                keyboard=self._language_keyboard(),
+            )
+            return
+        if command == "help":
+            await self.messenger.send(message.chat_id, self._help_text(language))
+            return
+        if command == "group" and not value:
+            await self._show_faculties(message.chat_id, language)
+            return
+        if command == "lang" and not value:
+            await self.messenger.send(
+                message.chat_id,
+                local(language, "Выбери язык сообщений:", "Choose the message language:"),
+                keyboard=self._language_keyboard(),
+            )
+            return
         if command in PROMPTS and not value:
             await self.messenger.send(
                 message.chat_id, local(language, *PROMPTS[command]), prompt=True
             )
             return
         response = await self._execute(command, value, preferences)
-        for text in response:
-            await self.messenger.send(message.chat_id, text)
+        for reply in response:
+            await self.messenger.send(message.chat_id, reply)
 
     @staticmethod
     def _reply_command(prompt: str) -> str:
         return next((name for name, variants in PROMPTS.items() if prompt in variants), "")
 
-    async def _execute(self, command: str, value: str, prefs: Preferences) -> list[str]:
+    @staticmethod
+    def _language_keyboard() -> Keyboard:
+        return [[("Русский", "language:ru"), ("English", "language:en")]]
+
+    @staticmethod
+    def _help_text(language: Language) -> str:
+        return local(
+            language,
+            "📚 Как пользоваться ботом\n\n"
+            "1. Отправь /group и выбери кнопками факультет, кафедру, курс и свою группу. "
+            "После выбора бот подпишет тебя на расписание.\n\n"
+            "2. /tomorrow — получить расписание на завтра сразу. Бот также присылает его "
+            "каждый день в 20:00 МСК. В сообщении указаны предмет, время, аудитория, корпус и преподаватель.\n\n"
+            "3. /time 60 — напоминать за 60 минут до первой пары. Отправь /time без числа, "
+            "чтобы бот спросил время.\n"
+            "4. /para 10 — напоминать за 10 минут до каждой пары после первой. Отправь /para "
+            "без числа, чтобы задать время по подсказке. Для обеих команд допустимо от 0 до 180 минут; "
+            "0 отключает этот вид напоминаний.\n\n"
+            "5. Переносы, отмены и смена аудитории приходят автоматически, когда обновляется расписание.\n\n"
+            "6. /grades — подключить уведомления об изменении модульных баллов. Нужен отдельный "
+            "проверяющий процесс на компьютере с входом в ЛК МГТУ. /grades off отзывает ключ.\n\n"
+            "/lang — выбрать язык.\n"
+            "/stop — отключить рассылку расписания. Чтобы включить её снова, отправь /group.\n\n"
+            "Подробная инструкция по запуску проверки баллов находится в документации проекта.",
+            "📚 How to use the bot\n\n"
+            "1. Send /group, then choose your faculty, department, course and group with the buttons. "
+            "The bot subscribes you to that timetable.\n\n"
+            "2. /tomorrow — get tomorrow's timetable now. The bot also sends it every day at 20:00 "
+            "Moscow time. Each class message includes subject, time, room, building and teacher.\n\n"
+            "3. /time 60 — get a reminder 60 minutes before the first class. Send /time without "
+            "a number and the bot will ask for the lead time.\n"
+            "4. /para 10 — get a reminder 10 minutes before each class after the first. Send /para "
+            "without a number to set the lead time from a prompt. Both commands accept 0–180 minutes; "
+            "0 turns that reminder off.\n\n"
+            "5. Rescheduled, cancelled and room-changed classes are reported automatically when the timetable updates.\n\n"
+            "6. /grades — connect module score change alerts. A separate checker must run on a computer "
+            "where you sign in to the BMSTU student cabinet. /grades off revokes the key.\n\n"
+            "/lang — choose the message language.\n"
+            "/stop — turn off timetable messages. Send /group to subscribe again.\n\n"
+            "See the project documentation for full grade-checker setup instructions.",
+        )
+
+    async def _show_faculties(self, chat_id: int, language: Language) -> None:
+        faculties = self.catalog.faculties()
+        keyboard = [
+            [(faculty_label(code, language), f"group:faculty:{code}")] for code in faculties
+        ]
+        await self.messenger.send(
+            chat_id,
+            local(language, "Выбери факультет:", "Choose a faculty:"),
+            keyboard=keyboard,
+        )
+
+    async def _edit_group_menu(
+        self,
+        message: IncomingMessage,
+        language: Language,
+        text: str,
+        keyboard: Keyboard,
+    ) -> None:
+        if message.message_id is None:
+            await self.messenger.send(message.chat_id, text, keyboard=keyboard)
+            return
+        await self.messenger.edit(message.chat_id, message.message_id, text, keyboard)
+
+    async def _handle_callback(self, message: IncomingMessage, prefs: Preferences) -> None:
+        data = message.text
         language = prefs.language
-        if command == "start":
-            return [
+        if data in {"language:ru", "language:en"}:
+            selected_language: Language = "en" if data == "language:en" else "ru"
+            await self.store.save(replace(prefs, language=selected_language))
+            if message.message_id is not None:
+                await self.messenger.edit(
+                    message.chat_id,
+                    message.message_id,
+                    self._help_text(selected_language),
+                    [],
+                )
+            else:
+                await self.messenger.send(message.chat_id, self._help_text(selected_language))
+            return
+
+        parts = data.split(":")
+        if len(parts) == 2 and parts == ["group", "faculties"]:
+            keyboard = [
+                [(faculty_label(code, language), f"group:faculty:{code}")]
+                for code in self.catalog.faculties()
+            ]
+            await self._edit_group_menu(
+                message,
+                language,
+                local(language, "Выбери факультет:", "Choose a faculty:"),
+                keyboard,
+            )
+            return
+        if len(parts) == 3 and parts[0:2] == ["group", "faculty"]:
+            faculty = parts[2]
+            departments = self.catalog.departments(faculty)
+            keyboard = [
+                [(department_label(code, language), f"group:department:{faculty}:{code}")]
+                for code in departments
+            ]
+            keyboard.append(
+                [(local(language, "← К факультетам", "← Faculties"), "group:faculties")]
+            )
+            await self._edit_group_menu(
+                message,
+                language,
                 local(
                     language,
-                    "📚 Расписание МГТУ\n\n"
-                    "/group — выбрать группу и включить рассылку\n"
-                    "/tomorrow — посмотреть расписание на завтра\n"
-                    "/time 60 — напомнить за час до первой пары\n"
-                    "/para 10 — напомнить за 10 минут до остальных пар\n"
-                    "/grades — подключить уведомления о баллах\n"
-                    "/lang en — English · /stop — отписаться",
-                    "📚 BMSTU timetable\n\n"
-                    "/group — choose a group and subscribe\n"
-                    "/tomorrow — see tomorrow's timetable\n"
-                    "/time 60 — remind me one hour before the first class\n"
-                    "/para 10 — remind me 10 minutes before later classes\n"
-                    "/grades — set up module score alerts\n"
-                    "/lang ru — Русский · /stop — unsubscribe",
-                )
+                    f"Факультет {faculty}. Выбери кафедру:",
+                    f"Faculty {faculty}. Choose a department:",
+                ),
+                keyboard,
+            )
+            return
+        if len(parts) == 4 and parts[0:2] == ["group", "department"]:
+            faculty, department = parts[2:]
+            courses = self.catalog.courses(faculty, department)
+            keyboard = [
+                [(course_label(code, language), f"group:course:{faculty}:{department}:{code}")]
+                for code in courses
             ]
+            keyboard.append(
+                [
+                    (
+                        local(language, "← К кафедрам", "← Departments"),
+                        f"group:faculty:{faculty}",
+                    )
+                ]
+            )
+            await self._edit_group_menu(
+                message,
+                language,
+                local(
+                    language,
+                    f"{department_label(department, 'ru')}. Выбери курс:",
+                    f"{department_label(department, 'en')}. Choose a course:",
+                ),
+                keyboard,
+            )
+            return
+        if len(parts) == 5 and parts[0:2] == ["group", "course"]:
+            faculty, department, course = parts[2:]
+            groups = self.catalog.groups_for(faculty, department, course)
+            keyboard = [
+                [(item.group.name, f"group:select:{self.catalog.group_id(item.group)}")]
+                for item in groups
+            ]
+            keyboard.append(
+                [
+                    (
+                        local(language, "← К курсам", "← Courses"),
+                        f"group:department:{faculty}:{department}",
+                    )
+                ]
+            )
+            await self._edit_group_menu(
+                message,
+                language,
+                local(
+                    language,
+                    f"Факультет {faculty} · {department_label(department, 'ru')} · курс {course}. Выбери группу:",
+                    f"Faculty {faculty} · {department_label(department, 'en')} · course {course}. Choose a group:",
+                ),
+                keyboard,
+            )
+            return
+        if len(parts) == 3 and parts[0:2] == ["group", "select"]:
+            item = self.catalog.by_id(parts[2])
+            if item is not None and self.schedule.find(item.group.name) is not None:
+                await self.store.save(replace(prefs, group=item.group.name))
+                text = local(
+                    language,
+                    f"✅ Группа {item.group.name} выбрана. Подписка на расписание включена.\n\n"
+                    "Завтра расписание придёт в 20:00 МСК. Проверить его сейчас: /tomorrow.\n"
+                    "Все команды и настройки: /help.",
+                    f"✅ Group {item.group.name} selected. Timetable subscription is on.\n\n"
+                    "Tomorrow's timetable arrives at 20:00 Moscow time. View it now: /tomorrow.\n"
+                    "Commands and settings: /help.",
+                )
+                await self._edit_group_menu(message, language, text, [])
+                return
+        await self._edit_group_menu(
+            message,
+            language,
+            local(
+                language,
+                "Этот вариант уже недоступен. Начни выбор заново командой /group.",
+                "That option is no longer available. Start again with /group.",
+            ),
+            [],
+        )
+
+    async def _execute(self, command: str, value: str, prefs: Preferences) -> list[str]:
+        language = prefs.language
         if command == "group":
             group = self.schedule.find(value)
             if group is None:
                 return [
                     local(
                         language,
-                        "Группа не найдена. Проверь код и повтори /group.",
-                        "Group not found. Check the code and try /group again.",
+                        "Группа не найдена. Проверь код или отправь /group, чтобы выбрать её кнопками.",
+                        "Group not found. Check the code or send /group to choose it with buttons.",
                     )
                 ]
             await self.store.save(replace(prefs, group=group.name))
@@ -113,9 +332,11 @@ class Commands:
                 local(
                     language,
                     f"Ключ для подключения уведомлений о баллах:\n{key}\n\n"
-                    "Вставь его в настройках проверки ЛК на своём компьютере. Отключение: /grades off.",
+                    "Вставь его в настройки проверки ЛК на своём компьютере. Подробные шаги: /help. "
+                    "Отключение: /grades off.",
                     f"Your grade alert key:\n{key}\n\n"
-                    "Enter it in the student cabinet checker on your computer. Turn off with /grades off.",
+                    "Enter it in the student cabinet checker on your computer. See /help for setup steps. "
+                    "Turn off with /grades off.",
                 )
             ]
         if command == "tomorrow":
@@ -137,20 +358,23 @@ class Commands:
             return [
                 local(
                     language,
-                    "Рассылка отключена. Чтобы включить её, выбери /group.",
-                    "Notifications are off. Use /group to subscribe again.",
+                    "Рассылка расписания отключена. Чтобы снова получать сообщения, выбери /group.",
+                    "Timetable messages are off. Use /group to subscribe again.",
                 )
             ]
         if command == "lang":
             if value == "en":
-                await self.store.save(replace(prefs, language="en"))
-                return ["Language set to English."]
-            if value == "ru":
-                await self.store.save(replace(prefs, language="ru"))
-                return ["Язык переключён на русский."]
-            return ["/lang ru — Русский\n/lang en — English"]
+                updated_language: Language = "en"
+            elif value == "ru":
+                updated_language = "ru"
+            else:
+                return ["/lang ru — Русский\n/lang en — English"]
+            await self.store.save(replace(prefs, language=updated_language))
+            return [
+                local(updated_language, "Язык переключён на русский.", "Language set to English.")
+            ]
         return [
-            local(language, "Команды бота доступны в /start.", "See /start for available commands.")
+            local(language, "Команды бота доступны в /help.", "See /help for available commands.")
         ]
 
     async def _set_lead(self, command: str, value: str, prefs: Preferences) -> str:
@@ -170,11 +394,7 @@ class Commands:
             )
         await self.store.save(updated)
         if not minutes:
-            return local(
-                language,
-                "Напоминание отключено.",
-                "Reminder turned off.",
-            )
+            return local(language, "Напоминание отключено.", "Reminder turned off.")
         return local(
             language,
             f"Напоминание за {minutes} мин. {lesson}.",
