@@ -119,6 +119,11 @@ internal sealed class SynchronizationEngine(IntegrationsDatabase database, Provi
             {
                 await reconciler.ApplyExternalAsync(session, external, checkpoint.Full ? session.Job.Id : null, cancellationToken);
             }
+            if (page.ReconciledResourceKeys is { Count: > 0 } resourceKeys)
+            {
+                await ReconcileResourceAsync(session, resourceKeys, page.Items, cancellationToken);
+            }
+
             if (page.NextPageToken is not null && page.NextPageToken == checkpoint.PageToken)
             {
                 throw Error(IntegrationErrorCategory.InvalidProviderResponse);
@@ -139,6 +144,21 @@ internal sealed class SynchronizationEngine(IntegrationsDatabase database, Provi
         }
 
         return checkpoint;
+    }
+
+    private async Task ReconcileResourceAsync(SyncSession session, IReadOnlyList<string> resourceKeys,
+        IReadOnlyList<ExternalCalendarEvent> current, CancellationToken cancellationToken)
+    {
+        var seen = current.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        var known = await database.ExternalEntityMappings.AsNoTracking().Where(row => row.SyncConfigId == session.Config.Id
+                && row.ExternalResourceHref != null && resourceKeys.Contains(row.ExternalResourceHref)
+                && row.TombstonedAt == null && !row.HasConflict)
+            .Select(row => row.ExternalEntityId).ToListAsync(cancellationToken);
+        foreach (var missing in known.Where(id => !seen.Contains(id)))
+        {
+            await reconciler.ApplyExternalAsync(session, new ExternalCalendarEvent(missing, null, null, IsDeleted: true),
+                null, cancellationToken);
+        }
     }
 
     private async Task ReconcileMissingAsync(SyncSession session, CancellationToken cancellationToken)

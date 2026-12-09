@@ -7,6 +7,7 @@ public sealed class ExternalEntityMapping
     public Guid OwnerAccountId { get; set; }
     public Guid InternalEntityId { get; set; }
     public string ExternalEntityId { get; set; } = "";
+    public string? ExternalResourceHref { get; set; }
     public string? ExternalETag { get; set; }
     public long InternalRevision { get; set; }
     public string? LastSyncedCanonicalHash { get; set; }

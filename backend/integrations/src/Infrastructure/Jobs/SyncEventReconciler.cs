@@ -223,6 +223,7 @@ internal sealed class SyncEventReconciler(IntegrationsDatabase database, ICalend
         UnifiedCalendarEvent? common)
     {
         mapping.ExternalEntityId = external.Id;
+        mapping.ExternalResourceHref = external.ResourceKey ?? mapping.ExternalResourceHref;
         mapping.ExternalETag = external.ETag;
         mapping.PreservedProviderRawData = external.ProviderData ?? mapping.PreservedProviderRawData;
         mapping.InternalRevision = local?.Revision ?? 0;

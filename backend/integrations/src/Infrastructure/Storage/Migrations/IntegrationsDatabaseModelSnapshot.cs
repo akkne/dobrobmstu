@@ -105,6 +105,10 @@ namespace Integrations.Infrastructure.Storage.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<string>("ExternalResourceHref")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
                     b.Property<bool>("HasConflict")
                         .HasColumnType("boolean");
 
@@ -154,6 +158,9 @@ namespace Integrations.Infrastructure.Storage.Migrations
 
                     b.HasIndex("SyncConfigId", "ExternalEntityId")
                         .IsUnique();
+
+                    b.HasIndex("SyncConfigId", "ExternalResourceHref")
+                        .HasFilter("\"ExternalResourceHref\" IS NOT NULL");
 
                     b.HasIndex("SyncConfigId", "InternalEntityId")
                         .IsUnique();

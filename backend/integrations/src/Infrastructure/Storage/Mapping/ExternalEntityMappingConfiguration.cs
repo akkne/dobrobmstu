@@ -16,6 +16,8 @@ internal sealed class ExternalEntityMappingConfiguration : IEntityTypeConfigurat
         builder.HasIndex(row => new { row.OwnerAccountId, row.InternalEntityId });
         builder.HasIndex(row => row.TombstonedAt).HasFilter("\"TombstonedAt\" IS NOT NULL");
         builder.Property(row => row.ExternalEntityId).HasMaxLength(512);
+        builder.HasIndex(row => new { row.SyncConfigId, row.ExternalResourceHref }).HasFilter("\"ExternalResourceHref\" IS NOT NULL");
+        builder.Property(row => row.ExternalResourceHref).HasMaxLength(512);
         builder.Property(row => row.ExternalETag).HasMaxLength(255);
         builder.Property(row => row.LastSyncedCanonicalHash).HasMaxLength(64);
         builder.Property(row => row.LastSyncedSnapshotJson).HasColumnType("jsonb");
