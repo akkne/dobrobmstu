@@ -28,11 +28,11 @@ def test_first_slot_and_later_slot_have_separate_settings(schedule: ScheduleFile
 
     assert at(7, 29) == []
     assert at(7, 30) == ["first"]
-    assert at(8, 30) == ["start"]
+    assert at(8, 30) == []
     assert at(8, 35) == []
     assert at(10, 4) == []
     assert at(10, 5) == ["next"]
-    assert at(10, 15) == ["start"]
+    assert at(10, 15) == []
 
     now = datetime(2026, 12, 10, 7, 30, tzinfo=MOSCOW)
     (notice,) = due_notices(group, prefs, now, time(20))

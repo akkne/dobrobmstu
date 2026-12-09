@@ -34,7 +34,6 @@ HEADINGS = {
     "digest": ("📅 Расписание на завтра", "📅 Tomorrow’s timetable"),
     "first": ("🔔 Скоро начнётся учебный день", "🔔 Your first class is coming up"),
     "next": ("🔔 Скоро начнётся пара", "🔔 A class is coming up"),
-    "start": ("🔔 Пара началась", "🔔 Class has started"),
 }
 
 
