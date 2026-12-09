@@ -42,6 +42,7 @@
 | [Тестовая ведомость оценок](0036-academic-grade-register.md) | 2026-12-10 |
 | [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
 | [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
+| [Таблица расписания и отписка в Telegram](0039-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
 | [Задачи из AI-плана на «Обзоре»](0040-overview-study-plan.md) | 2026-12-09 |
 | [Вкладка «Университет» в доке](0041-university-dock.md) | 2026-12-09 |
 | [Меню профиля и настройки](0042-account-navigation.md) | 2026-12-09 |
