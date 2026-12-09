@@ -209,12 +209,12 @@ export function authRequest(language: Language, admission?: string): Request {
   };
 }
 let refreshPromise: Promise<boolean> | null = null;
-const storageKey = "lecture-sso";
+const storageKey = "potok.sso.v1";
 type Credentials = { access: string | null; refresh: string | null };
 let memory: Credentials = { access: null, refresh: null };
 function credentials(): Credentials {
   try {
-    const v: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+    const v: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? sessionStorage.getItem("lecture-sso") ?? "null");
     if (record(v) && str(v.refresh))
       return { refresh: v.refresh, access: str(v.access) ? v.access : null };
   } catch {}
@@ -223,6 +223,7 @@ function credentials(): Credentials {
 function save(auth: Credentials) {
   memory = auth;
   try {
+    sessionStorage.removeItem("lecture-sso");
     if (auth.refresh) sessionStorage.setItem(storageKey, JSON.stringify(auth));
     else sessionStorage.removeItem(storageKey);
   } catch {}
@@ -253,19 +254,6 @@ async function refresh(refreshToken: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-export async function login(
-  request: Request,
-  email: string,
-  password: string,
-): Promise<Person> {
-  return tokens(
-    await json(
-      request,
-      "/api/v1/session",
-      payload("POST", { login: email, password }),
-    ),
-  );
 }
 export async function logout(request: Request): Promise<void> {
   await checked(await request("/api/v1/session", { method: "DELETE" }));

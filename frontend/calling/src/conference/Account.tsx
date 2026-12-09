@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  login,
   logout,
   json,
   person,
@@ -17,15 +16,16 @@ export function Account({
   t,
   user,
   onUser,
-  open,
+  language,
+  returnHash,
 }: {
   request: Request;
   t: Words;
   user: Person | null;
   onUser: (person: Person | null) => void;
-  open: boolean;
+  language: "en" | "ru";
+  returnHash?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lookup = useRef<AbortController | null>(null);
@@ -52,27 +52,10 @@ export function Account({
     })();
     return () => controller.abort();
   }, [request, onUser]);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    lookup.current?.abort();
-    const data = new FormData(e.currentTarget);
-    setBusy(true);
-    setError("");
-    try {
-      onUser(
-        await login(
-          request,
-          String(data.get("login") ?? "").trim(),
-          String(data.get("password") ?? ""),
-        ),
-      );
-      setExpanded(false);
-    } catch (e) {
-      setError(errorCode(e));
-    } finally {
-      setBusy(false);
-    }
+  function openAuth(mode: "signin" | "register") {
+    const { pathname, search, hash } = location;
+    const state = new URLSearchParams({ returnTo: pathname + search + (hash || returnHash || "") });
+    location.assign(new URL(`${location.origin}/auth?mode=${mode}&lang=${language}#${state}`));
   }
   async function signOut() {
     lookup.current?.abort();
@@ -97,30 +80,15 @@ export function Account({
         {error && <p role="alert">{errorText(t, error)}</p>}
       </div>
     );
-  if (!expanded && !open)
-    return (
-      <button className={s.accountLink} onClick={() => setExpanded(true)}>
+  return (
+    <div className={s.account}>
+      <button type="button" className={s.accountLink} onClick={() => openAuth("signin")}>
         {t.signIn}
       </button>
-    );
-  return (
-    <form className={s.form} onSubmit={submit}>
-      <h2>{t.signIn}</h2>
-      <label>
-        {t.email}
-        <input type="email" name="login" autoComplete="username" required />
-      </label>
-      <label>
-        {t.password}
-        <input
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-        />
-      </label>
+      <button type="button" className={s.accountLink} onClick={() => openAuth("register")}>
+        {t.register}
+      </button>
       {error && <p role="alert">{errorText(t, error)}</p>}
-      <button disabled={busy}>{busy ? t.working : t.signIn}</button>
-    </form>
+    </div>
   );
 }
