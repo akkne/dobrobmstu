@@ -14,6 +14,10 @@
 
 Более специфичный маршрут сообщений направляется непосредственно в chat-service. Служебные методы проверки допуска и применения ревизий доступны только внутри сети. [API микросервиса чата](../../chat_service/docs/api-schema.md)
 
+## Временный локальный фасад портала (`portal-service`)
+
+Маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/assistant/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8004` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
+
 ## Запланированные маршруты
 
 Для Academic Directory, Scheduling, Planner, News, Messenger, Notifications и AI Call назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.

@@ -114,11 +114,46 @@ services:
     build: ./backend/api_gateway
     environment:
       ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
+      ReverseProxy__Clusters__portal__Destinations__portal__Address: ${GATEWAY_PORTAL_URL:-http://portal-service:8080}
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
     networks: [sso-api]
     depends_on:
       sso:
+        condition: service_started
+  portal-service:
+    build: ./backend/portal_service
+    environment:
+      PORTAL_SSO_ORIGIN: http://sso:8080
+      PORTAL_DB_PATH: /data/portal.sqlite3
+      PORTAL_SCHEDULE_FILE: /schedule/bmstu-schedule.json
+      PORTAL_TIMEZONE: Europe/Moscow
+      PORTAL_BIND_HOST: 0.0.0.0
+      PORTAL_PORT: 8080
+    volumes:
+      - type: bind
+        source: "${TELEGRAM_SCHEDULE_DIR:-./schedule tables}"
+        target: /schedule
+        read_only: true
+        bind:
+          create_host_path: false
+      - portal-data:/data
+    networks: [sso-api]
+    depends_on:
+      sso:
+        condition: service_started
+  lks:
+    build:
+      context: ./frontend/lks
+      args:
+        PORTAL_API_ORIGIN: http://api-gateway:8080
+    ports:
+      - "127.0.0.1:${LKS_PORT:-3000}:3000"
+    networks: [sso-api]
+    depends_on:
+      api-gateway:
+        condition: service_started
+      portal-service:
         condition: service_started
 networks:
   sso-api:
@@ -127,4 +162,5 @@ networks:
 volumes:
   kafka-data:
   sso-data:
+  portal-data:
   telegram-bot-state:
