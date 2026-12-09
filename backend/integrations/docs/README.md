@@ -36,3 +36,5 @@ dotnet format backend/integrations/Integrations.slnx --no-restore --verify-no-ch
 dotnet build backend/integrations/Integrations.slnx --no-restore
 dotnet test backend/integrations/Integrations.slnx --no-build
 ```
+
+Для сквозной проверки Kafka дополнительно задайте `INTEGRATIONS_TEST_KAFKA` на выделенный тестовый брокер. Тест создаёт топик `integrations.events.v1` при необходимости и публикует синтетическое событие.

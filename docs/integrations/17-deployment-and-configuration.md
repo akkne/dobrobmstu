@@ -15,14 +15,13 @@
 
 ## 2. Каталог переменных окружения (`.env.example`)
 
-Все обязательные настройки валидируются при старте через `OptionsBuilder.ValidateOnStart()`. При ошибке конфигурации сервис называет имя переменной и **скрывает её значение**.
+Режим работы валидируется при запуске. Настройки базы проверяются при подключении, ключи шифрования проверяются при включении провайдеров. Отсутствие конфигурации Google делает его недоступным в каталоге.
 
 | Переменная | Обязательность | Пример / Default (локально) | Назначение |
 | --- | --- | --- | --- |
 | `INTEGRATIONS_RUN_MODE` | Обязательно | `all` (`all` \| `api` \| `worker`) | Режим запуска процесса |
 | `INTEGRATIONS_DB_HOST` / `PORT` / `NAME` / `USER` / `PASSWORD` | Обязательно | `integrations-db` / `5432` / `integrations` / `integrations` / `<secret>` | Подключение к PostgreSQL 17 (или полная строка `ConnectionStrings__Integrations`) |
 | `INTEGRATIONS_SSO_BASE_URL` | Обязательно | `http://sso:8080` | Внутренний адрес `backend/sso` для вызова `GET /api/v1/users/me` |
-| `INTEGRATIONS_CALENDAR_DOMAIN_URL` | Опционально (в MVP до появления сервиса расписания — stub) | `http://schedule:8080` | Адрес внутреннего сервиса календаря/расписания для `ICalendarDomainPort` |
 | `INTEGRATIONS_MASTER_KEYS` | Обязательно | `{"k1":"<32-byte-base64>"}` | Словарь KEK-ключей для Envelope Encryption |
 | `INTEGRATIONS_ACTIVE_MASTER_KEY_ID` | Обязательно | `k1` | Активный ключ шифрования новых записей |
 | `INTEGRATIONS_PUBLIC_BASE_URL` | Обязательно при включённом Google | `https://potok.example.edu` | Базовый HTTPS-URL для `redirect_uri` OAuth и `events.watch` webhooks |
@@ -30,10 +29,9 @@
 | `GOOGLE_OAUTH_CLIENT_ID` | При `GOOGLE_CALENDAR_ENABLED=true` | `<client-id>.apps.googleusercontent.com` | Идентификатор OAuth 2.0 клиента из Google Cloud Console |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | При `GOOGLE_CALENDAR_ENABLED=true` | `<secret>` | Секрет OAuth 2.0 клиента (используется вместе с PKCE) |
 | `APPLE_CALDAV_ENABLED` | Обязательно | `true` / `false` | Feature flag для Apple iCloud CalDAV |
-| `APPLE_CALDAV_BASE_URL` | Опционально | `https://caldav.icloud.com` | Точка входа CalDAV (проверяется allowlist'ом) |
-| `APPLE_CALDAV_POLLING_MINUTES` | Опционально | `15` | Интервал опроса iCloud по умолчанию |
-| `Kafka__BootstrapServers` | Обязательно | `kafka:9092` | Адрес брокера Kafka (как в `backend/notifications`) |
-| `INTEGRATIONS_ENCRYPTION_MODE` | Опционально | `env` (`env` \| `kms`) | Провайдер мастер-ключа |
+| `Kafka__BootstrapServers` | При публикации outbox | `kafka:9092` в профиле Compose | Адрес общего Kafka |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | При экспорте телеметрии | Пустое значение | Адрес OTLP-коллектора |
+| `GATEWAY_INTEGRATIONS_URL` | Опционально | `http://integrations:8080` | Внутренний адрес API интеграций для YARP |
 
 ---
 
