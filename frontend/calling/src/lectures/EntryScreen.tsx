@@ -252,6 +252,9 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                 !!roomId && view.kind !== "invalid" && view.kind !== "initial"
               }
             />
+            {!roomId && user && <Link className={styles.back} href={`/notifications?lang=${language}`}>
+              {language === "ru" ? "Настройки уведомлений" : "Notification preferences"}
+            </Link>}
             {!roomId && user?.role === "teacher" && (
               <TeacherDesk
                 key={user.id}
