@@ -81,6 +81,15 @@ public sealed class CatalogCommands(DirectoryDb db, EventJournal journal)
         return id;
     }
 
+    public async Task EndAssignmentAsync(string id, DateOnly effectiveOn, CancellationToken ct)
+    {
+        var assignment = await db.Assignments.FindAsync([id], ct) ?? throw DirectoryError.Missing();
+        if (!Rules.Active(assignment.ValidFrom, assignment.ValidToExclusive, effectiveOn)) throw DirectoryError.Conflict();
+        db.Entry(assignment).CurrentValues.SetValues(assignment with { ValidToExclusive = effectiveOn });
+        await journal.AppendAsync("TeachingAssignmentChanged", "teachingAssignment", id,
+            new { assignment.OfferingId, assignment.SubgroupId, effectiveOn }, ct);
+    }
+
     public async Task<string> AssignTeacherAsync(AssignmentInput input, CancellationToken ct)
     {
         var id = Rules.Id(input.Id ?? Guid.NewGuid().ToString());

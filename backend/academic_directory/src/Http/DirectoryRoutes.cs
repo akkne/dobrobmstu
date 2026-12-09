@@ -48,6 +48,16 @@ public static class DirectoryRoutes
             if (id != input.Id) throw DirectoryError.Invalid("id");
             return Results.Ok(new { id = await commands.SaveRoomAsync(input, true, ct) });
         });
+        admin.MapDelete("/subgroup-memberships/{id}", async (string id, DateOnly? effectiveOn, DirectoryAccess access, MembershipCommands commands, CancellationToken ct) =>
+        {
+            await commands.LeaveSubgroupAsync(id, effectiveOn ?? access.Today, ct);
+            return Results.NoContent();
+        });
+        admin.MapDelete("/teaching-assignments/{id}", async (string id, DateOnly? effectiveOn, DirectoryAccess access, CatalogCommands commands, CancellationToken ct) =>
+        {
+            await commands.EndAssignmentAsync(id, effectiveOn ?? access.Today, ct);
+            return Results.NoContent();
+        });
         admin.MapDelete("/group-role-assignments/{id}", async (string id, DateOnly? effectiveOn, DirectoryAccess access, MembershipCommands commands, CancellationToken ct) =>
         {
             await commands.RevokeAsync(id, effectiveOn ?? access.Today, ct);

@@ -143,6 +143,17 @@ public sealed class SchedulingTests
         await api.CallAsync(HttpMethod.Get, "/health/ready", "", 200);
     }
 
+    [Theory]
+    [InlineData("https://sso.example/redirect")]
+    [InlineData("https://user@sso.example")]
+    [InlineData("file:///var/sso")]
+    public void Startup_InvalidOwnerOrigin_RejectsConfiguration(string value)
+    {
+        using var baseline = new SchedulingApp();
+        using var invalid = baseline.WithWebHostBuilder(builder => builder.UseSetting("Directory:BaseUrl", value));
+        Assert.Throws<Microsoft.Extensions.Options.OptionsValidationException>(() => invalid.CreateClient());
+    }
+
     [LiveKafkaFact]
     public async Task Outbox_InterruptedAfterBrokerAcknowledgement_ReplaysStableEnvelopeThenNextVersion()
     {
