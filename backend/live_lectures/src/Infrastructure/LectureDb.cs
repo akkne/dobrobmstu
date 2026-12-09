@@ -15,7 +15,12 @@ public sealed class LectureDb(DbContextOptions<LectureDb> options) : DbContext(o
         rooms.HasIndex(r => r.HostUserId).IsUnique().HasFilter("\"State\" IN ('live','ending')");
         rooms.ToTable(t =>
         {
-            t.HasCheckConstraint("CK_LiveRooms_State", "\"State\" IN ('live','ending','ended')");
+            t.HasCheckConstraint("CK_LiveRooms_State", "\"State\" IN ('prepared','live','ending','ended')");
+            t.HasCheckConstraint("CK_LiveRooms_Timestamps",
+                "(\"PreparedAt\" IS NOT NULL OR \"StartedAt\" IS NOT NULL) AND " +
+                "(\"StartedAt\" IS NULL) = (\"HostDeadlineAt\" IS NULL) AND " +
+                "(\"State\" <> 'prepared' OR \"StartedAt\" IS NULL) AND " +
+                "(\"State\" NOT IN ('live','ending') OR \"StartedAt\" IS NOT NULL)");
             t.HasCheckConstraint("CK_LiveRooms_EndedAt", "(\"State\" = 'ended') = (\"EndedAt\" IS NOT NULL)");
         });
         rooms.Property(r => r.Title).HasMaxLength(160);
