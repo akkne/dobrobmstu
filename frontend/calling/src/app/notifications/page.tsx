@@ -12,21 +12,52 @@ export default function NotificationsPage() {
   const [user, setUser] = useState<Person | null>(null);
   const request = useMemo(() => authRequest("ru"), []);
   useEffect(() => {
-    const desired = new URLSearchParams(location.search).get("lang") ?? localStorage.getItem("lecture-language");
+    const desired =
+      new URLSearchParams(location.search).get("lang") ??
+      localStorage.getItem("lecture-language");
     if (desired === "en") queueMicrotask(() => setLanguage("en"));
   }, []);
   const title = language === "ru" ? "Уведомления" : "Notifications";
-  useEffect(() => { document.documentElement.lang = language; document.title = title; }, [language, title]);
-  return <main className="mx-auto grid max-w-3xl gap-5 p-5 sm:p-8">
-    <nav className="flex items-center justify-between">
-      <Link href="/" className="underline">{language === "ru" ? "На главную" : "Home"}</Link>
-      <div role="group" aria-label={language === "ru" ? "Язык" : "Language"} className="flex gap-2">
-        {(["ru", "en"] as const).map(lang => <button key={lang} type="button" aria-pressed={lang === language}
-          className="rounded border border-line p-2 aria-pressed:font-bold" onClick={() => { setLanguage(lang); localStorage.setItem("lecture-language", lang); }}>{lang.toUpperCase()}</button>)}
-      </div>
-    </nav>
-    <h1 className="text-3xl font-semibold">{title}</h1>
-    <Account request={request} t={dictionary[language]} user={user} onUser={setUser} open />
-    {user && <Settings key={user.id} request={request} language={language} />}
-  </main>;
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = title;
+  }, [language, title]);
+  return (
+    <main className="mx-auto grid max-w-3xl gap-5 p-5 sm:p-8">
+      <nav className="flex items-center justify-between">
+        <Link href="/" className="underline">
+          {language === "ru" ? "На главную" : "Home"}
+        </Link>
+        <div
+          role="group"
+          aria-label={language === "ru" ? "Язык" : "Language"}
+          className="flex gap-2"
+        >
+          {(["ru", "en"] as const).map((lang) => (
+            <button
+              key={lang}
+              type="button"
+              aria-pressed={lang === language}
+              className="rounded border border-line p-2 aria-pressed:font-bold"
+              onClick={() => {
+                setLanguage(lang);
+                localStorage.setItem("lecture-language", lang);
+              }}
+            >
+              {lang.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </nav>
+      <h1 className="text-3xl font-semibold">{title}</h1>
+      <Account
+        request={request}
+        t={dictionary[language]}
+        user={user}
+        onUser={setUser}
+        open
+      />
+      {user && <Settings key={user.id} request={request} language={language} />}
+    </main>
+  );
 }
