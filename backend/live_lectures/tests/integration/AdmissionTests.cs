@@ -148,7 +148,7 @@ public sealed class AdmissionTests
         }
     }
 
-    private static async Task<WebApplication> StartAsync(string connection, TestClock clock, TestDependencies dependencies)
+    internal static async Task<WebApplication> StartAsync(string connection, TestClock clock, TestDependencies dependencies)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");

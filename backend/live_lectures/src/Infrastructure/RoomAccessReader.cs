@@ -7,6 +7,7 @@ public sealed class RoomAccessReader(IDbContextFactory<LectureDb> factory, TimeP
     internal static LiveException Hidden() => new(404, "not_found");
     internal static void Live(LiveRoom room, DateTimeOffset now)
     {
+        if (room.State == "prepared") throw new LiveException(409, "room_not_started");
         if (room.State != "live" || room.HostDeadlineAt <= now) throw new LiveException(409, "room_closed");
     }
 

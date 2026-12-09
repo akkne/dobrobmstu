@@ -19,7 +19,9 @@ public sealed class RoomStore(IDbContextFactory<LectureDb> factory, TimeProvider
                 await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
                 try
                 {
-                    var result = await operation(db, clock.GetUtcNow(), ct);
+                    // Match PostgreSQL timestamptz precision in the first response and every retry.
+                    var now = clock.GetUtcNow();
+                    var result = await operation(db, now.AddTicks(-(now.Ticks % 10)), ct);
                     await db.SaveChangesAsync(ct);
                     await transaction.CommitAsync(ct);
                     return result;

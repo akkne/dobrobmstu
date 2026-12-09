@@ -4,15 +4,13 @@ import {
   checked,
   json,
   payload,
-  record,
   removals,
   errorCode,
-  ApiError,
   type Request,
   type Participant,
   type Removed,
 } from "./api";
-import { invitePath } from "../lectures/invitations";
+import { parseInvite, type Invite } from "./invite";
 import { errorText, type Words } from "./strings";
 import s from "./room.module.css";
 
@@ -42,22 +40,6 @@ export async function finish(
   }
   throw new DOMException("Aborted", "AbortError");
 }
-type Invite = { url: string; version: number };
-function parseInvite(v: unknown, roomId: string): Invite {
-  if (
-    record(v) &&
-    typeof v.url === "string" &&
-    typeof v.version === "number" &&
-    Number.isSafeInteger(v.version) &&
-    v.version >= 1
-  ) {
-    const link = new URL(v.url, location.origin);
-    if (link.pathname === "/live/join/" + roomId && invitePath(link.href))
-      return { url: link.href, version: v.version };
-  }
-  throw new ApiError("bad_response");
-}
-
 export function Participants({
   members,
   host,

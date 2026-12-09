@@ -13,6 +13,7 @@ public static class RoomEndpoints
         app.MapGet(Prefix, ListAsync);
         var room = app.MapGroup(Prefix + "/{roomId:guid}");
         room.MapPut("", CreateAsync);
+        room.MapPut("/prepare", PrepareAsync);
         room.MapGet("", GetAsync);
         room.MapPut("/end", EndAsync);
         room.MapGet("/invitation", InvitationAsync);
@@ -26,7 +27,7 @@ public static class RoomEndpoints
         room.MapPut("/removals/{userId:guid}/invitation", AdmissionEndpoints.PersonalAsync);
     }
 
-    internal static object Dto(LiveRoom r) => new { r.Id, r.Title, host = new { id = r.HostUserId, displayName = r.HostDisplayName }, r.State, r.StartedAt, r.EndedAt };
+    internal static object Dto(LiveRoom r) => new { r.Id, r.Title, host = new { id = r.HostUserId, displayName = r.HostDisplayName }, r.State, createdAt = r.PreparedAt ?? r.StartedAt, r.StartedAt, r.EndedAt };
     internal static async Task<LiveRoom> FindAsync(LectureDb db, Guid id, CancellationToken ct) =>
         await db.LiveRooms.FindAsync([id], ct) ?? throw RoomAccessReader.Hidden();
     internal static LiveProfile Teacher(HttpContext ctx)
@@ -56,40 +57,56 @@ public static class RoomEndpoints
                 if (parts.Length != 2 || !long.TryParse(parts[0], CultureInfo.InvariantCulture, out var ticks) || !Guid.TryParseExact(parts[1], "D", out var id))
                     throw new FormatException();
                 var time = new DateTimeOffset(ticks, TimeSpan.Zero);
-                query = query.Where(r => r.StartedAt < time || r.StartedAt == time && r.Id.CompareTo(id) < 0);
+                query = query.Where(r => (r.PreparedAt ?? r.StartedAt) < time || (r.PreparedAt ?? r.StartedAt) == time && r.Id.CompareTo(id) < 0);
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException) { throw new LiveException(400, "invalid_input"); }
         }
-        var rows = await query.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id).Take(size + 1).ToListAsync(ct);
-        var key = rows.Count > size ? WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{rows[size - 1].StartedAt.UtcTicks}/{rows[size - 1].Id:D}"))) : null;
+        var rows = await query.OrderByDescending(r => r.PreparedAt ?? r.StartedAt).ThenByDescending(r => r.Id).Take(size + 1).ToListAsync(ct);
+        var key = rows.Count > size ? WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{(rows[size - 1].PreparedAt ?? rows[size - 1].StartedAt)!.Value.UtcTicks}/{rows[size - 1].Id:D}"))) : null;
         return Results.Ok(new { items = rows.Take(size).Select(Dto), nextCursor = key });
     }
 
     private static Task<IResult> CreateAsync(Guid roomId, RoomTitle body, HttpContext ctx, RoomStore store, CancellationToken ct) =>
+        SaveRoomAsync(roomId, body, ctx, store, prepare: false, ct);
+
+    private static Task<IResult> PrepareAsync(Guid roomId, RoomTitle body, HttpContext ctx, RoomStore store, CancellationToken ct) =>
+        SaveRoomAsync(roomId, body, ctx, store, prepare: true, ct);
+
+    private static Task<IResult> SaveRoomAsync(Guid roomId, RoomTitle body, HttpContext ctx, RoomStore store, bool prepare, CancellationToken ct) =>
         store.WriteAsync(async (db, now, token) =>
         {
             var host = Teacher(ctx);
             var title = body.Title?.Trim();
             if (roomId == Guid.Empty || string.IsNullOrEmpty(title) || title.EnumerateRunes().Count() > 160) throw new LiveException(400, "invalid_input");
             var room = await db.LiveRooms.FindAsync([roomId], token);
-            if (room != null)
+            bool created = room is null;
+            if (room is not null)
             {
                 if (room.HostUserId != host.Id) throw RoomAccessReader.Hidden();
                 if (room.Title != title) throw new LiveException(409, "id_conflict");
-                return Results.Ok(Dto(room));
+                if (prepare || room.State != "prepared") return Results.Ok(Dto(room));
             }
-            if (await db.LiveRooms.AnyAsync(r => r.HostUserId == host.Id && r.State != "ended", token)) throw new LiveException(409, "active_room_exists");
-            room = new LiveRoom
+            else
             {
-                Id = roomId,
-                HostUserId = host.Id,
-                HostDisplayName = host.DisplayName,
-                Title = title,
-                StartedAt = now,
-                HostDeadlineAt = now.AddMinutes(2),
-                InviteUntil = now.AddHours(24)
-            };
-            db.LiveRooms.Add(room);
+                room = new LiveRoom
+                {
+                    Id = roomId,
+                    HostUserId = host.Id,
+                    HostDisplayName = host.DisplayName,
+                    Title = title,
+                    State = prepare ? "prepared" : "live",
+                    PreparedAt = prepare ? now : null,
+                    InviteUntil = now.AddHours(24)
+                };
+                db.LiveRooms.Add(room);
+            }
+            if (prepare) return Results.Created($"{Prefix}/{roomId}", Dto(room));
+            if (await db.LiveRooms.AnyAsync(r => r.HostUserId == host.Id && (r.State == "live" || r.State == "ending"), token))
+                throw new LiveException(409, "active_room_exists");
+            room.State = "live";
+            room.HostDisplayName = host.DisplayName;
+            room.StartedAt = now;
+            room.HostDeadlineAt = now.AddMinutes(2);
             db.RoomMembers.Add(new RoomMember
             {
                 RoomId = roomId,
@@ -101,7 +118,7 @@ public static class RoomEndpoints
                 LastSeenAt = now,
                 ExpiresAt = now.AddSeconds(45)
             });
-            return Results.Created($"{Prefix}/{roomId}", Dto(room));
+            return created ? Results.Created($"{Prefix}/{roomId}", Dto(room)) : Results.Ok(Dto(room));
         }, ct);
 
     private static async Task<IResult> GetAsync(Guid roomId, HttpContext ctx, IDbContextFactory<LectureDb> factory, IRoomAccess access, CancellationToken ct)
@@ -117,6 +134,12 @@ public static class RoomEndpoints
         store.WriteAsync(async (db, now, token) =>
         {
             var room = await OwnerAsync(db, roomId, ctx, token);
+            if (room.State == "prepared")
+            {
+                room.State = "ended";
+                room.EndedAt = now;
+                room.InviteVersion++;
+            }
             if (room.State == "ended") return Results.Ok(Dto(room));
             if (room.State == "live") RoomStore.Revoke(db, room, null, "end", now);
             return Pending(ctx, Dto(room));
@@ -142,7 +165,7 @@ public static class RoomEndpoints
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var room = await OwnerAsync(db, roomId, ctx, ct);
-        RoomAccessReader.Live(room, clock.GetUtcNow());
+        if (room.State != "prepared") RoomAccessReader.Live(room, clock.GetUtcNow());
         return Invite(room, null, tokens, settings);
     }
 
@@ -150,7 +173,7 @@ public static class RoomEndpoints
         store.WriteAsync(async (db, now, token) =>
         {
             var room = await OwnerAsync(db, roomId, ctx, token);
-            RoomAccessReader.Live(room, now);
+            if (room.State != "prepared") RoomAccessReader.Live(room, now);
             if (room.InviteVersion != body.ExpectedVersion) throw new LiveException(409, "invite_changed");
             room.InviteVersion++;
             room.InviteUntil = now.AddHours(24);

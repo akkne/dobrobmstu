@@ -86,7 +86,7 @@ namespace LiveLectures.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("HostDeadlineAt")
+                    b.Property<DateTimeOffset?>("HostDeadlineAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("HostDisplayName")
@@ -103,7 +103,10 @@ namespace LiveLectures.Infrastructure.Migrations
                     b.Property<long>("InviteVersion")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTimeOffset>("StartedAt")
+                    b.Property<DateTimeOffset?>("PreparedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("State")
@@ -125,7 +128,9 @@ namespace LiveLectures.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_LiveRooms_EndedAt", "(\"State\" = 'ended') = (\"EndedAt\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_LiveRooms_State", "\"State\" IN ('live','ending','ended')");
+                            t.HasCheckConstraint("CK_LiveRooms_State", "\"State\" IN ('prepared','live','ending','ended')");
+
+                            t.HasCheckConstraint("CK_LiveRooms_Timestamps", "(\"PreparedAt\" IS NOT NULL OR \"StartedAt\" IS NOT NULL) AND (\"StartedAt\" IS NULL) = (\"HostDeadlineAt\" IS NULL) AND (\"State\" <> 'prepared' OR \"StartedAt\" IS NULL) AND (\"State\" NOT IN ('live','ending') OR \"StartedAt\" IS NOT NULL)");
                         });
                 });
 
