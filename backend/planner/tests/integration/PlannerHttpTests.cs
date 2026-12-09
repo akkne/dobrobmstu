@@ -174,6 +174,29 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
     }
 
     [Fact]
+    public async Task Confirmation_AfterMembershipRevoked_HidesPriorGroupSelection()
+    {
+        var assignment = await SendAsync(HttpMethod.Post, Api + "/assignments", Owners.Publisher,
+            new { title = "Shared", audience = new { kind = "group", id = Owners.Group } }, HttpStatusCode.Created);
+        var start = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(6).AddHours(10), TimeSpan.Zero);
+        var target = new { kind = "groupAssignment", id = assignment.Uuid("id") };
+        var proposal = await SendAsync(HttpMethod.Post, Api + "/proposals", Owners.Student,
+            new { targets = new[] { target }, from = start, to = start.AddHours(3) }, HttpStatusCode.Created);
+        var path = Api + $"/proposals/{proposal.Uuid("id")}";
+        var item = proposal.Array("items", 1).Single()!.AsObject();
+        var body = new { revision = 1, itemIds = new[] { item.Uuid("itemId") } };
+        var key = Guid.NewGuid().ToString();
+        await SendAsync(HttpMethod.Post, path + "/confirm", Owners.Student, body, key: key);
+        Owners.Revoked = true;
+        try
+        {
+            await SendAsync(HttpMethod.Get, path, Owners.Student, expected: HttpStatusCode.NotFound);
+            await SendAsync(HttpMethod.Post, path + "/confirm", Owners.Student, body, HttpStatusCode.NotFound, key);
+        }
+        finally { Owners.Revoked = false; }
+    }
+
+    [Fact]
     public async Task Calendar_ReschedulesManualBlocksAndEvents_PreservesTaskDeadline()
     {
         var user = Guid.NewGuid();
@@ -183,6 +206,7 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
         var personalEvent = await SendAsync(HttpMethod.Post, Api + "/events", user, new { title = "Consultation", interval = new { kind = "timed", startsAt = start, endsAt = start.AddHours(1) } }, HttpStatusCode.Created);
         await SendAsync(HttpMethod.Post, Api + "/study-blocks", user, new { target, startsAt = start, endsAt = start.AddMinutes(45) }, HttpStatusCode.Conflict);
         var block = await SendAsync(HttpMethod.Post, Api + "/study-blocks", user, new { target, startsAt = start.AddHours(1), endsAt = start.AddHours(2) }, HttpStatusCode.Created);
+        await SendAsync(HttpMethod.Post, Api + "/events", user, new { title = "Overlap", interval = new { kind = "timed", startsAt = start.AddHours(1), endsAt = start.AddHours(2) } }, HttpStatusCode.Conflict);
         var blockPath = Api + $"/study-blocks/{block.Uuid("id")}";
         var moved = await SendAsync(HttpMethod.Patch, blockPath, user, new { revision = 1, startsAt = start.AddHours(2), endsAt = start.AddHours(3) });
         Assert.Equal("manual", moved.Text("origin"));
