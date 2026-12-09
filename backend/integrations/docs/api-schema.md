@@ -22,6 +22,6 @@
 | POST | `/sync-configs/{id}/events` | Создание локального события выбранного календаря |
 | PUT, DELETE | `/sync-configs/{id}/events/{eventId}` | Изменение или удаление записи с `expectedRevision` |
 
-`Idempotency-Key` обязателен при инициализации и ручном запуске. OAuth возвращает только URL авторизации и срок жизни. Пароли приложений входят только в запрос на подключение. В ответе списка календарей `id` — UUID ресурса сервиса для записи настроек, `externalResourceId` — ID/URL внешнего календаря для отображения и диагностики. Для записи `expectedRevision` отсутствует при создании конфигурации и обязателен при её изменении. Цель `personal_calendar/default` соответствует [решению 0058](../../../docs/decisions/0058-integration-personal-calendar-projection.md).
+`Idempotency-Key` обязателен при инициализации и ручном запуске. OAuth возвращает только URL авторизации и срок жизни. Пароли приложений входят только в запрос на подключение. В ответе списка календарей `id` — UUID ресурса сервиса для записи настроек, `externalResourceId` — ID/URL внешнего календаря для отображения и диагностики. Для записи `expectedRevision` отсутствует при создании конфигурации и обязателен при её изменении. Цель `personal_calendar/default` соответствует [решению 0060](../../../docs/decisions/0060-integration-personal-calendar-projection.md).
 
 [Полная спецификация](../../../docs/integrations/11-api-specification.md)
