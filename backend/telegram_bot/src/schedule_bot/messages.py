@@ -19,12 +19,12 @@ COMMANDS = {
 
 PROMPTS = {
     "time": (
-        "За сколько минут напомнить о первой паре? Введи от 0 до 180.",
-        "How many minutes before the first class? Enter 0 to 180.",
+        "За сколько минут напомнить о первой паре? Введи от 0 до 180 или -1, чтобы отключить.",
+        "How many minutes before the first class? Enter 0 to 180, or -1 to turn it off.",
     ),
     "para": (
-        "За сколько минут напомнить об остальных парах? Введи от 0 до 180.",
-        "How many minutes before later classes? Enter 0 to 180.",
+        "За сколько минут напомнить об остальных парах? Введи от 0 до 180 или -1, чтобы отключить.",
+        "How many minutes before later classes? Enter 0 to 180, or -1 to turn it off.",
     ),
 }
 

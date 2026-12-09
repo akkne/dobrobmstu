@@ -26,5 +26,6 @@
 | [Звук WebRTC и внешний HTTP/3](../live-lectures/0021-media-transport.md) | 2026-12-09 |
 | [Отдельный микросервис сообщений](../live-lectures/0022-chat-service.md) | 2026-12-09 |
 | [S3-хранилище вложений чата](../live-lectures/0023-chat-storage.md) | 2026-12-09 |
+| [Значения команд напоминаний](0024-reminder-command-values.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

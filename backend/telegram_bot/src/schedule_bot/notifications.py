@@ -89,10 +89,11 @@ def due_notices(
             groupby(lessons, key=lambda x: x.starts_at)
         ):
             minutes = preferences.next_minutes if index else preferences.first_minutes
-            if minutes:
+            if minutes >= 0:
                 kind: Kind = "next" if index else "first"
                 due_at = starts_at - timedelta(minutes=minutes)
+                expires_at = starts_at + timedelta(minutes=1) if minutes == 0 else starts_at
                 notices.append(
-                    Notice(kind, day, due_at, starts_at, tuple(simultaneous), starts_at.time())
+                    Notice(kind, day, due_at, expires_at, tuple(simultaneous), starts_at.time())
                 )
     return [notice for notice in notices if notice.due_at <= now < notice.expires_at]

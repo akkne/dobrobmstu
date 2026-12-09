@@ -113,37 +113,33 @@ class Commands:
         return local(
             language,
             "📚 Как пользоваться ботом\n\n"
-            "1. Отправь /group и выбери кнопками факультет, кафедру, курс и свою группу. "
-            "После выбора бот подпишет тебя на расписание.\n\n"
+            "1. /group — выбери факультет, кафедру, курс и группу кнопками. После выбора "
+            "бот подпишет тебя на расписание.\n\n"
             "2. /tomorrow — получить расписание на завтра сразу. Бот также присылает его "
-            "каждый день в 20:00 МСК. В сообщении указаны предмет, время, аудитория, корпус и преподаватель.\n\n"
-            "3. /time 60 — напоминать за 60 минут до первой пары. Отправь /time без числа, "
-            "чтобы бот спросил время.\n"
-            "4. /para 10 — напоминать за 10 минут до каждой пары после первой. Отправь /para "
-            "без числа, чтобы задать время по подсказке. Для обеих команд допустимо от 0 до 180 минут; "
-            "0 отключает этот вид напоминаний.\n\n"
+            "каждый день в 20:00 МСК.\n\n"
+            "3. /time 45 — напоминать за 45 минут до первой пары. Допустимо от 0 до 180 минут; "
+            "/time 0 отправит напоминание в момент начала, /time -1 отключит его.\n\n"
+            "4. /para 10 — напоминать за 10 минут до каждой пары после первой. Допустимо от 0 до 180 минут; "
+            "/para 0 отправит напоминание в момент начала, /para -1 отключит этот тип.\n\n"
             "5. Переносы, отмены и смена аудитории приходят автоматически, когда обновляется расписание.\n\n"
             "6. /grades — подключить уведомления об изменении модульных баллов. Нужен отдельный "
             "проверяющий процесс на компьютере с входом в ЛК МГТУ. /grades off отзывает ключ.\n\n"
-            "/lang — выбрать язык.\n"
-            "/stop — отключить рассылку расписания. Чтобы включить её снова, отправь /group.\n\n"
-            "Подробная инструкция по запуску проверки баллов находится в документации проекта.",
+            "/lang — выбрать язык.\n\n"
+            "/stop — отключить рассылку расписания. Чтобы включить её снова, отправь /group.",
             "📚 How to use the bot\n\n"
-            "1. Send /group, then choose your faculty, department, course and group with the buttons. "
-            "The bot subscribes you to that timetable.\n\n"
-            "2. /tomorrow — get tomorrow's timetable now. The bot also sends it every day at 20:00 "
-            "Moscow time. Each class message includes subject, time, room, building and teacher.\n\n"
-            "3. /time 60 — get a reminder 60 minutes before the first class. Send /time without "
-            "a number and the bot will ask for the lead time.\n"
-            "4. /para 10 — get a reminder 10 minutes before each class after the first. Send /para "
-            "without a number to set the lead time from a prompt. Both commands accept 0–180 minutes; "
-            "0 turns that reminder off.\n\n"
+            "1. /group — choose your faculty, department, course and group with the buttons. "
+            "The bot then subscribes you to the timetable.\n\n"
+            "2. /tomorrow — get tomorrow's timetable. The bot also sends it every day at 20:00 "
+            "Moscow time.\n\n"
+            "3. /time 45 — get a reminder 45 minutes before the first class. Enter 0 to 180 minutes; "
+            "/time 0 reminds you at the start, and /time -1 turns this reminder off.\n\n"
+            "4. /para 10 — get a reminder 10 minutes before each class after the first. Enter 0 to 180 minutes; "
+            "/para 0 reminds you at the start, and /para -1 turns this reminder type off.\n\n"
             "5. Rescheduled, cancelled and room-changed classes are reported automatically when the timetable updates.\n\n"
             "6. /grades — connect module score change alerts. A separate checker must run on a computer "
             "where you sign in to the BMSTU student cabinet. /grades off revokes the key.\n\n"
-            "/lang — choose the message language.\n"
-            "/stop — turn off timetable messages. Send /group to subscribe again.\n\n"
-            "See the project documentation for full grade-checker setup instructions.",
+            "/lang — choose the message language.\n\n"
+            "/stop — turn off timetable messages. Send /group to subscribe again.",
         )
 
     async def _show_faculties(self, chat_id: int, language: Language) -> None:
@@ -379,22 +375,35 @@ class Commands:
 
     async def _set_lead(self, command: str, value: str, prefs: Preferences) -> str:
         language = prefs.language
-        if not value.isascii() or not value.isdecimal() or len(value) > 3 or int(value) > 180:
+        if value == "-1":
+            minutes = -1
+        elif value.isascii() and value.isdecimal() and len(value) <= 3 and int(value) <= 180:
+            minutes = int(value)
+        else:
             return local(
-                language, "Введи целое число от 0 до 180.", "Enter a whole number from 0 to 180."
+                language,
+                "Введи целое число от 0 до 180 или -1, чтобы отключить напоминание.",
+                "Enter a whole number from 0 to 180, or -1 to turn the reminder off.",
             )
-        minutes = int(value)
         if command == "time":
             updated = replace(prefs, first_minutes=minutes)
-            lesson = local(language, "до первой пары", "before the first class")
+            lesson = local(language, "перед первой парой", "before the first class")
         else:
             updated = replace(prefs, next_minutes=minutes)
             lesson = local(
-                language, "до каждой пары после первой", "before each class after the first"
+                language,
+                "перед каждой парой после первой",
+                "before each class after the first",
             )
         await self.store.save(updated)
-        if not minutes:
+        if minutes == -1:
             return local(language, "Напоминание отключено.", "Reminder turned off.")
+        if minutes == 0:
+            return local(
+                language,
+                f"Напоминание в момент начала: {lesson}.",
+                f"Reminder at the start: {lesson}.",
+            )
         return local(
             language,
             f"Напоминание за {minutes} мин. {lesson}.",
