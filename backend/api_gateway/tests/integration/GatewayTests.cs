@@ -66,12 +66,35 @@ public sealed class GatewayTests
         Assert.Equal("upstream_unavailable", error.GetProperty("code").GetString());
     }
 
+    [Theory]
+    [InlineData("/api/v1/groups", "portal-groups", "academic-directory")]
+    [InlineData("/api/v1/groups/group-a/schedule", "group-schedule", "scheduling")]
+    [InlineData("/api/v1/me/calendar", "me-calendar", "planner")]
+    public async Task Forward_WithAcademicRoutes_KeepsPathAndSelectsOwnerAsync(string path, string route, string cluster)
+    {
+        using var upstream = new TcpListener(IPAddress.Loopback, 0);
+        upstream.Start();
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting($"ReverseProxy:Routes:{route}:ClusterId", cluster)
+                .UseSetting($"ReverseProxy:Clusters:{cluster}:Destinations:{cluster}:Address", $"http://{upstream.LocalEndpoint}"));
+        using var client = factory.CreateClient();
+        var request = client.GetAsync(path);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var socket = await upstream.AcceptTcpClientAsync(deadline.Token);
+        using var stream = socket.GetStream();
+        using var reader = new StreamReader(stream);
+        Assert.Equal($"GET {path} HTTP/1.1", await reader.ReadLineAsync(deadline.Token));
+        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"u8.ToArray(), deadline.Token);
+        using var response = await request;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
-    public async Task Routing_WhenServiceIsUnmapped_ReturnsNotFoundAsync()
+    public async Task Routing_WhenContextIsInternal_ReturnsNotFoundAsync()
     {
         using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
-        using var response = await client.GetAsync("/api/v1/groups");
+        using var response = await client.PostAsJsonAsync("/internal/v1/context/query", new { intent = "changes" });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

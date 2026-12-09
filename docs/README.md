@@ -14,6 +14,8 @@
 
 [Онлайн-лекции](live-lectures/README.md) — приглашения, участники, чат, передача звука, [запуск клиента](live-lectures/FRONTEND.md) и план разработки.
 
+[Academic Directory](../backend/academic_directory/docs/README.md), [Scheduling](../backend/scheduling/docs/README.md), [Personal Planner](../backend/planner/docs/README.md) и [AI Context](../backend/ai_context/docs/README.md) — запуск, HTTP API, миграции и обработка учебных событий Kafka.
+
 | Документ | Когда обновлять |
 | --- | --- |
 | [План бэкенда](backend-plan.md) | Границы 13 сервисов, текущий и целевой стек, владельцы данных и этапы |

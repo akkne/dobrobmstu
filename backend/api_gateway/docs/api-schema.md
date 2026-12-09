@@ -22,6 +22,18 @@
 
 Маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
 
+## Учебные сервисы
+
+В базовом Compose публичные маршруты ЛКС обслуживает фасад portal-service. При подключении compose.academic.yaml шлюз выбирает владельцев из таблицы.
+
+| Путь под /api/v1 | Сервис |
+| --- | --- |
+| /academic, /admin/academic, /groups, /offerings, /teachers, /directory и их дочерние пути | Academic Directory |
+| /groups/{groupId}/schedule, /rooms, /requests, /admin/scheduling | Scheduling |
+| /planner и /me/calendar | Personal Planner |
+
+Точный маршрут расписания имеет приоритет перед общим маршрутом группы. Сервис-владелец получает исходный путь, параметры и сессию. Внутренние методы AI Context доступны в сети сервисов. [Запуск учебного контура](../../../infra/README.md)
+
 ## Запланированные маршруты
 
-Для Academic Directory, Scheduling, Planner, News, Messenger и AI Call назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
+Для News и Messenger назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
