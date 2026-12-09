@@ -10,7 +10,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 ## Онлайн-лекции
 
-Приглашения, состав участников, модерация, общий чат и согласование звука описаны в [контракте API онлайн-лекций](live-lectures/API.md).
+Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Приглашения, состав участников, модерация, общий чат и согласование звука описаны в [контракте API онлайн-лекций](live-lectures/API.md).
 
 [Реализованный контракт AI Call Service](../backend/ai_call_service/docs/api-schema.md) · [Состояние интеграции](../backend/ai_call_service/docs/integration-status.md)
 

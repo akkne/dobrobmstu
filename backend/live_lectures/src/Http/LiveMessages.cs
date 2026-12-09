@@ -12,6 +12,7 @@ internal static class LiveMessages
             "not_found" => ("Объект не найден.", "Resource not found."),
             "invalid_invitation" => ("Приглашение недействительно.", "Invalid invitation."),
             "participant_removed" => ("Участник отключён.", "Participant removed."),
+            "room_not_started" => ("Преподаватель ещё не начал эфир.", "The lecturer has not started the session yet."),
             "room_closed" => ("Эфир завершён.", "Room closed."),
             "room_full" => ("Все места заняты.", "Room is full."),
             "admission_exists" => ("Уже есть активный допуск.", "An admission is already active."),
