@@ -1,23 +1,11 @@
-using AiContext.Events;
-using AiContext.Storage;
+using AiContext.Http;
 using AiContext.Search;
+using AiContext.Storage;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-var database = builder.Configuration.GetConnectionString("Database") ?? throw new InvalidOperationException("Set ConnectionStrings__Database");
-builder.Services.AddDbContext<ContextDb>(options => options.UseNpgsql(database));
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<IEventSink, EventSink>();
-builder.Services.AddHostedService<KafkaWorker>();
-builder.Services.AddSingleton<IndexMetrics>();
-builder.Services.AddScoped<ISearchIndex, ElasticIndex>();
-builder.Services.AddScoped<IndexQueue>();
-builder.Services.AddHostedService<IndexWorker>();
-builder.Services.AddHttpClient("elastic", client =>
-{
-    client.BaseAddress = new Uri(builder.Configuration["Elasticsearch:BaseUrl"] ?? "http://elasticsearch:9200");
-    client.Timeout = TimeSpan.FromSeconds(5);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false }).RemoveAllLoggers();
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 16 * 1024);
+builder.AddContextService();
 var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -29,6 +17,5 @@ await using (var scope = app.Services.CreateAsyncScope())
         return;
     }
 }
-app.MapGet("/health/ready", async (ContextDb db, CancellationToken ct) =>
-    await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
+app.MapContext();
 await app.RunAsync();

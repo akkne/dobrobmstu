@@ -10,3 +10,17 @@ Content-Type: application/json
         client.assert(response.status === 401, "Unexpected status: " + response.status);
     });
 %}
+
+### Текущая разрешённая версия занятия внутри сети сервисов
+POST {{baseUrl}}/internal/v1/context/query
+X-Context-Key: {{serviceKey}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"intent":"current","source":"scheduling","entityType":"lesson","entityId":"{{lessonId}}"}
+
+> {%
+    client.test("Owner returned current lesson", function () {
+        client.assert(response.status === 200 && response.body.facts.length === 1);
+    });
+%}
