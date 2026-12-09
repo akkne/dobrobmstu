@@ -19,11 +19,11 @@ async def publish_schedule(
     clock: Callable[[], datetime],
     digest_time: time,
 ) -> None:
-    published: dict[tuple[str, str], datetime] = {}
+    published: dict[tuple[str, str], tuple[datetime, int]] = {}
     while True:
         await asyncio.to_thread(schedule.refresh)
         now = clock()
-        published = {key: expiry for key, expiry in published.items() if expiry > now}
+        published = {key: expiry for key, expiry in published.items() if expiry[0] > now}
         for user in await users.subscribers():
             group = schedule.find(user.group or "")
             if group is None:
@@ -55,9 +55,10 @@ async def publish_schedule(
                     else user.next_minutes
                 )
                 for part, text in enumerate(render(notice, group.name, user.language)):
-                    identity = f"{group.name}/{notice.kind}/{when.isoformat()}/{part}"
+                    identity = f"{group.name}/{kind}/{when.isoformat()}/{part}"
                     key = (str(recipient), identity)
-                    if key in published:
+                    signature = hash((text, notice.kind))
+                    if key in published and published[key][1] == signature:
                         continue
                     await events.publish(
                         recipient,
@@ -66,9 +67,10 @@ async def publish_schedule(
                         unescape(re.sub(r"</?(?:b|pre)>", "", text)) if kind == "digest" else text,
                         notice.expires_at if kind == "digest" else when + timedelta(minutes=1),
                         scheduled=when,
+                        version=int(now.timestamp() * 1_000_000),
                         lead=None if linked else max(0, lead),
                         group=group.name,
                         source=f"{notice.kind}/{when.isoformat()}/{part}",
                     )
-                    published[key] = notice.expires_at
+                    published[key] = (notice.expires_at, signature)
         await asyncio.sleep(10)

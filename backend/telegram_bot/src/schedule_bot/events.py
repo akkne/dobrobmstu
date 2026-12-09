@@ -21,6 +21,8 @@ class Events:
         group: str | None = None,
         lead: int | None = None,
         source: str | None = None,
+        version: int = 0,
+        removed_start: datetime | None = None,
     ) -> None:
         event_id = str(uuid5(NAMESPACE_URL, f"bmstu/{recipient}/{identity}"))
         body = {
@@ -33,6 +35,8 @@ class Events:
             "group": group,
             "defaultLeadMinutes": lead,
             "sourceRef": source,
+            "version": version,
+            "removedStart": removed_start.isoformat() if removed_start else None,
         }
         await self.producer.send_and_wait(
             "notifications.events.v1",

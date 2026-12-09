@@ -84,6 +84,7 @@ class CalendarMonitor:
             events = compare_calendars(baseline, current, now) if baseline else []
             snapshot = export_calendar(current)
             if snapshot != last:
+                active_slots = {lesson.starts_at for lesson in current.lessons}
                 for index, event in enumerate(events):
                     for user in recipients:
                         identity, _ = await self.preferences.identity(user.chat_id)
@@ -100,6 +101,9 @@ class CalendarMonitor:
                             max(now, when) + timedelta(days=1),
                             group=group.name,
                             scheduled=when,
+                            removed_start=event.previous.starts_at
+                            if event.previous.starts_at not in active_slots
+                            else None,
                         )
                 await self.store.save(source_key, revision + 1, snapshot)
             self._apply(group, current)

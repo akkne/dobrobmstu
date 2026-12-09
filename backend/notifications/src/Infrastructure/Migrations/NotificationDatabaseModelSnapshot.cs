@@ -76,6 +76,9 @@ namespace Notifications.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("Visible")
                         .HasColumnType("boolean");
 

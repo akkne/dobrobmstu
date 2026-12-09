@@ -48,8 +48,35 @@ internal sealed class Inbox(NotificationDatabase db, TimeProvider clock)
     public async Task ReceiveAsync(StudyEvent message, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        if (await db.Notices.AnyAsync(n => n.RecipientId == message.RecipientId && n.EventId == message.EventId, ct))
+        var existing = await db.Notices.SingleOrDefaultAsync(n => n.RecipientId == message.RecipientId && n.EventId == message.EventId, ct);
+        if (existing != null)
+        {
+            // A new timetable edition can correct the room or teachers of a pending reminder.
+            if (message.Version > existing.Version && existing.Type == message.Type &&
+                message.Type is "classStart" or "digest" && existing.State is "pending" or "queued" or "muted" &&
+                existing.ScheduledAt == message.ScheduledAt && existing.Group == message.Group)
+            {
+                existing.Version = message.Version;
+                existing.Text = message.Text;
+                existing.SourceRef = message.SourceRef;
+                if (existing.State == "queued")
+                {
+                    existing.State = "pending";
+                    existing.NextAttempt = existing.DueAt;
+                    existing.Attempt = Guid.Empty;
+                }
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
             return;
+        }
+        if (message.RemovedStart is DateTimeOffset removed)
+        {
+            var slot = removed.ToUniversalTime();
+            await db.Notices.Where(n => n.RecipientId == message.RecipientId && n.Group == message.Group &&
+                n.Type == "classStart" && n.ScheduledAt == slot && (n.State == "pending" || n.State == "muted" || n.State == "queued"))
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.State, "obsolete").SetProperty(n => n.Visible, false), ct);
+        }
         var prefs = await ReadAsync(message.RecipientId, ct);
         var rule = prefs.Types[message.Type];
         if (prefs.Revision == 0 && message.DefaultLeadMinutes is int minutes)
@@ -58,6 +85,7 @@ internal sealed class Inbox(NotificationDatabase db, TimeProvider clock)
         {
             Id = Guid.NewGuid(),
             EventId = message.EventId,
+            Version = message.Version,
             RecipientId = message.RecipientId,
             Type = message.Type,
             Text = message.Text,

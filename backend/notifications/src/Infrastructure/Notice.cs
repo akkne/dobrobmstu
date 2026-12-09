@@ -5,6 +5,7 @@ namespace Notifications.Infrastructure;
 internal sealed class Notice
 {
     public Guid Id { get; set; }
+    public long Version { get; set; }
     public Guid EventId { get; set; }
     public Guid RecipientId { get; set; }
     public required string Type { get; set; }
