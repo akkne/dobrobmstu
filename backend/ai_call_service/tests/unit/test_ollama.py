@@ -170,3 +170,21 @@ async def test_multimodal_total_includes_projector(settings, projector, count, a
         else:
             with pytest.raises(ServiceError, match="model_parameters_rejected"):
                 await adapter.metadata()
+
+
+@pytest.mark.parametrize("configured,expected", [("-1", -1), ("0", 0), ("24h", "24h")])
+async def test_chat_sends_keep_alive_with_ollama_json_type(
+    monkeypatch, settings, configured, expected
+):
+    from ai_call_service.infrastructure.settings import Settings
+
+    monkeypatch.setenv("AI_DATABASE_URL", settings.database_url)
+    monkeypatch.setenv("OLLAMA_KEEP_ALIVE", configured)
+
+    def handle(request):
+        assert request.url.path == "/api/chat"
+        assert json.loads(request.content)["keep_alive"] == expected
+        return httpx.Response(200, json=chat())
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        await OllamaPlanner(client, Settings.load()).generate("Next?", NOW, "en")

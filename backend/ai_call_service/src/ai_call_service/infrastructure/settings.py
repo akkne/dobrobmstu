@@ -39,7 +39,7 @@ class Settings:
     output_tokens: int = 512
     timeout_seconds: int = 120
     freshness_seconds: int = 900
-    keep_alive: str = "30m"
+    keep_alive: str | int = "30m"
     temperature: float = 0
 
     @classmethod
@@ -82,7 +82,7 @@ class Settings:
         except ValueError:
             raise ValueError("LLM_TEMPERATURE") from None
         keep_alive = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
-        if not re.fullmatch(r"(?:0|[1-9][0-9]{0,4}[smh])", keep_alive):
+        if not re.fullmatch(r"(?:-1|0|[1-9][0-9]{0,4}[smh])", keep_alive):
             raise ValueError("OLLAMA_KEEP_ALIVE")
         return cls(
             database,
@@ -95,6 +95,6 @@ class Settings:
             integer("LLM_MAX_OUTPUT_TOKENS", 512, 2048),
             integer("LLM_TIMEOUT_SECONDS", 120, 300),
             integer("AI_FRESHNESS_SECONDS", 900, 3600),
-            keep_alive,
+            int(keep_alive) if keep_alive in {"-1", "0"} else keep_alive,
             temperature,
         )

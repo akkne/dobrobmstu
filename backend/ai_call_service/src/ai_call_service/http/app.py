@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -43,8 +43,6 @@ def build_app(
     clock: Callable[[], datetime],
     lifespan: Lifespan[FastAPI] | None = None,
 ) -> FastAPI:
-    app = FastAPI(lifespan=lifespan)
-    app.add_middleware(BodyLimit)
     questions = Questions(projections, planner, settings.timezone)
     slots = asyncio.Semaphore(2)
     model_ready = False
@@ -56,6 +54,30 @@ def build_app(
             if not model_ready:
                 await planner.check()
                 model_ready = True
+
+    async def warm_model() -> None:
+        try:
+            await check_model()
+        except ServiceError as error:
+            logger.warning("Ollama startup warmup failed: %s", error.code)
+        else:
+            logger.info("Ollama startup warmup completed")
+
+    @asynccontextmanager
+    async def startup(app: FastAPI) -> AsyncIterator[None]:
+        async with AsyncExitStack() as stack:
+            if lifespan is not None:
+                await stack.enter_async_context(lifespan(app))
+            warmup = asyncio.create_task(warm_model())
+            try:
+                yield
+            finally:
+                warmup.cancel()
+                with suppress(asyncio.CancelledError):
+                    await warmup
+
+    app = FastAPI(lifespan=startup)
+    app.add_middleware(BodyLimit)
 
     @app.middleware("http")
     async def private_response(request: Request, call_next: RequestResponseEndpoint) -> Response:
