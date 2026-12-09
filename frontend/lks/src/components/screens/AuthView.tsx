@@ -1,0 +1,265 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PotokLogo } from "@/components/ui/PotokLogo";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { PortalApiError } from "@/lib/api/client";
+import {
+  confirmEmailSso,
+  registerSso,
+  requestPasswordResetSso,
+  resendVerificationSso,
+} from "@/lib/api/sso";
+import { authDestination } from "@/lib/auth-navigation";
+import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
+import { usePortal } from "@/lib/store/PortalContext";
+
+type AuthMode = "signin" | "register" | "recovery" | "confirm";
+
+const fieldClass = "glass-inset rounded-[10px] px-3 py-2.5 text-[14px] text-ink";
+
+export function AuthView() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { lang, signInLive, enterDemoMode } = usePortal();
+
+  const [mode, setMode] = useState<AuthMode>(() => {
+    const requested = params.get("mode");
+    return requested === "register" || requested === "confirm" || requested === "recovery"
+      ? requested
+      : "signin";
+  });
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState<"mail" | "resent" | "confirmed" | "accountCreated" | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function showMode(next: AuthMode) {
+    const url = new URL(location.href);
+    url.searchParams.set("mode", next);
+    history.replaceState(history.state, "", url);
+    setMode(next);
+  }
+
+  function switchMode(next: AuthMode) {
+    if (submitting) return;
+    showMode(next);
+    setPassword("");
+    setToken("");
+    setError("");
+    setStatus(null);
+  }
+
+  function showError(err: unknown) {
+    setError(err instanceof PortalApiError ? err.code : "upstream_unavailable");
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    setError("");
+    setStatus(null);
+    setSubmitting(true);
+    try {
+      if (mode === "recovery") {
+        await requestPasswordResetSso(email.trim(), lang);
+        setStatus("mail");
+        return;
+      }
+      if (mode === "register") {
+        await registerSso(email.trim(), displayName.trim(), password, lang);
+        // If automatic sign-in fails, the account can already be used to sign in again.
+        showMode("signin");
+        setStatus("accountCreated");
+      }
+      if (mode === "confirm") {
+        await confirmEmailSso(token.trim(), lang);
+        setToken("");
+        showMode("signin");
+        setStatus("confirmed");
+      }
+      await signInLive(email.trim(), password);
+      location.replace(authDestination(location.origin, location.hash));
+    } catch (err) {
+      if (err instanceof PortalApiError && err.code === "email_unconfirmed") {
+        showMode("confirm");
+        setStatus(null);
+      } else {
+        showError(err);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function resend() {
+    if (submitting || !email.trim()) return;
+    setError("");
+    setStatus(null);
+    setSubmitting(true);
+    try {
+      await resendVerificationSso(email.trim(), lang);
+      setStatus("resent");
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const title = {
+    signin: tr(lang, "Вход в Поток", "Sign in to Potok"),
+    register: tr(lang, "Регистрация в Потоке", "Register for Potok"),
+    recovery: tr(lang, "Восстановление доступа", "Recover access"),
+    confirm: tr(lang, "Подтвердите email", "Verify your email"),
+  }[mode];
+  const action = {
+    signin: tr(lang, "Войти", "Sign in"),
+    register: tr(lang, "Создать аккаунт", "Create account"),
+    recovery: tr(lang, "Запросить письмо", "Request a reset email"),
+    confirm: tr(lang, "Подтвердить и войти", "Verify and sign in"),
+  }[mode];
+  const messages = {
+    mail: tr(lang, "Если аккаунт существует, письмо для сброса пароля отправлено.", "If your account exists, we sent a password reset email."),
+    resent: tr(lang, "Запрошен новый код подтверждения.", "A new verification code was requested."),
+    confirmed: tr(lang, "Email подтверждён. Войдите в аккаунт.", "Email verified. You can now sign in."),
+    accountCreated: tr(lang, "Аккаунт создан. Войдите, чтобы продолжить.", "Account created. Sign in to continue."),
+  };
+  const errorMessage = error === "invalid_token"
+    ? tr(lang, "Код неверный или истёк. Запросите новый код.", "The code is invalid or has expired. Request a new one.")
+    : mapApiErrorMessage(error, lang);
+
+  return (
+    <GlassPanel className="w-full max-w-[440px] grid gap-5">
+      <div className="grid justify-items-center gap-2 text-center">
+        <div className="flex items-center gap-2 text-[22px] font-bold tracking-[-0.035em] text-ink">
+          <PotokLogo className="w-[26px] h-[22px] text-accent" />
+          {tr(lang, "поток.", "potok.")}
+        </div>
+        <h1 className="text-[22px] font-bold text-ink">{title}</h1>
+        {mode === "confirm" && (
+          <p className="text-[13px] text-ink-muted">
+            {tr(lang, "Введите код из письма о подтверждении регистрации.", "Enter the code from your verification email.")}
+          </p>
+        )}
+      </div>
+
+      {(mode === "signin" || mode === "register") && (
+        <div className="flex justify-center">
+          <SegmentedControl<"signin" | "register">
+            layoutId="auth-mode"
+            ariaLabel={tr(lang, "Режим входа", "Authentication mode")}
+            value={mode}
+            onChange={switchMode}
+            options={[
+              { value: "signin", label: tr(lang, "Вход", "Sign in") },
+              { value: "register", label: tr(lang, "Регистрация", "Register") },
+            ]}
+          />
+        </div>
+      )}
+
+      <form onSubmit={submit} className="grid gap-3">
+        {mode === "register" && (
+          <label className="grid gap-1 text-[13px] text-ink-secondary">
+            {tr(lang, "Имя и фамилия", "Display name")}
+            <input
+              type="text"
+              name="name"
+              autoComplete="name"
+              required
+              maxLength={100}
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
+        )}
+        <label className="grid gap-1 text-[13px] text-ink-secondary">
+          Email
+          <input
+            type="email"
+            name="email"
+            autoComplete="username"
+            required
+            maxLength={254}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className={fieldClass}
+          />
+        </label>
+        {mode === "confirm" && (
+          <label className="grid gap-1 text-[13px] text-ink-secondary">
+            {tr(lang, "Код подтверждения", "Verification code")}
+            <input
+              name="code"
+              autoComplete="one-time-code"
+              required
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
+        )}
+        {mode !== "recovery" && (
+          <label className="grid gap-1 text-[13px] text-ink-secondary">
+            {tr(lang, "Пароль", "Password")}
+            <input
+              type="password"
+              name="password"
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+              required
+              minLength={mode === "register" ? 12 : undefined}
+              maxLength={128}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className={fieldClass}
+            />
+            {mode === "register" && (
+              <span className="text-ink-muted">{tr(lang, "От 12 символов", "At least 12 characters")}</span>
+            )}
+          </label>
+        )}
+        {status && <p role="status" className="text-[13px] text-success">{messages[status]}</p>}
+        {error && <p role="alert" className="text-[13px] text-danger">{errorMessage}</p>}
+        <PrimaryPill type="submit" loading={submitting} className="w-full justify-center">
+          {action}
+        </PrimaryPill>
+        {mode === "confirm" && (
+          <GlassPill onClick={() => void resend()} disabled={!email.trim() || submitting} className="justify-center">
+            {tr(lang, "Отправить код повторно", "Resend verification code")}
+          </GlassPill>
+        )}
+      </form>
+
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-hairline pt-3">
+        {mode !== "register" && (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => switchMode(mode === "signin" ? "recovery" : "signin")}
+            className="min-h-8 text-[13px] font-semibold text-accent-text hover:underline"
+          >
+            {mode === "signin"
+              ? tr(lang, "Забыли пароль?", "Forgot password?")
+              : tr(lang, "Вернуться ко входу", "Back to sign in")}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => { enterDemoMode(); router.push("/"); }}
+          className="min-h-8 text-[13px] text-ink-muted hover:underline"
+        >
+          {tr(lang, "Деморежим портала", "Portal demo mode")}
+        </button>
+      </div>
+    </GlassPanel>
+  );
+}

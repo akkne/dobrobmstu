@@ -2,6 +2,7 @@ import type { Language } from "../lectures/copy";
 export const dictionary = {
   ru: {
     signIn: "Войти в портал",
+    register: "Зарегистрироваться",
     signOut: "Выйти из аккаунта",
     email: "Электронная почта",
     password: "Пароль",
@@ -88,6 +89,7 @@ export const dictionary = {
   },
   en: {
     signIn: "Sign in to the portal",
+    register: "Register",
     signOut: "Sign out of account",
     email: "Email",
     password: "Password",

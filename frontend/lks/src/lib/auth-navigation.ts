@@ -1,0 +1,30 @@
+const portalPages = new Set([
+  "/", "/admin", "/ai", "/calendar", "/lead", "/messages", "/notes",
+  "/planner", "/profile", "/requests", "/rooms", "/schedule", "/search",
+  "/settings", "/study", "/tickets", "/university",
+]);
+const detailPage = /^\/(?:lesson|room)\/[^/]+$/;
+const callInvitation = /^\/live\/join\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+
+export function openAuth(mode: "signin" | "register" = "signin"): void {
+  const { pathname, search, hash } = location;
+  const state = new URLSearchParams({ returnTo: pathname + search + hash });
+  location.assign(new URL(`${location.origin}/auth?mode=${mode}#${state}`));
+}
+
+export function authDestination(origin: string, hash: string): string {
+  const target = new URLSearchParams(hash.slice(1)).get("returnTo");
+  if (!target?.startsWith("/") || !URL.canParse(target, origin)) return "/";
+
+  const url = new URL(target, origin);
+  if (url.origin !== origin || url.username || url.password) return "/";
+
+  const path = url.pathname.endsWith("/") && url.pathname !== "/" ? url.pathname.slice(0, -1) : url.pathname;
+  if (
+    portalPages.has(path) || detailPage.test(path) ||
+    path === "/calls" || path === "/notifications" || callInvitation.test(path)
+  ) {
+    return url.href;
+  }
+  return "/";
+}
