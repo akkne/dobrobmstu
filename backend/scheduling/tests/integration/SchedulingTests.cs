@@ -121,6 +121,28 @@ public sealed class SchedulingTests
         Assert.Empty((await api.CallAsync(HttpMethod.Get, "/api/v1/groups/empty/schedule" + Period, "student", 200)).GetProperty("items").EnumerateArray());
     }
 
+    [Fact]
+    public async Task Readiness_WhenDatabaseDisconnects_Returns503ThenRecovers()
+    {
+        await using var app = new SchedulingApp();
+        using var client = app.CreateClient();
+        var api = new Api(client);
+        await api.CallAsync(HttpMethod.Get, "/health/ready", "", 200);
+        var config = app.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        var original = config["ConnectionStrings:Database"];
+        config["ConnectionStrings:Database"] = "Host=127.0.0.1;Port=1;Database=unavailable;Timeout=1";
+        try
+        {
+            var failure = await api.CallAsync(HttpMethod.Get, "/health/ready", "", 503);
+            Assert.Equal("owner_unavailable", failure.GetProperty("code").GetString());
+        }
+        finally
+        {
+            config["ConnectionStrings:Database"] = original;
+        }
+        await api.CallAsync(HttpMethod.Get, "/health/ready", "", 200);
+    }
+
     [LiveKafkaFact]
     public async Task Outbox_InterruptedAfterBrokerAcknowledgement_ReplaysStableEnvelopeThenNextVersion()
     {

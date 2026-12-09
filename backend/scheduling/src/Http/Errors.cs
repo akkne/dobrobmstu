@@ -1,5 +1,4 @@
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using Scheduling.Infrastructure;
 using Scheduling.Domain;
 
 namespace Scheduling.Http;
@@ -11,7 +10,7 @@ public static class Errors
         try { await next(http); }
         catch (Fault error) { await WriteAsync(http, error); }
         catch (BadHttpRequestException) { await WriteAsync(http, Fault.Invalid()); }
-        catch (Exception ex) when (ex is NpgsqlException or DbUpdateException or TimeoutException)
+        catch (Exception ex) when (DatabaseErrors.IsUnavailable(ex))
         {
             await WriteAsync(http, Fault.Down());
         }
