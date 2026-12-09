@@ -1,0 +1,12 @@
+### Контекст без удостоверения вызывающего сервиса
+POST {{baseUrl}}/internal/v1/context/query
+Accept: application/json
+Content-Type: application/json
+
+{"intent":"changes","groupId":"group-a"}
+
+> {%
+    client.test("HTTP 401", function () {
+        client.assert(response.status === 401, "Unexpected status: " + response.status);
+    });
+%}

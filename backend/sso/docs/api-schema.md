@@ -38,3 +38,12 @@
 Ошибки приложения содержат `code`, `message`, `requestId`. Заголовок `Accept-Language: en` выбирает английский, по умолчанию язык русский. Основные коды: 400 invalid_input или invalid_token, 401 unauthorized или invalid_credentials, 403 forbidden или email_unconfirmed, 404 not_found, 409 email_in_use или concurrent_update, 429 rate_limited, 503 database_unavailable. Для публичных операций действует общий лимит в 60 запросов в минуту с IP на экземпляр сервиса. При concurrent_update клиент может перечитать результат и повторить запрос.
 
 `GET /health/ready` проверяет чтение таблицы пользователей и возвращает 200 с `{"status":"ready"}` либо 503 при недоступности БД.
+
+## Проект привязки Telegram
+
+| Операция | Вход и доступ | Результат |
+| --- | --- | --- |
+| POST /users/me/telegram-link | Действующая сессия портала | 201, url и expiresAt. В start-параметре предусмотрены защищённый ID и защита от повторного использования |
+| POST /internal/v1/telegram-links/redeem | Только Telegram Service, параметр ссылки и подтверждённый telegramUserId | 200, accountId и challengeId. Повтор от того же получателя восстанавливает результат; истёкшая ссылка — 410, другой получатель — 409 |
+
+Внутренний маршрут отсутствует в YARP. При реализации проверить длину параметра Telegram и обработку потери ответа между погашением и сохранением связи.

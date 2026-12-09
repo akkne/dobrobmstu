@@ -21,3 +21,9 @@ dotnet build LiveLectures.slnx --no-restore
 dotnet test LiveLectures.slnx --no-build
 dotnet ef migrations has-pending-model-changes --project src
 ```
+
+## Calling Service в целевой схеме
+
+Сейчас комнаты, допуск и аудио обслуживает .NET 10. Целевой язык контроллера — Go, с собственной PostgreSQL и теми же внешними путями. Онлайн-лекции в верхнем ряду схемы представлены клиентом frontend/calling. Janus, coturn и Caddy обеспечивают действующий медиатракт. Новая интеграция с Chat использует общий Kafka. Переход должен сохранить немедленную проверку допуска, отзыв и совместимость данных. Видео — отдельный этап. Для сборки исходного контроллера действуют команды выше. Go-модуль находится в корне этого сервиса. Проверка каркаса — `go test ./...` из backend/live_lectures. Действующие unit и integration покрывают .NET-контроллер. Для Go нужны те же проверки, включая одновременный вход по диплинку и отзыв при задержке Kafka.
+
+[API](api-schema.md) · [Данные](database-schema.md) · [Карта бэкенда](../../../docs/backend-plan.md)
