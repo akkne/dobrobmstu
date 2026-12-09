@@ -44,6 +44,16 @@ public sealed class DirectoryAccess(DirectoryDb db, Actor actor, TimeProvider ti
             db.OfferingGroups.Any(g => g.OfferingId == o.Id && MyMemberships.Any(m => m.GroupId == g.GroupId)));
     }
 
+    public async Task<OfferingAccess> OfferingAsync(string offeringId, CancellationToken ct)
+    {
+        var readable = ReadableOfferings();
+        var assignments = MyAssignments;
+        return await db.Offerings.Where(o => o.Id == offeringId)
+            .Select(o => new OfferingAccess(readable.Any(r => r.Id == o.Id),
+                actor.IsAdmin || assignments.Any(a => a.OfferingId == o.Id && a.SubgroupId == null)))
+            .SingleOrDefaultAsync(ct) ?? throw DirectoryError.Missing();
+    }
+
     public async Task<GroupAccess> GroupAsync(string groupId, CancellationToken ct)
     {
         if (!await db.Groups.AnyAsync(x => x.Id == groupId, ct)) throw DirectoryError.Missing();
