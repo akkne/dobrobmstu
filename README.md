@@ -11,6 +11,7 @@
 | [Задачи пользователей](docs/features-description.md) | Обязательный минимум, профильные сценарии и критерии приёмки |
 | [Общий контракт API](docs/api-schema.md) | Предлагаемый интерфейс портала |
 | `frontend/`, `backend/<service_name>/` | Каталоги интерфейса и серверных микросервисов |
+| [burmalstu для iOS и Android](frontend/mobile/README.md) | Мобильный клиент, настройка Gateway и приёмка |
 | [Документация микросервиса](docs/microservices/README.md) | Порядок ведения собственного API и схемы БД |
 | [tests/](tests/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
 
