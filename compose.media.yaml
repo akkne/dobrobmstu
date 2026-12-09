@@ -8,6 +8,7 @@ services:
       Media__TurnTlsHost: ${LIVE_PUBLIC_HOST:-localhost}
       Media__TurnSecret: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
   janus:
+    restart: unless-stopped
     environment:
       LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
     build:
@@ -20,6 +21,7 @@ services:
       live-media:
         ipv4_address: 10.228.92.10
   coturn:
+    restart: unless-stopped
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.turn
@@ -57,6 +59,7 @@ services:
       live-media:
         ipv4_address: 10.228.92.11
   turn-certificate:
+    restart: unless-stopped
     image: alpine:3.22
     depends_on: [live-edge]
     environment:
@@ -86,6 +89,7 @@ services:
       timeout: 1s
       retries: 30
   live-edge:
+    restart: unless-stopped
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.edge

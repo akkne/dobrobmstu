@@ -10,6 +10,7 @@ x-sso: &sso
 
 services:
   kafka:
+    restart: unless-stopped
     image: apache/kafka:latest
     environment:
       KAFKA_NODE_ID: 1
@@ -30,6 +31,7 @@ services:
       start_period: 30s
       retries: 5
   notifications-topic:
+    restart: "no"
     image: apache/kafka:latest
     entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
     command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "notifications.probe", "--partitions", "1", "--replication-factor", "1"]
@@ -37,6 +39,7 @@ services:
       kafka:
         condition: service_healthy
   notifications:
+    restart: unless-stopped
     build: ./backend/notifications
     environment:
       Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
@@ -44,6 +47,7 @@ services:
       notifications-topic:
         condition: service_completed_successfully
   telegram-schedule-topic:
+    restart: "no"
     image: apache/kafka:latest
     profiles: [telegram]
     entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
@@ -79,8 +83,9 @@ services:
       telegram-schedule-topic:
         condition: service_completed_successfully
   sso-db:
+    restart: unless-stopped
     networks: [sso-data]
-    image: postgres:17
+    image: ${POSTGRES_IMAGE:-postgres:17}
     environment:
       POSTGRES_DB: ${SSO_DB_NAME:-sso}
       POSTGRES_USER: ${SSO_DB_USER:-sso}
@@ -93,6 +98,7 @@ services:
       timeout: 3s
       retries: 20
   sso-migrate:
+    restart: "no"
     networks: [sso-data]
     <<: *sso
     pull_policy: never
@@ -101,6 +107,7 @@ services:
       sso-db:
         condition: service_healthy
   sso:
+    restart: unless-stopped
     <<: *sso
     build: ./backend/sso
     environment:
@@ -111,6 +118,7 @@ services:
       sso-migrate:
         condition: service_completed_successfully
   api-gateway:
+    restart: unless-stopped
     build: ./backend/api_gateway
     environment:
       ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
