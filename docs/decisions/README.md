@@ -63,7 +63,6 @@
 | [Проверка учебных фактов у владельца при чтении AI Context](0057-context-owner-read.md) | 2026-12-10 |
 | [Контроллер лекций и чат на Go](../live-lectures/0058-lecture-services-go.md) | 2026-12-10 |
 | [Квитанции команд Messenger](0059-messenger-command-receipts.md) | 2026-12-10 |
+| [Мобильный клиент burmalstu](0061-burmalstu-mobile.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
-
-- [0060. Мобильный клиент burmalstu](0060-burmalstu-mobile.md)
