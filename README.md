@@ -13,6 +13,8 @@
 | [Документация микросервиса](docs/microservices/README.md) | Порядок ведения собственного API и схемы БД |
 | [e2e/](e2e/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
 
+[Тестовый сервис нотификаций](backend/notifications/docs/README.md) читает технические записи из Kafka. Запуск после настройки `.env` — `docker compose up -d --build notifications`.
+
 ## Локальная работа
 
 Для локального запуска SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose up -d --build sso`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
