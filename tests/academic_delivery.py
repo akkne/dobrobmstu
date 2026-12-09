@@ -86,6 +86,14 @@ def run(gateway, context):
     create("/admin/academic/profiles", {"id": prefix, "accountId": student_id, "name": "Smoke"})
     create("/admin/academic/memberships", {"id": f"member-{prefix}", "studentProfileId": prefix,
                                           "groupId": group, "validFrom": (now.date() - timedelta(days=1)).isoformat()})
+    offering = f"course-{prefix}"
+    create("/admin/academic/offerings", {"id": offering, "name": "Physics", "termId": "autumn", "groupIds": [group]})
+    assignment = create("/planner/assignments", {
+        "title": "Course deadline", "kind": "academic", "audience": {"kind": "offering", "id": offering},
+    })
+    assignment_id = assignment["id"]
+    call(api, f"/planner/assignments/{assignment_id}", token=student)
+    call(api, f"/planner/assignments/{assignment_id}", token=other, expected=(404,))
     create("/admin/academic/rooms", {"id": room, "number": prefix, "building": "A", "capacity": 24, "equipment": ["projector"]})
     def save_lesson(revision, starts_at, ends_at):
         return call(api, f"/admin/scheduling/lessons/{lesson}", token=admin, method="PUT",
@@ -110,13 +118,13 @@ def run(gateway, context):
     def references(session):
         return {source["id"]: source["version"] for source in changes(session)["sources"]}
 
-    until(lambda: {room, lesson, task_id} <= references(student).keys(), "three owner events in AI Context")
+    until(lambda: {room, lesson, task_id, assignment_id} <= references(student).keys(), "three owner events in AI Context")
     save_lesson(1, start + timedelta(hours=1), end + timedelta(hours=1))
     until(lambda: references(student).get(lesson) == 2, "rescheduled lesson version in AI Context")
     outsiders_view = references(other)
-    if task_id in outsiders_view or lesson in outsiders_view:
-        raise AssertionError("Another student received a private task or restricted lesson")
-    print("PASS Directory room, scheduled lesson and private task delivered through Kafka; other student excluded.")
+    if {task_id, lesson, assignment_id} & outsiders_view.keys():
+        raise AssertionError("Another student received restricted academic data")
+    print("PASS All three Kafka streams, equipped room search, course audience, reschedule and student isolation.")
 
 
 if __name__ == "__main__":
