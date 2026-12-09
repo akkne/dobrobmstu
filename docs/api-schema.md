@@ -2,6 +2,8 @@
 
 Проект внешнего HTTP-контракта v1 для обязательной основы и примера с бронью. Базовый путь `/api/v1`. Сессии и управление аккаунтами реализованы в SSO. Расписание, помощник и заявки запланированы.
 
+В Compose единая точка входа — `http://localhost:8000`. API Gateway передаёт запросы учётных записей и сессий в SSO. Готовность связки проверяет `GET /health/ready`. [Маршруты и ошибки шлюза](../backend/api_gateway/docs/api-schema.md)
+
 ## Учётные записи и сессии
 
 SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm, /password/forgot и /password/reset. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. Контракт задаёт тела запросов и ответов, сроки токенов, cookie и поведение отключённой почты. [HTTP API SSO](../backend/sso/docs/api-schema.md)
