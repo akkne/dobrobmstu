@@ -9,9 +9,14 @@
 | Транспорт событий | Apache Kafka (`apache/kafka:latest`, одноузловой KRaft). Тестовый сервис нотификаций — .NET 10 и Confluent.Kafka |
 | Учебные данные и планировщик (проект) | `academic_directory`, `scheduling` и `planner` используют собственные базы PostgreSQL, каждый кэширует чтение в Redis и публикует события через Kafka. [Инфраструктура и потоки](portal-events.md) |
 | Потребители учебных событий (проект) | Notifications хранит ленту и задания доставки в PostgreSQL. AI Context хранит историю и проекции в PostgreSQL, поисковый индекс — в Elasticsearch. [Решение по AI Context](decisions/0026-ai-context-storage.md) |
-| Звонки | ASP.NET Core 10, EF Core/Npgsql и отдельная PostgreSQL, отдельный chat_service на Go с MongoDB replica set и закрытым S3-хранилищем MinIO, Janus VideoRoom, coturn, Caddy с HTTP/3. [Запуск](live-lectures/RUN.md) |
-| Помощник | Локальная обработка базового вопроса и чтение актуальных разрешённых данных. Выбор модели и среды исполнения открыт |
+| Звонки (действующие) | ASP.NET Core 10, EF Core/Npgsql и отдельная PostgreSQL, отдельный chat_service на Go с MongoDB replica set и закрытым S3-хранилищем MinIO, Janus VideoRoom, coturn, Caddy с HTTP/3. [Запуск](live-lectures/RUN.md) |
+| Звонки и чат (цель) | Calling на Go, Chat на .NET, общая Kafka. Действующие контроллер и чат сохраняют собственные каталоги и контракт |
+| Новости и Messenger (цель) | News на .NET с PostgreSQL, Redis и S3. Messenger на .NET с MongoDB, Redis и Kafka |
+| Telegram и доставка (цель) | Telegram на Python с PostgreSQL, Notifications на .NET с Kafka и PostgreSQL. Каналы — Telegram Bot API и мобильный push |
+| Помощник (цель) | AI Call на Python, Ollama с локальной моделью менее 8 млрд параметров, API контекста. Конкретный артефакт выбирается перед интеграцией |
 | Проверки | Unit и integration на уровне микросервиса, e2e через портал. Правила инструментов по языкам приведены в стиле кода |
 | Окружение | Docker Compose для локального запуска, GitHub Actions для проверок PR. SSO собирается и проверяется с PostgreSQL 17 |
 
 [Стиль кода](code-style.md) · [Журнал решений](decisions/README.md)
+
+[Полный план бэкенда и статус каждого компонента](backend-plan.md)
