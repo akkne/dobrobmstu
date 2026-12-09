@@ -165,11 +165,31 @@ try {
   report.failure = error.message.replace(/https?:\/\/[^ ]+/g, "[endpoint]");
   process.exitCode = 1;
 } finally {
-  if (createdRoom) await call("PUT", room + "/end", host.accessToken).catch(() => undefined);
+  const cleanup = { accountsCreated: accounts.length, accountsDeleted: 0, roomEnded: !createdRoom };
+  try {
+    if (createdRoom) await need("PUT", room + "/end", host.accessToken);
+  } catch { cleanup.roomEnded = false; }
   await browser?.close();
+  if (createdRoom) {
+    for (let i = 0; i < 30; i++) {
+      const current = await call("GET", room, host.accessToken).catch(() => null);
+      if (current?.data?.state === "ended") { cleanup.roomEnded = true; break; }
+      await pause(2000);
+    }
+  }
   if (admin) {
-    if (Date.parse(admin.accessExpiresAt) < Date.now() + 30000) admin = await login(email, secret);
-    for (const account of accounts) await call("DELETE", url + "/admin/users/" + account.id, admin.accessToken).catch(() => undefined);
+    try {
+      if (Date.parse(admin.accessExpiresAt) < Date.now() + 30000) admin = await login(email, secret);
+      for (const account of accounts) {
+        const removal = await call("DELETE", url + "/admin/users/" + account.id, admin.accessToken).catch(() => null);
+        if (removal?.status === 204) cleanup.accountsDeleted++;
+      }
+    } catch { /* Report the observed cleanup count below. */ }
+  }
+  report.cleanup = cleanup;
+  if (!cleanup.roomEnded || cleanup.accountsCreated !== cleanup.accountsDeleted) {
+    report.failure ??= "Incomplete test fixture cleanup";
+    process.exitCode = 1;
   }
   await api.dispose();
   report.finishedAt = new Date().toISOString();
