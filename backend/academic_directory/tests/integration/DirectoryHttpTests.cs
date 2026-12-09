@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -123,6 +125,25 @@ public sealed class DirectoryHttpTests
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/internal/v1/context/teachingAssignment/a")).StatusCode);
     }
 
+    [Fact]
+    public async Task Membership_ConcurrentOverlappingPeriods_CommitOnlyOneGroupAndEvent()
+    {
+        await using var app = new TestApp();
+        using var c = await app.StartAsync();
+        As(c, "admin");
+        await AddAsync(c, "groups", new { id = "g1", name = "First" });
+        await AddAsync(c, "groups", new { id = "g2", name = "Second" });
+        await AddAsync(c, "profiles", new { id = "s", name = "Student", accountId = app.Sso.Student });
+        var responses = await Task.WhenAll(new[] { "g1", "g2" }.Select(groupId =>
+            c.PostAsJsonAsync(Admin + "memberships", new { studentProfileId = "s", groupId, validFrom = "2026-09-01" })));
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+        var conflict = Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Conflict);
+        Assert.Equal("Конфликт данных или версии.", (await conflict.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        await using var db = app.Open();
+        Assert.Equal(1, await db.Memberships.CountAsync());
+        Assert.Equal(1, await db.Outbox.CountAsync(x => x.EntityType == "membership"));
+    }
+
     private static Task<HttpResponseMessage> ImportAsync(HttpClient c, string key, string csv)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, Admin + "grades/import");
@@ -137,6 +158,19 @@ public sealed class DirectoryHttpTests
         await using var app = new TestApp();
         using var c = await app.StartAsync();
         await SeedAsync(app, c);
+        var outcomes = new ConcurrentDictionary<string, long>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, source) =>
+        {
+            if (instrument.Meter.Name == "AcademicDirectory.Imports" && instrument.Name == "portal_directory_grade_import_rows")
+                source.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, rows, tags, _) =>
+        {
+            var outcome = (string)tags[0].Value!;
+            outcomes.AddOrUpdate(outcome, rows, (_, value) => value + rows);
+        });
+        listener.Start();
         var grade = new { studentProfileId = "s", offeringId = "o", assessmentId = "a", value = "8", scale = "points", assessedAt = "2026-12-10T08:00:00Z" };
         var created = await AddAsync(c, "grades", grade);
         var id = created.GetProperty("gradeId").GetString();
@@ -159,6 +193,10 @@ public sealed class DirectoryHttpTests
         Assert.Equal(1, one.GetProperty("updated").GetInt32());
         Assert.Equal(2, (await JsonAsync(await ImportAsync(c, "new-key", first + second))).GetProperty("unchanged").GetInt32());
         Assert.Equal(HttpStatusCode.Conflict, (await ImportAsync(c, "exact", first)).StatusCode);
+        Assert.Equal(1, outcomes["created"]);
+        Assert.Equal(1, outcomes["updated"]);
+        Assert.Equal(2, outcomes["unchanged"]);
+        Assert.Equal(1, outcomes["rejected"]);
         var list = await GetAsync(c, Admin + "grades?limit=1&offeringId=o");
         Assert.Equal(1, list.GetProperty("items").GetArrayLength());
         Assert.Equal(1, (await GetAsync(c, Admin + "grades?limit=1&cursor=" + list.GetProperty("nextCursor").GetString())).GetProperty("items").GetArrayLength());

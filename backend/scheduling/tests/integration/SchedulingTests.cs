@@ -133,8 +133,17 @@ public sealed class SchedulingTests
         var context = "/internal/v1/context/lesson/" + id;
         object Occurrence(int revision, string subgroup, string roomId, Guid teacherAccountId) => new
         {
-            revision, title = "Series lab", roomId, teacherAccountId, groupIds = new[] { id }, subgroupIds = new[] { subgroup },
-            offeringId = id, seriesId = id, recurrenceAt = Start, startsAt = Start, endsAt = End
+            revision,
+            title = "Series lab",
+            roomId,
+            teacherAccountId,
+            groupIds = new[] { id },
+            subgroupIds = new[] { subgroup },
+            offeringId = id,
+            seriesId = id,
+            recurrenceAt = Start,
+            startsAt = Start,
+            endsAt = End
         };
         await api.CallAsync(HttpMethod.Put, path, "admin", 201, Occurrence(0, "lab", room, app.Owner.Teacher));
         var same = await api.CallAsync(HttpMethod.Put, path, "admin", 200, Occurrence(1, "lab", room, app.Owner.Teacher));
