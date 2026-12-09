@@ -32,6 +32,10 @@ jobs:
       - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
       - run: dotnet build backend/sso/Sso.sln --no-restore
       - run: dotnet test backend/sso/Sso.sln --no-build
+      - run: dotnet restore backend/api_gateway/ApiGateway.slnx
+      - run: dotnet format backend/api_gateway/ApiGateway.slnx --no-restore --verify-no-changes
+      - run: dotnet build backend/api_gateway/ApiGateway.slnx --no-restore
+      - run: dotnet test backend/api_gateway/ApiGateway.slnx --no-build
       - uses: actions/setup-node@v6
         if: hashFiles('frontend/package.json') != ''
         with:
@@ -51,7 +55,8 @@ jobs:
         if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: docker compose config --quiet
-      - name: Check SSO container and migrations
+      - name: Check gateway with SSO and PostgreSQL
         run: |
-          docker compose up --build -d sso
+          docker compose up --build -d api-gateway
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
+          python3 тесты/gateway_sso.py http://localhost:8000
