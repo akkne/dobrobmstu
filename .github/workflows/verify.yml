@@ -7,6 +7,35 @@ permissions:
   contents: read
 
 jobs:
+  messenger:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: compose.yaml:compose.messenger.yaml:tests/messenger/compose.yaml
+      SSO_DB_PASSWORD: sso-ci-only
+      MESSENGER_MONGO_ADMIN_PASSWORD: mongo-ci-only
+      MESSENGER_DB_PASSWORD: messenger-ci-only
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Start Messenger and its dependencies
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build api-gateway
+      - name: Verify the service and its storage adapters
+        run: |
+          export MESSENGER_TEST_MONGO="mongodb://messenger_admin:${MESSENGER_MONGO_ADMIN_PASSWORD}@$(docker compose port messenger-mongo 27017)/?authSource=admin&directConnection=true&replicaSet=messenger"
+          export MESSENGER_TEST_REDIS="$(docker compose port messenger-redis 6379)"
+          dotnet restore backend/messenger/Messenger.slnx
+          dotnet format backend/messenger/Messenger.slnx --no-restore --verify-no-changes
+          dotnet build backend/messenger/Messenger.slnx --no-restore
+          dotnet test backend/messenger/Messenger.slnx --no-build
+      - name: Verify Messenger through the gateway
+        run: python3 tests/messenger_flow.py http://localhost:8000 --service "http://$(docker compose port messenger 8080)"
+      - name: Show container state on failure
+        if: failure()
+        run: docker compose ps --all
   academic:
     runs-on: ubuntu-latest
     services:
@@ -117,11 +146,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - name: Build planned .NET services and their test projects
-        run: |
-          for solution in backend/{messenger,news}/*.slnx; do
-            dotnet build "$solution"
-          done
+      - name: Build News and its test projects
+        run: dotnet build backend/news/News.slnx
       - run: dotnet restore backend/notifications/Notifications.slnx
       - run: dotnet format backend/notifications/Notifications.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/notifications/Notifications.slnx --no-restore
