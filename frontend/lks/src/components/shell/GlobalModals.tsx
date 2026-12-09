@@ -52,6 +52,7 @@ import {
   validInterval,
 } from "@/lib/i18n/format";
 import type { TaskCategory, TaskPriority } from "@/lib/schemas/portal";
+import { openAuth } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function GlobalModals() {
@@ -169,9 +170,9 @@ export function GlobalModals() {
             onClick={() => {
               resetAndClose();
               if (authMode === "live") {
-                void signOut().then(() => router.push("/login"));
+                void signOut().then(() => openAuth());
               } else {
-                router.push("/login");
+                openAuth();
               }
             }}
             className="flex items-center gap-2.5 py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
@@ -187,6 +188,15 @@ export function GlobalModals() {
                 : tr(lang, "Войти через SSO", "Sign in with SSO")}
             </span>
           </button>
+          {authMode !== "live" && (
+            <button
+              type="button"
+              onClick={() => { resetAndClose(); openAuth("register"); }}
+              className="py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
+            >
+              {tr(lang, "Зарегистрироваться", "Register")}
+            </button>
+          )}
         </div>
       );
       break;

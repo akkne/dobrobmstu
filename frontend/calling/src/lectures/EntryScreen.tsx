@@ -45,6 +45,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const [urlError, setUrlError] = useState(false);
+  const [returnHash, setReturnHash] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const active = useRef<AbortController | null>(null);
   const opened = useRef<string | null>(null);
@@ -94,6 +95,8 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       setBusy(false);
       setFailure(null);
       setOutcome("");
+      // The room scrubs its invitation from the address bar after reading it.
+      setReturnHash(location.hash);
       const entry = openInvitation(id);
       remember(id, entry);
       setView(entry);
@@ -179,7 +182,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" className={styles.brand}>
+        <Link href="/calls" className={styles.brand}>
           <svg
             className={styles.logo}
             aria-hidden="true"
@@ -215,7 +218,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
           <section className={styles.panel}>
             <h1>{errorText(words, outcome)}</h1>
             <Link
-              href="/"
+              href="/calls"
               className={styles.back}
               onClick={() => setOutcome("")}
             >
@@ -248,9 +251,8 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
               t={words}
               user={user}
               onUser={setUser}
-              open={
-                !!roomId && view.kind !== "invalid" && view.kind !== "initial"
-              }
+              language={language}
+              returnHash={returnHash}
             />
             {!roomId && user && (
               <Link
@@ -338,7 +340,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                     {t[failure ?? "invalid"]}
                   </p>
                 )}
-                <Link href="/" className={styles.back}>
+                <Link href="/calls" className={styles.back}>
                   ← {t.back}
                 </Link>
               </>

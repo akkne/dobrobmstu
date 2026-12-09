@@ -15,7 +15,7 @@ import {
   listTicketsApi,
   selectAcademicGroup,
 } from "@/lib/api/portal";
-import { fetchCurrentSsoUser, loginSso, logoutSso, registerSso } from "@/lib/api/sso";
+import { fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import {
   ALTERNATIVE_LESSONS,
   DEMO_GROUPS,
@@ -191,7 +191,6 @@ export interface PortalStateValue {
   importEventsBatch: (incoming: CalendarEvent[]) => number;
   resetDemo: () => void;
   signInLive: (email: string, password: string) => Promise<void>;
-  registerLive: (email: string, displayName: string, password: string) => Promise<void>;
   enterDemoMode: () => void;
   signOut: () => Promise<void>;
 }
@@ -348,8 +347,13 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       // keep memory defaults if storage unavailable
     }
 
+    if (location.pathname === "/auth") {
+      const language = new URLSearchParams(location.search).get("lang");
+      if (language === "en" || language === "ru") setLangState(language);
+    }
+
     const tokens = readStoredTokens();
-    if (tokens.refresh || tokens.access) {
+    if (tokens.refresh || tokens.access || location.protocol === "https:") {
       fetchCurrentSsoUser("ru")
         .then((user) => {
           if (!active) return;
@@ -1306,14 +1310,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [lang, announce],
   );
 
-  const registerLive = useCallback(
-    async (email: string, name: string, password: string) => {
-      await registerSso(email, name, password, lang);
-      await signInLive(email, password);
-    },
-    [lang, signInLive],
-  );
-
   const enterDemoMode = useCallback(() => {
     clearStoredTokens();
     setSsoUser(null);
@@ -1437,7 +1433,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     importEventsBatch,
     resetDemo,
     signInLive,
-    registerLive,
     enterDemoMode,
     signOut,
   };

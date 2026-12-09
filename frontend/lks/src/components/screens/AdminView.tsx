@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import React, { useCallback, useEffect, useState } from "react";
 import { CalendarPlus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PortalApiError } from "@/lib/api/client";
 import { createAdminUser, listAdminUsers, updateAdminUserAccess } from "@/lib/api/sso";
-import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
-import type { SsoRole, SsoUser } from "@/lib/schemas/portal";
+import { openAuth } from "@/lib/auth-navigation";
+import { DEMO_ROLES, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
+import { SsoRoleSchema, type SsoRole, type SsoUser } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function AdminView() {
@@ -105,6 +106,9 @@ export function AdminView() {
   };
 
   const pendingBookingsCount = bookings.filter((b) => b.status === "pending").length;
+  const roleOptions = SsoRoleSchema.options.map((role) => (
+    <option key={role} value={role}>{word(lang, DEMO_ROLES[role])}</option>
+  ));
 
   return (
     <div className="grid gap-5">
@@ -144,10 +148,13 @@ export function AdminView() {
             )}
           </p>
           {authMode === "demo" && (
-            <div>
-              <PrimaryPill onClick={() => setRole("admin")}>
-                {tr(lang, "Включить демороль «Администратор»", "Switch to Administrator demo role")}
+            <div className="flex flex-wrap gap-2">
+              <PrimaryPill onClick={() => openAuth()}>
+                {tr(lang, "Войти через SSO", "Sign in via SSO")}
               </PrimaryPill>
+              <GlassPill onClick={() => setRole("admin")}>
+                {tr(lang, "Включить демороль «Администратор»", "Switch to Administrator demo role")}
+              </GlassPill>
             </div>
           )}
         </GlassPanel>
@@ -170,9 +177,9 @@ export function AdminView() {
             <Link href="/requests" className="btn-primary-pill">
               {tr(lang, "Открыть очередь заявок", "Open requests queue")}
             </Link>
-            <Link href="/login" className="btn-glass-pill">
+            <GlassPill onClick={() => openAuth()}>
               {tr(lang, "Войти через SSO", "Sign in via SSO")}
-            </Link>
+            </GlassPill>
           </div>
         </GlassPanel>
       ) : (
@@ -204,7 +211,7 @@ export function AdminView() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Chip neutral={u.disabled}>
-                        {u.disabled ? tr(lang, "Отключён", "Disabled") : u.role}
+                        {u.disabled ? tr(lang, "Отключён", "Disabled") : word(lang, DEMO_ROLES[u.role])}
                       </Chip>
                     </div>
                   </div>
@@ -215,9 +222,7 @@ export function AdminView() {
                       onChange={(e) => void handlePatch(u.id, { role: e.target.value as SsoRole })}
                       className="glass-inset rounded-[8px] px-2.5 py-1 text-[13px] text-ink"
                     >
-                      <option value="student">student</option>
-                      <option value="teacher">teacher</option>
-                      <option value="admin">admin</option>
+                      {roleOptions}
                     </select>
                     <DangerPill
                       onClick={() => void handlePatch(u.id, { disabled: !u.disabled })}
@@ -275,9 +280,7 @@ export function AdminView() {
                   onChange={(e) => setNewRole(e.target.value as SsoRole)}
                   className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
                 >
-                  <option value="student">student</option>
-                  <option value="teacher">teacher</option>
-                  <option value="admin">admin</option>
+                  {roleOptions}
                 </select>
               </label>
               <div>
