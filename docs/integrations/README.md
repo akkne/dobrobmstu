@@ -1,10 +1,69 @@
-# Карточки интеграций с AI-моделями
+# Платформа интеграций и внешние адаптеры
 
-Для **каждой конкретной модели** перед разработкой адаптера создавай `docs/integrations/<provider>-<model>.md`. Имя файла должно однозначно различать модели с одинаковым названием у разных провайдеров; используй фактический идентификатор модели из API, приведённый к имени файла. Если модель доступна через разных API-провайдеров, документируй каждый способ подключения отдельно. Общие сведения о провайдере можно давать ссылкой, но ограничения и поведение каждой модели фиксируй в её карточке.
+Этот каталог объединяет два уровня документации портала **«поток.»** (`potok.`):
+
+1. **Часть I. Integration Platform (`01`–`20`, `adr/`)** — архитектура, протоколы, контракты, модель данных, безопасность, синхронизация и эксплуатация платформы подключения внешних сервисов (в первую очередь **Google Calendar** и **Apple iCloud Calendar**, с расширяемостью на Microsoft Outlook, CalDAV, ICS, задачи, мессенджеры и хранилища знаний).
+2. **Часть II. Регламент карточек AI-моделей (`template.md`, `adapter.api.md`)** — действующий стандарт документирования адаптеров сторонних AI-моделей, на который ссылаются [AGENTS.md](../../AGENTS.md), [архитектура](../architecture.md) и [стиль кода](../code-style.md).
+
+> [!IMPORTANT]
+> На текущем этапе документация является **единым источником архитектурных и технических требований** для последующей реализации. Бизнес-логика существующих сервисов, миграции и `compose.yaml` в рамках этого пакета документов не изменяются. Обязательный офлайн-контур портала ([README](../../README.md), [задачи пользователей](../features-description.md)) остаётся инвариантом: внешние интеграции строго опциональны и не блокируют локальную работу с расписанием, заявками и ИИ-помощником.
+
+---
+
+## Часть I. Архитектура Integration Platform
+
+### Навигация по ролям
+
+| Роль | С чего начать | Ключевые документы |
+| --- | --- | --- |
+| **Архитектор / Tech Lead** | [03-system-architecture.md](03-system-architecture.md) | [01-research.md](01-research.md), [04-provider-architecture.md](04-provider-architecture.md), [adr/README.md](adr/README.md) |
+| **Backend-разработчик** | [04-provider-architecture.md](04-provider-architecture.md) | [06-database-design.md](06-database-design.md), [08-synchronization-engine.md](08-synchronization-engine.md), [09-calendar-domain.md](09-calendar-domain.md), [10-conflict-resolution.md](10-conflict-resolution.md), [13-background-jobs.md](13-background-jobs.md), [19-adding-new-providers.md](19-adding-new-providers.md) |
+| **Security Engineer** | [07-authentication-and-security.md](07-authentication-and-security.md) | [05-provider-capabilities.md](05-provider-capabilities.md), [06-database-design.md](06-database-design.md), [11-api-specification.md](11-api-specification.md) |
+| **Frontend / UX-разработчик** | [12-frontend-and-ux.md](12-frontend-and-ux.md) | [11-api-specification.md](11-api-specification.md), [02-requirements.md](02-requirements.md), [DESIGN.md](../../DESIGN.md) |
+| **QA / SRE / DevOps** | [15-testing-strategy.md](15-testing-strategy.md) | [14-observability.md](14-observability.md), [17-deployment-and-configuration.md](17-deployment-and-configuration.md), [18-risks-and-limitations.md](18-risks-and-limitations.md), [20-acceptance-criteria.md](20-acceptance-criteria.md) |
+| **Product / Project Manager** | [02-requirements.md](02-requirements.md) | [05-provider-capabilities.md](05-provider-capabilities.md), [16-implementation-roadmap.md](16-implementation-roadmap.md), [20-acceptance-criteria.md](20-acceptance-criteria.md) |
+
+### Карта документов платформы интеграций
+
+| № | Документ | Назначение |
+| --- | --- | --- |
+| 01 | [01-research.md](01-research.md) | Аудит текущего репозитория, исследование Google Calendar, Apple iCloud (CalDAV / App-Specific Password / SiWA / EventKit / ICS), Microsoft Graph и агрегаторов (Nylas, Cronofy); перечень `SPIKE-01..05` |
+| 02 | [02-requirements.md](02-requirements.md) | Функциональные и нефункциональные требования, границы MVP / Production Readiness / Future, допущения и открытые вопросы |
+| 03 | [03-system-architecture.md](03-system-architecture.md) | Выбор модели размещения (`backend/integrations` в гибридном режиме API/Worker), C4-схемы и спецификация 16 подсистем |
+| 04 | [04-provider-architecture.md](04-provider-architecture.md) | Capability-based контракты (`IIntegrationProvider`, календарные и не-календарные интерфейсы), унифицированная модель ошибок |
+| 05 | [05-provider-capabilities.md](05-provider-capabilities.md) | Сводная Provider Capability Matrix, по-полевая матрица чтения/записи и ссылки на официальную документацию |
+| 06 | [06-database-design.md](06-database-design.md) | Консолидированная схема БД (12 таблиц PostgreSQL 17 / EF Core 10), индексы, изоляция владельцев, ER-диаграмма и план миграций |
+| 07 | [07-authentication-and-security.md](07-authentication-and-security.md) | Модель угроз STRIDE, OAuth 2.0 + PKCE + CSRF/binding, Apple App-Specific Password, Envelope Encryption (AES-256-GCM), распределённый refresh mutex, SSRF/XXE защита, GDPR |
+| 08 | [08-synchronization-engine.md](08-synchronization-engine.md) | Импорт, экспорт, двусторонняя синхронизация, 7 триггеров, границы между календарями/аккаунтами, защита от sync loops, transactional outbox и sequence-диаграммы |
+| 09 | [09-calendar-domain.md](09-calendar-domain.md) | Каноническая модель `UnifiedCalendarEvent`, совместимость с расписанием портала, часовые пояса, DST, floating time, all-day, RRULE/исключения, подавление рассылки приглашений |
+| 10 | [10-conflict-resolution.md](10-conflict-resolution.md) | Трёхсторонний diff на базе снимков и ETag, политики разрешения, безопасное поведение по умолчанию и 7 граничных сценариев конфликтов |
+| 11 | [11-api-specification.md](11-api-specification.md) | Внешний HTTP-контракт `/api/v1/integrations/*` (17 операций), схемы запросов/ответов, `Idempotency-Key`, коды ошибок RU/EN, маршруты YARP |
+| 12 | [12-frontend-and-ux.md](12-frontend-and-ux.md) | Раздел `Settings -> Integrations` в дизайн-системе «поток.» (Liquid Glass), 9 состояний UI, онбординг Apple Calendar, user flows, wireframes, локализация RU/EN |
+| 13 | [13-background-jobs.md](13-background-jobs.md) | Очереди на PostgreSQL (`SKIP LOCKED`), расписание, exponential backoff with jitter, DLQ, дедупликация, rate limits, продление webhooks и резервный polling |
+| 14 | [14-observability.md](14-observability.md) | Структурное логирование без секретов и ПДн, метрики OpenTelemetry, трейсинг, health checks, алерты и 5 операционных runbook-ов |
+| 15 | [15-testing-strategy.md](15-testing-strategy.md) | Пирамида тестирования, контрактные тесты, 14 обязательных сценариев надёжности и безопасности, критерии приёмки компонентов |
+| 16 | [16-implementation-roadmap.md](16-implementation-roadmap.md) | Поэтапный план внедрения из 10 этапов, зависимости, технические спайки, разделение MVP / Production / Future |
+| 17 | [17-deployment-and-configuration.md](17-deployment-and-configuration.md) | Конфигурация Compose, `.env.example`, управление ключами шифрования, публичный HTTPS ingress для OAuth/webhooks, CI |
+| 18 | [18-risks-and-limitations.md](18-risks-and-limitations.md) | Реестр технических, продуктовых и операционных рисков, митигация и планы обхода |
+| 19 | [19-adding-new-providers.md](19-adding-new-providers.md) | Руководство по добавлению нового провайдера (Outlook, CalDAV, Notion, Slack, Todoist, Jira) без изменения ядра и других адаптеров |
+| 20 | [20-acceptance-criteria.md](20-acceptance-criteria.md) | Сводные критерии готовности (DoD) для всех слоёв и прослеживаемость требований |
+| ADR | [adr/README.md](adr/README.md) | Индекс 8 архитектурных решений платформы интеграций ([общепортальное решение 0044](../decisions/0044-integration-platform.md)) |
+
+### Связь с документацией портала
+
+- [Общая архитектура портала](../architecture.md) · [Технологический стек](../tech-stack.md) · [Стиль кода](../code-style.md)
+- [Общий контракт API](../api-schema.md) · [Дизайн-система](../design-system.md) · [Спецификация DESIGN.md](../../DESIGN.md)
+- [Правила документации микросервисов](../microservices/README.md) · [Журнал архитектурных решений](../decisions/README.md)
+
+---
+
+## Часть II. Карточки интеграций с AI-моделями
+
+Для **каждой конкретной AI-модели** перед разработкой адаптера создавай `docs/integrations/<provider>-<model>.md`. Имя файла должно однозначно различать модели с одинаковым названием у разных провайдеров; используй фактический идентификатор модели из API, приведённый к имени файла. Если модель доступна через разных API-провайдеров, документируй каждый способ подключения отдельно. Общие сведения о провайдере можно давать ссылкой, но ограничения и поведение каждой модели фиксируй в её карточке.
 
 Карточка в этом каталоге сохраняет постоянный адрес модели и ведёт к основной спецификации `<имя_адаптера>.api.md` рядом с файлом реализации. В основной спецификации записывай требования ниже, включая точные типы и вложенность используемых полей, ответы на отправку и опрос. Версию из справочника и форму из фактического ответа помечай отдельно, если они расходятся. Ссылайся на официальную документацию API, страницу ограничений и changelog; для каждого меняющегося параметра записывай дату проверки и условия действия (версия API, тариф, регион, режим). Если опубликованного лимита нет, прямо пиши «не опубликован» и указывай, как он проверен или как будет проверяться. Не подменяй лимит символов лимитом токенов и не выдавай результат пробного запроса за гарантированный лимит.
 
-## Обязательное содержание карточки
+### Обязательное содержание карточки
 
 1. **Идентификация и статус:** провайдер, точный ID модели и версия, тип задачи, статус (`планируется`, `активна`, `отключена`), дата проверки источников, причины отключения и условия повторного включения при необходимости.
 2. **Доступ и API:** официальные ссылки, endpoint, метод, версия API/SDK, аутентификация, права и доступность по аккаунту/региону, схема запроса и ответа, синхронный или асинхронный поток, получение результата, отмена и срок хранения результатов.
@@ -18,7 +77,4 @@
 
 **Отключение модели не удаляет её историю.** Файл адаптера, его спецификация и карточка остаются под теми же именами, статус меняется на `отключена`, а модель исключается из выбора для новых задач. Сохраняй сведения о версии и причинах отключения, чтобы можно было понять старые генерации и оценить повторное подключение. Правила вызова и границы приложения описаны в [архитектуре](../architecture.md).
 
-
-Для новой интеграции скопируй [карточку](template.md) и размести [шаблон спецификации](adapter.api.md) рядом с адаптером под его именем.
-
-На этапе инициализации моделей и адаптеров в проекте нет. Для локальной модели укажите способ офлайн-подготовки, версию артефакта, проверку целостности и доступ к нему при отключённой сети.
+Для новой интеграции с AI-моделью скопируй [карточку](template.md) и размести [шаблон спецификации](adapter.api.md) рядом с адаптером под его именем. На этапе инициализации моделей и адаптеров в проекте нет. Для локальной модели укажите способ офлайн-подготовки, версию артефакта, проверку целостности и доступ к нему при отключённой сети.
