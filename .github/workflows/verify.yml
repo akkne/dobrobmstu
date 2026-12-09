@@ -122,3 +122,9 @@ jobs:
           docker compose up --build -d api-gateway
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
           python3 tests/gateway_sso.py http://localhost:8000
+      - name: Check idempotent notification delivery and Telegram account linking
+        env:
+          COMPOSE_FILE: compose.yaml:tests/notifications/compose.yaml
+        run: |
+          docker compose up -d --build api-gateway telegram-bot
+          python3 tests/notifications_flow.py http://localhost:8000
