@@ -35,7 +35,7 @@ public sealed class IngestionTests
         async Task Store(Delivery d)
         {
             await using var db = server.Open();
-            await new EventSink(db, TimeProvider.System).StoreAsync(d, default);
+            await new EventSink(db, TimeProvider.System, TestDatabase.Archive()).StoreAsync(d, default);
         }
         await Store(third);
         await Store(third with { Offset = 11 });
@@ -54,6 +54,11 @@ public sealed class IngestionTests
         Assert.Equal(0, latest.MissingVersions);
         Assert.Equal(3, await result.History.CountAsync());
         Assert.Equal(3, (await result.IndexJobs.SingleAsync()).EntityVersion);
+        var rejection = await result.Rejected.SingleAsync(x => x.Offset == 15);
+        var archived = TestDatabase.Archive().Open(rejection);
+        Assert.Equal(invalid.Key, archived.Key);
+        Assert.Equal(invalid.Value, archived.Value);
+        Assert.DoesNotContain("LessonDeleted", Encoding.UTF8.GetString(rejection.Archive!));
         Assert.Equal(["key", "version_conflict"], await result.Rejected.OrderBy(x => x.Reason).Select(x => x.Reason).ToArrayAsync());
     }
 }

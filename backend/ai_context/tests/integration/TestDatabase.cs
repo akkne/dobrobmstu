@@ -1,4 +1,7 @@
+using AiContext.Events;
+using AiContext.Http;
 using AiContext.Storage;
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -18,6 +21,8 @@ internal sealed class TestDatabase : IAsyncDisposable
         ConnectionString = connection.ConnectionString;
         _options = new DbContextOptionsBuilder<ContextDb>().UseNpgsql(connection.ConnectionString).Options;
     }
+
+    public static RejectionArchive Archive() => new(Options.Create(new ContextSettings { ServiceKey = "local-test-key" }));
 
     public ContextDb Open() => new(_options);
 
