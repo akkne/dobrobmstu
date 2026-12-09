@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  useCallback,
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -8,6 +10,11 @@ import {
   type ReactElement,
 } from "react";
 import Link from "next/link";
+import { Account } from "../conference/Account";
+import { TeacherDesk } from "../conference/TeacherDesk";
+import { RoomView } from "../conference/RoomView";
+import { authRequest, type Person } from "../conference/api";
+import { dictionary, errorText } from "../conference/strings";
 import { copy, type Language } from "./copy";
 import {
   exchange,
@@ -42,6 +49,29 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const active = useRef<AbortController | null>(null);
   const opened = useRef<string | null>(null);
   const t = copy[language];
+  const words = dictionary[language];
+  const request = useMemo(() => authRequest(language), [language]);
+  const [user, setUser] = useState<Person | null>(null);
+  const [hostRoom, setHostRoom] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState("");
+  const admitted =
+    view.kind === "success"
+      ? view.admission.admissionToken
+      : view.kind === "receipt"
+        ? view.admissionToken
+        : undefined;
+  const activeRoom = hostRoom ?? (admitted ? roomId : null);
+  const leaveRoom = useCallback(
+    (code: string) => {
+      if (roomId) {
+        remember(roomId, { kind: "invalid" });
+        setView({ kind: "invalid" });
+      }
+      setHostRoom(null);
+      setOutcome(code);
+    },
+    [roomId],
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -63,6 +93,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       active.current = null;
       setBusy(false);
       setFailure(null);
+      setOutcome("");
       const entry = openInvitation(id);
       remember(id, entry);
       setView(entry);
@@ -179,85 +210,119 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
           ))}
         </div>
       </header>
-      <main className={styles.main}>
-        <div className={styles.stage} aria-hidden="true">
-          <div className={styles.wave}>
-            {bars.map((height, index) => (
-              <i key={index} style={{ height: height + "px" }} />
-            ))}
+      {outcome ? (
+        <main className={styles.main}>
+          <section className={styles.panel}>
+            <h1>{errorText(words, outcome)}</h1>
+            <Link
+              href="/"
+              className={styles.back}
+              onClick={() => setOutcome("")}
+            >
+              {words.home}
+            </Link>
+          </section>
+        </main>
+      ) : activeRoom && user ? (
+        <RoomView
+          key={activeRoom + user.id}
+          roomId={activeRoom}
+          admission={admitted}
+          user={user}
+          language={language}
+          onExit={leaveRoom}
+        />
+      ) : (
+        <main className={styles.main}>
+          <div className={styles.stage} aria-hidden="true">
+            <div className={styles.wave}>
+              {bars.map((height, index) => (
+                <i key={index} style={{ height: height + "px" }} />
+              ))}
+            </div>
           </div>
-        </div>
-        <section className={`${styles.panel} min-w-0`}>
-          <h1>{roomId ? t.join : t.home}</h1>
-          {!roomId ? (
-            <>
-              <p>{t.intro}</p>
-              <form onSubmit={openLink} noValidate>
-                <label htmlFor="lecture-url">{t.label}</label>
-                <input
-                  id="lecture-url"
-                  ref={inputRef}
-                  type="url"
-                  inputMode="url"
-                  autoComplete="off"
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  placeholder="https://…"
-                  aria-invalid={urlError}
-                  aria-describedby={urlError ? "invite-error" : undefined}
-                  onChange={() => setUrlError(false)}
-                />
-                {urlError && (
-                  <p id="invite-error" className={styles.alert} role="alert">
-                    {t.invalidUrl}
-                  </p>
-                )}
-                <button type="submit" className={styles.action}>
-                  {t.open}
-                  <span aria-hidden="true">→</span>
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              {view.kind === "receipt" && <p role="status">{t.receipt}</p>}
-              {view.kind === "initial" && <p role="status">{t.preparing}</p>}
-              {view.kind === "ready" && (
-                <>
-                  <p>{t.explanation}</p>
-                  <button
-                    className={styles.action}
-                    type="button"
-                    onClick={join}
-                    aria-disabled={busy}
-                  >
-                    {busy ? t.loading : t.submit}
+          <section className={`${styles.panel} min-w-0`}>
+            <h1>{roomId ? t.join : t.home}</h1>
+            <Account
+              request={request}
+              t={words}
+              user={user}
+              onUser={setUser}
+              open={
+                !!roomId && view.kind !== "invalid" && view.kind !== "initial"
+              }
+            />
+            {!roomId && user?.role === "teacher" && (
+              <TeacherDesk
+                key={user.id}
+                request={request}
+                t={words}
+                onRoom={(r) => setHostRoom(r.id)}
+              />
+            )}
+            {!roomId ? (
+              <>
+                <p>{t.intro}</p>
+                <form onSubmit={openLink} noValidate>
+                  <label htmlFor="lecture-url">{t.label}</label>
+                  <input
+                    id="lecture-url"
+                    ref={inputRef}
+                    type="url"
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    placeholder="https://…"
+                    aria-invalid={urlError}
+                    aria-describedby={urlError ? "invite-error" : undefined}
+                    onChange={() => setUrlError(false)}
+                  />
+                  {urlError && (
+                    <p id="invite-error" className={styles.alert} role="alert">
+                      {t.invalidUrl}
+                    </p>
+                  )}
+                  <button type="submit" className={styles.action}>
+                    {t.open}
                     <span aria-hidden="true">→</span>
                   </button>
-                </>
-              )}
-              {view.kind === "success" && (
-                <div role="status" className={styles.result}>
-                  <strong>{t.success}</strong>
-                  <h2>{view.admission.title}</h2>
-                  <p>
-                    {t.host} · {view.admission.host}
+                </form>
+              </>
+            ) : (
+              <>
+                {view.kind === "receipt" && <p role="status">{t.receipt}</p>}
+                {view.kind === "initial" && <p role="status">{t.preparing}</p>}
+                {view.kind === "ready" && (
+                  <>
+                    <p>{t.explanation}</p>
+                    <button
+                      className={styles.action}
+                      type="button"
+                      onClick={join}
+                      disabled={busy || !user || user.role !== "student"}
+                    >
+                      {busy ? t.loading : t.submit}
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </>
+                )}
+                {view.kind === "ready" && user && user.role !== "student" && (
+                  <p role="status">{t.forbidden}</p>
+                )}
+                {(failure || view.kind === "invalid") && (
+                  <p className={styles.alert} role="alert">
+                    {t[failure ?? "invalid"]}
                   </p>
-                  <p>{t.media}</p>
-                </div>
-              )}
-              {(failure || view.kind === "invalid") && (
-                <p className={styles.alert} role="alert">
-                  {t[failure ?? "invalid"]}
-                </p>
-              )}
-              <Link href="/" className={styles.back}>
-                ← {t.back}
-              </Link>
-            </>
-          )}
-        </section>
-      </main>
+                )}
+                <Link href="/" className={styles.back}>
+                  ← {t.back}
+                </Link>
+              </>
+            )}
+          </section>
+        </main>
+      )}
     </div>
   );
 }

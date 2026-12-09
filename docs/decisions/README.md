@@ -22,5 +22,9 @@
 | [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
 | [Отдельное приложение интерфейса звонков](../live-lectures/0017-calling-frontend.md) | 2026-12-09 |
 | [Изменения расписания и баллов в Telegram](0018-study-update-notifications.md) | 2026-12-09 |
+| [Управление конференцией и допуском](../live-lectures/0020-conference-control.md) | 2026-12-09 |
+| [Звук WebRTC и внешний HTTP/3](../live-lectures/0021-media-transport.md) | 2026-12-09 |
+| [Отдельный микросервис сообщений](../live-lectures/0022-chat-service.md) | 2026-12-09 |
+| [S3-хранилище вложений чата](../live-lectures/0023-chat-storage.md) | 2026-12-09 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

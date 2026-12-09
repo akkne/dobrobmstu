@@ -210,6 +210,10 @@
 @media (max-width: 767px) {
   .header {
     min-height: 70px;
+    position: sticky;
+    top: 0;
+    z-index: 11;
+    background: var(--paper);
   }
   .main {
     grid-template-columns: minmax(0, 1fr);
