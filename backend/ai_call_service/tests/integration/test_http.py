@@ -35,13 +35,26 @@ def upstream():
             )
         payload = json.loads(request.content)
         assert "user_id" not in str(payload) and str(USER) not in str(payload)
-        assert "valid" not in str(payload)
+        assert '"valid"' not in json.dumps(payload)
+        question = payload["messages"][-1]["content"]
+        operation = {
+            "Кто ведёт мою следующую пару?": "next_lesson_teacher",
+            "Who teaches my next class?": "next_lesson_teacher",
+            "Next?": "next_lesson_teacher",
+            "Как планировщик распределяет задачи по свободному времени?": "feature_help",
+            "Распредели мою учебную нагрузку на эту неделю.": "workload_plan",
+            "Add a personal event to my calendar.": "create_event",
+            "Как распределять задачи с помощью планировщика?": "feature_help",
+            "Какая у меня оценка по физике?": "unsupported",
+        }.get(question, "unsupported")
         return httpx.Response(
             200,
             json={
                 "done": True,
                 "done_reason": "stop",
-                "message": {"content": '{"operation":"next_lesson_teacher","day":null}'},
+                "message": {
+                    "content": json.dumps({"operation": operation, "day": None}, ensure_ascii=False)
+                },
             },
         )
 
@@ -80,6 +93,53 @@ async def test_api_answer_sources_null_action_and_no_store(client, seeded, langu
         ("teacher", "t1"),
     ]
     assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    ("question", "language", "expected_intent", "expected_text"),
+    [
+        (
+            "Распредели мою учебную нагрузку на эту неделю.",
+            "ru",
+            "workload_plan",
+            "черновик распределения задач",
+        ),
+        ("Add a personal event to my calendar.", "en", "create_event", "personal calendar event"),
+        (
+            "Как распределять задачи с помощью планировщика?",
+            "ru",
+            "feature_help",
+            "свободным окнам",
+        ),
+    ],
+)
+async def test_personal_planning_intents_are_available_without_group(
+    client, question, language, expected_intent, expected_text
+):
+    response = await client.post(
+        "/api/v1/assistant/questions",
+        headers={"Authorization": "Bearer valid", "Accept-Language": language},
+        json={"question": question},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert expected_text in body["text"]
+    assert body["intent"] == expected_intent
+    assert body["sources"] == [] and body["action"] is None
+
+
+async def test_unrelated_question_returns_bounded_scope_instead_of_domain_answer(client):
+    response = await client.post(
+        "/api/v1/assistant/questions",
+        headers={"Authorization": "Bearer valid", "Accept-Language": "ru"},
+        json={"question": "Какая у меня оценка по физике?"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert "распределением учебной нагрузки" in body["text"]
+    assert body["intent"] is None and body["sources"] == [] and body["action"] is None
 
 
 async def test_revoked_session_is_checked_on_every_request(client, seeded, upstream):

@@ -36,7 +36,9 @@ class Projections:
 
 
 @pytest.mark.parametrize("language,expected", [("ru", "Выберите"), ("en", "Select")])
-async def test_missing_group_asks_to_select_without_model_or_read(language, expected):
+async def test_missing_group_asks_to_select_after_classification_without_data_read(
+    language, expected
+):
     planner = Planner(Plan(Operation.NEXT_LESSON))
     projections = Projections(None)
     answer = await Questions(projections, planner, ZoneInfo("Europe/Moscow")).ask(
@@ -44,7 +46,7 @@ async def test_missing_group_asks_to_select_without_model_or_read(language, expe
     )
     assert expected in answer.text
     assert answer.action is None and answer.sources == ()
-    assert projections.reads == planner.calls == 0
+    assert projections.reads == 0 and planner.calls == 1
 
 
 async def test_denied_group_never_calls_model():
@@ -93,6 +95,29 @@ async def test_unsupported_operation_does_not_read_data():
     service = Questions(projections, Planner(Plan(Operation.UNSUPPORTED)), ZoneInfo("UTC"))
     answer = await service.ask(uuid4(), "g", "Delete all classes", "en", NOW)
     assert answer.action is None and not answer.sources and projections.reads == 0
+
+
+@pytest.mark.parametrize(
+    ("operation", "intent", "language", "expected"),
+    [
+        (Operation.WORKLOAD_PLAN, "workload_plan", "ru", "черновик распределения задач"),
+        (Operation.CREATE_EVENT, "create_event", "en", "personal calendar event"),
+        (Operation.FEATURE_HELP, "feature_help", "ru", "свободным окнам"),
+    ],
+)
+async def test_personal_planning_requests_route_to_existing_planner_without_reading_group_data(
+    operation, intent, language, expected
+):
+    projections = Projections(None)
+    planner = Planner(Plan(operation))
+    service = Questions(projections, planner, ZoneInfo("UTC"))
+
+    answer = await service.ask(uuid4(), None, "supported planning request", language, NOW)
+
+    assert expected in answer.text
+    assert answer.intent == intent
+    assert answer.action is None and answer.sources == ()
+    assert projections.reads == 0 and planner.calls == 1
 
 
 @pytest.mark.parametrize("question", ["", " ", "x" * 2001])

@@ -23,3 +23,4 @@ class AnswerOutput(BaseModel):
     text: str
     sources: list[SourceOutput]
     action: None = None
+    intent: Literal["workload_plan", "create_event", "feature_help"] | None = None

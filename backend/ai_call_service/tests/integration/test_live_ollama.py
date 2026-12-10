@@ -15,7 +15,12 @@ async def test_real_candidate_metadata_schema_and_ru_en(settings):
     url = os.getenv("AI_LIVE_OLLAMA_URL")
     if not url:
         pytest.skip("Set AI_LIVE_OLLAMA_URL to explicitly evaluate a local candidate")
-    settings = replace(settings, llm_url=url, model=os.getenv("LLM_MODEL", "qwen3.5:4b"))
+    settings = replace(
+        settings,
+        llm_url=url,
+        model=os.getenv("LLM_MODEL", "qwen3.5:4b"),
+        context_provider=os.getenv("AI_CONTEXT_PROVIDER", settings.context_provider),
+    )
     async with httpx.AsyncClient(trust_env=False) as client:
         await OllamaPlanner(client, settings).check()
 
