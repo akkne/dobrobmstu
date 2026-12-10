@@ -23,7 +23,9 @@ import { Exchange } from "./screens/Exchange";
 import { ClassroomReservation } from "./screens/ClassroomReservation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
-import { Calendar, EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
+import { Calendar, EventEditor } from "./screens/Calendar";
+import { today } from "./dates";
+import { EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
 import { BookingForm, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
 import { PortalContext, SettingsContext, errorText, usePortal, useResource, useSettings, type Settings as AppSettings } from "./state";
 import { Button, Card, Data, Entry, ErrorState, Label, Page, PaletteContext, palettes, usePalette } from "./ui";
@@ -253,7 +255,7 @@ function Portal({ user, setUser, signOut }: {
         {academicInfo.error != null && <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <ErrorState error={academicInfo.error} retry={academicInfo.retry} />
         </View>}
-        {allowed(user.role, route) && <ScreenContent key={version} route={route} feed={feed} pushError={pushError} history={history}
+        {allowed(user.role, route) && <ScreenContent key={version} selectCalendar={(day, mode) => setStack(s => [...s.slice(0, -1), { name: "calendar", day, mode }])} route={route} feed={feed} pushError={pushError} history={history}
           addReply={(turn) => setHistory((previous) => [...previous.slice(-19), turn])} />}
       </>}
     </View>
@@ -292,16 +294,17 @@ function IconButton({ icon: Icon, title, onPress, dot }: {
   </Pressable>;
 }
 
-function ScreenContent({ route, feed, pushError, history, addReply }: {
+function ScreenContent({ route, selectCalendar, feed, pushError, history, addReply }: {
+  selectCalendar: (day: string, mode: "day" | "week" | "month" | "year") => void;
   route: Route; feed: NoticeFeed; pushError: unknown; history: AssistantTurn[]; addReply: (turn: AssistantTurn) => void;
 }) {
   switch (route.name) {
     case "overview": return <Overview />;
     case "portalPages": return <PortalPages />;
-    case "calendar": return <Calendar initialDay={route.day} />;
+    case "calendar": return <Calendar day={route.day ?? today()} mode={route.mode ?? (route.day ? "day" : "week")} select={selectCalendar} />;
     case "study": return <Study />;
     case "lesson": return <LessonDetail lesson={route.lesson} />;
-    case "event": return <EventForm initial={route.day} groupEvent={route.groupEvent} />;
+    case "event": return route.groupEvent ? <EventForm initial={route.day} groupEvent /> : <EventEditor day={route.day} id={route.id} prompt={route.prompt} />;
     case "retakes": return <Retakes />;
     case "tasks": return <Tasks />;
     case "task": return <TaskForm record={route.task} groupTask={route.groupTask} />;

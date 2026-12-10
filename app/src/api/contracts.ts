@@ -19,10 +19,10 @@ export type StudentProfileDraft = Pick<StudentProfile, "fullName" | "studentIdNu
 };
 export const academic = z.object({ selectedGroupId: text.nullish() });
 export const lesson = z.object({
-  id, groupId: id, title: text, startsAt: text, endsAt: text,
+  id, groupId: id.default(""), title: text, startsAt: text, endsAt: text,
   kind: z.enum(["lecture", "seminar", "practice"]).default("seminar"),
   room: text.nullish(), roomId: id.nullish(), teacher: text.nullish(), topic: text.nullish(),
-  status: z.enum(["scheduled", "moved", "cancelled"]).default("scheduled"), previousTime: text.nullish(),
+  status: z.enum(["scheduled", "moved", "rescheduled", "cancelled"]).default("scheduled").transform(s => s === "rescheduled" ? "moved" : s), previousTime: text.nullish(),
 });
 export type Lesson = z.infer<typeof lesson>;
 export const task = z.object({

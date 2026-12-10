@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { View } from "react-native";
 import {
-  block, event, items, query, retakes, segment, type Lesson,
+  event, query, retakes, segment, type Lesson,
 } from "../api/contracts";
 import { asPortalTask, readWorkTasks } from "../api/workload";
 import {
-  addDays, addMonths, clock, dateShort, dayNum, deadlineRemainingMinutes, formatDay, formatDuration,
-  formatRemainingTime, monthStart, monthTitle,
+  addDays, dateShort, deadlineRemainingMinutes, formatDuration,
+  formatRemainingTime,
   today, validInterval, weekStart,
 } from "../dates";
 import { loadSchedule, useSchedule } from "../schedule";
@@ -70,79 +70,6 @@ export function Overview() {
       {user.role === "teacher" && <Entry title={t("Мои заявки", "My requests")} onPress={() => navigate({ name: "requests" })} />}
       {user.role === "lead" && <Entry title={t("Старосте", "Group representative")} onPress={() => navigate({ name: "lead" })} />}
     </Card>
-  </Page>;
-}
-
-type CalendarMode = "day" | "week" | "month" | "year";
-export function Calendar({ initialDay }: { initialDay?: string }) {
-  const { api, t, lang } = useSettings();
-  const { group, navigate } = usePortal();
-  const [day, setDay] = useState(() => initialDay ?? today());
-  const [mode, setMode] = useState<CalendarMode>(initialDay ? "day" : "week");
-  const start = mode === "day" ? day : mode === "week" ? weekStart(day) : monthStart(day);
-  const end = mode === "day" ? addDays(start, 1) : mode === "week" ? addDays(start, 7) : addMonths(start, 1);
-  const lessons = useSchedule(api, group, start, end);
-  const events = useResource(() => api.request(query("/planner/events", { groupId: group ?? undefined }), items(event)).then((r) => r.items), `${group}:${lang}`);
-  const blocks = useResource(() => api.request("/planner/study-blocks", items(block)).then((r) => r.items), lang);
-  const repeats = useResource(() => api.request(query("/retakes", { groupId: group ?? undefined }), retakes)
-    .then((r) => r.slots), `${group}:${lang}`, Boolean(group));
-  const action = useAction();
-  const confirm = useConfirm();
-  const cells = mode === "week" ? Array.from({ length: 7 }, (_, i) => addDays(start, i))
-    : Array.from({ length: Math.round((Date.parse(end) - Date.parse(start)) / 86400000) }, (_, i) => addDays(start, i));
-  const range = (value: string) => value >= start && value < end;
-  const labels = { day: t("День", "Day"), week: t("Неделя", "Week"), month: t("Месяц", "Month"), year: t("Год", "Year") };
-  function changePeriod(offset: number) {
-    setDay(mode === "year" ? addMonths(day, 12 * offset) : mode === "month" ? addMonths(day, offset)
-      : addDays(day, offset * (mode === "week" ? 7 : 1)));
-  }
-  return <Page>
-    <Card>
-      <Row>{(Object.keys(labels) as CalendarMode[]).map((key) => <Button key={key}
-        label={labels[key]} selected={mode === key} onPress={() => setMode(key)} />)}</Row>
-      <Row style={{ justifyContent: "space-between" }}>
-        <Button label={t("Назад", "Previous")} onPress={() => changePeriod(-1)} />
-        <Button label={t("Сегодня", "Today")} onPress={() => setDay(today())} />
-        <Button label={t("Далее", "Next")} onPress={() => changePeriod(1)} />
-      </Row>
-      <Label kind="heading">{mode === "year" ? day.slice(0, 4) : monthTitle(day, lang)}</Label>
-      {mode === "year" ? <Row>{Array.from({ length: 12 }, (_, i) => {
-        const month = `${day.slice(0, 4)}-${String(i + 1).padStart(2, "0")}-01`;
-        return <Button key={month} label={formatDay(month, lang, { month: "short" })}
-          onPress={() => { setDay(month); setMode("month"); }} />;
-      })}</Row> : <Row>{cells.map((date) => <Button key={date} label={mode === "week"
-        ? `${formatDay(date, lang, { weekday: "short" })} ${dayNum(date)}` : String(dayNum(date))}
-        selected={day === date} onPress={() => { setDay(date); setMode("day"); }} />)}</Row>}
-      <Button label={t("Добавить событие", "Add event")} primary onPress={() => navigate({ name: "event", day })} />
-    </Card>
-    {mode !== "year" && <>
-      <Card title={t("Занятия", "Classes")}>{group ? <Data resource={lessons}>
-        {(list) => list.map((item) => <LessonRow key={item.id} lesson={item} />)}
-      </Data> : <PickGroup />}</Card>
-      <Card title={t("События", "Events")}>
-        <Data resource={{ ...events, data: events.data?.filter((item) => range(item.day)) }}>{(list) => list.map((item) =>
-          <View key={item.id}>
-            <Entry title={item.title} detail={`${dateShort(item.day, lang)} · ${item.start}–${item.end}`} />
-            {!item.group && <Button label={t("Удалить", "Delete")} disabled={action.busy}
-              onPress={() => confirm(t("Удалить событие?", "Delete event?"), () => void action.run(async () => {
-                await api.command(`/planner/events/${segment(item.id)}`, { method: "DELETE" });
-                events.retry();
-              }))} />}
-          </View>)}</Data>
-        <ActionState action={action} />
-      </Card>
-      <Card title={t("Учебные окна", "Study blocks")}>
-        <Data resource={{ ...blocks, data: blocks.data?.filter((item) => range(item.day)) }}>{(list) =>
-          list.map((item) => <Entry key={item.id} title={item.taskTitle}
-            detail={`${dateShort(item.day, lang)} · ${clock(item.startMinute)}–${clock(item.endMinute)}`} />)}</Data>
-      </Card>
-      {group && <Card title={t("Пересдачи", "Retakes")}>
-        <Data resource={{ ...repeats, data: repeats.data?.filter((item) => range(item.day) && item.request?.status === "approved") }}>
-          {(list) => list.map((item) => <Entry key={item.id} title={item.title}
-            detail={`${dateShort(item.day, lang)} · ${item.start}–${item.end} · ${item.room}`}
-            onPress={() => navigate({ name: "retakes" })} />)}</Data>
-      </Card>}
-    </>}
   </Page>;
 }
 

@@ -6,14 +6,14 @@ export type Route =
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
     "notes" | "tasks" | "planner" | "requests" | "retakes" | "lead" |
     "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "portalPages" }
-  | { name: "calendar"; day?: string }
+  | { name: "calendar"; day?: string; mode?: "day" | "week" | "month" | "year" }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
   | { name: "rooms"; transfer?: Lesson }
   | { name: "chat"; id: string; title: string; legacy?: boolean }
   | { name: "task"; task?: Task; groupTask?: boolean }
   | { name: "note"; note?: Note }
-  | { name: "event"; day: string; groupEvent?: boolean }
+  | { name: "event"; day: string; id?: string; prompt?: string; groupEvent?: boolean }
   | { name: "booking"; room: Room; day: string; start: string; end: string; lessonId?: string }
   | { name: "tickets"; draft?: { service: string; location: string; description: string } }
   | { name: "teacher"; teacher: { displayName: string; disciplines: string[]; department?: string; officeRoomId?: string | null } };
