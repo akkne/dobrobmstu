@@ -1,5 +1,5 @@
-import { CampusNavigationView } from "@/components/screens/CampusNavigationView";
+import { CampusNavigationEntry } from "@/components/screens/CampusNavigationEntry";
 
 export default function CampusNavigationPage() {
-  return <CampusNavigationView />;
+  return <CampusNavigationEntry />;
 }

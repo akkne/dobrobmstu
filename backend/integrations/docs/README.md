@@ -10,6 +10,8 @@
 
 Задайте уникальный `INTEGRATIONS_DB_PASSWORD`. Запустите `docker compose --project-directory . -f infra/compose/compose.yaml --profile integrations up -d --build integrations api-gateway lks`. Мигратор работает только с отдельной базой Integrations. По умолчанию оба провайдера отключены, портал может работать без профиля `integrations`.
 
+С `GOOGLE_CALENDAR_ENABLED=false` и `APPLE_CALDAV_ENABLED=false` сервис работает с локальной БД, а внешние календарные подключения недоступны. Идентификатор и секрет OAuth-клиента Google при этом могут оставаться пустыми.
+
 Настройка провайдеров и тестовых аккаунтов описана в [Google Calendar](google-calendar.md) и [Календаре iCloud](apple-calendar.md). Для HTTPS входной адрес должен обслуживать и портал, и пути `/api/v1/integrations`.
 
 ## Эксплуатация

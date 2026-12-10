@@ -11,7 +11,7 @@
 | [Academic Directory](../backend/academic_directory/docs/README.md) | Справочник, права группы и ведомость через HTTP, предметные события Kafka | .NET 10, PostgreSQL, Redis, Kafka | Вузовские справочники, учебные профили, группы, полномочия и ведомость оценок. В пилоте администратор ведёт оценки через CRUD и импорт CSV, в том числе из CRM |
 | [Scheduling](../backend/scheduling/docs/README.md) | Конкретные занятия, заявки на помещения и переносы, предметные события Kafka | .NET 10, PostgreSQL, Redis, Kafka | Пары и переносы из выгрузки и подтверждённых заявок. Справочник поставляет ID групп, преподавателей и помещений |
 | [Classroom Reservation](../backend/classroom_reservation/docs/README.md) | Поиск и прямая бронь, календарь аудиторий | .NET 10, HTTP | Scheduling владеет интервалами и событиями |
-| [Routing](../backend/routing/docs/README.md) | Проект схемы и API. Навигация пока выполняется в ЛКС | .NET 10, PostgreSQL 17 | Кампусы, корпуса, планы и граф проходов. Оператор публикует проверенные ревизии кампуса |
+| [Routing](../backend/routing/docs/README.md) | Опубликованные каталоги и карты, поиск и расчёт пути через Gateway | .NET 10, PostgreSQL 17 | Кампусы, корпуса, планы и граф проходов. Оператор публикует проверенные ревизии кампуса |
 | [Personal Planner](../backend/planner/docs/README.md) | Личные и групповые записи, календарь и обработка напоминаний, предметные события Kafka | .NET 10, PostgreSQL, Redis, Kafka | Студент вводит задачи, личный прогресс и напоминания. Преподаватель или староста публикует общие дедлайны. Расписание поступает из Scheduling |
 | [News](../backend/news/docs/README.md) | NEWS-001–003: публикации, вложения, Gateway и отдельные хранилища | .NET 10, PostgreSQL, Redis, S3 | Администратор вводит публикации и загружает файлы. База хранит текст и ключи объектов, S3 — содержимое, Redis — временные ссылки. Опубликованные новости общедоступны |
 | [Calling](../backend/live_lectures/docs/README.md) | Контроллер на Go, приглашения, участники, допуск и аудио | Go, PostgreSQL, Kafka. Для медиа действуют Janus и coturn | Ведущий создаёт комнату. SSO подтверждает личности, контроллер назначает допуски и ревизии |
@@ -31,7 +31,7 @@ flowchart LR
     Gateway --> SSO
     Gateway --> Directory["Academic Directory"]
     Gateway --> Scheduling
-    Gateway -.-> Routing
+    Gateway --> Routing
     Gateway --> Planner
     Gateway --> News
     Gateway --> Calling

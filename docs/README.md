@@ -1,5 +1,7 @@
 # Карта документации
 
+[Демостенд для жюри](../infra/runbooks/jury.md) — чистый локальный запуск, тестовые аккаунты и диагностика.
+
 [API Gateway](../backend/api_gateway/docs/README.md) — внешний адрес, маршруты и проверка доступности SSO.
 
 [SSO](../backend/sso/docs/README.md) — запуск, контракт управления аккаунтами, модель данных и проверка восстановления пароля.
@@ -24,7 +26,7 @@
 
 [Навигация по кампусу в LKS](../frontend/lks/docs/campus-navigation.md) — источники, статус планов корпусов и построение маршрута.
 
-[Проект Routing Service](../backend/routing/docs/README.md) — каталог кампусов, поэтажные планы, граф проходов и публикация новых корпусов.
+[Routing Service](../backend/routing/docs/README.md) — каталог кампусов, поэтажные планы, граф проходов и публикация новых корпусов.
 
 [Library Service](../backend/library_service/docs/README.md) — поставка карточек НТБ, каталог и [метрики импорта и доставки](../backend/library_service/docs/metrics.md).
 
