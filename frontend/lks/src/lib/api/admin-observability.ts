@@ -46,7 +46,7 @@ const gradesSchema = z.object({
   rows: z.array(z.object({ previous: z.boolean(), files: count, created: count, updated: count, unchanged: count })),
 });
 const scheduleSchema = z.object({
-  updatedAt: instant, lastChange: instant.nullable(), oldestPendingAt: instant.nullable(), pending: count, scheduled: count,
+  updatedAt: instant, lastChange: instant.nullable(), lastImportAt: instant.nullable(), oldestPendingAt: instant.nullable(), pending: count, scheduled: count,
 });
 const librarySchema = z.object({
   updatedAt: instant, active: count, withdrawn: count, rejected: count, pending: count,
@@ -55,6 +55,12 @@ const librarySchema = z.object({
 const contextSchema = z.object({
   updatedAt: instant, pending: count, retrying: count, oldestPendingAt: instant.nullable(),
   rejected: count, lastEventAt: instant.nullable(),
+});
+
+const integrationsSchema = z.object({
+  updatedAt: instant, lastSuccessfulAt: instant.nullable(), pending: count, retrying: count,
+  oldestPendingAt: instant.nullable(), unresolved: count,
+  failures: z.array(z.object({ code: z.string(), count })),
 });
 
 export type DeliveryOverview = z.infer<typeof deliveryOverviewSchema>;
@@ -113,4 +119,8 @@ export function readContextOverview(_key: string, lang: Language, signal: AbortS
 
 export function recordPortalActivity(section: ActivitySection, lang: Language, signal: AbortSignal): Promise<void> {
   return apiVoid("/api/v1/portal-activity", { method: "POST", body: { section }, lang, signal });
+}
+
+export function readIntegrationOverview(_key: string, lang: Language, signal: AbortSignal): Promise<z.infer<typeof integrationsSchema>> {
+  return apiJson(`${operations}/sources/integrations`, integrationsSchema, { lang, signal });
 }

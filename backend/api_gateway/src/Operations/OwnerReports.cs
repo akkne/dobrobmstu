@@ -10,6 +10,7 @@ internal sealed class OwnerReports(IConfiguration config, IHttpClientFactory cli
         {
             "library" => "Library",
             "context" => "Context",
+            "integrations" => "Integrations",
             _ => null
         };
         if (setting is null || config[$"Operations:Sources:{setting}"] is not { Length: > 0 } address)

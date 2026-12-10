@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { readActivity, readContextOverview, readGradesOverview, readHealth, readLibraryOverview, readLiveOverview,
+import { readActivity, readContextOverview, readGradesOverview, readHealth, readIntegrationOverview, readLibraryOverview, readLiveOverview,
   readNewsOverview, readScheduleOverview, readTraffic, type AccountOverview, type Activity, type Traffic } from "@/lib/api/admin-observability";
 import type { Language } from "@/lib/schemas/portal";
 import { dateAt, dateTime, fieldClass, Freshness, headingClass, label, panelClass, Source, useAdminSource } from "./shared";
@@ -114,6 +114,7 @@ export function OperationsDesk({ lang, days, refresh, changed, newsEditorUrl }: 
   const schedule = useAdminSource("", lang, refresh, readScheduleOverview);
   const library = useAdminSource("", lang, refresh, readLibraryOverview);
   const context = useAdminSource("", lang, refresh, readContextOverview);
+  const integrations = useAdminSource("", lang, refresh, readIntegrationOverview);
 
   return <section className="grid gap-4">
     <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -175,6 +176,7 @@ export function OperationsDesk({ lang, days, refresh, changed, newsEditorUrl }: 
           <MetricsList items={[
             [ru ? "Действующие занятия" : "Scheduled classes", data.scheduled],
             [ru ? "Последнее изменение" : "Last change", dateAt(lang, data.lastChange)],
+            [ru ? "Последний импорт каталога" : "Last schedule catalog import", dateAt(lang, data.lastImportAt)],
             [ru ? "События к отправке" : "Events to publish", data.pending],
             [ru ? "Старейшее событие" : "Oldest pending event", dateAt(lang, data.oldestPendingAt)],
           ]} />
@@ -221,6 +223,25 @@ export function OperationsDesk({ lang, days, refresh, changed, newsEditorUrl }: 
             [ru ? "Отклонения к разбору" : "Unresolved rejections", data.rejected],
             [ru ? "Старейшее задание" : "Oldest indexing job", dateAt(lang, data.oldestPendingAt)],
           ]} />
+        </>}</Source>
+      </article>
+      <article className={panelClass}>
+        <h2 className={headingClass}>{ru ? "Интеграции календарей" : "Calendar integrations"}</h2>
+        <Source result={integrations} lang={lang} retry={changed}>{(data) => <>
+          <Freshness lang={lang} value={data.updatedAt} />
+          <MetricsList items={[
+            [ru ? "Последняя успешная синхронизация" : "Last successful sync", dateAt(lang, data.lastSuccessfulAt)],
+            [ru ? "Активные задания" : "Active jobs", data.pending],
+            [ru ? "Ожидают повтора" : "Waiting to retry", data.retrying],
+            [ru ? "Старейшее задание" : "Oldest active job", dateAt(lang, data.oldestPendingAt)],
+            [ru ? "Нерешённые конфликты" : "Unresolved conflicts", data.unresolved],
+          ]} />
+          {data.failures.length > 0 && <details className="glass-inset rounded-xl p-3">
+            <summary className="cursor-pointer font-semibold">{ru ? "Окончательные ошибки за сутки" : "Terminal failures in the last 24 hours"}</summary>
+            <ul className="mt-2 grid gap-2 text-sm">{data.failures.map((entry) => <li key={entry.code}>
+              <code>{entry.code}</code> · {entry.count}
+            </li>)}</ul>
+          </details>}
         </>}</Source>
       </article>
     </div>

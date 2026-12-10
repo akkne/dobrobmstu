@@ -16,6 +16,7 @@ public static class ScheduleDataOverview
         {
             updatedAt = clock.GetUtcNow(),
             lastChange = ReadInstant(last),
+            lastImportAt = await db.CatalogScheduleSnapshots.MaxAsync(x => (DateTimeOffset?)x.ImportedAt, ct),
             oldestPendingAt = ReadInstant(oldest),
             pending = await pending.CountAsync(ct),
             scheduled = await db.Lessons.CountAsync(x => x.Status == "scheduled", ct)
