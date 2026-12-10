@@ -67,6 +67,7 @@ test("registration resumes after email verification and returns to the portal pa
     expect(payload).toEqual({
       email: account.email,
       password: "my-test-password",
+      role: "student",
       studentProfile: {
         fullName: "Иванов Иван Иванович",
         group: "иу5 – 12/4",
@@ -96,7 +97,8 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Пароль").fill("my-test-password");
   await page.getByRole("button", { name: "Продолжить" }).click();
-  await expect(page.getByRole("heading", { name: "Учебные данные" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Роль и данные профиля" })).toBeVisible();
+  await page.getByRole("radio", { name: "Студент", exact: true }).check();
   expect(registered).toBe(false);
   await page.getByLabel("ФИО").fill("Иванов Иван Иванович");
   await page.getByLabel("Учебная группа").fill("Несуществующая группа");
@@ -127,6 +129,36 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByRole("button", { name: "Подтвердить и войти" }).click();
   await expect(page).toHaveURL(baseURL + destination);
   await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
+});
+
+test("teacher registration asks for the name and submits without student details", async ({ page }) => {
+  const teacher = { ...account, role: "teacher", displayName: "Петров Пётр Петрович" };
+  await page.route("**/api/v1/users", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      email: teacher.email, password: "my-test-password", role: "teacher", displayName: teacher.displayName,
+    });
+    return route.fulfill({ status: 201, json: teacher });
+  });
+  await page.route("**/api/v1/session", (route) => route.fulfill({ json: { ...session, user: teacher } }));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: teacher }));
+  await page.goto("/auth?mode=register");
+  await page.getByLabel("Email").fill(teacher.email);
+  await page.getByLabel("Пароль").fill("my-test-password");
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await page.getByRole("radio", { name: "Студент", exact: true }).check();
+  await expect(page.getByLabel("Учебная группа")).toBeVisible();
+  await page.getByRole("radio", { name: "Преподаватель", exact: true }).check();
+  await expect(page.getByLabel("Учебная группа")).toHaveCount(0);
+  await page.getByLabel("ФИО").fill(teacher.displayName);
+  await page.getByRole("button", { name: /Переключить язык/ }).click();
+  await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
+  await expect(page.getByLabel("Full name")).toHaveValue(teacher.displayName);
+  await expect(page.getByLabel("Study group")).toHaveCount(0);
+  const registration = page.waitForResponse((response) =>
+    response.request().method() === "POST" && response.url().endsWith("/api/v1/users"));
+  await page.getByRole("button", { name: "Create account" }).click();
+  expect((await registration).status()).toBe(201);
+  await expect(page).toHaveURL(/\/teacher$/);
 });
 
 test("study details can be edited in the account and remain saved after reloading", async ({ page }) => {

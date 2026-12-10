@@ -16,7 +16,7 @@ public static class Endpoints
 
         var guest = api.MapGroup("").RequireRateLimiting(HttpConfiguration.PublicPolicy);
         guest.MapPost(ApiRoutes.Users, async (RegisterInput input, IAccountService service, CancellationToken ct) =>
-            Results.Json(await service.RegisterStudentAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), ct),
+            Results.Json(await service.RegisterPublicAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), input.Role, ct),
                 statusCode: StatusCodes.Status201Created));
         guest.MapPost(ApiRoutes.Session, (LoginInput input, ISessionService service, CancellationToken ct) =>
             service.LoginAsync(input.Login, input.Password, ct));
@@ -44,6 +44,9 @@ public static class Endpoints
 
         var member = api.MapGroup("");
         member.AddEndpointFilter<AuthenticationFilter>();
+        member.MapGet(ApiRoutes.Users + "/directory", async (string? query, [FromQuery] Guid[] id, Caller caller,
+            IAccountService service, CancellationToken ct) =>
+            new { items = await service.FindDirectoryEntriesAsync(caller.Account.Id, query, id, ct) });
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
         member.MapGet(ApiRoutes.MyStudentProfile, (Caller caller) =>

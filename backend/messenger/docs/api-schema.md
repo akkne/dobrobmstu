@@ -5,9 +5,9 @@
 | Метод и путь | Вход | Результат |
 | --- | --- | --- |
 | POST /conversations | Заголовок `Idempotency-Key`, тело `{"memberIds":["<uuid>"]}`. Укажите хотя бы одного другого участника. Инициатор входит в состав автоматически. Максимум 100 человек с инициатором | 202, `{"commandId":"<uuid>"}` и Location результата |
-| GET /conversations | Сессия участника | 200, `{items}`. У каждого диалога `id, memberIds, createdAt, lastSeq`. Сначала новые диалоги |
+| GET /conversations | Сессия участника | 200, `{items,canStartConversation:true}`. У каждого диалога `id, memberIds, createdAt, lastSeq`. Сначала новые диалоги |
 | PUT /conversations/{id}/messages/{clientMessageId} | `{"text":"Первая пара"}`. Непустой текст до 4000 единиц UTF-16, включая пробелы. Для повтора сохраните UUID клиента | 202 и идентификатор команды |
-| GET /conversations/{id}/messages | Член диалога. `cursor` — номер последнего прочитанного сообщения (по умолчанию 0), `limit` — 1–100 (по умолчанию 50) | 200, `{items,nextCursor}`. Сообщение содержит `id, conversationId, seq, authorId, clientMessageId, text, sentAt`. Порядок по возрастанию seq, начиная с 1. В конце страницы без продолжения nextCursor равен null |
+| GET /conversations/{id}/messages | Член диалога. `cursor` — номер последнего прочитанного сообщения (по умолчанию 0), `limit` — 1–100 (по умолчанию 50) | 200, `{items,nextCursor}`. Сообщение содержит `id, conversationId, seq, authorId, clientMessageId, text, sentAt`. Порядок по возрастанию seq. С `tail=true` возвращаются последние сообщения в пределах `limit`, параметр `cursor` отсутствует. В конце страницы без продолжения nextCursor равен null |
 | GET /commands/{id} | Сессия инициатора команды | 200, `{commandId,status,resourceId,code}`. У `applied` заполнен resourceId диалога или сообщения, у `rejected` — code отказа |
 
 Шлюз отвечает 202 после подтверждения Kafka. Опросите Location с задержкой. Пока обработчик не сохранил результат, этот путь возвращает 404. Путь чужой команды и история недоступного диалога также возвращают 404. Неверные параметры дают 400, отсутствие сессии — 401. Текст ошибок HTTP учитывает `Accept-Language: ru` или `en`.
