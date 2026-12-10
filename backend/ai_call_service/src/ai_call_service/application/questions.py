@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -26,7 +26,13 @@ class Questions:
         self.context = context
 
     async def ask(
-        self, user_id: UUID, group_id: str | None, question: str, language: str, now: datetime
+        self,
+        user_id: UUID,
+        group_id: str | None,
+        question: str,
+        language: str,
+        now: datetime,
+        previous_schedule_date: date | None = None,
     ) -> Answer:
         if now.tzinfo is None or not question.strip() or len(question) > 2000:
             raise ServiceError("invalid_input", 400)
@@ -34,7 +40,22 @@ class Questions:
             raise ServiceError("invalid_input", 400)
         if self.context is None and group_id is not None:
             await self.projections.authorize(user_id, group_id, now)
-        plan = await self.plan(question, now, language)
+        normalized = " ".join(question.casefold().replace("ё", "е").split()).rstrip("?!.")
+        if re.fullmatch(
+            r"(?:перечисли|покажи|назови) (?:мне )?все (?:пары|занятия)|(?:list|show)(?: me)? all (?:my |the )?(?:classes|lessons)",
+            normalized,
+        ):
+            if previous_schedule_date is None:
+                return Answer(
+                    local(
+                        language,
+                        "На какой день показать все пары?",
+                        "Which day should I list the classes for?",
+                    )
+                )
+            plan = Plan(Operation.SCHEDULE_ON_DATE, previous_schedule_date)
+        else:
+            plan = await self.plan(question, now, language)
         if plan.operation == Operation.LIBRARY_SEARCH and self.context is not None:
             if (
                 plan.query is None
@@ -92,6 +113,15 @@ class Questions:
             snapshot = await self.projections.read(user_id, group_id, plan, now)
         else:
             return self.select_group(language)
+        if not snapshot.lessons and plan.day is not None:
+            return Answer(
+                local(
+                    language,
+                    f"На {plan.day:%d.%m.%Y} в расписании группы занятий нет.",
+                    f"There are no classes on the group timetable for {plan.day}.",
+                ),
+                schedule_date=plan.day,
+            )
         if not snapshot.lessons:
             until = snapshot.coverage_end.astimezone(self.timezone).isoformat()
             return Answer(
@@ -141,8 +171,24 @@ class Questions:
                     )
                 else:
                     line += local(language, " Преподаватель не указан.", " Teacher not specified.")
+            if plan.day is not None:
+                line = f"{len(lines) + 1}. {start:%H:%M}–{end:%H:%M} · {lesson.title} · {room}"
+                if lesson.teacher_name:
+                    line += (
+                        local(language, " · Преподаватель: ", " · Instructor: ")
+                        + lesson.teacher_name
+                    )
             lines.append(line)
-        return Answer("\n".join(lines), tuple(sources.values()))
+        answer_day = plan.day or snapshot.lessons[0].starts_at.astimezone(self.timezone).date()
+        if plan.day is not None:
+            group = f" · {snapshot.group_name}" if snapshot.group_name else ""
+            heading = local(
+                language,
+                f"Расписание на {answer_day:%d.%m.%Y}{group}",
+                f"Timetable for {answer_day}{group}",
+            )
+            lines.insert(0, heading + f" ({self.timezone.key})")
+        return Answer("\n".join(lines), tuple(sources.values()), schedule_date=answer_day)
 
     @staticmethod
     def select_group(language: str) -> Answer:
@@ -150,6 +196,19 @@ class Questions:
 
     async def plan(self, question: str, now: datetime, language: str) -> Plan:
         normalized = " ".join(question.casefold().replace("ё", "е").split()).rstrip("?!.")
+
+        dated = re.fullmatch(
+            r"(?:(?:что|че) (?:там )?(?:у меня )?(?:по парам|с (?:парами|расписанием))|(?:какие|все) (?:у меня )?(?:пары|занятия)|расписание|"
+            r"(?:покажи|перечисли) (?:мне )?(?:все )?(?:пары|расписание)) (?:у меня )?(?:на )?(сегодня|завтра|зватра)|"
+            r"(?:what(?:'s| is) (?:on )?my (?:schedule|timetable)|what (?:classes|lessons) do i have|(?:list|show) (?:all )?my classes) (?:for )?(today|tomorrow)",
+            normalized,
+        )
+        if dated:
+            today = now.astimezone(self.timezone).date()
+            return Plan(
+                Operation.SCHEDULE_ON_DATE,
+                today + timedelta(days=(dated[1] or dated[2]) not in {"сегодня", "today"}),
+            )
 
         if re.fullmatch(
             r"(?:когда|какая|во сколько|где) "

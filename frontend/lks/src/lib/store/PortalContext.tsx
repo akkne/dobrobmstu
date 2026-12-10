@@ -1007,7 +1007,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const isCurrent = () => epoch === sessionEpochRef.current && !ctrl.signal.aborted;
       const entry = { id: crypto.randomUUID(), question: clean };
       try {
-        const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal);
+        const last = aiHistory.at(-1);
+        const previousDate = last?.status === "answered" ? last.reply.scheduleDate : null;
+        const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal, previousDate);
         if (!isCurrent()) return;
         setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "answered", reply }]);
         announce(tr(langRef.current, "Помощник ответил", "Assistant answered"));
@@ -1018,7 +1020,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "error", code, requestId }]);
       }
     },
-    [ssoUser, group, announce],
+    [ssoUser, group, announce, aiHistory],
   );
 
   const submitBookingRequest = useCallback(

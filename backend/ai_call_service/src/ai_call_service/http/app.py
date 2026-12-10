@@ -142,7 +142,7 @@ def build_app(
                 await check_model()
             context = owner if isinstance(owner, ContextSession) else None
             answer = await Questions(owner, planner, settings.timezone, context).ask(
-                user, body.groupId, body.question, lang, now
+                user, body.groupId, body.question, lang, now, body.previousScheduleDate
             )
             response.headers["X-Portal-Answer-Source"] = (
                 "with_source" if answer.sources else "without_source"
@@ -217,6 +217,7 @@ def build_app(
 def output(answer: Answer) -> AnswerOutput:
     return AnswerOutput(
         text=answer.text,
+        scheduleDate=answer.schedule_date,
         sources=[
             SourceOutput(
                 kind=s.kind,

@@ -34,7 +34,7 @@ public sealed class QueryHttpTests
         string? selected = null;
         string? profileGroup = "ИУ5-12/4";
         var membershipCount = 0;
-        var catalogRevision = false;
+        var hasPublishedSchedule = false;
         var groupReadable = true;
         var at = DateTimeOffset.UtcNow;
         var title = "Lab";
@@ -87,6 +87,7 @@ public sealed class QueryHttpTests
                 if (request.RequestUri!.AbsolutePath == "/api/v1/schedule-catalog/groups/schedule")
                 {
                     var group = QueryHelpers.ParseQuery(request.RequestUri.Query)["group"].ToString();
+                    if (group == "Managed" && !hasPublishedSchedule) return new(HttpStatusCode.NotFound);
                     Assert.Contains(group, new[] { "ИУ5-12/4", "Managed", "ИУ6-13" });
                     return Json(new { items = new[] { new { id = "catalog:20261211", title = "Lab", startsAt = at, endsAt = at.AddHours(1), status = "scheduled", room = "101", teacher = "Ivanov" } } });
                 }
@@ -94,7 +95,7 @@ public sealed class QueryHttpTests
                 {
                     var parameters = QueryHelpers.ParseQuery(request.RequestUri.Query);
                     Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$", parameters["from"].ToString());
-                    return Json(new { items = scheduleEmpty ? [] : new[] { new { id = "a", startsAt = at, revision = catalogRevision ? 0 : version } } });
+                    return Json(new { items = scheduleEmpty ? [] : new[] { new { id = "a", startsAt = at, revision = version } } });
                 }
                 Assert.Equal("/internal/v1/context/lesson/a", request.RequestUri.AbsolutePath);
                 return Json(new
@@ -191,9 +192,9 @@ public sealed class QueryHttpTests
         Assert.Equal("g", (await Query(implicitGroup)).GetProperty("groupId").GetString());
         membershipCount = 2;
         await Query(implicitGroup, HttpStatusCode.Conflict);
-        catalogRevision = true;
+        hasPublishedSchedule = true;
         Assert.Single((await Query(next)).GetProperty("catalogLessons").EnumerateArray());
-        catalogRevision = false;
+        hasPublishedSchedule = false;
         var groupChanges = new { changes.intent, changes.from, changes.to, groupId = "g" };
         Assert.Single((await Query(groupChanges)).GetProperty("facts").EnumerateArray());
         groupReadable = false;

@@ -115,11 +115,13 @@ class CatalogLesson(Contract):
 
 
 class CatalogSchedule(Contract):
+    groupName: str | None = Field(default=None, min_length=1, max_length=128)
     groupId: str = Field(min_length=1, max_length=128)
     catalogLessons: list[CatalogLesson] = Field(max_length=100)
 
 
 class ContextReply(Contract):
+    groupName: str | None = Field(default=None, min_length=1, max_length=128)
     groupId: str | None = Field(default=None, min_length=1, max_length=128)
     facts: list[Fact] = Field(max_length=101)
     sources: list[Source] = Field(max_length=101)
@@ -326,7 +328,7 @@ class ContextSession:
             lessons.sort(key=lambda item: (item.starts_at, item.id))
         except (ValidationError, ValueError):
             raise ServiceError("context_unavailable") from None
-        return Snapshot(tuple(lessons), tuple(teachers), end.astimezone(UTC))
+        return Snapshot(tuple(lessons), tuple(teachers), end.astimezone(UTC), reply.groupName)
 
     async def search_library(self, query: str) -> tuple[Book, ...]:
         result = await self._query(ContextQuery(intent="librarySearch", query=query))

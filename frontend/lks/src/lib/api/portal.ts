@@ -201,10 +201,11 @@ export async function askLiveAssistant(
   groupId: string | null,
   lang: Language,
   signal?: AbortSignal,
+  previousScheduleDate?: string | null,
 ): Promise<AssistantReply> {
   return apiJson("/api/v1/assistant/questions", AssistantReplySchema, {
     method: "POST",
-    body: groupId ? { question, groupId } : { question },
+    body: { question, groupId: groupId ?? undefined, previousScheduleDate: previousScheduleDate ?? undefined },
     lang,
     signal,
   });

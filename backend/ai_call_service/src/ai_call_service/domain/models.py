@@ -45,6 +45,7 @@ class Snapshot:
     lessons: tuple[Lesson, ...]
     teachers: tuple[Teacher, ...]
     coverage_end: datetime
+    group_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,3 +74,4 @@ class Answer:
     sources: tuple[Source, ...] = ()
     action: None = None
     intent: Literal["workload_plan", "create_event", "feature_help"] | None = None
+    schedule_date: date | None = None

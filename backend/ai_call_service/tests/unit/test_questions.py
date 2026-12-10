@@ -125,3 +125,38 @@ async def test_domain_rejects_bad_question(question):
     service = Questions(Projections(None), Planner(None), ZoneInfo("UTC"))
     with pytest.raises(ServiceError, match="invalid_input"):
         await service.ask(uuid4(), "g", question, "en", NOW)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "че у меня по парам завтра",
+        "че у меня с расписанием на зватра?",
+        "What classes do I have tomorrow?",
+        "перечисли все пары",
+    ],
+)
+async def test_whole_day_schedule_lists_each_occurrence_including_repeated_subjects(question):
+    day = NOW.date() + timedelta(days=1)
+    first = NOW.replace(hour=8, minute=30) + timedelta(days=1)
+    lessons = tuple(
+        Lesson(
+            str(i),
+            "g",
+            "Алгебра",
+            first + timedelta(hours=i * 2),
+            first + timedelta(hours=i * 2, minutes=90),
+            "101",
+            None,
+            "Иванов",
+        )
+        for i in range(4)
+    )
+    projections = Projections(Snapshot(lessons, (), first + timedelta(days=1), "МТ2-91"))
+    planner = Planner(None)
+    answer = await Questions(projections, planner, ZoneInfo("Europe/Moscow")).ask(
+        uuid4(), "g", question, "ru", NOW, day if question == "перечисли все пары" else None
+    )
+    assert planner.calls == 0 and answer.schedule_date == day
+    assert "МТ2-91" in answer.text and answer.text.count("Алгебра") == 4
+    assert len(answer.sources) == 4 and "4. 14:30" in answer.text

@@ -177,7 +177,7 @@ test("uses the student's profile group when the directory has no membership", as
     await expect(page.getByText("Алгебра 10:00").last()).toBeVisible();
     if (button === "Спросить") {
       await page.getByRole("button", { name: "Профиль: Student" }).click();
-      await page.getByRole("button", { name: /Переключить язык интерфейса/ }).click();
+      await page.getByRole("button", { name: "EN", exact: true }).click();
       await page.keyboard.press("Escape");
     }
   }

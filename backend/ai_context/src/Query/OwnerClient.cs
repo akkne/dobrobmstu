@@ -48,13 +48,14 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
         return Match(selected) ?? new ScheduleGroup(selected, selected, false);
     }
 
-    public async Task<IReadOnlyList<CatalogLesson>> CatalogLessonsAsync(string group, DateTimeOffset from, DateTimeOffset to, bool firstOnly,
+    public async Task<IReadOnlyList<CatalogLesson>?> CatalogLessonsAsync(string group, DateTimeOffset from, DateTimeOffset to, bool firstOnly,
         SessionHeaders session, CancellationToken ct)
     {
         var url = $"/api/v1/schedule-catalog/groups/schedule?group={Uri.EscapeDataString(group)}&from={ScheduleInstant(from)}&to={ScheduleInstant(to)}";
-        var page = await GetAsync("scheduling", url, session, ct) ?? throw new QueryFailure(404, "hidden");
+        var page = await GetAsync("scheduling", url, session, ct);
+        if (page == null) return null;
         var lessons = new List<CatalogLesson>();
-        foreach (var item in page.GetProperty("items").EnumerateArray())
+        foreach (var item in page.Value.GetProperty("items").EnumerateArray())
         {
             if (!item.GetProperty("startsAt").TryGetDateTimeOffset(out var start)) throw new QueryFailure(503, "incomplete_schedule");
             if (start < from || start >= to) continue;
@@ -106,10 +107,9 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
     }
 
     public async IAsyncEnumerable<ScheduledLesson> ScheduleAsync(string group, DateTimeOffset from, DateTimeOffset to,
-        SessionHeaders session, [EnumeratorCancellation] CancellationToken ct, bool includeCatalog = false)
+        SessionHeaders session, [EnumeratorCancellation] CancellationToken ct)
     {
         var path = $"/api/v1/groups/{group}/schedule?from={ScheduleInstant(from)}&to={ScheduleInstant(to)}&limit=100";
-        if (includeCatalog) path += "&includeCatalog=true";
         var cursor = 0;
         while (true)
         {
@@ -118,7 +118,7 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
             {
                 var id = item.GetProperty("id").GetString();
                 if (!Streams.Identifier(id) || !item.GetProperty("startsAt").TryGetDateTimeOffset(out var start) ||
-                    !item.GetProperty("revision").TryGetInt64(out var revision) || revision < (includeCatalog ? 0 : 1))
+                    !item.GetProperty("revision").TryGetInt64(out var revision) || revision < 1)
                     throw new QueryFailure(503, "owner_unavailable");
                 if (start >= from && start < to) yield return new(id!, start, revision);
             }

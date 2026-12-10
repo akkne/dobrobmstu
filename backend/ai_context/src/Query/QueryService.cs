@@ -17,7 +17,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
             await owners.VerifyGroupAsync(request.GroupId, session, ct);
         var facts = new List<CurrentFact>();
         var hasGaps = false;
-        string? resolvedGroup = null;
+        ScheduleGroup? resolvedGroup = null;
         switch (request.Intent)
         {
             case "current":
@@ -40,16 +40,12 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 ValidateWindow(start, end);
                 if (request.Intent == "scheduleOnDate" && end - start > TimeSpan.FromDays(1)) throw Invalid();
                 var group = await owners.ScheduleGroupAsync(request.GroupId, user, session, ct);
-                resolvedGroup = group.Id;
-                async Task<object> CatalogAsync() => new
+                resolvedGroup = group;
+                var catalog = await owners.CatalogLessonsAsync(group.Name, start, end, request.Intent != "scheduleOnDate", session, ct);
+                if (catalog != null) return new { groupId = group.Id, groupName = group.Name, catalogLessons = catalog };
+                if (!group.FromDirectory) throw new QueryFailure(503, "incomplete_schedule");
+                await foreach (var entry in owners.ScheduleAsync(group.Id, start, end, session, ct))
                 {
-                    groupId = group.Id,
-                    catalogLessons = await owners.CatalogLessonsAsync(group.Name, start, end, request.Intent != "scheduleOnDate", session, ct)
-                };
-                if (!group.FromDirectory) return await CatalogAsync();
-                await foreach (var entry in owners.ScheduleAsync(group.Id, start, end, session, ct, includeCatalog: true))
-                {
-                    if (entry.Revision == 0) return await CatalogAsync();
                     var lesson = await owners.ReadAsync("scheduling", "lesson", entry.Id, session, ct);
                     if (lesson == null) throw new QueryFailure(503, "incomplete_schedule");
                     // The group list authorizes this revision and subgroup. A move requires another list read.
@@ -127,7 +123,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 observedFrom = facts.Select(x => x.OccurredAt).Min()
             }
         };
-        return schedule ? new { groupId = resolvedGroup, result.facts, result.sources, result.completeness } : result;
+        return resolvedGroup != null ? new { groupId = resolvedGroup.Id, groupName = resolvedGroup.Name, result.facts, result.sources, result.completeness } : result;
     }
 
     private async Task<bool> InGroupAsync(CurrentFact fact, string? group, SessionHeaders session, CancellationToken ct)
