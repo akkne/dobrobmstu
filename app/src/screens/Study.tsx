@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import {
-  block, event, items, meeting, query, retakes, segment, type Lesson,
+  block, event, items, query, retakes, segment, type Lesson,
 } from "../api/contracts";
 import { asPortalTask, readWorkTasks } from "../api/workload";
 import {
   addDays, addMonths, clock, dateShort, dayNum, deadlineRemainingMinutes, formatDay, formatDuration,
   formatRemainingTime, monthStart, monthTitle,
-  safeMeetingUrl, today, validInterval, weekStart,
+  today, validInterval, weekStart,
 } from "../dates";
 import { loadSchedule, useSchedule } from "../schedule";
 import { useAction, usePortal, useResource, useSettings } from "../state";
@@ -39,7 +39,6 @@ export function Overview() {
   const day = today();
   const lessons = useSchedule(api, group, day, addDays(day, 7));
   const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask).filter((item) => !item.done)), api.lang);
-  const meetings = useResource(() => api.request("/meetings", items(meeting)).then((r) => r.items), api.lang);
   return <Page>
     <View style={{ gap: 5 }}>
       <Label kind="title">{user.displayName}</Label>
@@ -51,11 +50,6 @@ export function Overview() {
       </Data> : <PickGroup />}
       <Button label={t("Открыть календарь", "Open calendar")} onPress={() => navigate({ name: "calendar" })} />
     </Card>
-    {lessons.data && <Data resource={meetings}>{(records) => lessons.data!
-      .filter((item) => records.some((record) => record.started && record.lessonId === item.id))
-      .map((item) => <Card title={t("Онлайн-занятие началось", "An online class has started")} key={item.id}>
-        <LessonRow lesson={item} />
-      </Card>)}</Data>}
     <Card title={t("Учебный план", "Study plan")}>
       <Data resource={tasks}>{(list) => <>
         <Label kind="metric">{formatDuration(list.reduce((total, item) => total + item.minutes, 0), api.lang)}</Label>
@@ -213,11 +207,8 @@ const kindLabels = { lecture: ["Лекция", "Lecture"], seminar: ["Семин
 export function LessonDetail({ lesson }: { lesson: Lesson }) {
   const { api, t, lang } = useSettings();
   const { navigate, user } = usePortal();
-  const meetings = useResource(() => api.request("/meetings", items(meeting)).then((r) => r.items), lang, !lesson.room);
   const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask)
     .filter((item) => item.subject?.trim().toLowerCase() === lesson.title.trim().toLowerCase())), lang);
-  const confirm = useConfirm();
-  const action = useAction();
   return <Page>
     <Label kind="title">{lesson.title}</Label>
     <Card>
@@ -234,42 +225,9 @@ export function LessonDetail({ lesson }: { lesson: Lesson }) {
     <Card title={t("Задачи по предмету", "Subject tasks")}><Data resource={tasks}>
       {(list) => list.map((item) => <Entry key={item.id} title={item.title} detail={item.dueDate}
         onPress={() => navigate({ name: "task", task: item })} />)}</Data></Card>
-    {!lesson.room && <Card title={t("Онлайн-занятие", "Online class")}>
-      <Data resource={{ ...meetings, data: meetings.data && { record: meetings.data.find((item) => item.lessonId === lesson.id) } }}>
-        {({ record }) => <>
-          {record?.started && safeMeetingUrl(record.url)
-            ? <Button primary label={t("Войти в конференцию", "Join conference")}
-              onPress={() => void action.run(() => Linking.openURL(record.url))} />
-            : <Label kind="muted">{t("Конференция не началась", "The conference has not started")}</Label>}
-          {user.role === "teacher" && <MeetingForm key={record?.url || lesson.id} initial={record?.url ?? ""}
-            save={(url) => void action.run(async () => {
-              await api.request(`/meetings/${segment(lesson.id)}`, meeting, { method: "PUT", body: { url } });
-              meetings.retry();
-            })} disabled={action.busy} />}
-          {user.role === "teacher" && record && safeMeetingUrl(record.url) && <Button disabled={action.busy}
-            label={record.started ? t("Завершить встречу", "End meeting") : t("Запустить встречу", "Start meeting")}
-            onPress={() => confirm(t("Изменить состояние встречи?", "Change the meeting state?"), () => void action.run(async () => {
-              await api.request(`/meetings/${segment(lesson.id)}/state`, meeting, { method: "POST", body: { started: !record.started } });
-              meetings.retry();
-            }))} />}
-        </>}
-      </Data>
-      <ActionState action={action} />
-    </Card>}
     {user.role === "teacher" && <Button label={t("Запросить перенос", "Request class move")}
       onPress={() => navigate({ name: "rooms", transfer: lesson })} />}
   </Page>;
-}
-
-function MeetingForm({ initial, save, disabled }: { initial: string; save: (url: string) => void; disabled: boolean }) {
-  const { t } = useSettings();
-  const [url, setUrl] = useState(initial);
-  return <>
-    <Field label={t("HTTPS-ссылка встречи", "HTTPS meeting link")} value={url} onChangeText={setUrl}
-      autoCapitalize="none" keyboardType="url" maxLength={500} />
-    <Button label={t("Сохранить ссылку", "Save link")} disabled={disabled || !safeMeetingUrl(url.trim())}
-      onPress={() => save(url.trim())} />
-  </>;
 }
 
 export function Retakes() {

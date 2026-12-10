@@ -12,7 +12,7 @@ import { loadRoutingCampuses, loadRoutingPlaces } from "../api/routing";
 import {
   booking, grade, items, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
 } from "../api/contracts";
-import { dateShort, portalTime, safeMeetingUrl, today, validDate, validInterval, weekStart, addDays } from "../dates";
+import { dateShort, portalTime, today, validDate, validInterval, weekStart, addDays } from "../dates";
 import { titles, type Route } from "../navigation";
 import { useSchedule } from "../schedule";
 import { useAction, usePortal, useResource, useSettings } from "../state";
@@ -24,7 +24,7 @@ export function University() {
   const { navigate, user } = usePortal();
   const stories = useResource(() => api.request("/news", items(news)).then((r) => r.items), lang);
   const grades = useResource(() => api.request("/academic/me/grades", items(grade)).then((r) => r.items), lang);
-  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai", "portalPages"] as const;
+  const services = ["rooms", "qr", "teachers", "teams", "documents", "tickets", "ai", "portalPages"] as const;
   return <Page>
     <Card title={t("Сервисы кампуса", "Campus services")}>
       {services.map((name) => <Entry key={name} title={t(...titles[name])} onPress={() => navigate({ name })} />)}
@@ -164,13 +164,11 @@ export function RoomDetail({ id }: { id: string }) {
     <Data resource={resource}>{(item) => {
       if ("kind" in item) return <Card title={item.name[lang]}>
         <Entry title={t("Код аудитории", "Room code")} detail={item.code} />
-        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
       </Card>;
       if ("number" in item) return <Card title={item.number}>
         <Label>{item.building}</Label>
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
         <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
-        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
       </Card>;
       return <>
       <Card title={item.label}>
@@ -392,32 +390,4 @@ export function Teams() {
       </Card>)}
     </Data>
   </Page>;
-}
-
-export function Calling() {
-  const { t } = useSettings();
-  const [invite, setInvite] = useState("");
-  const action = useAction();
-  const configured = process.env.EXPO_PUBLIC_CALLING_URL ?? "";
-  const available = safeMeetingUrl(configured);
-  let link: string | undefined;
-  if (available && safeMeetingUrl(invite.trim())) {
-    const url = new URL(invite.trim());
-    if (url.origin === new URL(configured).origin && /^\/live\/join\/[a-z\d-]+$/i.test(url.pathname) &&
-      url.hash.startsWith("#invite=")) link = url.href;
-  }
-  return <Page><Card title={t("Онлайн-лекции", "Live lectures")}>
-    <Label>{t("Лекции открываются в клиенте звонков портала. Для входа используйте тот же аккаунт SSO.",
-      "Lectures open in the portal's calling client. Sign in with the same SSO account.")}</Label>
-    {available ? <>
-      <Button primary label={t("Открыть клиент лекций", "Open lecture client")}
-        onPress={() => void action.run(() => Linking.openURL(configured))} />
-      <Field label={t("Ссылка-приглашение", "Invitation link")} value={invite} onChangeText={setInvite}
-        autoCapitalize="none" maxLength={1500} />
-      <Button label={t("Войти по приглашению", "Join by invitation")} disabled={!link || action.busy}
-        onPress={() => void action.run(() => Linking.openURL(link!))} />
-    </> : <Label kind="muted">{t("Укажите HTTPS-адрес клиента лекций в EXPO_PUBLIC_CALLING_URL.",
-      "Set the HTTPS lecture client address in EXPO_PUBLIC_CALLING_URL.")}</Label>}
-    <ActionState action={action} />
-  </Card></Page>;
 }

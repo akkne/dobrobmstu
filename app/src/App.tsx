@@ -21,11 +21,10 @@ import { Auth } from "./screens/Auth";
 import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type AssistantTurn } from "./screens/Communications";
 import { Exchange } from "./screens/Exchange";
 import { ClassroomReservation } from "./screens/ClassroomReservation";
-import { CampusNavigation } from "./screens/CampusNavigation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
 import { Calendar, EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
-import { BookingForm, Calling, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
+import { BookingForm, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
 import { PortalContext, SettingsContext, errorText, usePortal, useResource, useSettings, type Settings as AppSettings } from "./state";
 import { Button, Card, Data, Entry, ErrorState, Label, Page, PaletteContext, palettes, usePalette } from "./ui";
 
@@ -36,7 +35,7 @@ const dock = [
   ["study", GraduationCap, "Учёба", "Study"],
   ["ai", Sparkles, "ИИ", "AI"],
   ["messages", MessageCircle, "Чаты", "Chats"],
-  ["university", Building2, "Кампус", "Campus"],
+  ["university", Building2, "Вуз", "University"],
 ] as const;
 type Tab = (typeof dock)[number][0];
 
@@ -315,7 +314,6 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
     case "notifications": return <NoticeList feed={feed} />;
     case "noticeSettings": return <NoticeSettings pushError={pushError} />;
     case "university": return <University />;
-    case "campusNavigation": return <CampusNavigation />;
     case "rooms": return <Rooms transfer={route.transfer} />;
     case "classroomReservation": return <ClassroomReservation />;
     case "room": return <RoomDetail id={route.id} />;
@@ -327,7 +325,6 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
     case "teams": return <Teams />;
     case "tickets": return <Tickets draft={route.draft} />;
     case "lead": return <Lead />;
-    case "calling": return <Calling />;
     case "search": return <PortalSearch />;
     case "groups": return <Groups />;
     case "settings": return <Settings />;

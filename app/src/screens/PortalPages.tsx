@@ -18,7 +18,6 @@ const sections = [
     title: ["Кампус", "Campus"],
     links: [
       ["/university", "Университет", "University"],
-      ["/navigation", "Карта кампуса", "Campus map"],
       ["/rooms", "Аудитории и бронирование", "Rooms and booking"],
       ["/requests", "Заявки", "Requests"],
       ["/news", "Новости", "News"],
@@ -29,9 +28,7 @@ const sections = [
     title: ["Связь и аккаунт", "Communication and account"],
     links: [
       ["/messages", "Чаты", "Chats"],
-      ["/calls", "Онлайн-лекции", "Live lectures"],
       ["/ai", "Помощник и библиотека", "Assistant and library"],
-      ["/notifications", "Уведомления", "Notifications"],
       ["/search", "Поиск", "Search"],
       ["/profile", "Профиль", "Profile"],
       ["/settings", "Настройки", "Settings"],
@@ -59,14 +56,8 @@ export function PortalPages() {
   const { user } = usePortal();
   const action = useAction();
   const origin = portalOrigin();
-  const calling = process.env.EXPO_PUBLIC_CALLING_URL;
   const open = (path: string) => void action.run(async () => {
-    if (!origin) return;
-    if (path === "/calls" && calling && /^https:\/\//i.test(calling)) {
-      await Linking.openURL(calling);
-    } else {
-      await Linking.openURL(new URL(path, origin).href);
-    }
+    if (origin) await Linking.openURL(new URL(path, origin).href);
   });
 
   return <Page>
