@@ -312,28 +312,10 @@ export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
     description: ["Навигация по кампусу", "Campus navigation"],
   },
   {
-    id: "documents",
-    icon: "file-text",
-    title: ["Документы", "Documents"],
-    description: ["Памятки, задания и расписание", "Guides, assignments and timetable"],
-  },
-  {
-    id: "requests",
-    icon: "ticket",
-    title: ["Обращения", "Support requests"],
-    description: ["Запросы в службы университета", "Requests to university services"],
-  },
-  {
     id: "teams",
     icon: "users",
     title: ["Поиск команды", "Find a team"],
     description: ["Навыки, интересы и направления", "Skills, interests and fields of study"],
-  },
-  {
-    id: "campus-question",
-    icon: "sparkles",
-    title: ["Задать вопрос", "Ask a question"],
-    description: ["Вопросы об университетских сервисах", "Questions about campus services"],
   },
 ];
 

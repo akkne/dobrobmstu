@@ -10,15 +10,16 @@ import {
   LogOut,
   MessageCircle,
   RotateCcw,
+  Send,
   Settings,
   ShieldCheck,
   Ticket,
   UserCog,
   Users,
 } from "lucide-react";
+import { TelegramLinkButton } from "@/components/shared/TelegramLinkButton";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -78,7 +79,7 @@ export function ProfileView() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4 items-start">
-        <GlassPanel className="grid gap-4">
+        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="overview-reveal grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
               <UserAvatar name={displayName} avatarUrl={profileInfo.avatar} size="lg" />
@@ -105,7 +106,7 @@ export function ProfileView() {
             </GlassPill>
           </div>
 
-          <div className="border-t border-hairline pt-3 grid gap-2">
+          <div className="border-t border-hairline pt-3 grid gap-3">
             <div className="flex items-center justify-between gap-2 text-[13px]">
               <span className="flex items-center gap-2 text-ink-secondary">
                 <Bell className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -114,6 +115,23 @@ export function ProfileView() {
               <Chip neutral={!profileInfo.notices}>
                 {profileInfo.notices ? tr(lang, "Включены", "Enabled") : tr(lang, "Выключены", "Muted")}
               </Chip>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-inset p-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-[13px] font-medium text-ink">
+                    {tr(lang, "Telegram-уведомления", "Telegram alerts")}
+                  </span>
+                  <span className="block text-[12px] text-ink-muted">
+                    {tr(lang, "Напоминания о парах и дедлайнах", "Class and deadline reminders")}
+                  </span>
+                </div>
+              </div>
+              <TelegramLinkButton lang={lang} />
             </div>
           </div>
 
@@ -163,31 +181,31 @@ export function ProfileView() {
               </>
             )}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <div className="grid grid-cols-2 gap-3 content-start">
-          <InteractiveCard accent="blue" className="grid gap-1.5">
+        <div className="overview-reveal overview-reveal-secondary grid grid-cols-2 gap-3 content-start">
+          <InteractiveCard rim dotGrid accent="blue" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] text-ink-muted">{tr(lang, "Пар в неделе", "Weekly classes")}</span>
               <CalendarDays className="h-4 w-4 text-accent" aria-hidden="true" />
             </div>
             <strong className="text-[24px] font-bold text-ink tabular-nums">{lessons.length}</strong>
           </InteractiveCard>
-          <InteractiveCard accent="violet" className="grid gap-1.5">
+          <InteractiveCard rim dotGrid accent="violet" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] text-ink-muted">{tr(lang, "Открытых задач", "Open tasks")}</span>
               <CheckSquare className="h-4 w-4 text-[var(--tint-violet-ink)]" aria-hidden="true" />
             </div>
             <strong className="text-[24px] font-bold text-ink tabular-nums">{pendingTasks.length}</strong>
           </InteractiveCard>
-          <InteractiveCard accent="amber" className="grid gap-1.5">
+          <InteractiveCard rim dotGrid accent="amber" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] text-ink-muted">{tr(lang, "Непрочитанных чатов", "Unread chats")}</span>
               <MessageCircle className="h-4 w-4 text-[var(--tint-amber-ink)]" aria-hidden="true" />
             </div>
             <strong className="text-[24px] font-bold text-ink tabular-nums">{unreadCount}</strong>
           </InteractiveCard>
-          <InteractiveCard accent="teal" className="grid gap-1.5">
+          <InteractiveCard rim dotGrid accent="teal" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] text-ink-muted">{tr(lang, "Активных заявок", "Booking requests")}</span>
               <Ticket className="h-4 w-4 text-[var(--tint-teal-ink)]" aria-hidden="true" />
@@ -195,14 +213,20 @@ export function ProfileView() {
             <strong className="text-[24px] font-bold text-ink tabular-nums">{bookings.length}</strong>
           </InteractiveCard>
 
-          <GlassPanel className="col-span-2 flex flex-wrap items-center justify-between gap-3">
+          <InteractiveCard
+            rim
+            dotGrid
+            tilt={false}
+            accent="teal"
+            className="col-span-2 flex flex-wrap items-center justify-between gap-3"
+          >
             <span className="text-[13px] text-ink-secondary">
               {tr(lang, "Экспорт расписания и задач", "Export timetable & tasks")}
             </span>
             <PrimaryPill onClick={() => openDialog("integrations")}>
               {tr(lang, "Интеграции и экспорт", "Integrations & export")}
             </PrimaryPill>
-          </GlassPanel>
+          </InteractiveCard>
         </div>
       </div>
     </div>
