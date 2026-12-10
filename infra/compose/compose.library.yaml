@@ -1,0 +1,53 @@
+# Layer after compose.yaml and compose.academic.yaml.
+services:
+  library-db:
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: library
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: ${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env}
+    networks: [library-data]
+    volumes:
+      - library-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "library", "-d", "library"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  library-service:
+    build:
+      context: .
+      dockerfile: backend/library_service/Dockerfile
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Database: Host=library-db;Database=library;Username=library;Password=${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env}
+      Kafka__BootstrapServers: kafka:9092
+      Library__ImportPath: /catalog
+      Library__ScanSeconds: ${LIBRARY_SCAN_SECONDS:-15}
+    networks: [default, library-data]
+    volumes:
+      - type: bind
+        source: ${LIBRARY_METADATA_DIR:?Set LIBRARY_METADATA_DIR to the input directory}
+        target: /catalog
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      library-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  library-data:
+    internal: true
+
+volumes:
+  library-pg:

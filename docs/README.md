@@ -22,6 +22,8 @@
 
 [Support Service](../backend/support_service/docs/README.md) — обращения в службы, документы AI Context и Kafka. [Метрики](../backend/support_service/docs/metrics.md).
 
+[Library Service](../backend/library_service/docs/README.md) — поставка карточек НТБ, каталог и [метрики импорта и доставки](../backend/library_service/docs/metrics.md).
+
 | Документ | Когда обновлять |
 | --- | --- |
 | [План бэкенда](backend-plan.md) | Границы 15 сервисов, текущий и целевой стек, владельцы данных и этапы |
