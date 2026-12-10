@@ -27,6 +27,7 @@ class SupportSelection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     documentId: str | None
 
+
 class OllamaPlanner:
     def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
         self.client = client
@@ -144,9 +145,7 @@ class OllamaPlanner:
         except (KeyError, TypeError, ValidationError, ValueError):
             raise ServiceError("model_invalid_response") from None
 
-    async def chat(
-        self, prompt: str, question: str, schema: dict[str, Any]
-    ) -> tuple[str, object]:
+    async def chat(self, prompt: str, question: str, schema: dict[str, Any]) -> tuple[str, object]:
         result = await self.post(
             "/api/chat",
             {
