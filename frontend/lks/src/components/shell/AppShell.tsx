@@ -1,7 +1,8 @@
 "use client";
 
-import React, { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { motion, MotionConfig } from "framer-motion";
 import { TopHeader } from "@/components/shell/TopHeader";
 import { FloatingDock } from "@/components/shell/FloatingDock";
 import { GlobalModals } from "@/components/shell/GlobalModals";
@@ -10,31 +11,60 @@ import { tr } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const params = useSearchParams();
   const view = params.get("view");
-  const { lang } = usePortal();
+  const { lang, openDialog, dialog } = usePortal();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        const target = e.target as HTMLElement | null;
+        const isTyping =
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable);
+        if (isTyping && dialog !== "search") return;
+        e.preventDefault();
+        openDialog("search");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openDialog, dialog]);
 
   return (
-    <div className="app-canvas">
-      <div className="app-canvas-ambient" aria-hidden="true" />
-      <a
-        href="#potok-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[60] focus:rounded-[10px] focus:bg-glass-strong focus:px-3 focus:py-2 focus:text-accent-text focus:shadow-glass"
-      >
-        {tr(lang, "К содержимому", "Skip to content")}
-      </a>
-      <TopHeader searchView={view} />
-      <main
-        id="potok-main"
-        tabIndex={-1}
-        className="mx-auto max-w-[1360px] px-[clamp(14px,2.3vw,26px)] pt-[25px] pb-[max(112px,calc(92px+env(safe-area-inset-bottom)))] outline-none"
-      >
-        {children}
-      </main>
-      <FloatingDock searchView={view} />
-      <GlobalModals />
-      <ToastRegion />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="app-canvas">
+        <div className="app-canvas-ambient" aria-hidden="true" />
+        <a
+          href="#potok-main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[60] focus:rounded-[10px] focus:bg-glass-strong focus:px-3 focus:py-2 focus:text-accent-text focus:shadow-glass"
+        >
+          {tr(lang, "К содержимому", "Skip to content")}
+        </a>
+        <TopHeader searchView={view} />
+        <main
+          id="potok-main"
+          tabIndex={-1}
+          className="mx-auto max-w-[1360px] px-[clamp(14px,2.3vw,26px)] pt-[25px] pb-[max(112px,calc(92px+env(safe-area-inset-bottom)))] outline-none"
+        >
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {children}
+          </motion.div>
+        </main>
+        <FloatingDock searchView={view} />
+        <GlobalModals />
+        <ToastRegion />
+      </div>
+    </MotionConfig>
   );
 }
 
