@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { apiJson, PortalApiError } from "@/lib/api/client";
 import { fetchTeachers } from "@/lib/api/portal";
-import { DEMO_PEOPLE } from "@/lib/domain/demo-data";
 import {
   DirectoryPersonSchema,
   type DirectoryPerson,
@@ -75,16 +74,10 @@ export function personInitials(fullName: string): string {
 export async function searchCombinedPeople(params: {
   query: string;
   role: PeopleRoleFilter;
-  live: boolean;
   lang: Language;
   signal?: AbortSignal;
 }): Promise<PeopleSearchResult> {
   const needle = params.query.trim().toLowerCase();
-  if (!params.live) {
-    const items = DEMO_PEOPLE.filter((person) => matchesPerson(person, needle, params.role));
-    return { status: "ready", items };
-  }
-
   if (needle.length === 1) return { status: "ready", items: [] };
 
   const directoryCalls: Array<Promise<DirectoryPerson[]>> = [];

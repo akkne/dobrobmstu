@@ -7,7 +7,6 @@ export const ThemeSchema = z.enum(["light", "dark"]);
 export type Theme = z.infer<typeof ThemeSchema>;
 
 export const RoleSchema = z.enum(["student", "lead", "teacher", "admin"]);
-export type DemoRole = z.infer<typeof RoleSchema>;
 
 export const SsoRoleSchema = RoleSchema;
 export type SsoRole = z.infer<typeof SsoRoleSchema>;
@@ -109,8 +108,8 @@ export const TaskSchema = z.object({
   id: z.string(),
   title: z.string().min(1).max(100),
   description: z.string().max(160),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  minutes: z.number().int().min(5).max(480),
+  date: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+  minutes: z.number().int().min(1).max(10080).nullable(),
   done: z.boolean(),
   group: TaskCategorySchema,
   subject: z.string().max(150).optional(),
@@ -294,37 +293,6 @@ export type AssistantHistoryEntry = { id: string; question: string } & (
   | { status: "error"; code: string; requestId?: string }
 );
 
-export const OfflineStorageSchema = z.object({
-  lang: LanguageSchema.optional(),
-  theme: ThemeSchema.optional(),
-  group: z.string().optional(),
-  contact: z.string().optional(),
-  placed: z.array(PlacedSlotSchema).optional(),
-  tasks: z.array(TaskSchema).optional(),
-  conversations: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: LocalizedTextSchema.optional(),
-        initials: LocalizedTextSchema.optional(),
-        preview: LocalizedTextSchema.optional(),
-        time: LocalizedTextSchema.optional(),
-        unread: z.boolean(),
-        peer: DirectoryPersonSchema.nullish(),
-        messages: z.array(ChatMessageSchema),
-      }),
-    )
-    .optional(),
-  role: RoleSchema.optional(),
-  profileInfo: ProfileInfoSchema.optional(),
-  plannerPrefs: PlannerPrefsSchema.optional(),
-  events: z.array(CalendarEventSchema).optional(),
-  bookings: z.array(BookingRecordSchema).optional(),
-  retakes: z.array(RetakeRecordSchema).optional(),
-  groupPosts: z.array(GroupPostSchema).optional(),
-  meetings: z.array(MeetingRecordSchema).optional(),
-  tickets: z.array(TicketRecordSchema).optional(),
-});
 
 export type AsyncState<T> =
   | { status: "idle" }

@@ -21,14 +21,13 @@ import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { DEMO_ROLES, tr, word } from "@/lib/i18n/dictionaries";
+import { ROLE_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function ProfileView() {
   const {
     lang,
-    authMode,
     ssoUser,
     displayName,
     profileInfo,
@@ -44,18 +43,18 @@ export function ProfileView() {
 
   const unreadCount = contacts.filter((c) => c.unread).length;
   const emailDisplay =
-    authMode === "live" && ssoUser
+    ssoUser
       ? ssoUser.email
-      : profileInfo.email || tr(lang, "Локальный профиль", "Local demo profile");
+      : profileInfo.email;
 
   return (
     <div className="grid gap-5">
       <PageHeader
         title={tr(lang, "Личный кабинет", "My account")}
         subtitle={
-          authMode === "live" && ssoUser
+          ssoUser
             ? tr(lang, "Авторизованная сессия Burmalstu SSO", "Authenticated Burmalstu SSO session")
-            : tr(lang, "Автономный деморежим", "Offline demo mode")
+            : null
         }
         actions={
           <>
@@ -82,7 +81,7 @@ export function ProfileView() {
                 <h2 className="truncate text-[20px] font-bold text-ink">{displayName}</h2>
                 <p className="truncate text-[13px] text-ink-muted">{emailDisplay}</p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <Chip>{word(lang, DEMO_ROLES[effectiveRole])}</Chip>
+                  <Chip>{effectiveRole && word(lang, ROLE_LABELS[effectiveRole])}</Chip>
                   <button
                     type="button"
                     onClick={() => openDialog("group")}
@@ -130,7 +129,7 @@ export function ProfileView() {
             </div>
           </div>
 
-          {authMode === "live" && ssoUser && (
+          {ssoUser && (
             <div className="border-t border-hairline pt-3 flex flex-wrap gap-2">
               <DangerPill
                 onClick={() => {
@@ -189,7 +188,7 @@ export function ProfileView() {
             </PrimaryPill>
           </InteractiveCard>
         </div>
-        {authMode === "live" && ssoUser && (ssoUser.role === "student" || ssoUser.role === "lead") && (
+        {ssoUser && (ssoUser.role === "student" || ssoUser.role === "lead") && (
           <StudentProfileCard key={ssoUser.id} lang={lang} />
         )}
       </div>

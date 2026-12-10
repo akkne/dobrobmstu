@@ -15,6 +15,9 @@ test("teacher signs in to their own calendar, publishes materials and starts a c
   await page.route("**/api/v1/session", route =>
     route.fulfill({ json: { user, accessToken: "test-access", refreshToken: "test-refresh" } }));
   await page.route("**/api/v1/users/me", route => route.fulfill({ json: user }));
+  await page.route("**/api/v1/messenger/conversations", route =>
+    route.fulfill({ json: { items: [], canStartConversation: true } }));
+  await page.route("**/api/v1/portal-activity", route => route.fulfill({ status: 204 }));
   const studentCalls: string[] = [];
   await page.route("**/api/v1/{groups,me}/**", route => {
     studentCalls.push(route.request().url());

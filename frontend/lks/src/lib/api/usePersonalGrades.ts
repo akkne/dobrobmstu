@@ -8,8 +8,8 @@ type GradeLoad = { state: "ready"; items: PersonalGrade[] } | { state: "error"; 
 type GradesResult = GradeLoad | { state: "loading" } | { state: "signed-out" };
 
 export function usePersonalGrades(attempt = 0): GradesResult {
-  const { lang, authMode, ssoUser } = usePortal();
-  const account = authMode === "live" ? ssoUser?.id : null;
+  const { lang, ssoUser } = usePortal();
+  const account = ssoUser?.id;
   const [load, setLoad] = useState<{ account: string; attempt: number; result: GradeLoad }>();
 
   useEffect(() => {

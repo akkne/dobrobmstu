@@ -60,8 +60,10 @@ const work = z.object({
 });
 const personal = work.extend({ estimatedMinutes: minutes.nullish(), priority, status });
 const progress = z.object({ revision: minutes, status, estimatedMinutes: minutes.nullish(), personalPriority: priority.nullish() });
-const assignment = work.extend({ myProgress: progress });
-export type WorkloadTask = z.infer<typeof personal> & { kind: "personalTask" | "groupAssignment" };
+const assignment = work.extend({
+  myProgress: progress, audience: z.object({ kind: z.string(), id: z.string(), groupId: z.string().optional() }),
+});
+export type WorkloadTask = z.infer<typeof personal> & { kind: "personalTask" | "groupAssignment"; groupId?: string };
 export type WorkloadTaskInput = Pick<WorkloadTask, "title" | "description" | "category" | "due" | "estimatedMinutes" | "priority" | "offeringId" | "subjectLabel">;
 
 const weeklyWindow = z.object({
@@ -79,7 +81,7 @@ export function readWorkload(date: string, lang: Language, signal?: AbortSignal)
   return apiJson(`${base}/workload${query}`, workload, { lang, signal });
 }
 
-async function listWork<S extends z.ZodTypeAny>(resource: string, schema: S, lang: Language, signal: AbortSignal) {
+async function listWork<S extends z.ZodTypeAny>(resource: string, schema: S, lang: Language, signal?: AbortSignal) {
   const page = z.object({ items: schema.array(), nextCursor: z.string().nullable() });
   const result: z.infer<S>[] = [];
   const seen = new Set<string>();
@@ -94,18 +96,19 @@ async function listWork<S extends z.ZodTypeAny>(resource: string, schema: S, lan
       if (seen.has(cursor)) throw new Error("Repeated planner page");
       seen.add(cursor);
     }
-  } while (cursor && !signal.aborted);
+  } while (cursor && !signal?.aborted);
   return result;
 }
 
-export async function readWorkloadTasks(lang: Language, signal: AbortSignal): Promise<WorkloadTask[]> {
+export async function readWorkloadTasks(lang: Language, signal?: AbortSignal): Promise<WorkloadTask[]> {
   const [tasks, assignments] = await Promise.all([
     listWork("tasks", personal, lang, signal),
     listWork("assignments", assignment, lang, signal),
   ]);
   return [
     ...tasks.map(task => ({ ...task, kind: "personalTask" as const })),
-    ...assignments.map(({ myProgress, ...task }) => ({
+    ...assignments.map(({ myProgress, audience, ...task }) => ({
+      groupId: audience.kind === "group" ? audience.id : audience.groupId,
       ...task, kind: "groupAssignment" as const, revision: myProgress.revision, status: myProgress.status,
       priority: myProgress.personalPriority ?? "normal", estimatedMinutes: myProgress.estimatedMinutes,
     })),
@@ -114,13 +117,13 @@ export async function readWorkloadTasks(lang: Language, signal: AbortSignal): Pr
 
 const taskPath = (id: string) => `${base}/tasks/${encodeURIComponent(id)}`;
 
-export function saveWorkloadTask(body: WorkloadTaskInput, task: WorkloadTask | null, lang: Language, signal: AbortSignal) {
+export function saveWorkloadTask(body: WorkloadTaskInput, task: WorkloadTask | null, lang: Language, signal?: AbortSignal) {
   return apiJson(task ? taskPath(task.id) : `${base}/tasks`, personal, {
     method: task ? "PATCH" : "POST", body: { ...body, revision: task?.revision }, lang, signal,
   });
 }
 
-export function changeWorkloadStatus(task: WorkloadTask, done: boolean, lang: Language, signal: AbortSignal) {
+export function changeWorkloadStatus(task: WorkloadTask, done: boolean, lang: Language, signal?: AbortSignal) {
   const body = { revision: task.revision, status: done ? "done" : "todo" };
   if (task.kind === "groupAssignment") {
     return apiJson(`${base}/assignments/${encodeURIComponent(task.id)}/my-progress`, progress, {
@@ -130,11 +133,23 @@ export function changeWorkloadStatus(task: WorkloadTask, done: boolean, lang: La
   return apiJson(taskPath(task.id), personal, { method: "PATCH", body, lang, signal });
 }
 
-export const deleteWorkloadTask = (task: WorkloadTask, lang: Language, signal: AbortSignal) =>
+export const deleteWorkloadTask = (task: WorkloadTask, lang: Language, signal?: AbortSignal) =>
   apiVoid(`${taskPath(task.id)}?revision=${task.revision}`, { method: "DELETE", lang, signal });
 
 export const readWorkloadPreferences = (lang: Language, signal?: AbortSignal) =>
   apiJson(`${base}/preferences`, preferences, { lang, signal });
 
-export const saveWorkloadPreferences = (body: PlanningPreferences, lang: Language, signal: AbortSignal) =>
+export const saveWorkloadPreferences = (body: PlanningPreferences, lang: Language, signal?: AbortSignal) =>
   apiJson(`${base}/preferences`, preferences, { method: "PUT", body, lang, signal });
+
+
+export function publishWorkloadAssignment(body: WorkloadTaskInput, groupId: string, lang: Language, signal?: AbortSignal) {
+  const { estimatedMinutes, priority, ...assignmentInput } = body;
+  void estimatedMinutes;
+  void priority;
+  return apiJson(`${base}/assignments`, assignment, {
+    method: "POST",
+    body: { ...assignmentInput, audience: { kind: "group", id: groupId }, kind: "organizational" },
+    lang, signal,
+  });
+}

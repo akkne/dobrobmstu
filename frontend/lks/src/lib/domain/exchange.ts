@@ -1,7 +1,8 @@
-import { clock, validDate, validInterval } from "@/lib/i18n/format";
-import { ASSIGNMENT_DOCX_BASE64, RETAKE_SLOTS, TODAY } from "@/lib/domain/demo-data";
+import { readPersonalCalendar, type PersonalCalendarItem } from "@/lib/api/planner";
+import type { RequestedRetake, WorkspaceOptions } from "@/lib/api/workspace";
+import { addDays, validDate, validInterval, weekStart } from "@/lib/i18n/format";
 import { classStatus } from "@/lib/domain/calendar";
-import { TaskSchema, type CalendarEvent, type Lesson, type PortalTask, type RetakeRecord } from "@/lib/schemas/portal";
+import { TaskSchema, type CalendarEvent, type Lesson, type PortalTask } from "@/lib/schemas/portal";
 
 export function downloadBlob(name: string, body: string | Uint8Array, type: string): void {
   const payload = typeof body === "string" ? body : new Uint8Array(body);
@@ -22,49 +23,21 @@ export function decodeBase64Bytes(base64: string): Uint8Array {
   return bytes;
 }
 
-export function buildStudentGuidePdf(): string {
-  const text = [
-    "BT /F1 23 Tf 56 760 Td (Burmalstu - Student guide) Tj",
-    "/F1 12 Tf 0 -45 Td (1. Find your class in Calendar.) Tj",
-    "0 -25 Td (2. Add deadlines and mark completed tasks in Study.) Tj",
-    "0 -25 Td (3. Review suggested time blocks before adding them to Calendar.) Tj",
-    "0 -38 Td (Offline demonstration. Times are shown in Moscow time.) Tj ET",
-  ].join("\n");
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
-  ];
-  let pdf = "%PDF-1.4\n";
-  const offsets = [0];
-  objects.forEach((object, index) => {
-    offsets.push(pdf.length);
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-  const xref = pdf.length;
-  pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
-  for (const offset of offsets.slice(1)) {
-    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  }
-  return `${pdf}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-}
-
 export function buildCalendarIcs(params: {
   lessons: Lesson[];
   events: CalendarEvent[];
-  retakes: RetakeRecord[];
-  placed: Array<{ task: PortalTask; day: string; start: number; end: number }>;
+  retakes: RequestedRetake[];
   group: string;
   includeExtra: boolean;
+  personalItems?: PersonalCalendarItem[];
 }): string {
-  const { lessons, events, retakes, placed, group, includeExtra } = params;
+  const { lessons, events, retakes, group, includeExtra } = params;
   const escapeField = (value: string) =>
     value.replace(/[\\;,\r\n]/g, (ch) => (ch === "\r" ? "" : ch === "\n" ? "\\n" : `\\${ch}`));
   const stamp = (day: string, time: string) =>
     new Date(`${day}T${time}:00+03:00`).toISOString().replace(/[-:]|\.\d{3}/g, "");
 
+  const exportedAt = new Date().toISOString().replace(/[-:]|\.\d{3}/g, "");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -79,18 +52,9 @@ export function buildCalendarIcs(params: {
           ...retakes
             .filter((item) => item.group === group && item.status === "approved")
             .flatMap((item) => {
-              const slot = RETAKE_SLOTS.find((s) => s.id === item.slot);
+              const slot = item.details;
               return slot ? [slot] : [];
             }),
-          ...placed
-            .filter((slot) => !slot.task.done)
-            .map((item) => ({
-              id: `plan-${item.task.id}-${item.day}-${item.start}`,
-              day: item.day,
-              start: clock(item.start),
-              end: clock(item.end),
-              title: item.task.title,
-            })),
         ]
       : [];
 
@@ -98,13 +62,25 @@ export function buildCalendarIcs(params: {
     lines.push(
       "BEGIN:VEVENT",
       `UID:${item.id}@burmalstu.example`,
-      `DTSTAMP:${stamp(TODAY, "14:56")}`,
+      `DTSTAMP:${exportedAt}`,
       `DTSTART:${stamp(item.day, item.start)}`,
       `DTEND:${stamp(item.day, item.end)}`,
       `SUMMARY:${escapeField(item.title)}`,
     );
     if (item.room) lines.push(`LOCATION:${escapeField(item.room)}`);
     lines.push("END:VEVENT");
+  }
+  for (const item of params.personalItems ?? []) {
+    if ((item.kind !== "personalEvent" && item.kind !== "studyBlock") || !item.title) continue;
+    const interval = item.interval;
+    const start = interval?.kind === "allDay"
+      ? `DTSTART;VALUE=DATE:${interval.startDate.replaceAll("-", "")}`
+      : `DTSTART:${new Date(item.startsAt).toISOString().replace(/[-:]|\.\d{3}/g, "")}`;
+    const end = interval?.kind === "allDay"
+      ? `DTEND;VALUE=DATE:${interval.endDateExclusive.replaceAll("-", "")}`
+      : `DTEND:${new Date(item.endsAt).toISOString().replace(/[-:]|\.\d{3}/g, "")}`;
+    lines.push("BEGIN:VEVENT", `UID:${item.sourceId}@burmalstu.example`, `DTSTAMP:${exportedAt}`,
+      start, end, `SUMMARY:${escapeField(item.title)}`, "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
 
@@ -129,35 +105,21 @@ export function buildCalendarIcs(params: {
   );
 }
 
-export function downloadBuiltinDocument(params: {
-  id: "guide" | "assignment" | "schedule";
-  lessons: Lesson[];
-  group: string;
-}): void {
-  const { id, lessons, group } = params;
-  if (id === "guide") {
-    downloadBlob("burmalstu-student-guide.pdf", buildStudentGuidePdf(), "application/pdf");
-  } else if (id === "assignment") {
-    downloadBlob(
-      "burmalstu-seminar.docx",
-      decodeBase64Bytes(ASSIGNMENT_DOCX_BASE64),
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    );
-  } else {
-    const suffix = group.endsWith("/4") ? "4" : group.endsWith("/5") ? "5" : "group";
-    downloadBlob(
-      `burmalstu-schedule-${suffix}.ics`,
-      buildCalendarIcs({
-        lessons,
-        events: [],
-        retakes: [],
-        placed: [],
-        group,
-        includeExtra: false,
-      }),
-      "text/calendar;charset=utf-8",
-    );
-  }
+export async function buildWorkspaceCalendar(
+  params: Omit<Parameters<typeof buildCalendarIcs>[0], "personalItems">,
+  day: string,
+  options: WorkspaceOptions,
+): Promise<string> {
+  const start = weekStart(day);
+  const end = addDays(start, 7);
+  const calendar = await readPersonalCalendar(`${start}T00:00:00+03:00`, `${end}T00:00:00+03:00`, options.lang, options.signal);
+  return buildCalendarIcs({
+    ...params,
+    events: params.events.filter((item) => item.day >= start && item.day < end),
+    lessons: params.lessons.filter((item) => item.day >= start && item.day < end),
+    retakes: params.retakes.filter(({ details }) => details.day >= start && details.day < end),
+    personalItems: calendar.items,
+  });
 }
 
 export function exportTasksFile(type: "json" | "csv" | "md", rows: PortalTask[]): void {

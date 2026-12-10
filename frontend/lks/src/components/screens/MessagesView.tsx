@@ -37,7 +37,7 @@ import {
   type PeopleRoleFilter,
   type PeopleSearchResult,
 } from "@/lib/api/people";
-import { TODAY } from "@/lib/domain/demo-data";
+import { campusDay } from "@/lib/i18n/format";
 import { decodeBase64Bytes, downloadBlob } from "@/lib/domain/exchange";
 import { mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
 import { dateLabel } from "@/lib/i18n/format";
@@ -73,7 +73,7 @@ function groupMessagesByDay(messages: ChatMessage[]): Array<{ day: string; items
   for (const msg of messages) {
     const dayKey = msg.sentAt && /^\d{4}-\d{2}-\d{2}/.test(msg.sentAt)
       ? msg.sentAt.slice(0, 10)
-      : TODAY;
+      : campusDay();
     const last = groups[groups.length - 1];
     if (last && last.day === dayKey) {
       last.items.push(msg);
@@ -88,7 +88,6 @@ export function MessagesView() {
   const router = useRouter();
   const {
     lang,
-    authMode,
     ssoUser,
     contacts,
     selectedContactId,
@@ -100,7 +99,7 @@ export function MessagesView() {
     announce,
   } = usePortal();
 
-  const live = authMode === "live" && ssoUser !== null;
+  const live = ssoUser !== null;
   const searchParams = useSearchParams();
   const urlContactId = searchParams.get("id");
   const [pickedForUrl, setPickedForUrl] = useState<{ base: string | null; id: string } | null>(null);
@@ -158,8 +157,7 @@ export function MessagesView() {
       void searchCombinedPeople({
         query: activeDirectoryQuery,
         role: sidebarMode === "people" ? roleFilter : "all",
-        live,
-        lang,
+                lang,
         signal: ctrl.signal,
       }).then((result) => {
         if (!ctrl.signal.aborted) {
@@ -172,7 +170,7 @@ export function MessagesView() {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [shouldFetchDirectory, activeDirectoryQuery, roleFilter, sidebarMode, live, lang, peopleReloadToken]);
+  }, [live, shouldFetchDirectory, activeDirectoryQuery, roleFilter, sidebarMode, lang, peopleReloadToken]);
 
   const manualForUrl = pickedForUrl && pickedForUrl.base === urlContactId ? pickedForUrl.id : null;
   const preferredId = manualForUrl ?? urlContactId ?? selectedContactId;

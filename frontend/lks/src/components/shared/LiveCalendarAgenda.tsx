@@ -22,7 +22,7 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
   today?: string;
   onSelectDay?: (day: string) => void;
 }) {
-  const { lang, openDialog, personalCalendarRevision, refreshPersonalCalendar } = usePortal();
+  const { lang, openDialog, events, retakes, group, personalCalendarRevision, refreshPersonalCalendar } = usePortal();
   const [load, setLoad] = useState<Load | null>(null);
   const [selectedBlock, setSelectedBlock] = useState("");
   const [removeError, setRemoveError] = useState("");
@@ -112,6 +112,8 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
       const items = calendarItemsOn(load.items, date).filter(item =>
         item.kind !== "lesson" || !lessons.some(lesson => lesson.start === item.startsAt.slice(11, 16) && lesson.title === item.title),
       );
+      const groupEvents = events.filter((event) => event.group === group && event.day === date);
+      const approvedRetakes = retakes.filter((item) => item.group === group && item.status === "approved" && item.details.day === date);
       const isSelected = week && date === day;
       const isToday = Boolean(today && date === today);
       return <section key={date} aria-label={dateLabel(date, lang)} className={`grid gap-2 border-t border-hairline pt-2.5 ${isSelected ? "rounded-2xl bg-selected/35 p-3 ring-1 ring-accent/25 border-t-transparent" : ""}`}>
@@ -129,7 +131,7 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
             </span>
           )}
         </div>
-        {items.length === 0 && lessons.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Нет записей", "No calendar entries")}</p>}
+        {items.length + lessons.length + groupEvents.length + approvedRetakes.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Нет записей", "No calendar entries")}</p>}
         {lessons.map(item => <article key={item.id} className="cal-agenda-card kind-lecture rounded-xl px-3 py-2 grid text-left">
           <strong>{item.title}</strong>
           <span className="text-sm text-ink-muted">{item.start} – {item.end}{item.room ? ` · ${item.room}` : ""}</span>
@@ -145,6 +147,18 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
             })}
           </span>}
         </article>)}
+        {groupEvents.map((event) => <button key={event.id} type="button"
+          className="cal-agenda-card kind-groupEvent rounded-xl px-3 py-2 grid text-left"
+          onClick={() => openDialog("event-details", event.id)}>
+          <strong>{event.title}</strong>
+          <span className="text-sm text-ink-muted">{event.start} – {event.end}</span>
+        </button>)}
+        {approvedRetakes.map(({ id, details }) => <button key={id} type="button"
+          className="cal-agenda-card kind-retake rounded-xl px-3 py-2 grid text-left"
+          onClick={() => openDialog("retakes")}>
+          <strong>{details.title}</strong>
+          <span className="text-sm text-ink-muted">{details.start} – {details.end} · {details.room}</span>
+        </button>)}
         {items.map(item => {
           const meta = item.interval?.kind === "allDay"
             ? tr(lang, "Весь день", "All day")

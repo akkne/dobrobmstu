@@ -17,7 +17,7 @@ import {
   sameWeek,
   weekStart,
 } from "@/lib/i18n/format";
-import { TODAY } from "@/lib/domain/demo-data";
+import { campusDay } from "@/lib/i18n/format";
 import { computeCalendarEventsForDay } from "@/lib/domain/calendar";
 import { readPersonalCalendar, type PersonalCalendarItem } from "@/lib/api/planner";
 import { calendarItemsOn, localDate, localInstant } from "@/lib/domain/personal-calendar";
@@ -36,24 +36,13 @@ export function MonthGrid({
   big?: boolean;
   highlightWeek?: boolean;
 }) {
-  const {
-    lang,
-    day: selectedDay,
-    lessons,
-    events,
-    retakes,
-    placed,
-    group,
-    authMode,
-    ssoUser,
-    personalCalendarRevision,
-  } = usePortal();
+  const { lang, day: selectedDay, lessons, events, retakes, group, ssoUser, personalCalendarRevision } = usePortal();
   const first = monthStart(anchor);
   const start = weekStart(first);
   const lastOfMonth = addDays(addMonths(first, 1), -1);
   const firstOffset = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7;
   const count = Math.ceil((dayNum(lastOfMonth) + firstOffset) / 7) * 7;
-  const live = authMode === "live" && !!ssoUser;
+  const live = !!ssoUser;
   const rangeKey = [ssoUser?.id, start, count, lang, personalCalendarRevision].join(":");
   const [planner, setPlanner] = useState<{ key: string; items: PersonalCalendarItem[] }>();
   const liveItems = planner?.key === rangeKey ? planner.items : [];
@@ -77,7 +66,7 @@ export function MonthGrid({
     });
     return () => request.abort();
   }, [live, lang, count, rangeKey, start]);
-  const today = live ? localDate(new Date()) : TODAY;
+  const today = live ? localDate(new Date()) : campusDay();
 
   const headers = Array.from({ length: 7 }, (_, i) =>
     capitalize(formatDay(addDays(start, i), lang, { weekday: "short" })).replace(/\.$/, ""),
@@ -94,17 +83,15 @@ export function MonthGrid({
         const cellDay = addDays(start, index);
         const colIdx = index % 7;
         const inMonth = cellDay.slice(0, 7) === first.slice(0, 7);
-        const hasEvents = live
-          ? calendarItemsOn(liveItems, cellDay).length > 0 ||
-            lessons.some((lesson) => lesson.day === cellDay && lesson.status !== "cancelled")
-          : computeCalendarEventsForDay({
-              day: cellDay,
-              lessons,
-              events,
-              retakes,
-              placed,
-              group,
-            }).length > 0;
+        const hasEvents = live ? calendarItemsOn(liveItems, cellDay).length > 0 ||
+          lessons.some(lesson => lesson.day === cellDay && lesson.status !== "cancelled") :
+          computeCalendarEventsForDay({
+            day: cellDay,
+            lessons,
+            events,
+            retakes,
+            group,
+          }).length > 0;
         const pressed = cellDay === selectedDay;
         const isToday = cellDay === today;
         const inActiveWeek = highlightWeek && sameWeek(cellDay, selectedDay);
@@ -165,13 +152,13 @@ export function MiniCalendar({
   highlightWeek?: boolean;
   onGoToday?: () => void;
 }) {
-  const { lang, day: selectedDay, mini, setMini, authMode, ssoUser } = usePortal();
+  const { lang, day: selectedDay, mini, setMini, ssoUser } = usePortal();
   const [pickerMode, setPickerMode] = useState<PickerMode>("days");
   const [direction, setDirection] = useState<1 | -1>(1);
   const prevSelectedDayRef = useRef(selectedDay);
 
-  const live = authMode === "live" && !!ssoUser;
-  const today = live ? localDate(new Date()) : TODAY;
+  const live = Boolean(ssoUser);
+  const today = live ? localDate(new Date()) : campusDay();
   const anchorYear = Number(mini.slice(0, 4)) || 2026;
   const decadeStart = Math.floor(anchorYear / 12) * 12;
 

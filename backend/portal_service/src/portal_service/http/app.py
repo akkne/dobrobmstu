@@ -14,7 +14,6 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from portal_service.application.assistant_service import AssistantService
 from portal_service.application.booking_service import BookingService
 from portal_service.application.planner_logic import compute_study_plan, format_proposal_dict
 from portal_service.application.ports import (
@@ -33,11 +32,9 @@ from portal_service.domain.models import (
     RoomInfo,
 )
 from portal_service.http.contracts import (
-    AssistantQuestionInput,
     BookingCancelInput,
     BookingDecisionInput,
     BookingRequestInput,
-    DirectConversationInput,
     EventCreateInput,
     GroupPostCreateInput,
     GroupSelectionInput,
@@ -57,7 +54,7 @@ from portal_service.http.contracts import (
     TaskReminderInput,
     TicketCreateInput,
 )
-from portal_service.http.errors import error_response, negotiate_language
+from portal_service.http.errors import error_response
 from portal_service.infrastructure.bmstu_catalog import BmstuScheduleCatalog
 from portal_service.infrastructure.sqlite_store import SqlitePortalRepository
 from portal_service.infrastructure.sso_client import SsoIdentityClient
@@ -66,13 +63,10 @@ from portal_service.infrastructure.sso_client import SsoIdentityClient
 class SystemClock:
     """System clock locked to portal timezone."""
 
-    def __init__(self, tz: ZoneInfo, fixed_now: datetime | None = None) -> None:
+    def __init__(self, tz: ZoneInfo) -> None:
         self._tz = tz
-        self._fixed_now = fixed_now
 
     def now(self) -> datetime:
-        if self._fixed_now is not None:
-            return self._fixed_now
         return datetime.now(self._tz)
 
 
@@ -167,14 +161,12 @@ def create_app(
     """Create FastAPI portal_service instance with injected dependencies."""
     cfg = settings or load_settings()
     tz = cfg.tz
-    ref_dt = datetime.fromisoformat(f"{cfg.reference_today}T14:56:00+03:00").astimezone(tz)
-    clk: Clock = clock or SystemClock(tz, fixed_now=ref_dt)
+    clk: Clock = clock or SystemClock(tz)
     cat: ScheduleCatalog = catalog or BmstuScheduleCatalog(cfg.schedule_file, tz)
     store: PortalRepository = repo or SqlitePortalRepository(cfg.db_path)
     sso: IdentityClient = identity or SsoIdentityClient(cfg.sso_origin)
 
     bookings = BookingService(cat, store, clk, tz)
-    assistant = AssistantService(cat, store, clk, tz)
 
     app = FastAPI(title="Burmalstu Portal Service", version="1.0.0")
     app.state.identity = sso
@@ -223,8 +215,6 @@ def create_app(
     def require_group_representative(caller: Caller, group_id: str | None) -> None:
         if caller.role != "lead" or not group_id or group_id != caller.lead_group_id:
             raise ForbiddenError()
-        if cat.get_group(group_id) is None:
-            raise NotFoundError("Группа не найдена.", "Study group was not found.")
 
     @app.get("/api/v1/academic/me")
     def get_academic_me(caller: CallerDep) -> dict[str, object]:
@@ -235,7 +225,7 @@ def create_app(
             "role": caller.role,
             "leadGroupId": caller.lead_group_id,
             "selectedGroupId": selected,
-            "groups": ["ИУ5-12/4", "ИУ5-12/5"],
+            "groups": [selected] if selected and cat.get_group(selected) else [],
         }
 
     @app.put("/api/v1/academic/me/group")
@@ -249,7 +239,7 @@ def create_app(
     def list_groups(
         caller: CallerDep,
         q: str | None = None,
-        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        limit: Annotated[int, Query(ge=1, le=2000)] = 50,
     ) -> dict[str, object]:
         _ = caller
         groups = cat.list_groups(query=q, limit=limit)
@@ -550,6 +540,22 @@ def create_app(
         store.delete_event(event_id, caller.id)
         return Response(status_code=204)
 
+    @app.get("/api/v1/group-events")
+    def list_group_events(groupId: str, caller: CallerDep) -> dict[str, object]:
+        result = list_events(caller, groupId)
+        items = result["items"]
+        assert isinstance(items, list)
+        return {"items": [item for item in items if item["kind"] == "groupEvent"]}
+
+    @app.post("/api/v1/group-events", status_code=201)
+    def create_group_event(body: EventCreateInput, caller: CallerDep) -> dict[str, object]:
+        require_group_representative(caller, body.groupId)
+        return create_event(body.model_copy(update={"kind": "groupEvent"}), caller)
+
+    @app.delete("/api/v1/group-events/{event_id}", status_code=204)
+    def delete_group_event(event_id: str, caller: CallerDep) -> Response:
+        return delete_event(event_id, caller)
+
     @app.get("/api/v1/planner/preferences")
     def get_preferences(caller: CallerDep) -> dict[str, object]:
         p = store.get_preferences(caller.id)
@@ -615,7 +621,11 @@ def create_app(
     def create_proposal(body: ProposalCreateInput, caller: CallerDep) -> dict[str, object]:
         group_id = body.groupId or store.get_selected_group(caller.id)
         now = clk.now().astimezone(tz)
-        lessons = cat.get_lessons(group_id, now - timedelta(days=7), now + timedelta(days=31))
+        lessons = (
+            cat.get_lessons(group_id, now - timedelta(days=7), now + timedelta(days=31))
+            if group_id
+            else []
+        )
         tasks = store.list_tasks(caller.id)
         events = store.list_events(caller.id, group_id)
         prefs = store.get_preferences(caller.id)
@@ -662,42 +672,6 @@ def create_app(
             ]
         }
 
-    # --- AI Assistant ---
-
-    @app.post("/api/v1/assistant/questions")
-    def ask_assistant(
-        body: AssistantQuestionInput,
-        request: Request,
-        caller: CallerDep,
-    ) -> dict[str, object]:
-        lang = negotiate_language(request.headers.get("accept-language"))
-        reply = assistant.answer(
-            caller=caller, question=body.question, group_id=body.groupId, lang=lang
-        )
-        return {
-            "text": reply.text,
-            "sources": [
-                {
-                    "kind": s.kind,
-                    "id": s.id,
-                    "groupId": s.group_id,
-                    "startsAt": s.starts_at,
-                    "label": s.label,
-                }
-                for s in reply.sources
-            ],
-            "action": (
-                {
-                    "kind": reply.action.kind,
-                    "service": reply.action.service,
-                    "location": reply.action.location,
-                    "description": reply.action.description,
-                }
-                if reply.action is not None
-                else None
-            ),
-        }
-
     # --- Messenger (aligned with backend/messenger/docs/api-schema.md) ---
 
     @app.get("/api/v1/messenger/conversations")
@@ -721,43 +695,6 @@ def create_app(
                 for c in convs
             ],
             "nextCursor": None,
-        }
-
-    @app.post("/api/v1/messenger/conversations/direct")
-    def open_direct_conversation(
-        body: DirectConversationInput, caller: CallerDep
-    ) -> dict[str, object]:
-        peer_payload: dict[str, object] = {
-            "id": body.peerId.strip(),
-            "fullName": body.fullName.strip(),
-            "role": body.role,
-            "groupId": body.groupId,
-            "groupName": body.groupName,
-            "leadGroupId": body.leadGroupId,
-            "studyMode": body.studyMode,
-            "faculty": body.faculty,
-            "department": body.department,
-            "officeRoom": body.officeRoom,
-            "disciplines": list(body.disciplines),
-            "contactEmail": body.contactEmail,
-            "avatar": body.avatar,
-            "scheduleTeacherId": body.scheduleTeacherId,
-        }
-        conv = store.open_direct_conversation(
-            user_id=caller.id, peer=peer_payload, now_iso=clk.now().isoformat()
-        )
-        return {
-            "id": conv.id,
-            "titleRu": conv.title_ru,
-            "titleEn": conv.title_en,
-            "initialsRu": conv.initials_ru,
-            "initialsEn": conv.initials_en,
-            "unread": conv.unread,
-            "lastPreviewRu": conv.last_preview_ru,
-            "lastPreviewEn": conv.last_preview_en,
-            "lastTimeRu": conv.last_time_ru,
-            "lastTimeEn": conv.last_time_en,
-            "peer": conv.peer,
         }
 
     @app.get("/api/v1/messenger/conversations/{conversation_id}/messages")
@@ -973,6 +910,8 @@ def create_app(
     @app.get("/api/v1/retakes")
     def list_retakes(caller: CallerDep, groupId: str | None = None) -> dict[str, object]:
         gid = groupId or store.get_selected_group(caller.id)
+        if not gid:
+            return {"slots": []}
         reqs = {r.slot_id: r for r in store.list_retake_requests(gid)}
         return {
             "slots": [
@@ -993,7 +932,7 @@ def create_app(
                         else None
                     ),
                 }
-                for s in cat.list_retake_slots()
+                for s in cat.list_retake_slots(gid)
             ]
         }
 
@@ -1001,7 +940,7 @@ def create_app(
     def create_retake_request(
         body: RetakeRequestCreateInput, caller: CallerDep
     ) -> dict[str, object]:
-        if not any(s.id == body.slotId for s in cat.list_retake_slots()):
+        if not any(s.id == body.slotId for s in cat.list_retake_slots(body.groupId)):
             raise NotFoundError("Слот пересдачи не найден.", "Retake slot was not found.")
         req = store.create_retake_request(
             user_id=caller.id, slot_id=body.slotId, group_id=body.groupId
@@ -1020,6 +959,8 @@ def create_app(
     @app.get("/api/v1/group-posts")
     def list_group_posts(caller: CallerDep, groupId: str | None = None) -> dict[str, object]:
         gid = groupId or store.get_selected_group(caller.id)
+        if not gid:
+            return {"items": []}
         return {
             "items": [
                 {"id": p.id, "groupId": p.group_id, "title": p.title, "createdAt": p.created_at}

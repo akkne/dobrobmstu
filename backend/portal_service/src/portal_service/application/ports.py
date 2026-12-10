@@ -97,7 +97,7 @@ class ScheduleCatalog(Protocol):
         """Return teacher details."""
         ...
 
-    def list_retake_slots(self) -> list[RetakeSlot]:
+    def list_retake_slots(self, group_id: str) -> list[RetakeSlot]:
         """List retake slots."""
         ...
 
@@ -117,7 +117,7 @@ class ScheduleCatalog(Protocol):
 class PortalRepository(Protocol):
     """Persistent store for planner, bookings, notes, messages, tickets, and workspace state."""
 
-    def get_selected_group(self, user_id: str) -> str:
+    def get_selected_group(self, user_id: str) -> str | None:
         """Get user's currently selected group id."""
         ...
 
@@ -338,12 +338,6 @@ class PortalRepository(Protocol):
 
     def list_conversations(self, user_id: str) -> list[ConversationRecord]:
         """List user's conversations."""
-        ...
-
-    def open_direct_conversation(
-        self, *, user_id: str, peer: dict[str, object], now_iso: str
-    ) -> ConversationRecord:
-        """Open or reuse a direct conversation with peer metadata."""
         ...
 
     def list_messages(self, user_id: str, conversation_id: str) -> list[MessageRecord]:

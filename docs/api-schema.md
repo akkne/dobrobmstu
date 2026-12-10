@@ -128,3 +128,7 @@ AI Call предоставляет `POST /api/v1/assistant/planner/events` и `P
 Planner обслуживает `GET /api/v1/planner/teaching/calendar` и `PUT /api/v1/planner/teaching/lessons/{id}/materials` для роли `teacher`. Scheduling проверяет привязку каждого занятия к текущему аккаунту. `GET /api/v1/me/calendar` может включать материалы видимых занятий. Создание конференции использует `PUT /api/v1/live-rooms/{roomId}` с `conferenceId` из календаря. [API Planner](../backend/planner/docs/api-schema.md) · [API звонков](../backend/live_lectures/docs/api-schema.md)
 
 В живом ЛКС список задач раздела «Учёба» и вкладка нагрузки используют Personal Planner. Сводка `GET /api/v1/planner/workload` содержит группу `noSubject` в `taskGroups`. В календаре параметр `includeUndated=true` добавляет открытые задачи без срока. [Формат задач, нагрузки и календаря](../backend/planner/docs/api-schema.md)
+
+Portal Service обслуживает резервные маршруты каталога и рабочего пространства по [своему контракту](../backend/portal_service/docs/api-schema.md). Каталог использует настроенную университетскую выгрузку. При отсутствии выбранной группы его `GET /academic/me` возвращает `selectedGroupId: null`. Запросы `POST /assistant/questions` проходят через Gateway в AI Call Service.
+
+Portal Service хранит события группы и выдаёт их через `/api/v1/group-events`. Создание доступно назначенному старосте, удаление доступно автору. [Контракт событий группы](../backend/portal_service/docs/api-schema.md)

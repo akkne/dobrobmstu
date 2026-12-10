@@ -165,3 +165,9 @@ export function safeMeetingUrl(value: string): boolean {
     return false;
   }
 }
+
+const campusDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", dateStyle: "short" });
+
+export function campusDay(): string {
+  return campusDate.format(new Date());
+}

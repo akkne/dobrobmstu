@@ -15,9 +15,7 @@ export function LeadView() {
   const {
     lang,
     group,
-    authMode,
     effectiveRole,
-    setRole,
     groupPosts,
     addGroupPost,
     tasks,
@@ -63,13 +61,6 @@ export function LeadView() {
               "Group representatives can post group announcements, shared deadlines, and group calendar events.",
             )}
           </p>
-          {authMode === "demo" && (
-            <div>
-              <PrimaryPill onClick={() => setRole("lead")}>
-                {tr(lang, "Переключиться на роль «Староста»", "Switch to Group representative role")}
-              </PrimaryPill>
-            </div>
-          )}
         </InteractiveCard>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">

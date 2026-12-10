@@ -5,18 +5,17 @@ import * as Sharing from "expo-sharing";
 import { ApiError } from "../api/client";
 import { asPortalTask, readWorkTasks, saveWorkTask, setWorkTaskDone, timeZone } from "../api/workload";
 import { block, event, items, query, retakes } from "../api/contracts";
-import { ASSIGNMENT_DOCX_BASE64, buildStudentGuidePdf } from "../bundledDocuments";
 import { addDays, clock, today, weekStart } from "../dates";
 import { asEvent, calendarFile, parseCalendarIcsImport, parseTaskFile, taskFile } from "../exchange";
 import { loadSchedule } from "../schedule";
 import { useAction, usePortal, useSettings } from "../state";
 import { ActionState, Button, Card, Label, Page, Row, useConfirm } from "../ui";
 
-async function share(name: string, type: string, value: string, encoding: "utf8" | "base64" = "utf8") {
+async function share(name: string, type: string, value: string) {
   if (!(await Sharing.isAvailableAsync())) throw new ApiError(0, "sharing_unavailable");
   const file = new File(Paths.cache, name);
   try {
-    await file.write(value, { encoding });
+    await file.write(value, { encoding: "utf8" });
     await Sharing.shareAsync(file.uri, { mimeType: type });
   } finally {
     if (file.exists) file.delete();
@@ -112,17 +111,6 @@ export function Exchange({ documents = false }: { documents?: boolean }) {
   }
 
   if (documents) return <Page>
-    <Card title={t("Памятка студента", "Student guide")}>
-      <Label kind="muted">{t("Памятка из деморежима ЛКС, на английском языке.", "An English-language guide from the web portal demo.")}</Label>
-      <Button label={t("Поделиться памяткой · PDF", "Share guide · PDF")} disabled={action.busy}
-        onPress={() => void action.run(() => share("burmalstu-student-guide.pdf", "application/pdf", buildStudentGuidePdf()))} />
-    </Card>
-    <Card title={t("Пример задания к семинару", "Sample seminar assignment")}>
-      <Label kind="muted">{t("Демонстрационное задание из ЛКС.", "An example assignment from the web portal demo.")}</Label>
-      <Button label={t("Поделиться примером · DOCX", "Share sample · DOCX")} disabled={action.busy}
-        onPress={() => void action.run(() => share("burmalstu-seminar-sample.docx",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ASSIGNMENT_DOCX_BASE64, "base64"))} />
-    </Card>
     <Card title={t("Расписание группы", "Group timetable")}>
       <Button primary label={t("Поделиться расписанием · ICS", "Share timetable · ICS")} disabled={!group || action.busy}
         onPress={() => void action.run(() => exportCalendar(true))} />

@@ -21,8 +21,10 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
+import { UNIVERSITY_WIDGETS } from "@/lib/domain/university-widgets";
+import { searchRooms } from "@/lib/api/portal";
+import { useRoutingQuery } from "@/lib/api/useRoutingQuery";
 import { personInitials, searchCombinedPeople, type PeopleSearchResult } from "@/lib/api/people";
-import { ROOM_CATALOG, UNIVERSITY_WIDGETS } from "@/lib/domain/demo-data";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import type { DirectoryPerson } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -34,7 +36,6 @@ export function SearchView() {
 
   const {
     lang,
-    authMode,
     ssoUser,
     groupOptions,
     lessons,
@@ -43,7 +44,7 @@ export function SearchView() {
     startDirectChat,
   } = usePortal();
 
-  const live = authMode === "live" && ssoUser !== null;
+  const live = ssoUser !== null;
   const [query, setQuery] = useState(initialQuery);
   const [peopleResult, setPeopleResult] = useState<PeopleSearchResult>({
     status: "ready",
@@ -60,8 +61,7 @@ export function SearchView() {
       void searchCombinedPeople({
         query,
         role: "all",
-        live,
-        lang,
+                lang,
         signal: ctrl.signal,
       }).then((result) => {
         if (!ctrl.signal.aborted) {
@@ -73,7 +73,7 @@ export function SearchView() {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [query, needle, live, lang]);
+  }, [live, query, needle, lang]);
 
   const matchedGroups = useMemo(
     () =>
@@ -86,16 +86,7 @@ export function SearchView() {
     [groupOptions, needle],
   );
 
-  const matchedRooms = useMemo(
-    () =>
-      ROOM_CATALOG.filter(
-        (r) =>
-          !needle ||
-          r.name.toLowerCase().includes(needle) ||
-          r.location.some((l) => l.toLowerCase().includes(needle)),
-      ),
-    [needle],
-  );
+  const rooms = useRoutingQuery(lang + ":" + needle, (signal) => searchRooms(needle, lang, signal));
 
   const matchedFaculty = useMemo(() => {
     const map = new Map<string, string>();
@@ -163,7 +154,7 @@ export function SearchView() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tr(lang, "Например: Морозова, 637к, ИУ5-12/4...", "E.g. Morozova, 637k, calculus...")}
+            placeholder={tr(lang, "Группа, преподаватель или аудитория", "Group, instructor or room")}
             className="w-full rounded-md bg-transparent text-[15px] text-ink outline-none"
           />
         </div>
@@ -247,15 +238,19 @@ export function SearchView() {
             <span>{tr(lang, "Аудитории", "Classrooms")}</span>
           </h2>
           <div className="grid divide-y divide-hairline">
-            {matchedRooms.length ? (
-              matchedRooms.map((room) => (
+            {rooms.status === "loading" ? (
+              <StateBlock variant="loading" message={tr(lang, "Загрузка аудиторий…", "Loading rooms…")} />
+            ) : rooms.status === "error" ? (
+              <StateBlock variant="error" message={tr(lang, "Не удалось загрузить аудитории", "Could not load rooms")} />
+            ) : rooms.value.rooms.length ? (
+              rooms.value.rooms.map((room) => (
                 <Link
                   key={room.id}
                   href={`/room/${encodeURIComponent(room.id)}`}
                   className="flex min-w-0 items-center justify-between gap-2 py-2 hover:text-accent-text"
                 >
-                  <strong className="shrink-0 text-[14px] text-ink">{room.name}</strong>
-                  <span className="min-w-0 truncate text-right text-[12px] text-ink-muted">{word(lang, room.location)}</span>
+                  <strong className="shrink-0 text-[14px] text-ink">{room.label}</strong>
+                  <span className="min-w-0 truncate text-right text-[12px] text-ink-muted">{lang === "ru" ? room.buildingRu : room.buildingEn}</span>
                 </Link>
               ))
             ) : (

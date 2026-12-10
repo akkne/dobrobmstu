@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import sqlite3
+from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
@@ -20,8 +23,15 @@ class FakeIdentityClient:
         "student-token": Caller(
             id="11111111-1111-1111-1111-111111111111",
             email="student@example.test",
-            display_name="Артём",
+            display_name="Тестовый студент",
             role="student",
+        ),
+        "lead-token": Caller(
+            id="44444444-4444-4444-4444-444444444444",
+            email="lead@example.test",
+            display_name="Староста",
+            role="lead",
+            lead_group_id="ИУ5-12/4",
         ),
         "teacher-token": Caller(
             id="22222222-2222-2222-2222-222222222222",
@@ -48,58 +58,112 @@ class FakeIdentityClient:
         return caller
 
 
-def _build_client(tmp_path: Path) -> TestClient:
-    schedule_path = Path(__file__).resolve().parents[4] / "schedule tables" / "bmstu-schedule.json"
+class FixedClock:
+    def now(self) -> datetime:
+        return datetime.fromisoformat("2026-12-09T14:00:00+03:00")
+
+
+def _build_client(tmp_path: Path, *, with_export: bool = True) -> TestClient:
+    schedule_path = tmp_path / "schedule.json"
+    if with_export:
+        schedule_path.write_text(
+            json.dumps(
+                {
+                    "groups": [
+                        {
+                            "name": "ИУ5-12/4",
+                            "events": [
+                                {
+                                    "id": "exported-lesson",
+                                    "title": "Учебное занятие",
+                                    "start": "2026-12-09T10:00:00+03:00",
+                                    "end": "2026-12-09T11:00:00+03:00",
+                                    "location": "637к",
+                                    "teachers": ["Преподаватель из выгрузки"],
+                                }
+                            ],
+                        }
+                    ],
+                    "rooms": [
+                        {
+                            "id": "637k",
+                            "label": "637к",
+                            "building_ru": "Корпус",
+                            "building_en": "Building",
+                            "capacity": 40,
+                            "equipment": ["projector"],
+                            "accessible": True,
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
     settings = Settings(
         sso_origin="http://127.0.0.1:8001",
         db_path=tmp_path / "portal.sqlite3",
-        schedule_file=schedule_path if schedule_path.exists() else None,
+        schedule_file=schedule_path,
         timezone_name="Europe/Moscow",
         bind_host="127.0.0.1",
         port=8004,
-        reference_today="2026-12-09",
     )
-    app = create_app(settings=settings, identity=FakeIdentityClient())
-    return TestClient(app)
+    return TestClient(
+        create_app(settings=settings, identity=FakeIdentityClient(), clock=FixedClock())
+    )
 
 
-def test_health_and_schedule_and_assistant(tmp_path: Path) -> None:
+def test_catalog_uses_configured_export_for_existing_group(tmp_path: Path) -> None:
     client = _build_client(tmp_path)
     assert client.get("/health/ready").status_code == 200
-
-    # Unauthenticated schedule fails with 401
-    unauth = client.get(
-        "/api/v1/groups/ИУ5-12%2F4/schedule",
-        params={"from": "2026-12-07T00:00:00+03:00", "to": "2026-12-12T00:00:00+03:00"},
-    )
-    assert unauth.status_code == 401
-
+    path = "/api/v1/groups/ИУ5-12%2F4/schedule"
+    params = {"from": "2026-12-07T00:00:00+03:00", "to": "2026-12-12T00:00:00+03:00"}
+    assert client.get(path, params=params).status_code == 401
     headers = {"Authorization": "Bearer student-token"}
-    sched = client.get(
-        "/api/v1/groups/ИУ5-12%2F4/schedule",
-        params={"from": "2026-12-07T00:00:00+03:00", "to": "2026-12-12T00:00:00+03:00"},
-        headers=headers,
-    )
-    assert sched.status_code == 200
-    items = sched.json()["items"]
-    assert len(items) == 15
+    response = client.get(path, params=params, headers=headers)
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["items"]] == ["exported-lesson"]
 
-    # Assistant next class + draft ticket action
-    q1 = client.post(
-        "/api/v1/assistant/questions",
-        json={"question": "Когда следующая пара?", "groupId": "ИУ5-12/4"},
-        headers=headers,
-    )
-    assert q1.status_code == 200
-    assert q1.json()["sources"][0]["kind"] == "lesson"
 
-    q2 = client.post(
-        "/api/v1/assistant/questions",
-        json={"question": "Не работает проектор в 637к"},
-        headers=headers,
+def test_unconfigured_catalog_and_new_workspace_are_empty(tmp_path: Path) -> None:
+    client = _build_client(tmp_path, with_export=False)
+    headers = {"Authorization": "Bearer student-token"}
+    for path in (
+        "/groups",
+        "/news",
+        "/planner/tasks",
+        "/notes",
+        "/messenger/conversations",
+        "/teams",
+    ):
+        response = client.get(f"/api/v1{path}", headers=headers)
+        assert response.status_code == 200
+        assert response.json()["items"] == []
+    assert client.get("/api/v1/academic/me", headers=headers).json()["selectedGroupId"] is None
+    assert client.get("/api/v1/retakes", headers=headers).json() == {"slots": []}
+    assert (
+        client.post(
+            "/api/v1/assistant/questions", json={"question": "Next class?"}, headers=headers
+        ).status_code
+        == 404
     )
-    assert q2.status_code == 200
-    assert q2.json()["action"]["kind"] == "create_ticket"
+
+
+def _insert_existing_conversation(tmp_path: Path) -> str:
+    with sqlite3.connect(tmp_path / "portal.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
+                    unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en)
+                    VALUES (?, ?, ?, ?, ?, ?, 0, '', '', '', '')""",
+            (
+                "existing-conversation",
+                FakeIdentityClient.USERS["student-token"].id,
+                "Диалог",
+                "Conversation",
+                "Д",
+                "C",
+            ),
+        )
+    return "existing-conversation"
 
 
 def test_booking_idempotency_conflict_and_localized_errors(tmp_path: Path) -> None:
@@ -188,6 +252,12 @@ def test_planner_and_messenger_idempotency(tmp_path: Path) -> None:
     client = _build_client(tmp_path)
     headers = {"Authorization": "Bearer student-token"}
 
+    create = client.post(
+        "/api/v1/planner/tasks",
+        json={"title": "Проверка плана", "dueDate": "2026-12-10"},
+        headers=headers,
+    )
+    assert create.status_code == 201
     prop = client.post("/api/v1/planner/proposals", json={}, headers=headers)
     assert prop.status_code == 201
     prop_data = prop.json()
@@ -202,14 +272,9 @@ def test_planner_and_messenger_idempotency(tmp_path: Path) -> None:
     assert len(conf.json()["items"]) == 1
 
     # Messenger idempotent send
-    conversations = client.get("/api/v1/messenger/conversations", headers=headers)
-    assert conversations.status_code == 200
-    office = next(
-        item for item in conversations.json()["items"] if item["titleEn"] == "Academic office"
-    )
+    thread = _insert_existing_conversation(tmp_path)
     send_path = (
-        f"/api/v1/messenger/conversations/{office['id']}"
-        "/messages/11111111-1111-1111-1111-111111111111"
+        f"/api/v1/messenger/conversations/{thread}/messages/11111111-1111-1111-1111-111111111111"
     )
     m1 = client.put(
         send_path,
@@ -233,30 +298,12 @@ def test_planner_and_messenger_idempotency(tmp_path: Path) -> None:
     assert m_bad.status_code == 409
 
 
-def test_second_account_seeds_separate_workspace(tmp_path: Path) -> None:
-    client = _build_client(tmp_path)
-    student = {"Authorization": "Bearer student-token"}
-    teacher = {"Authorization": "Bearer teacher-token"}
-    prefix = "/api/v1/messenger/conversations"
-    first = client.get(prefix, headers=student)
-    second = client.get(prefix, headers=teacher)
-    assert first.status_code == second.status_code == 200
-    first_ids = {item["id"] for item in first.json()["items"]}
-    second_ids = {item["id"] for item in second.json()["items"]}
-    assert len(first_ids) == len(second_ids) == 3
-    assert first_ids.isdisjoint(second_ids)
-    assert client.get("/api/v1/notes", headers=teacher).status_code == 200
-    assert (
-        client.get(f"{prefix}/{next(iter(first_ids))}/messages", headers=teacher).status_code == 404
-    )
-
-
 def test_attachment_is_private_and_idempotent(tmp_path: Path) -> None:
     client = _build_client(tmp_path)
     student = {"Authorization": "Bearer student-token"}
     teacher = {"Authorization": "Bearer teacher-token"}
     prefix = "/api/v1/messenger/conversations"
-    thread = client.get(prefix, headers=student).json()["items"][0]["id"]
+    thread = _insert_existing_conversation(tmp_path)
     path = f"{prefix}/{thread}/messages"
     body = {"attachmentName": "schedule.txt", "attachmentBase64": "aGVsbG8="}
     original = client.put(f"{path}/file-test", json=body, headers=student)
@@ -278,47 +325,41 @@ def test_attachment_is_private_and_idempotent(tmp_path: Path) -> None:
     )
 
 
-def test_direct_conversation_open_is_idempotent_and_isolated(tmp_path: Path) -> None:
+def test_archived_conversations_do_not_recreate_client_supplied_peers(tmp_path: Path) -> None:
     client = _build_client(tmp_path)
+    headers = {"Authorization": "Bearer student-token"}
+    response = client.post(
+        "/api/v1/messenger/conversations/direct",
+        json={"peerId": "client-supplied-id", "fullName": "Данные запроса"},
+        headers=headers,
+    )
+    assert response.status_code == 404
+    assert client.get("/api/v1/messenger/conversations", headers=headers).json()["items"] == []
+
+
+def test_group_events_are_server_persisted_and_only_representative_can_publish(
+    tmp_path: Path,
+) -> None:
+    client = _build_client(tmp_path)
+    route = "/api/v1/group-events"
+    group = "ИУ5-12/4"
     student = {"Authorization": "Bearer student-token"}
-    teacher = {"Authorization": "Bearer teacher-token"}
-    payload = {
-        "peerId": "lead-morozova",
-        "fullName": "Морозова Екатерина Сергеевна",
-        "role": "lead",
-        "groupId": "ИУ5-12/4",
-        "groupName": "ИУ5-12/4",
-        "leadGroupId": "ИУ5-12/4",
-        "studyMode": "fullTime",
-        "faculty": "ИУ",
-        "disciplines": [],
+    lead = {"Authorization": "Bearer lead-token"}
+    body = {
+        "groupId": group,
+        "title": "Собрание группы",
+        "day": "2026-12-10",
+        "start": "13:00",
+        "end": "13:30",
     }
-    first = client.post("/api/v1/messenger/conversations/direct", json=payload, headers=student)
-    assert first.status_code == 200
-    conv = first.json()
-    assert conv["titleRu"] == "Морозова Екатерина Сергеевна"
-    assert conv["initialsRu"] == "МЕ"
-    assert conv["peer"]["role"] == "lead"
-    assert conv["peer"]["leadGroupId"] == "ИУ5-12/4"
-
-    again = client.post("/api/v1/messenger/conversations/direct", json=payload, headers=student)
-    assert again.status_code == 200
-    assert again.json()["id"] == conv["id"]
-
-    listed = client.get("/api/v1/messenger/conversations", headers=student).json()["items"]
-    assert sum(1 for item in listed if item["id"] == conv["id"]) == 1
-
-    msg = client.put(
-        f"/api/v1/messenger/conversations/{conv['id']}/messages/dm-msg-1",
-        json={"text": "Привет, староста!"},
-        headers=student,
-    )
-    assert msg.status_code == 200
-    assert msg.json()["message"]["text"] == "Привет, староста!"
-
-    assert (
-        client.get(
-            f"/api/v1/messenger/conversations/{conv['id']}/messages", headers=teacher
-        ).status_code
-        == 404
-    )
+    assert client.post(route, json=body, headers=student).status_code == 403
+    created = client.post(route, json=body, headers=lead)
+    assert created.status_code == 201
+    assert created.json()["kind"] == "groupEvent"
+    assert client.get(route, params={"groupId": group}, headers=student).json()["items"] == [
+        created.json()
+    ]
+    path = f"{route}/{created.json()['id']}"
+    assert client.delete(path, headers=student).status_code == 404
+    assert client.delete(path, headers=lead).status_code == 204
+    assert client.get(route, params={"groupId": group}, headers=lead).json()["items"] == []

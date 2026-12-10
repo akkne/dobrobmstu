@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, History, KeyRound, Send, Sparkles, Ticket } from "lucide-react";
-import { Chip, TicketStatusChip } from "@/components/ui/Badges";
+import { History, KeyRound, Sparkles, Ticket } from "lucide-react";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -23,7 +22,7 @@ import {
 import { openAuth } from "@/lib/auth-navigation";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
-import type { Language, TicketRecord } from "@/lib/schemas/portal";
+import type { Language} from "@/lib/schemas/portal";
 import { SupportThreadView } from "./SupportThreadView";
 import { usePortal } from "@/lib/store/PortalContext";
 
@@ -35,7 +34,7 @@ function isUnauthorizedError(error: unknown): boolean {
 }
 
 export function TicketsView() {
-  const { hydrated, lang, authChecking, ssoUser, tickets, refreshSupportSummary, announce } =
+  const { hydrated, lang, authChecking, ssoUser, refreshSupportSummary } =
     usePortal();
 
   return (
@@ -93,180 +92,8 @@ export function TicketsView() {
             </div>
           </InteractiveCard>
 
-          <DemoTicketsPreview lang={lang} initialTickets={tickets} announce={announce} />
         </div>
       )}
-    </div>
-  );
-}
-
-function DemoTicketsPreview({
-  lang,
-  initialTickets,
-  announce,
-}: {
-  lang: Language;
-  initialTickets: TicketRecord[];
-  announce: (text: string) => void;
-}) {
-  const [demoTickets, setDemoTickets] = useState<TicketRecord[]>(initialTickets);
-  const [draft, setDraft] = useState<SupportDraft>(emptyDraft);
-  const [preview, setPreview] = useState<SupportDraft | null>(null);
-  const [error, setError] = useState(false);
-
-  function handlePreview(event: FormEvent) {
-    event.preventDefault();
-    const location = draft.location.trim();
-    const description = draft.description.trim();
-    if (!location || !description) {
-      setError(true);
-      return;
-    }
-    setError(false);
-    setPreview({ ...draft, location, description });
-  }
-
-  function handleConfirmDemo() {
-    if (!preview) return;
-    const created: TicketRecord = {
-      id: `demo-ticket-${Date.now()}`,
-      service: serviceName(preview.service, lang),
-      location: preview.location,
-      description: preview.description,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-    setDemoTickets((prev) => [created, ...prev]);
-    setPreview(null);
-    setDraft(emptyDraft);
-    announce(tr(lang, "Демообращение добавлено в список", "Demo ticket added to preview"));
-  }
-
-  return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_1.2fr]">
-      <InteractiveCard rim dotGrid tilt={false} accent="teal" className="grid gap-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
-              <Ticket className="size-[18px]" aria-hidden="true" />
-            </span>
-            <h2 className="text-[17px] font-bold text-ink">
-              {tr(lang, "Предпросмотр обращения", "Support draft preview")}
-            </h2>
-          </div>
-          <Chip neutral>{tr(lang, "Демо", "Demo")}</Chip>
-        </div>
-        {preview ? (
-          <div className="glass-inset grid gap-2.5 rounded-[16px] p-4">
-            <h3 className="font-semibold text-ink">
-              {tr(lang, "Черновик обращения", "Ticket draft")}
-            </h3>
-            <p className="text-[13px] font-medium text-accent-text">
-              {serviceName(preview.service, lang)}
-            </p>
-            <p className="wrap-anywhere text-[13px] text-ink-secondary">{preview.location}</p>
-            <p className="wrap-anywhere text-[14px] text-ink">{preview.description}</p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <PrimaryPill onClick={handleConfirmDemo}>
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {tr(lang, "Сохранить в демо", "Save in demo")}
-              </PrimaryPill>
-              <GlassPill onClick={() => setPreview(null)}>
-                {tr(lang, "Изменить", "Edit")}
-              </GlassPill>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handlePreview} noValidate className="grid gap-3">
-            <label className="grid gap-1 text-[13px] text-ink-secondary">
-              {tr(lang, "Служба университета", "University service")}
-              <select
-                value={draft.service}
-                className={inputClass}
-                onChange={(event) => {
-                  const service = supportServices.find((value) => value === event.target.value);
-                  if (service) setDraft({ ...draft, service });
-                }}
-              >
-                {supportServices.map((key) => (
-                  <option key={key} value={key}>
-                    {serviceName(key, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1 text-[13px] text-ink-secondary">
-              {tr(lang, "Местоположение / аудитория", "Building / room")}
-              <input
-                maxLength={120}
-                className={inputClass}
-                value={draft.location}
-                placeholder={tr(lang, "Например: Главный корпус, 322к", "E.g. Main building, 322k")}
-                onChange={(event) => setDraft({ ...draft, location: event.target.value })}
-              />
-            </label>
-            <label className="grid gap-1 text-[13px] text-ink-secondary">
-              {tr(lang, "Что нужно сделать", "Issue description")}
-              <textarea
-                rows={3}
-                maxLength={400}
-                className={inputClass}
-                value={draft.description}
-                placeholder={tr(
-                  lang,
-                  "Опишите проблему, чтобы проверить форму",
-                  "Describe the issue to preview the form",
-                )}
-                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-              />
-            </label>
-            {error && (
-              <p role="alert" className="text-[13px] text-danger">
-                {tr(lang, "Укажите место и опишите проблему.", "Enter a location and describe the issue.")}
-              </p>
-            )}
-            <div>
-              <GlassPill type="submit">
-                <Send className="h-4 w-4" aria-hidden="true" />
-                {tr(lang, "Проверить черновик", "Preview draft")}
-              </GlassPill>
-            </div>
-          </form>
-        )}
-      </InteractiveCard>
-
-      <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
-              <History className="size-[18px]" aria-hidden="true" />
-            </span>
-            <h2 className="text-[17px] font-bold text-ink">
-              {tr(lang, "Примеры обращений", "Sample tickets")}
-            </h2>
-          </div>
-          <Chip neutral>{tr(lang, "Демо", "Demo")}</Chip>
-        </div>
-        {demoTickets.length === 0 ? (
-          <StateBlock variant="empty" message={tr(lang, "Обращений пока нет.", "No support requests yet.")} />
-        ) : (
-          <div className="grid divide-y divide-hairline">
-            {demoTickets.map((item) => (
-              <article key={item.id} className="grid gap-1.5 py-3 text-[14px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="text-ink">{item.service}</strong>
-                  <TicketStatusChip status={item.status} lang={lang} />
-                </div>
-                <p className="text-[13px] text-ink-secondary wrap-anywhere">{item.location}</p>
-                <p className="text-[14px] text-ink wrap-anywhere">{item.description}</p>
-                <span className="text-[12px] text-ink-muted tabular-nums">
-                  {formatDay(item.createdAt.slice(0, 10), lang, { day: "numeric", month: "short" })}
-                </span>
-              </article>
-            ))}
-          </div>
-        )}
-      </InteractiveCard>
     </div>
   );
 }

@@ -34,11 +34,10 @@ import {
   type WorkloadSnapshot, type WorkloadTask,
 } from "@/lib/api/workload";
 import { planningError } from "@/lib/domain/personal-calendar";
-import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
-import { computeWorkloadAnalytics, type WorkloadSummary } from "@/lib/domain/workload-analytics";
 import { tr } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay, formatDuration } from "@/lib/i18n/format";
 import type { Language, PortalTask } from "@/lib/schemas/portal";
+import type { WorkloadSummary } from "@/lib/domain/workload-analytics";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const TOOL_TILE =
@@ -65,14 +64,13 @@ type StudyLoad = { key: string } & (
 );
 
 export function StudyView() {
-  const { authMode, ssoUser } = usePortal();
-  return <StudyWorkspace key={authMode === "live" ? ssoUser?.id ?? "signed-out" : "demo"}
-    live={authMode === "live" && !!ssoUser} />;
+  const { ssoUser } = usePortal();
+  return ssoUser ? <StudyWorkspace key={ssoUser.id} /> : null;
 }
 
-function StudyWorkspace({ live }: { live: boolean }) {
+function StudyWorkspace() {
   const {
-    lang, day, visibleTasks, pendingTasks, lessons, events, placed, plannerPrefs,
+    lang, lessons, retakeSlots,
     openDialog, personalCalendarRevision, refreshPersonalCalendar,
   } = usePortal();
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
@@ -85,7 +83,6 @@ function StudyWorkspace({ live }: { live: boolean }) {
   const key = lang + ":" + personalCalendarRevision;
   const loadError = tr(lang, "Не удалось загрузить задачи и нагрузку.", "Tasks and workload could not be loaded.");
   useEffect(() => {
-    if (!live) return;
     const request = new AbortController();
     void Promise.all([readWorkload("", lang, request.signal), readWorkloadTasks(lang, request.signal)])
       .then(([snapshot, tasks]) => {
@@ -95,7 +92,7 @@ function StudyWorkspace({ live }: { live: boolean }) {
         if (!request.signal.aborted) setLoaded({ key, status: "error", message: planningError(error, loadError) });
       });
     return () => request.abort();
-  }, [live, lang, key, loadError]);
+  }, [lang, key, loadError]);
   useEffect(() => () => command.current?.abort(), []);
 
   async function write(action: (signal: AbortSignal) => Promise<unknown>, close = false) {
@@ -121,21 +118,21 @@ function StudyWorkspace({ live }: { live: boolean }) {
   const current = loaded?.key === key ? loaded : undefined;
   const snapshot = current?.status === "ready" ? current.snapshot : undefined;
   const realTasks = current?.status === "ready" ? current.tasks : [];
-  const taskRows = live ? realTasks.map(task => ({
+  const taskRows = realTasks.map(task => ({
     id: task.id, title: task.title, description: task.description ?? "", date: taskDueDay(task),
     minutes: task.estimatedMinutes ?? null, done: task.status === "done", group: task.category, priority: task.priority,
     subject: snapshot?.offerings.find(course => course.id === task.offeringId)?.title ?? categoryLabel("noSubject", lang),
-  })) : visibleTasks;
+  }));
   const rowsById = new Map(realTasks.map(task => [task.id, task]));
   const showCompleted = filter === "completed";
   const completed = taskRows.filter((task) => task.done);
-  const upcoming = live ? taskRows.filter(task => !task.done) : pendingTasks;
+  const upcoming = taskRows.filter(task => !task.done);
   const groups = tasksByDeadline(showCompleted ? completed : upcoming);
-  const analytics = live ? snapshot && {
+  const analytics = snapshot && {
     ...snapshot, ...snapshot.totals, taskCategories: snapshot.taskGroups ?? snapshot.taskCategories,
     taskPendingMinutes: snapshot.totals.openTaskMinutes,
-  } : computeWorkloadAnalytics({ referenceDay: day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs });
-  const taskLoadState = !live || snapshot ? null : current?.status === "error" ? (
+  };
+  const taskLoadState = snapshot ? null : current?.status === "error" ? (
     <StateBlock variant="error" message={current.message} retryLabel={tr(lang, "Повторить", "Retry")} onRetry={refreshPersonalCalendar} />
   ) : <StateBlock variant="loading" message={tr(lang, "Загрузка задач…", "Loading tasks…")} />;
   const courseCount = new Set(lessons.map((l) => l.title)).size;
@@ -146,11 +143,10 @@ function StudyWorkspace({ live }: { live: boolean }) {
         title={tr(lang, "Учёба", "Study")}
         actions={
           <PrimaryPill
-            disabled={live && (!snapshot || busy)}
+            disabled={!snapshot || busy}
             onClick={() => {
               setFilter("upcoming");
-              if (live) setEditor({ task: null });
-              else openDialog("new-task");
+              setEditor({ task: null });
             }}
           >
             <Plus className="size-4" aria-hidden="true" />
@@ -215,9 +211,6 @@ function StudyWorkspace({ live }: { live: boolean }) {
 
           <div
             className="grid gap-3"
-            onChange={(event) => {
-              if (!live && event.target === document.activeElement) selectedFilter.current?.focus();
-            }}
           >
             {Array.from(groups, ([day, tasks]) => (
               <div key={day}>
@@ -304,7 +297,7 @@ function StudyWorkspace({ live }: { live: boolean }) {
                     {tr(lang, "Пересдачи", "Retakes")}
                   </span>
                   <span className="block text-[12px] text-ink-muted tabular-num">
-                    {tr(lang, `Доступно слотов: ${RETAKE_SLOTS.length}`, `Available slots: ${RETAKE_SLOTS.length}`)}
+                    {tr(lang, `Доступно слотов: ${retakeSlots.length}`, `Available slots: ${retakeSlots.length}`)}
                   </span>
                 </span>
                 <ChevronRight
@@ -340,7 +333,7 @@ function StudyWorkspace({ live }: { live: boolean }) {
 
 function StudyWorkload({ lang, analytics, perDay }: {
   lang: Language;
-  analytics: WorkloadSummary;
+  analytics: Pick<WorkloadSummary, "intensity" | "taskCategories" | "completedTasks" | "totalTasks" | "completionPct" | "taskPendingMinutes">;
   perDay: Array<{ day: string; minutes: number }>;
 }) {
   const { completedTasks: completed, totalTasks, taskPendingMinutes: totalMinutes, completionPct } = analytics;

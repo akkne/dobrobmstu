@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, LogOut, MessageCircle, Moon, Search, Sun, Users } from "lucide-react";
 import { openAuthAfterSignOut, teacherHome } from "@/lib/auth-navigation";
-import { Chip, UserAvatar } from "@/components/ui/Badges";
+import { UserAvatar } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
 import { BurmalstuLogo } from "@/components/ui/BurmalstuLogo";
 import { BRAND_NAME, SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
@@ -26,7 +26,6 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
   const {
-    authMode,
     lang,
     theme,
     toggleLang,
@@ -66,10 +65,6 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
       )}
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        {showStudentControls && (
-          <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
-        )}
-
         {showStudentControls && selectedGroupName && (
           <button
             type="button"
