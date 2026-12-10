@@ -59,3 +59,12 @@ Gateway направляет /api/v1/classroom-reservations и вложенны�
 ## Обращения в службы
 
 Оверлей [infra/compose/compose.support.yaml](../../../infra/compose/compose.support.yaml) направляет `/api/v1/support/*` в Support Service. Сервис проверяет сессию SSO и права на обращения. Служебные методы AI Call и AI Context остаются во внутренней сети. [Контракт Support Service](../../support_service/docs/api-schema.md)
+
+## Состояние портала
+
+| Метод и путь | Доступ и вход | Результат |
+| --- | --- | --- |
+| `GET /api/v1/admin/operations/traffic` | Роль admin, `days=1,7,30`, по умолчанию 1 | Счётчики HTTP по операции и исходу, верхняя граница p95 по группе, последние ответы 5xx с идентификатором запроса. Включает границы периодов и начало наблюдения |
+| `GET /api/v1/admin/operations/health` | Роль admin | Текущая готовность настроенных сервисов, статус HTTP и задержка проверки, если был ответ |
+| `GET /api/v1/admin/operations/activity` | Роль admin | Уникальные аккаунты по последней роли и разделу за 7 и 30 календарных дней, включая текущий день UTC. Признак неполного сбора и начало наблюдения |
+| `POST /api/v1/portal-activity` | Действующая сессия, JSON `{section}` со значением portal, schedule, calls, assistant, support или news | 204. Записывает факт использования клиентом под текущей ролью |
