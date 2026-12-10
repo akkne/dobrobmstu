@@ -141,7 +141,31 @@
   min-height: min(57dvh, 570px);
 }
 
+.callPane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .stage {
+  --level: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: clamp(5px, 0.9vw, 12px);
+  border: 1px solid var(--stage-border);
+  border-radius: clamp(21px, 2.4vw, 32px);
+  background: #0a1324;
+  color: var(--stage-text);
+  box-shadow: var(--shadow-stage), inset 0 1px var(--stage-specular);
+  animation: stage-in 330ms var(--ease-glass) both;
+}
+
+.presenterTile {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -149,17 +173,83 @@
   place-items: center;
   flex: 1;
   min-width: 0;
-  padding: 26px;
-  border-radius: clamp(23px, 3vw, 34px);
+  min-height: 270px;
+  padding: 21px;
+  border-radius: clamp(16px, 1.8vw, 25px);
   border: 1px solid var(--stage-border);
   background: var(--stage-bg);
-  color: var(--stage-text);
-  box-shadow: var(--shadow-stage), inset 0 1px var(--stage-specular);
-  animation: stage-in 330ms var(--ease-glass) both;
 }
 
-.stage::before,
-.stage::after {
+.stageParticipants {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-auto-rows: minmax(138px, 1fr);
+  gap: 8px;
+  min-height: 138px;
+  max-height: min(36dvh, 360px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border-radius: 16px;
+  scrollbar-color: #6b8ebd #16243c;
+}
+
+.stageParticipants:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.participantTile {
+  min-width: 0;
+  padding: 16px 9px;
+  border: 1px solid var(--stage-border);
+  border-radius: clamp(15px, 1.6vw, 22px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: radial-gradient(ellipse at 50% 20%, #263f61, #13223b 75%);
+  animation: stage-in 220ms var(--ease-glass) both;
+}
+
+.listenerAvatar {
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 8vw, 88px);
+  aspect-ratio: 1;
+  border: 1px solid #d5eeff6e;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #c0edf5, #80b4e6);
+  color: #172f5b;
+  box-shadow: 0 8px 27px #090f2170;
+  font-size: clamp(20px, 3vw, 32px);
+  font-weight: 680;
+}
+
+.tileName {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 100%;
+  color: var(--stage-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tileName small {
+  color: var(--stage-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.presenterTile::before,
+.presenterTile::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -167,13 +257,13 @@
   pointer-events: none;
 }
 
-.stage::before {
+.presenterTile::before {
   background: conic-gradient(from 254deg at 49% 53%, transparent 0deg, #5b86dc2e 25deg, transparent 75deg, #649cf727 180deg, #accdff35 202deg, transparent 246deg);
   transform: rotate(-12deg);
   filter: blur(26px);
 }
 
-.stage::after {
+.presenterTile::after {
   inset: auto -35% -115% 22%;
   height: 172%;
   transform: rotate(-16deg);
@@ -247,7 +337,7 @@
   font-size: 13px;
 }
 
-.stage:has(.videoSurface:not([hidden])) .speaker {
+.presenterTile:has(.videoSurface:not([hidden])) .speaker {
   position: absolute;
   z-index: 3;
   bottom: 12px;
@@ -258,14 +348,14 @@
   background: var(--stage-pod-bg);
 }
 
-.stage:has(.videoSurface:not([hidden])) .speakerName {
+.presenterTile:has(.videoSurface:not([hidden])) .speakerName {
   justify-items: start;
   text-align: start;
   gap: 0;
 }
 
-.stage:has(.videoSurface:not([hidden])) .speakerName h2 { font-size: 14px; }
-.stage:has(.videoSurface:not([hidden])) .avatarFrame { display: none; }
+.presenterTile:has(.videoSurface:not([hidden])) .speakerName h2 { font-size: 14px; }
+.presenterTile:has(.videoSurface:not([hidden])) .avatarFrame { display: none; }
 
 .videoGrid {
   position: absolute;
@@ -288,10 +378,65 @@
   animation: stage-in 240ms var(--ease-glass) both;
 }
 
-.videoGrid:has([data-source="screen"] .videoSurface:not([hidden])) [data-source="camera"]:has(.videoSurface:not([hidden])) {
+.videoGrid:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .videoLayout {
+  display: flex;
+}
+
+.videoLayout {
+  position: absolute;
+  z-index: 4;
+  inset: 9px auto auto 50%;
+  transform: translateX(-50%);
+  display: none;
+  gap: 3px;
+  width: max-content;
+  max-width: calc(100% - 18px);
+  padding: 3px;
+  border: 1px solid var(--stage-pod-border);
+  border-radius: 15px;
+  color: var(--stage-text);
+  background: var(--stage-pod-bg);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  animation: stage-in var(--dur-base) var(--ease-glass) both;
+}
+
+.videoLayout button {
+  min-height: 44px;
+  padding: 5px 9px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 630;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-glass);
+}
+
+.videoLayout button:hover { background: #a6d4ff26; }
+.videoLayout button[aria-pressed="true"] { background: var(--accent-cta); color: white; }
+
+.videoGrid[data-layout="tiles"]:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1.25fr);
+  gap: 8px;
+  padding: 66px 8px 8px;
+}
+
+.videoGrid[data-layout="tiles"]:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .videoPod {
+  position: relative;
+  inset: auto;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--stage-pod-border);
+  border-radius: 13px;
+}
+
+.videoGrid[data-layout="tiles"] [data-source="screen"] { order: -1; }
+
+.videoGrid[data-layout="focused"]:has([data-source="screen"] .videoSurface:not([hidden])) [data-source="camera"]:has(.videoSurface:not([hidden])) {
   z-index: 1;
   inset: auto 12px 12px auto;
-  width: clamp(90px, 25%, 240px);
+  width: clamp(86px, 25%, 240px);
   aspect-ratio: 16 / 10;
   border: 1px solid var(--stage-border);
   border-radius: 14px;
@@ -299,11 +444,15 @@
   overflow: hidden;
 }
 
-.videoGrid:has([data-source="screen"] .videoSurface:not([hidden])) [data-source="camera"] .videoSurface {
+.videoGrid[data-layout="focused"]:has([data-source="screen"] .videoSurface:not([hidden])) [data-source="camera"] .videoSurface {
   object-fit: cover;
 }
 
-.stage:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .speaker {
+.videoGrid[data-layout="focused"]:has([data-source="camera"] .videoSurface:not([hidden])) [data-source="screen"] .feedLabel {
+  top: 66px;
+}
+
+.presenterTile:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .speaker {
   max-width: 60%;
 }
 
@@ -383,9 +532,10 @@
 }
 
 .mediaControls,
-.videoControls,
 .audioPod,
 .audioActions,
+.panelControls,
+.exitControls,
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -395,12 +545,26 @@
 }
 
 .mediaControls {
-  gap: 6px 12px;
+  gap: 6px;
 }
 
-.videoControls:not(:empty) {
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--border-hairline);
+.bar {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+
+.peopleCount {
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--surface-glass);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dockBtn[aria-pressed="true"] .peopleCount {
+  background: #ffffff29;
+  color: inherit;
 }
 
 .audioStatus {
@@ -503,19 +667,20 @@
 }
 
 @keyframes drawer-in {
-  from { opacity: 0; transform: translateX(14px); }
+  from { opacity: 0; transform: translateX(-14px); }
   to { opacity: 1; transform: translateX(0); }
 }
 
 .aside {
-  flex: 0 0 clamp(300px, 30vw, 408px);
-  width: clamp(300px, 30vw, 408px);
+  order: -1;
+  flex: 0 0 clamp(282px, 28vw, 398px);
+  width: clamp(282px, 28vw, 398px);
   min-width: 0;
   min-height: 0;
   animation: drawer-in 300ms var(--ease-glass) both;
   display: flex;
   flex-direction: column;
-  height: clamp(360px, calc(100dvh - 219px), 760px);
+  max-height: max(410px, calc(100dvh - 172px));
   overflow: hidden;
 }
 
@@ -860,7 +1025,22 @@
   .roomMeta { gap: 5px; }
   .timerChip, .livePill { padding: 4px 8px; font-size: 11px; }
   .layout { min-height: max(215px, 36dvh); }
-  .stage { padding: 20px; }
+  .presenterTile { min-height: 206px; padding: 14px; }
+  .stageParticipants { flex: 0 1 auto; max-height: 34dvh; }
+  .participantTile { padding-block: 12px; }
+
+  .videoGrid[data-layout="tiles"]:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .videoGrid[data-layout="tiles"]:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .videoPod {
+    grid-row: auto;
+  }
+
+  .presenterTile:has([data-layout="tiles"] [data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) {
+    min-height: 320px;
+  }
 
   .aside {
     position: fixed;
@@ -868,6 +1048,7 @@
     z-index: 40;
     width: 100%;
     height: calc(100dvh - 56px);
+    max-height: none;
     border-radius: 20px 20px 0 0;
     background: var(--bg-canvas);
     backdrop-filter: none;
@@ -885,20 +1066,18 @@
   }
 
   .vuBars { display: none; }
-  .audioActions, .videoControls { justify-content: center; }
-  .videoControls:not(:empty) { padding-inline-start: 5px; }
-  .bar { width: 100%; justify-content: center; }
+  .audioActions, .panelControls, .exitControls { justify-content: center; }
+  .bar { flex: 1 1 100%; width: 100%; justify-content: center; }
   .dockBtn { padding: 5px 7px; font-size: 11px; gap: 4px; }
   .dockBtn svg { width: 15px; height: 15px; }
 }
 
 @media (max-width: 410px) {
   .audioStatus { flex: 1 1 100%; max-width: none; justify-content: center; }
-  .videoControls:not(:empty) { border-inline-start: 0; padding-inline-start: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage, .aside, .videoSurface, .liveDot { animation: none; }
+  .stage, .aside, .videoSurface, .videoLayout, .participantTile, .liveDot { animation: none; }
   .voiceHalo { transform: none; }
   .vuBars i { height: 12px !important; }
 }

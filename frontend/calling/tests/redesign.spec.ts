@@ -100,9 +100,12 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   await expect(page.getByRole("region", { name: "Камера", exact: true }).getByRole("alert"))
     .toContainText("Проверьте разрешение");
 
+  await expect(page.getByRole("list", { name: "Слушатели на сцене" })
+    .getByText(student.displayName)).toBeVisible();
   const participants = page.getByRole("button", { name: "Участники (2)" });
-  await participants.click();
-  await expect(page.getByRole("list").getByText(student.displayName)).toBeVisible();
+  await page.getByRole("button", { name: "Приглашение", exact: true }).click();
+  const roster = page.getByRole("complementary", { name: "Участники" });
+  await expect(roster.getByRole("list").getByText(student.displayName)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -112,6 +115,9 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   const close = page.getByRole("button", { name: "Назад", exact: true });
   await expect(close).toBeFocused();
   await close.press("Escape");
+  await expect(page.getByRole("button", { name: "Приглашение", exact: true })).toBeFocused();
+  await participants.click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
   await expect(participants).toBeFocused();
 
   await page.getByRole("button", { name: /^Чат/ }).click();
@@ -150,9 +156,21 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   const cameraOnly = await camera.boundingBox();
   await page.getByRole("button", { name: "Share screen", exact: true }).click();
   await expect(screen).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tiles" })).toHaveAttribute("aria-pressed", "true");
+  const cameraTile = await camera.boundingBox();
+  const screenTile = await screen.boundingBox();
+  if (!cameraTile || !screenTile) throw new Error("Missing video tiles");
+  const sideBySide = cameraTile.x >= screenTile.x + screenTile.width;
+  const stacked = cameraTile.y >= screenTile.y + screenTile.height;
+  expect(sideBySide || stacked).toBe(true);
+  await page.getByRole("button", { name: "Focus on screen" }).click();
   expect((await screen.boundingBox())?.width).toBe(cameraOnly?.width);
   expect((await camera.boundingBox())?.width).toBeLessThan((cameraOnly?.width ?? 0) / 2);
-  await page.getByRole("button", { name: "Stop sharing screen" }).click();
-  await expect(screen).toBeHidden();
-  expect((await camera.boundingBox())?.width).toBe(cameraOnly?.width);
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Экран крупно" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Остановить показ экрана" }).click();
+  await expect(page.getByLabel("Предпросмотр экрана", { exact: true })).toBeHidden();
+  const cameraRu = page.getByLabel("Предпросмотр камеры", { exact: true });
+  await expect(cameraRu).toBeVisible();
+  expect((await cameraRu.boundingBox())?.width).toBe(cameraOnly?.width);
 });
