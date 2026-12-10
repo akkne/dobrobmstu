@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveEventEditor } from "@/components/shared/LiveEventEditor";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -802,6 +803,10 @@ export function GlobalModals() {
       title = isGroup
         ? tr(lang, "Событие группы", "Group event")
         : tr(lang, "Личное событие", "Personal event");
+      if (!isGroup && portal.authMode === "live" && portal.ssoUser) {
+        body = <LiveEventEditor key={portal.ssoUser.id} onClose={resetAndClose} />;
+        break;
+      }
       body = (
         <form
           className="grid gap-3"
@@ -899,6 +904,11 @@ export function GlobalModals() {
     }
 
     case "event-details": {
+      if (portal.authMode === "live" && portal.ssoUser && modalId) {
+        title = tr(lang, "Личное событие", "Personal event");
+        body = <LiveEventEditor key={`${portal.ssoUser.id}:${modalId}`} id={modalId} onClose={resetAndClose} />;
+        break;
+      }
       const ev = events.find((item) => item.id === modalId);
       title = ev?.title ?? "";
       body = ev ? (

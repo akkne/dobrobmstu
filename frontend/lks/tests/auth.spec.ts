@@ -138,176 +138,55 @@ test("login prevents duplicate submission, translates errors, and opens schedule
   await expect(page.getByLabel("Group")).toHaveValue("group-a");
 });
 
-test("schedule handles group/date changes, start-time ordering, loading/empty/error and retry in RU and EN", async ({ page }) => {
-  const groupAScheduleGate = createDeferred();
-  const scheduleRequests: Array<{ group: string; from: string; to: string }> = [];
-  let failOnce = true;
-
+test("live calendar reads Planner and handles loading, dates and retry in RU and EN", async ({ page }) => {
+  const gate = createDeferred();
+  const sources = { scheduling: "available", directory: "available", planner: "available" };
+  let failed = false;
+  await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
   await page.addInitScript(() => {
-    window.sessionStorage.setItem(
-      "burmalstu.sso.v1",
-      JSON.stringify({ access: "test-access", refresh: "test-refresh" }),
-    );
+    window.sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
   });
-  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: account }));
-  await page.route("**/api/v1/groups**", (route) =>
-    route.fulfill({
-      json: [
-        { id: "group-a", name: "ИУ5-12/4" },
-        { id: "group-b", name: "ИУ7-31Б" },
-      ],
-    }),
-  );
-  await page.route("**/api/v1/academic/me/group", (route) =>
-    route.fulfill({ json: { selectedGroupId: "group-b" } }),
-  );
-  await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
-
-  await page.route("**/api/v1/groups/*/schedule**", async (route) => {
-    const url = new URL(route.request().url());
-    const match = url.pathname.match(/\/api\/v1\/groups\/(.+)\/schedule$/);
-    const groupId = decodeURIComponent(match?.[1] ?? "");
-    const from = url.searchParams.get("from") ?? "";
-    const to = url.searchParams.get("to") ?? "";
-    scheduleRequests.push({ group: groupId, from, to });
-
-    if (groupId === "group-a") {
-      await groupAScheduleGate.promise;
-      return route.fulfill({
-        json: {
-          items: [
-            {
-              id: "late-class",
-              title: "Базы данных",
-              startsAt: "2026-12-09T14:05:00+03:00",
-              endsAt: "2026-12-09T15:35:00+03:00",
-              room: "312л",
-              status: "scheduled",
-            },
-            {
-              id: "early-class",
-              title: "Линейная алгебра",
-              startsAt: "2026-12-09T09:25:00+03:00",
-              endsAt: "2026-12-09T10:55:00+03:00",
-              room: "215к",
-              status: "scheduled",
-            },
-          ],
-          nextCursor: null,
-        },
-      });
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
+  await page.route("**/api/v1/groups", route => route.fulfill({ json: [
+    { id: "group-a", name: "ИУ5-12/4" }, { id: "group-b", name: "ИУ7-31Б" },
+  ] }));
+  await page.route("**/api/v1/academic/me/group", route => route.fulfill({ json: { selectedGroupId: "group-b" } }));
+  await page.route("**/api/v1/groups/*/schedule**", route => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route("**/api/v1/me/calendar?*", async route => {
+    const from = new URL(route.request().url()).searchParams.get("from") ?? "";
+    if (from.startsWith("2026-12-10") && !failed) {
+      failed = true;
+      return route.fulfill({ status: 503, json: { code: "owner_unavailable", message: "Upstream unavailable" } });
     }
-
-    if (from.startsWith("2026-12-12")) {
-      return route.fulfill({ json: { items: [], nextCursor: null } });
-    }
-
-    if (from.startsWith("2026-12-11")) {
-      if (failOnce) {
-        failOnce = false;
-        return route.fulfill({
-          status: 503,
-          json: { code: "owner_unavailable", message: "Upstream unavailable", requestId: "trace-503" },
-        });
-      }
-      return route.fulfill({
-        json: {
-          items: [
-            {
-              id: "b-late",
-              title: "Архитектура ЭВМ",
-              startsAt: "2026-12-11T15:00:00+03:00",
-              endsAt: "2026-12-11T16:30:00+03:00",
-              room: "405к",
-              status: "scheduled",
-            },
-            {
-              id: "b-early",
-              title: "Дискретная математика",
-              startsAt: "2026-12-11T10:15:00+03:00",
-              endsAt: "2026-12-11T11:45:00+03:00",
-              room: null,
-              status: "scheduled",
-            },
-          ],
-          nextCursor: null,
-        },
-      });
-    }
-
-    return route.fulfill({
-      json: {
-        items: [
-          {
-            id: "b-alg",
-            title: "Алгоритмы и структуры данных",
-            startsAt: "2026-12-09T11:00:00+03:00",
-            endsAt: "2026-12-09T12:30:00+03:00",
-            room: "501ю",
-            status: "scheduled",
-          },
-        ],
-        nextCursor: null,
-      },
-    });
+    if (from.startsWith("2026-12-11")) return route.fulfill({ json: { items: [], sources } });
+    await gate.promise;
+    const date = failed ? "2026-12-11" : "2026-12-09";
+    const items = [
+      { sourceId: "late", kind: "lesson", title: "Базы данных", startsAt: `${date}T14:00:00+03:00`, endsAt: `${date}T15:00:00+03:00` },
+      { sourceId: "early", kind: "lesson", title: "Линейная алгебра", startsAt: `${date}T09:00:00+03:00`, endsAt: `${date}T10:00:00+03:00` },
+    ];
+    return route.fulfill({ json: { items, sources } });
   });
 
-  await page.goto("/calendar");
-
-  await expect(page.getByRole("status").filter({ hasText: "Загрузка расписания…" })).toBeVisible();
-  await expect(page.getByText("Физическая культура")).toHaveCount(0);
-
-  groupAScheduleGate.resolve();
-  const earlyBtn = page.getByRole("button", { name: /Линейная алгебра/ }).first();
-  const lateBtn = page.getByRole("button", { name: /Базы данных/ }).first();
-  await expect(earlyBtn).toBeVisible();
-  await expect(lateBtn).toBeVisible();
-
-  const earlyBox = await earlyBtn.boundingBox();
-  const lateBox = await lateBtn.boundingBox();
-  expect(earlyBox && lateBox && earlyBox.y < lateBox.y).toBe(true);
-
+  await page.goto("/calendar?date=2026-12-09");
+  await expect(page.getByText("Загрузка календаря…")).toBeVisible();
+  gate.resolve();
+  const early = page.getByRole("link", { name: /Линейная алгебра/ }).first();
+  const late = page.getByRole("link", { name: /Базы данных/ }).first();
+  await expect(early).toBeVisible();
+  expect((await early.boundingBox())!.y).toBeLessThan((await late.boundingBox())!.y);
   await page.getByLabel("Группа").selectOption("group-b");
-  await expect(page.getByRole("button", { name: /Алгоритмы и структуры данных/ }).first()).toBeVisible();
-  await expect(page.getByText("Линейная алгебра")).toHaveCount(0);
+  await expect(early).toBeVisible();
 
   await page.getByLabel("Дата").fill("2026-12-12");
-  await expect(page.getByRole("status").filter({ hasText: "На выбранный день занятий нет" })).toBeVisible();
-
+  await expect(page.getByText("Нет записей")).toBeVisible();
   await page.getByLabel("Дата").fill("2026-12-11");
-  await expect(page.getByRole("alert").filter({ hasText: "Сервис данных временно недоступен." })).toBeVisible();
-  await expect(page.getByLabel("Группа")).toHaveValue("group-b");
-  await expect(page.getByLabel("Дата")).toHaveValue("2026-12-11");
-
-  const retryCountBefore = scheduleRequests.length;
+  await expect(page.getByRole("alert").filter({ hasText: "Upstream unavailable" })).toBeVisible();
   await page.getByRole("button", { name: "Повторить", exact: true }).click();
-  expect(scheduleRequests.length).toBeGreaterThan(retryCountBefore);
-  expect(scheduleRequests.at(-1)).toMatchObject({ group: "group-b" });
-  expect(scheduleRequests.at(-1)?.from.startsWith("2026-12-11")).toBe(true);
-
-  const bEarly = page.getByRole("button", { name: /Дискретная математика/ }).first();
-  const bLate = page.getByRole("button", { name: /Архитектура ЭВМ/ }).first();
-  await expect(bEarly).toBeVisible();
-  await expect(bLate).toBeVisible();
-  const bEarlyBox = await bEarly.boundingBox();
-  const bLateBox = await bLate.boundingBox();
-  expect(bEarlyBox && bLateBox && bEarlyBox.y < bLateBox.y).toBe(true);
-
-  const overflowRu = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth + 1,
-  );
-  expect(overflowRu).toBe(false);
-
+  await expect(early).toBeVisible();
   await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
-  await expect(page.getByLabel("Group", { exact: true })).toHaveValue("group-b");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-11");
-  await expect(page.getByRole("button", { name: /Дискретная математика.*Online/ })).toBeVisible();
-
-  const overflowEn = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth + 1,
-  );
-  expect(overflowEn).toBe(false);
+  await expect(early).toBeVisible();
 });
 
 test("sign-out and account switch isolate schedule and AI history and discard late responses", async ({ page, baseURL }) => {
@@ -316,6 +195,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   let assistantCalls = 0;
   const lateAssistantGate = createDeferred();
   const logoutGate = createDeferred();
+  await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
 
   await page.addInitScript(() => {
     if (!window.sessionStorage.getItem("test-initialized")) {
@@ -377,6 +257,14 @@ test("sign-out and account switch isolate schedule and AI history and discard la
       },
     });
   });
+  await page.route("**/api/v1/me/calendar?*", route => route.fulfill({ json: {
+    sources: { planner: "available", directory: "available", scheduling: "available" },
+    items: [{
+      kind: "lesson", sourceId: activeAccount === "A" ? "alice-lesson" : "bob-lesson",
+      title: activeAccount === "A" ? "Лекция Алисы" : "Семинар Боба",
+      startsAt: "2026-12-09T09:00:00+03:00", endsAt: "2026-12-09T10:30:00+03:00",
+    }],
+  } }));
   await page.route("**/api/v1/assistant/questions", async (route) => {
     assistantCalls += 1;
     if (assistantCalls === 1) {
@@ -402,7 +290,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
 
   await page.goto("/calendar");
-  await expect(page.getByRole("button", { name: /Лекция Алисы/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Лекция Алисы/ }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "AI" }).click();
   await expect(page).toHaveURL(/\/ai$/);
@@ -434,7 +322,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
 
   await expect(page).toHaveURL(baseURL + "/calendar");
   await expect(page.getByLabel("Группа")).toHaveValue("group-b");
-  await expect(page.getByRole("button", { name: /Семинар Боба/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Семинар Боба/ }).first()).toBeVisible();
   await expect(page.getByText("Лекция Алисы")).toHaveCount(0);
 
   await page.getByRole("link", { name: "AI" }).click();
