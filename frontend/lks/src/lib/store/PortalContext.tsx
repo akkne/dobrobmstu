@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/portal";
 import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import {
-  conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads, type Recipient,
+  conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads,
 } from "@/lib/api/messages";
 import {
   changeRetake,
@@ -37,7 +37,7 @@ import {
 } from "@/lib/api/workspace";
 import { listSupportTickets, serviceName } from "@/lib/api/support";
 import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
-import { addDays, campusDay, weekStart } from "@/lib/i18n/format";
+import { addDays, addYears, campusDay, weekStart } from "@/lib/i18n/format";
 import {
   type AssistantHistoryEntry,
   type Attachment,
@@ -45,6 +45,7 @@ import {
   type CalendarEvent,
   type ContactThread,
   type SsoRole,
+  type DirectoryPerson,
   type GroupOption,
   type GroupPost,
   type GroupsState,
@@ -182,8 +183,8 @@ export interface PortalStateValue {
   deleteEvent: (eventId: string) => void;
   // Messages
   setSelectedContactId: (contactId: string) => void;
-  startConversation: (recipient: Recipient) => Promise<string | null>;
   sendMessage: (contactId: string, text: string, attachment?: Attachment) => Promise<boolean>;
+  startDirectChat: (person: DirectoryPerson) => Promise<string | null>;
   // AI
   askCustomQuestion: (question: string) => Promise<void>;
   // University & Workflows
@@ -754,7 +755,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     (offset: number) => {
       const target =
         view === "year"
-          ? `${Number(day.slice(0, 4)) + offset}${day.slice(4)}`
+          ? addYears(day, offset)
           : view === "month"
             ? (() => {
                 const d = new Date(`${day}T12:00:00Z`);
@@ -874,24 +875,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     }
   }, [canStartConversation, runWorkspace]);
 
-  const startConversation = useCallback(async (recipient: Recipient): Promise<string | null> => {
-    if (!canStartConversation || !messengerActor) return null;
-    const existing = contacts.find((thread) => thread.memberIds?.length === 2 && thread.memberIds.includes(recipient.id));
-    if (existing) {
-      setSelectedContactId(existing.id);
-      return existing.id;
-    }
-
-    let started: string | null = null;
-    await runWorkspace("threads", (options) => createConversation(recipient.id, options), (threadId) => {
-      const thread = conversationThread(threadId, [messengerActor, recipient.id], [recipient.fullName]);
-      setContacts((items) => items.some((item) => item.id === threadId) ? items : [thread, ...items]);
-      setSelectedContactId(threadId);
-      started = threadId;
-    });
-    return started;
-  }, [canStartConversation, contacts, messengerActor, runWorkspace]);
-
   const sendMessage = useCallback(
     async (contactId: string, text: string, attachment?: Attachment) => {
       const epoch = sessionEpochRef.current;
@@ -910,6 +893,27 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [runWorkspace, lang, announce],
+  );
+
+  const startDirectChat = useCallback(
+    async (person: DirectoryPerson): Promise<string | null> => {
+      if (!canStartConversation || !messengerActor || person.id.startsWith("catalog:")) return null;
+      const existing = contacts.find((thread) =>
+        thread.memberIds?.length === 2 && thread.memberIds.includes(person.id));
+      if (existing) {
+        setSelectedContactId(existing.id);
+        return existing.id;
+      }
+      let started: string | null = null;
+      await runWorkspace("threads", (options) => createConversation(person.id, options), (threadId) => {
+        const thread = conversationThread(threadId, [messengerActor, person.id], [person]);
+        setContacts((items) => items.some((item) => item.id === threadId) ? items : [thread, ...items]);
+        setSelectedContactId(threadId);
+        started = threadId;
+      });
+      return started;
+    },
+    [canStartConversation, messengerActor, runWorkspace, contacts],
   );
 
   const askCustomQuestion = useCallback(
@@ -1279,8 +1283,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     addEvent,
     deleteEvent,
     setSelectedContactId: selectContact,
-    startConversation,
     sendMessage,
+    startDirectChat,
     askCustomQuestion,
     setBookingFilter,
     submitBookingRequest,

@@ -22,7 +22,7 @@ export function IntegrationsView() {
   const { lang, ssoUser } = usePortal();
   const result = useSearchParams().get("oauth");
 
-  return <main className="grid gap-5">
+  return <div className="grid gap-5">
     <PageHeader
       title={tr(lang, "Интеграции календарей", "Calendar integrations")}
       backHref="/settings"
@@ -33,7 +33,7 @@ export function IntegrationsView() {
         <p className="text-sm text-ink-secondary">{tr(lang, "Войдите, чтобы подключить внешний календарь.", "Sign in to connect an external calendar.")}</p>
         <div><PrimaryPill onClick={() => openAuth()}>{tr(lang, "Войти", "Sign in")}</PrimaryPill></div>
       </InteractiveCard>}
-  </main>;
+  </div >;
 }
 
 function IntegrationWorkspace({ lang, oauth }: { lang: Language; oauth: string | null }) {

@@ -59,7 +59,7 @@ export default function NotificationsPage() {
         </div>
 
         <section
-          className="glass-panel glass-panel-interactive p-5 sm:p-6"
+          className="glass-panel glass-panel-interactive min-w-0 p-5 sm:p-6"
           onPointerMove={trackPointerSheen}
         >
           <Account

@@ -42,6 +42,7 @@ export function OverviewView() {
     bookings,
     tickets,
   } = usePortal();
+  const today = campusDay();
 
   const [contactQuery, setContactQuery] = useState("");
 
@@ -92,7 +93,7 @@ export function OverviewView() {
       <PageHeader
         title={tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
         subtitle={[
-          capitalize(formatDay(campusDay(), lang, { weekday: "long", day: "numeric", month: "long" })),
+          capitalize(formatDay(today, lang, { weekday: "long", day: "numeric", month: "long" })),
           selectedGroupName,
         ].filter(Boolean).join(" · ")}
         actions={
@@ -145,12 +146,12 @@ export function OverviewView() {
       </div>
 
       {(effectiveRole === "teacher" || effectiveRole === "admin") && (
-        <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Link href="/rooms" className="block group">
+        <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Link href="/rooms" className="block group min-w-0">
             <InteractiveCard rim accent="blue" className="flex h-full items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <Building2 className="h-5 w-5 text-accent" aria-hidden="true" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Building2 className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0">
                   <strong className="block text-[14px] text-ink">
                     {tr(lang, "Подбор аудиторий", "Find a room")}
                   </strong>
@@ -160,16 +161,16 @@ export function OverviewView() {
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </InteractiveCard>
           </Link>
-          <Link href="/requests" className="block group">
+          <Link href="/requests" className="block group min-w-0">
             <InteractiveCard rim accent="teal" className="flex h-full items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <CalendarDays className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0">
                   <strong className="block text-[14px] text-ink">
                     {tr(lang, "Заявки на аудитории", "Room requests")}
                   </strong>
@@ -180,16 +181,16 @@ export function OverviewView() {
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </InteractiveCard>
           </Link>
-          <Link href="/tickets" className="block group">
+          <Link href="/tickets" className="block group min-w-0">
             <InteractiveCard rim accent="violet" className="flex h-full items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <Ticket className="h-5 w-5 text-accent" aria-hidden="true" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Ticket className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0">
                   <strong className="block text-[14px] text-ink">
                     {tr(lang, "Обращения в службы", "Support tickets")}
                   </strong>
@@ -199,7 +200,7 @@ export function OverviewView() {
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </InteractiveCard>

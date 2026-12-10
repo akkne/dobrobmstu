@@ -19,7 +19,7 @@ export function Profile() {
   const confirm = useConfirm();
   const details = useResource(() => api.request("/users/me/details", profileDetails), api.lang);
   const role = { student: t("Студент", "Student"), teacher: t("Преподаватель", "Instructor"),
-    lead: t("Староста", "Group representative"), admin: "" }[user.role];
+    lead: t("Староста", "Group representative"), admin: t("Администратор", "Administrator") }[user.role];
   return <Page>
     <Card title={user.displayName}>
       <Label kind="accent">{role}</Label>
@@ -42,6 +42,7 @@ export function Profile() {
         initial={value} refresh={details.retry} />}</Data>
     </Card>
     <Card title={t("Аккаунт", "Account")}>
+      <Entry title={t(...titles.portalPages)} onPress={() => navigate({ name: "portalPages" })} />
       <Entry title={t(...titles.settings)} onPress={() => navigate({ name: "settings" })} />
       <Entry title={t(...titles.tickets)} onPress={() => navigate({ name: "tickets" })} />
       <Button label={t("Выйти", "Sign out")} disabled={action.busy}

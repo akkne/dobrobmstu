@@ -138,14 +138,14 @@ function AssistantSessionView() {
       tilt={false}
       accent="blue"
       padded={false}
-      className="overview-reveal relative flex flex-1 flex-col min-h-[540px] lg:min-h-0 lg:h-full overflow-hidden"
+      className="overview-reveal relative flex flex-1 flex-col h-[calc(100dvh-205px)] min-h-[420px] lg:min-h-0 lg:h-full overflow-hidden"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(62%_42%_at_50%_0%,var(--tint-blue),transparent_72%)] opacity-80"
       />
 
-      <div className="relative z-10 shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-hairline px-5 sm:px-7 py-3">
+      <div className="relative z-10 shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-hairline px-4 sm:px-7 py-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           {selectedGroupName && (
             <button
@@ -304,10 +304,11 @@ function AssistantSessionView() {
               type="submit"
               loading={asking}
               disabled={asking || !question.trim()}
-              className="!min-h-[38px] !px-4 shrink-0"
+              aria-label={tr(lang, "Спросить", "Ask")}
+              className="!min-h-[38px] !px-3 sm:!px-4 shrink-0"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Спросить", "Ask")}</span>
+              <span className="hidden sm:inline">{tr(lang, "Спросить", "Ask")}</span>
             </PrimaryPill>
           </form>
         </div>

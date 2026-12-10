@@ -141,6 +141,25 @@ class MessageSendInput(StrictModel):
     attachmentBase64: str | None = Field(default=None, max_length=349528)
 
 
+class DirectConversationInput(StrictModel):
+    """Open or reuse a direct conversation with peer card metadata."""
+
+    peerId: str = Field(min_length=1, max_length=128)
+    fullName: str = Field(min_length=1, max_length=120)
+    role: Literal["student", "lead", "teacher", "admin", "service"] = "student"
+    groupId: str | None = Field(default=None, max_length=128)
+    groupName: str | None = Field(default=None, max_length=128)
+    leadGroupId: str | None = Field(default=None, max_length=128)
+    studyMode: Literal["fullTime", "partTime", "correspondence"] | None = None
+    faculty: str | None = Field(default=None, max_length=160)
+    department: str | None = Field(default=None, max_length=160)
+    officeRoom: str | None = Field(default=None, max_length=64)
+    disciplines: list[str] = Field(default_factory=list, max_length=20)
+    contactEmail: str | None = Field(default=None, max_length=254)
+    avatar: str | None = Field(default=None, max_length=350000)
+    scheduleTeacherId: str | None = Field(default=None, max_length=128)
+
+
 class TicketCreateInput(StrictModel):
     """Create university service ticket."""
 

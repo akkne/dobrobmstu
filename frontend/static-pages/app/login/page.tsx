@@ -14,7 +14,7 @@ export default async function LoginPage() {
   return <>
     <SkipLink locale={locale} />
     <header className="site-header"><div className="shell header-inner">
-      <Link href="/" className="brand"><Waves />{ru ? "поток." : "potok."}</Link>
+      <Link href="/" className="brand"><Waves />{ru ? "Burmalstu" : "Burmalstu"}</Link>
       <Preferences locale={locale} theme={theme} />
     </div></header>
     <main id="main" className="shell section-pad">

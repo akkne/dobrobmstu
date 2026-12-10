@@ -5,12 +5,12 @@ export type Route =
   | { name: "overview" | "study" | "ai" | "messages" | "university" |
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
     "notes" | "tasks" | "planner" | "requests" | "retakes" | "lead" |
-    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "calling" | "campusNavigation" }
+    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "calling" | "campusNavigation" | "portalPages" }
   | { name: "calendar"; day?: string }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
   | { name: "rooms"; transfer?: Lesson }
-  | { name: "chat"; id: string; title: string }
+  | { name: "chat"; id: string; title: string; legacy?: boolean }
   | { name: "task"; task?: Task; groupTask?: boolean }
   | { name: "note"; note?: Note }
   | { name: "event"; day: string; groupEvent?: boolean }
@@ -37,12 +37,12 @@ export const titles: Record<Screen, [string, string]> = {
   task: ["Задача", "Task"], note: ["Заметка", "Note"], event: ["Событие", "Event"],
   booking: ["Заявка на аудиторию", "Room request"], teacher: ["Преподаватель", "Instructor"],
   calling: ["Онлайн-лекции", "Live lectures"],
+  portalPages: ["Все разделы сайта", "All website sections"],
   campusNavigation: ["Навигация по кампусу", "Campus navigation"],
   classroomReservation: ["Быстрое бронирование", "Instant classroom reservation"],
 };
 
 export function allowed(role: User["role"], route: Route) {
-  if (role === "admin") return false;
   if (route.name === "classroomReservation") return role === "teacher";
   if (route.name === "booking") return role === "teacher" || (role === "lead" && !route.lessonId);
   if (route.name === "rooms" && route.transfer) return role === "teacher";

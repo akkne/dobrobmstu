@@ -9,7 +9,7 @@
 | Владелец и подробный контракт | Действует | Проект |
 | --- | --- | --- |
 | [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч. `GET /health/ready` проверяет SSO. С `infra/compose/compose.messenger.yaml` шлюз публикует команды Messenger в Kafka и проксирует чтение | Маршруты к новым владельцам |
-| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
+| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/users/directory`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
 | [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | Учебный профиль, группы, помещения, преподаватели, ведомость и импорт CSV. Методы под /academic, /admin/academic, /groups, /directory, /offerings, /teachers | Расширение интеграций CRM |
@@ -30,7 +30,7 @@
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | [GET/POST/DELETE /users/me/telegram-link в SSO](../backend/sso/docs/api-schema.md#привязка-telegram), личные /start, /help и /reset_password, выбор языка и группы, расписание, Copilot, Kafka-задания | — |
 
-В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом. [Контракт вложений](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
+В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом, а личные диалоги по результатам поиска в справочнике создаются через `POST /api/v1/messenger/conversations/direct` с сохранением карточки собеседника (`peer`). [Контракт Portal Service](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
 
 ## Асинхронный обмен
 
@@ -48,7 +48,7 @@
 
 ## Учётные записи и сессии
 
-SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm и /password/reset. GET /password/telegram возвращает диплинк бота для сброса пароля. POST /password/reset принимает одноразовый токен, выданный в привязанном личном чате. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. При регистрации можно выбрать роль `teacher` с ФИО либо `student` с ФИО, группой, номером студенческого билета и формой обучения. `GET /users/directory` ищет собеседника по ФИО и возвращает его роль и группу. `GET/PATCH /users/me/student-profile` читает и сохраняет учебные данные владельца. [HTTP API SSO](../backend/sso/docs/api-schema.md)
+SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm и /password/reset. GET /password/telegram возвращает диплинк бота для сброса пароля. POST /password/reset принимает одноразовый токен, выданный в привязанном личном чате. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. При регистрации можно выбрать роль `teacher` с ФИО либо `student` с ФИО, группой, номером студенческого билета и формой обучения. `GET /users/directory` ищет собеседника по ФИО и роли, возвращает группу и учебные данные для карточки. `GET /users/directory/{id}` читает карточку по идентификатору. `GET/PATCH /users/me/student-profile` читает и сохраняет учебные данные владельца. [HTTP API SSO](../backend/sso/docs/api-schema.md)
 
 ## Онлайн-лекции
 

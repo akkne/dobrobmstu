@@ -143,7 +143,7 @@ export function RequestsView() {
                 return (
                   <article key={ret.id} className="grid gap-2 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-[14px] text-ink">
+                      <strong className="text-[14px] text-ink wrap-anywhere">
                         {slot?.title ?? ret.slot} ({ret.group})
                       </strong>
                       <WorkflowStatusChip status={ret.status} lang={lang} />

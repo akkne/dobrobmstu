@@ -99,7 +99,7 @@ export function RoomView({
   const [narrow, setNarrow] = useState(false);
 
   useEffect(() => {
-    const width = matchMedia("(max-width:767px)");
+    const width = matchMedia("(max-width:959px)");
     const update = () => setNarrow(width.matches);
     queueMicrotask(update);
     width.addEventListener("change", update);

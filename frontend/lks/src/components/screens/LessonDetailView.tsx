@@ -75,7 +75,7 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
       />
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,30%)_minmax(0,1fr)] gap-4 items-stretch">
-        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid content-start gap-3.5 min-h-[340px]">
+        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="order-2 md:order-1 grid content-start gap-3.5 md:min-h-[340px]">
           <div>
             <h2 className="text-[19px] font-bold tracking-tight text-ink">
               {tr(lang, "Занятия", "Classes")}
@@ -89,8 +89,8 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
           </div>
         </InteractiveCard>
 
-        <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid content-start gap-4 min-h-[340px]">
-          <div className="flex items-start justify-between gap-3">
+        <InteractiveCard rim dotGrid tilt={false} accent="violet" className="order-1 md:order-2 grid content-start gap-4 md:min-h-[340px]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <h2 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight text-ink wrap-anywhere">
               {item.title}
             </h2>

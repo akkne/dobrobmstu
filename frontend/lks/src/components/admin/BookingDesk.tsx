@@ -38,19 +38,19 @@ export function BookingDesk({ lang, refresh, changed }: {
         <GlassPill onClick={changed}>{ru ? "Обновить" : "Refresh"}</GlassPill>
       </div>
       <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr_auto]" onSubmit={filter}>
-        <label className="grid gap-1 text-sm">{ru ? "Статус заявки" : "Request status"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Статус заявки" : "Request status"}
           <select className={fieldClass} name="status" defaultValue="pending">
             <option value="">{ru ? "Все статусы" : "All statuses"}</option>
             {bookingStatuses.map((status) => <option key={status} value={status}>{label(lang, bookingStatusLabels, status)}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm">{ru ? "Тип заявки" : "Request type"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Тип заявки" : "Request type"}
           <select className={fieldClass} name="kind">
             <option value="">{ru ? "Все типы" : "All types"}</option>
             {bookingKinds.map((kind) => <option key={kind} value={kind}>{label(lang, bookingKindLabels, kind)}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm">{ru ? "Аудитория" : "Room"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Аудитория" : "Room"}
           <input className={fieldClass} name="room" maxLength={128} />
         </label>
         <div><PrimaryPill type="submit">{ru ? "Применить" : "Apply filters"}</PrimaryPill></div>

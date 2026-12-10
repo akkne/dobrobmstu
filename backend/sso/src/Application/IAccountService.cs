@@ -10,7 +10,7 @@ public interface IAccountService
     Profile Rename(Account account, string? name);
     void Delete(Account account, string? password);
     Task<UserPage> ListUsersAsync(Guid? cursor, int limit, CancellationToken ct);
-    Task<IReadOnlyList<DirectoryEntry>> FindDirectoryEntriesAsync(Guid callerId, string? query, Guid[] ids, CancellationToken ct);
+    Task<IReadOnlyList<DirectoryEntry>> FindDirectoryEntriesAsync(Guid callerId, string? query, Guid[] ids, Role? role, int? limit, CancellationToken ct);
     Task<Account> GetUserAsync(Guid id, CancellationToken ct);
     Task DeleteUserAsync(Account admin, Guid id, CancellationToken ct);
     Task<Profile> SetAccessAsync(Account admin, Guid id, Role? role, bool? disabled, CancellationToken ct, string? leadGroupId = null);

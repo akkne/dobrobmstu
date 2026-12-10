@@ -14,7 +14,7 @@ export default async function AdminPage() {
   return <>
     <SkipLink locale={locale} />
     <header className="site-header"><div className="shell header-inner">
-      <Link href="/" className="brand"><Waves />{locale === "ru" ? "поток." : "potok."}</Link>
+      <Link href="/" className="brand"><Waves />{locale === "ru" ? "Burmalstu" : "Burmalstu"}</Link>
       <div className="actions"><Preferences locale={locale} theme={theme} /><SessionExit locale={locale} /></div>
     </div></header>
     <AdminRoute locale={locale} />

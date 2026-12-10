@@ -84,20 +84,25 @@ public sealed class AccountService(IAccounts store, IPasswords passwords, IAccou
         return new(items, accounts.Count > limit ? items[^1].Id : null);
     }
 
-    public async Task<IReadOnlyList<DirectoryEntry>> FindDirectoryEntriesAsync(Guid callerId, string? query, Guid[] ids, CancellationToken ct)
+    public async Task<IReadOnlyList<DirectoryEntry>> FindDirectoryEntriesAsync(Guid callerId, string? query,
+        Guid[] ids, Role? role, int? limit, CancellationToken ct)
     {
-        if (query is null)
+        if (limit is < 1 or > 50) throw new AccountError(Failure.InvalidInput);
+        if (ids.Length > 0)
         {
-            if (ids.Length is < 1 or > AccountLimits.MaximumPageSize || ids.Contains(Guid.Empty))
+            if (query is not null || role is not null || limit is not null ||
+                ids.Length > AccountLimits.MaximumPageSize || ids.Contains(Guid.Empty))
                 throw new AccountError(Failure.InvalidInput);
-            return await store.FindDirectoryEntriesAsync(callerId, [], ids, ids.Length, ct);
+            return await store.FindDirectoryEntriesAsync(callerId, [], ids, null, ids.Length, ct);
         }
 
-        if (ids.Length != 0) throw new AccountError(Failure.InvalidInput);
+        if (query is null)
+            return await store.FindDirectoryEntriesAsync(callerId, [], [], role, limit ?? 25, ct);
+
         var name = Rules.RequiredText(query, AccountLimits.DisplayNameLength);
         if (name.Length < 2) throw new AccountError(Failure.InvalidInput);
         var terms = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return await store.FindDirectoryEntriesAsync(callerId, terms, [], 20, ct);
+        return await store.FindDirectoryEntriesAsync(callerId, terms, [], role, limit ?? 20, ct);
     }
 
     public async Task<Account> GetUserAsync(Guid id, CancellationToken ct) =>

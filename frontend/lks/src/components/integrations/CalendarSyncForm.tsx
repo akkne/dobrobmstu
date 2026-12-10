@@ -93,19 +93,19 @@ export function CalendarSyncForm({ connectionId, calendar, lang, paused, onJob, 
             {tr(lang, "Синхронизировать этот календарь", "Sync this calendar")}
           </label>
           <div className="grid gap-3 md:grid-cols-2">
-            <label className="grid gap-1 text-[13px] text-ink">
+            <label className="grid min-w-0 gap-1 text-[13px] text-ink">
               {tr(lang, "Направление", "Direction")}
               <select name="direction" defaultValue={canWrite ? config?.direction ?? "import_only" : "import_only"}
-                className="glass-inset min-w-0 rounded-lg px-3 py-2">
+                className="glass-inset w-full max-w-full min-w-0 rounded-lg px-3 py-2">
                 {directionSchema.options.filter((direction) => canWrite || direction === "import_only").map((direction) => (
                   <option key={direction} value={direction}>{directionLabel(direction, lang)}</option>
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-[13px] text-ink">
+            <label className="grid min-w-0 gap-1 text-[13px] text-ink">
               {tr(lang, "Обработка конфликтов", "Conflict policy")}
               <select name="policy" defaultValue={config?.conflictPolicy ?? "external_wins_with_backup"}
-                className="glass-inset min-w-0 rounded-lg px-3 py-2">
+                className="glass-inset w-full max-w-full min-w-0 rounded-lg px-3 py-2">
                 {conflictPolicySchema.options.map((policy) => <option key={policy} value={policy}>{tr(lang, ...policyLabels[policy])}</option>)}
               </select>
             </label>

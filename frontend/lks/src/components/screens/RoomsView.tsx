@@ -94,38 +94,38 @@ export function RoomsView() {
       />
 
       <GlassPanel>
-        <form onSubmit={handleFilterSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+        <form onSubmit={handleFilterSubmit} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-end">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Дата", "Date")}
             <input
               type="date"
               value={dayInput}
               onChange={(e) => setDayInput(e.target.value)}
               required
-              className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
+              className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
             />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Начало", "Start")}
             <input
               type="time"
               value={startInput}
               onChange={(e) => setStartInput(e.target.value)}
               required
-              className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
+              className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
             />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Конец", "End")}
             <input
               type="time"
               value={endInput}
               onChange={(e) => setEndInput(e.target.value)}
               required
-              className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
+              className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-num"
             />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Мест от", "Min seats")}
             <input
               type="number"
@@ -133,15 +133,15 @@ export function RoomsView() {
               max={200}
               value={capacityInput}
               onChange={(e) => setCapacityInput(e.target.value)}
-              className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
+              className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
             />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Оборудование", "Equipment")}
             <select
               value={equipmentInput}
               onChange={(e) => setEquipmentInput(e.target.value)}
-              className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
+              className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
             >
               <option value="">{tr(lang, "Любое", "Any")}</option>
               <option value="projector">{word(lang, EQUIPMENT_LABELS.projector)}</option>

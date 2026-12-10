@@ -138,6 +138,21 @@ export function GlobalModals() {
           </div>
 
           <div className="grid gap-0.5">
+            {selectedGroupName && (
+              <button
+                type="button"
+                onClick={() => openDialog("group")}
+                className={`${menuRowClass} sm:hidden`}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="flex-1 min-w-0 truncate">
+                  {tr(lang, "Группа", "Group")}: {selectedGroupName}
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1210,9 +1225,9 @@ export function GlobalModals() {
               className="glass-inset rounded-[9px] px-2.5 py-2"
             />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Фото профиля", "Profile photo")}
-            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" />
+            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" className="w-full max-w-full min-w-0 text-[13px]" />
           </label>
           {profileInfo.avatar && (
             <label className="flex items-center gap-2 text-[13px] text-ink-secondary">
@@ -1270,11 +1285,12 @@ export function GlobalModals() {
                 {tr(lang, "Скачать ICS", "Download ICS")}
               </GlassPill>
             </div>
-            <label className="grid gap-1 text-[13px] text-ink-muted">
+            <label className="grid min-w-0 gap-1 text-[13px] text-ink-muted">
               {tr(lang, "Импортировать события из ICS", "Import events from ICS")}
               <input
                 type="file"
                 accept=".ics,text/calendar"
+                className="w-full max-w-full min-w-0 text-[13px]"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
@@ -1319,11 +1335,12 @@ export function GlobalModals() {
                 </GlassPill>
               ))}
             </div>
-            <label className="grid gap-1 text-[13px] text-ink-muted">
+            <label className="grid min-w-0 gap-1 text-[13px] text-ink-muted">
               {tr(lang, "Импортировать задачи Burmalstu из JSON", "Import Burmalstu tasks from JSON")}
               <input
                 type="file"
                 accept=".json,application/json"
+                className="w-full max-w-full min-w-0 text-[13px]"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiJson, apiVoid, PortalApiError } from "@/lib/api/client";
 import type { WorkspaceOptions } from "@/lib/api/workspace";
-import { SsoRoleSchema, type Attachment, type ChatMessage, type ContactThread } from "@/lib/schemas/portal";
+import { DirectoryPersonSchema, type DirectoryPerson, type Attachment, type ChatMessage, type ContactThread } from "@/lib/schemas/portal";
 
 const base = "/api/v1/messenger/conversations";
 const directory = "/api/v1/users/directory";
@@ -9,19 +9,15 @@ const id = encodeURIComponent;
 const facadeThread = z.object({
   id: z.string(), titleRu: z.string(), titleEn: z.string(), initialsRu: z.string(), initialsEn: z.string(),
   unread: z.boolean(), lastPreviewRu: z.string(), lastPreviewEn: z.string(),
-  lastTimeRu: z.string(), lastTimeEn: z.string(),
+  lastTimeRu: z.string(), lastTimeEn: z.string(), peer: DirectoryPersonSchema.nullish(),
 }).transform((item): ContactThread => ({
   id: item.id, name: [item.titleRu, item.titleEn], initials: [item.initialsRu, item.initialsEn],
   unread: item.unread, preview: [item.lastPreviewRu, item.lastPreviewEn],
-  time: [item.lastTimeRu, item.lastTimeEn], messages: [],
+  time: [item.lastTimeRu, item.lastTimeEn], peer: item.peer, messages: [],
 }));
 const conversation = z.object({ id: z.string(), memberIds: z.array(z.string()) });
 
-const recipient = z.object({
-  id: z.string(), fullName: z.string(), role: SsoRoleSchema, groupName: z.string().nullable(),
-});
-const recipients = z.object({ items: z.array(recipient) });
-export type Recipient = z.infer<typeof recipient>;
+const recipients = z.object({ items: z.array(DirectoryPersonSchema) });
 
 const message = z.object({
   id: z.string(), text: z.string(), sentAt: z.string(), own: z.boolean().optional(),
@@ -35,20 +31,16 @@ const receipt = z.discriminatedUnion("status", [
 
 function toMessage(item: z.infer<typeof message>, actorId: string): ChatMessage {
   return {
-    id: item.id, text: item.text, time: item.sentAt.slice(11, 16), own: item.own ?? item.authorId === actorId,
+    id: item.id, text: item.text, time: item.sentAt.slice(11, 16), sentAt: item.sentAt, own: item.own ?? item.authorId === actorId,
     preview: item.text || item.attachmentName || undefined, attachmentName: item.attachmentName ?? undefined,
   };
 }
 
-export async function searchRecipients(query: string, options: WorkspaceOptions): Promise<Recipient[]> {
-  const params = new URLSearchParams({ query });
-  return (await apiJson(`${directory}?${params}`, recipients, options)).items;
-}
-
-export function conversationThread(threadId: string, memberIds: string[], names: string[]): ContactThread {
+export function conversationThread(threadId: string, memberIds: string[], members: DirectoryPerson[]): ContactThread {
+  const names = members.map((member) => member.fullName);
   const initials = names[0]?.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return {
-    id: threadId, memberIds, name: names.length ? names.join(", ") : ["Диалог", "Conversation"],
+    id: threadId, memberIds, peer: memberIds.length === 2 ? members[0] : undefined, name: names.length ? names.join(", ") : ["Диалог", "Conversation"],
     initials: initials || "?", unread: false, preview: "", time: "", messages: [],
   };
 }
@@ -67,10 +59,10 @@ export async function readThreads(actorId: string, options: WorkspaceOptions): P
     for (const member of members.slice(offset, offset + 100)) params.append("id", member);
     requests.push(apiJson(`${directory}?${params}`, recipients, options));
   }
-  const names = new Map((await Promise.all(requests)).flatMap(({ items }) =>
-    items.map((item) => [item.id, item.fullName] as const)));
+  const people = new Map((await Promise.all(requests)).flatMap(({ items }) =>
+    items.map((item) => [item.id, item] as const)));
   const threads = items.map((item) => "messages" in item ? item : conversationThread(item.id, item.memberIds,
-    item.memberIds.flatMap((member) => names.get(member) ?? [])));
+    item.memberIds.flatMap((member) => people.get(member) ?? [])));
   return { threads, canStartConversation };
 }
 
@@ -98,6 +90,29 @@ async function awaitCommand(commandId: string, options: WorkspaceOptions): Promi
     }
   } while (Date.now() < deadline);
   throw new PortalApiError(504, "upstream_timeout", "Messenger command timed out");
+}
+
+export async function openDirectConversation(person: DirectoryPerson, options: WorkspaceOptions) {
+  return apiJson(`${base}/direct`, facadeThread, {
+    ...options,
+    method: "POST",
+    body: {
+      peerId: person.id,
+      fullName: person.fullName,
+      role: person.role,
+      groupId: person.groupId ?? null,
+      groupName: person.groupName ?? null,
+      leadGroupId: person.leadGroupId ?? null,
+      studyMode: person.studyMode ?? null,
+      faculty: person.faculty ?? null,
+      department: person.department ?? null,
+      officeRoom: person.officeRoom ?? null,
+      disciplines: person.disciplines ?? [],
+      contactEmail: person.contactEmail ?? null,
+      avatar: person.avatar ?? null,
+      scheduleTeacherId: person.scheduleTeacherId ?? null,
+    },
+  });
 }
 
 export async function createConversation(recipientId: string, options: WorkspaceOptions): Promise<string> {

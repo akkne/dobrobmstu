@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView, scanFromURLAsync, useCameraPermissions } from "expo-camera";
+import { getDocumentAsync } from "expo-document-picker";
+import { File } from "expo-file-system";
+import { z } from "zod";
+import { Camera, ImagePlus } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import QRCode from "react-native-qrcode-svg";
+import { ApiError } from "../api/client";
+import { loadRoutingCampuses, loadRoutingPlaces } from "../api/routing";
 import {
   booking, grade, items, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
 } from "../api/contracts";
@@ -18,7 +24,7 @@ export function University() {
   const { navigate, user } = usePortal();
   const stories = useResource(() => api.request("/news", items(news)).then((r) => r.items), lang);
   const grades = useResource(() => api.request("/academic/me/grades", items(grade)).then((r) => r.items), lang);
-  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai"] as const;
+  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai", "portalPages"] as const;
   return <Page>
     <Card title={t("Сервисы кампуса", "Campus services")}>
       {services.map((name) => <Entry key={name} title={t(...titles[name])} onPress={() => navigate({ name })} />)}
@@ -118,21 +124,55 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
   </Page>;
 }
 
+const directoryRoom = z.object({
+  id: z.string(), number: z.string(), building: z.string(), capacity: z.number(), equipment: z.array(z.string()),
+});
+const roomCard = z.union([roomDetail, directoryRoom]);
+const normalizedRoomCode = (code: string) => code.trim().normalize().toLowerCase().replace(/к/g, "k").replace(/л/g, "l");
+
 export function RoomDetail({ id }: { id: string }) {
   const { api, t, lang } = useSettings();
   const { user, navigate } = usePortal();
   const [dayInput, setDay] = useState(today);
   const [day, confirmDay] = useState(dayInput);
-  const resource = useResource(() => api.request(query(`/directory/rooms/${segment(id)}`, { day }), roomDetail), `${id}:${day}:${lang}`);
+  const resource = useResource(async () => {
+    try {
+      return await api.request(query(`/directory/rooms/${segment(id)}`, { day }), roomCard);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      const campuses = await loadRoutingCampuses(api);
+      const localized = id.replace(/(\d)k$/i, "$1к").replace(/(\d)l$/i, "$1л");
+      const queries = [...new Set([id, localized])];
+      const pages = await Promise.all(campuses.flatMap((campus) => queries.map((term) =>
+        loadRoutingPlaces(api, campus, { query: term }),
+      )));
+      const candidates = [...new Map(pages.flatMap(({ items }) => items)
+        .filter((place) => place.kind === "room" && normalizedRoomCode(place.code) === normalizedRoomCode(id))
+        .map((place) => [place.id, place])).values()];
+      if (candidates.length !== 1) throw error;
+      return candidates[0];
+    }
+  }, `${id}:${day}:${lang}`);
   return <Page>
-    <Card>
+    {(!resource.data || "lessons" in resource.data) && <Card>
       <Field label={t("Дата (ГГГГ-ММ-ДД)", "Date (YYYY-MM-DD)")} value={dayInput} onChangeText={setDay} maxLength={10} />
       <Button label={t("Проверить занятость", "Check schedule")} disabled={!validDate(dayInput)} onPress={() => {
         if (day === dayInput) resource.retry();
         else confirmDay(dayInput);
       }} />
-    </Card>
-    <Data resource={resource}>{(item) => <>
+    </Card>}
+    <Data resource={resource}>{(item) => {
+      if ("kind" in item) return <Card title={item.name[lang]}>
+        <Entry title={t("Код аудитории", "Room code")} detail={item.code} />
+        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
+      </Card>;
+      if ("number" in item) return <Card title={item.number}>
+        <Label>{item.building}</Label>
+        <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
+        <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
+        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
+      </Card>;
+      return <>
       <Card title={item.label}>
         <Label>{t(item.buildingRu, item.buildingEn)}</Label>
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
@@ -153,7 +193,7 @@ export function RoomDetail({ id }: { id: string }) {
           <QRCode value={`POTOK:ROOM:${item.id}`} size={112} />
         </View>
       </Card>
-    </>}</Data>
+    </>; }}</Data>
   </Page>;
 }
 
@@ -231,10 +271,10 @@ function roomCode(value: string): string | undefined {
   if (/^https?:\/\//i.test(payload)) {
     try {
       const url = new URL(payload);
-      payload = url.hash || url.pathname;
+      payload = decodeURIComponent(url.hash || url.pathname);
     } catch { return undefined; }
   }
-  return /^(?:(?:POTOK|BURMALSTU):ROOM:|#room\?id=|\/room\/)?([a-z0-9-]{1,64})$/i.exec(payload)?.[1].toLowerCase();
+  return /^(?:(?:POTOK|BURMALSTU):ROOM:|#room\?id=|\/room\/)?([a-zа-яё0-9-]{1,64})$/iu.exec(payload.normalize())?.[1].toLowerCase();
 }
 
 export function ScanQr() {
@@ -244,30 +284,55 @@ export function ScanQr() {
   const [code, setCode] = useState("");
   const [scan, setScan] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+  const handled = useRef(false);
   const p = usePalette();
   const act = useAction();
   function open(input: string) {
     setScan(false);
     const id = roomCode(input);
     setInvalid(!id);
-    if (id) navigate({ name: "room", id });
+    if (id && !handled.current) {
+      handled.current = true;
+      navigate({ name: "room", id });
+    }
   }
   return <Page><Card>
-    <Field label={t("Код аудитории", "Room code")} value={code} onChangeText={setCode} autoCapitalize="none" maxLength={500} />
-    <Button label={t("Открыть карточку", "Open room")} disabled={!code.trim()} onPress={() => open(code)} />
-    {invalid && <Label kind="muted">{t("Код аудитории не распознан.", "Room code not recognized.")}</Label>}
+    {invalid && <Label kind="danger">{t("Код аудитории не распознан.", "Room code not recognized.")}</Label>}
+    {cameraError && <Label kind="danger">{t("Камера недоступна. Выберите фото или введите код.", "Camera unavailable. Choose a photo or enter a code.")}</Label>}
     {scan && permission?.granted ? <><CameraView style={{ height: 245, borderRadius: 16, backgroundColor: p.inset }}
-      barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={({ data }) => open(data)} />
+      barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={({ data }) => open(data)}
+      onMountError={() => { setScan(false); setCameraError(true); }} />
       <Button label={t("Закрыть камеру", "Close camera")} onPress={() => setScan(false)} /></>
-      : <Button primary label={t("Открыть камеру", "Open camera")} disabled={act.busy} onPress={() => void act.run(async () => {
+      : <Button primary icon={Camera} label={t("Открыть камеру", "Open camera")} disabled={act.busy} onPress={() => void act.run(async () => {
         if (permission && !permission.granted && !permission.canAskAgain) {
           await Linking.openSettings();
           return;
         }
+        setCameraError(false);
+        setInvalid(false);
         setScan(permission?.granted || (await request()).granted);
       })} />}
     {permission && !permission.granted && <Label kind="muted">{t("Для сканирования разрешите доступ к камере.",
       "Allow camera access to scan a QR code.")}</Label>}
+    {!scan && <Button icon={ImagePlus} label={t("Сканировать с фото", "Scan from photo")} disabled={act.busy}
+      onPress={() => void act.run(async () => {
+        const picked = await getDocumentAsync({ type: "image/*", copyToCacheDirectory: true });
+        if (picked.canceled) return;
+        const image = new File(picked.assets[0].uri);
+        try {
+          const codes = image.size <= 5 * 1024 * 1024 ? await scanFromURLAsync(image.uri, ["qr"]) : [];
+          const match = codes.find(({ data }) => roomCode(data));
+          if (match) open(match.data);
+          else setInvalid(true);
+        } finally {
+          if (image.exists) image.delete();
+        }
+      })} />}
+    {!scan && <Field label={t("Код или ссылка аудитории", "Room code or link")} value={code} onChangeText={setCode}
+      autoCapitalize="none" maxLength={500} onSubmitEditing={() => open(code)} />}
+    {!scan && <Row><Button variant="plain" label={t("Открыть карточку", "Open room")} disabled={!code.trim()}
+      onPress={() => open(code)} /></Row>}
     <ActionState action={act} />
   </Card></Page>;
 }

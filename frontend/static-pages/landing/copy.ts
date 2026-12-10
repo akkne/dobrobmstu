@@ -1,9 +1,9 @@
 const ru = {
-  brand: "поток.",
+  brand: "Burmalstu",
   nav: ["Возможности", "Студентам", "Преподавателям", "Новости"],
   login: "Войти",
   account: "Открыть личный кабинет",
-  hero: ["Вся учёба.", "В одном потоке."],
+  hero: ["Вся учёба.", "В одном месте."],
   intro: "Расписание, задачи, общение и интеллектуальный помощник в единой университетской среде.",
   features: "Возможности платформы",
   whatsInside: "Что внутри",
@@ -61,7 +61,7 @@ const ru = {
 };
 
 const en: typeof ru = {
-  brand: "potok.",
+  brand: "Burmalstu",
   nav: ["Features", "For students", "For instructors", "News"],
   login: "Sign in",
   account: "Open your account",

@@ -43,9 +43,9 @@ export function AssistantReplyCard({ reply }: { reply: AssistantReply }) {
             {reply.sources.map((src) => {
               if (src.kind === "teacher" && src.href && /^\/api\/v1\/teachers\/[A-Za-z0-9_.-]+$/.test(src.href)) {
                 return (
-                  <Link key={`teacher-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px]">
+                  <Link key={`teacher-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px] min-w-0 max-w-full">
                     <UserRound className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    <span>{src.label || tr(lang, "Карточка преподавателя", "Teacher record")}</span>
+                    <span className="truncate">{src.label || tr(lang, "Карточка преподавателя", "Teacher record")}</span>
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 );
@@ -53,9 +53,9 @@ export function AssistantReplyCard({ reply }: { reply: AssistantReply }) {
               if (src.kind === "book") {
                 if (!src.href || !/^https:\/\/library\.bmstu\.ru\/Catalog\/Details\/(?:[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_-]+$/.test(src.href)) return null;
                 return (
-                  <Link key={`book-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px]">
+                  <Link key={`book-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px] min-w-0 max-w-full">
                     <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    <span>{src.label || tr(lang, "Карточка НТБ", "Library record")}</span>
+                    <span className="truncate">{src.label || tr(lang, "Карточка НТБ", "Library record")}</span>
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 );
@@ -63,11 +63,11 @@ export function AssistantReplyCard({ reply }: { reply: AssistantReply }) {
               return (
                 <GlassPill
                   key={`${src.kind}-${src.id}`}
-                  className="!min-h-[30px] !px-3 !text-[12px] bg-accent-soft text-accent-text"
+                  className="!min-h-[30px] !px-3 !text-[12px] bg-accent-soft text-accent-text min-w-0 max-w-full"
                   onClick={() => handleSourceClick(src)}
                 >
                   <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{src.label || src.id}</span>
+                  <span className="truncate">{src.label || src.id}</span>
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </GlassPill>
               );

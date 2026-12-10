@@ -93,7 +93,7 @@ export const SCREEN_TITLES: Record<string, [string, string]> = {
 };
 
 export const SHORT_DOCK_LABELS: Record<string, [string, string]> = {
-  calendar: ["Календ.", "Calendar"],
+  calendar: ["Календ.", "Cal"],
   messages: ["Чаты", "Chats"],
   university: ["Вуз", "Campus"],
 };
