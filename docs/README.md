@@ -16,7 +16,7 @@
 
 [События портала, уведомления и контекст ИИ](portal-events.md) — инфраструктура пяти сервисов, три источника Kafka, доставка пользователям и поиск через Elasticsearch.
 
-[Онлайн-лекции](live-lectures/README.md) — приглашения, участники, чат, передача звука, [запуск клиента](live-lectures/FRONTEND.md) и план разработки.
+[Онлайн-лекции](live-lectures/README.md) — приглашения, участники, чат, звук и видео с камеры, [запуск клиента](live-lectures/FRONTEND.md) и план разработки.
 
 [Academic Directory](../backend/academic_directory/docs/README.md), [Scheduling](../backend/scheduling/docs/README.md), [Personal Planner](../backend/planner/docs/README.md) и [AI Context](../backend/ai_context/docs/README.md) — запуск, HTTP API, миграции и обработка учебных событий Kafka.
 

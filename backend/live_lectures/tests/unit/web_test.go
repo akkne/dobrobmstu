@@ -52,7 +52,7 @@ func fixtureFor(t *testing.T, identity http.HandlerFunc) *fixture {
 	server := httptest.NewServer(identity)
 	t.Cleanup(server.Close)
 	f := &fixture{store: &fakeRooms{ready: true}, now: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)}
-	f.handler = web.NewHandler(web.Config{SSO: server.URL, Portal: "https://portal.example", ServiceKey: key}, f.store, nil, func() time.Time { return f.now })
+	f.handler = web.NewHandler(web.Config{SSO: server.URL, Portal: "https://portal.example", ServiceKey: key}, f.store, func() time.Time { return f.now })
 	return f
 }
 func profile(w http.ResponseWriter, id string) {

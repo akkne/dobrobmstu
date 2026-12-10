@@ -188,9 +188,35 @@
   justify-items: center;
   align-content: center;
   flex: 1;
+  width: 100%;
+  min-width: 0;
   gap: 8px;
   min-height: 220px;
   text-align: center;
+}
+
+.cameraPod {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--stage-muted);
+}
+
+.cameraSurface {
+  width: min(100%, 640px);
+  max-height: 48vh;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 16px;
+  background: #101520;
+}
+
+.cameraSurface[hidden],
+.speaker:has(.cameraSurface:not([hidden])) .haloWrap {
+  display: none;
 }
 
 .haloWrap {

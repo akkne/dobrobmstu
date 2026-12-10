@@ -11,4 +11,5 @@ WORKDIR /app
 COPY --from=build /out/live-lectures ./live-lectures
 USER 65532:65532
 EXPOSE 8080
+EXPOSE 8444/udp
 ENTRYPOINT ["/app/live-lectures"]

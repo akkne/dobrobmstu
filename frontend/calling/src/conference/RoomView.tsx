@@ -8,6 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import { RoomAudio } from "../media/RoomAudio";
+import { RoomCamera } from "../media/RoomCamera";
 import {
   authRequest,
   json,
@@ -329,6 +330,15 @@ export function RoomView({
             </div>
             <h2>{current.host.displayName}</h2>
             <span className={s.roleBadge}>{t.host}</span>
+            {live && (
+              <RoomCamera
+                key={roomId}
+                roomId={roomId}
+                host={host}
+                language={language}
+                request={request}
+              />
+            )}
           </div>
 
           {live && (

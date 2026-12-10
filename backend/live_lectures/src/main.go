@@ -14,10 +14,22 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"burmalstu/calling-service/src/camera"
+	"burmalstu/calling-service/src/contracts"
 	"burmalstu/calling-service/src/rooms"
 	"burmalstu/calling-service/src/rtc"
 	"burmalstu/calling-service/src/web"
 )
+
+type lectureMedia struct {
+	contracts.MediaControl
+	camera *camera.Service
+}
+
+func (m lectureMedia) Close(ctx context.Context, roomID string, admission *string) error {
+	m.camera.Revoke(roomID, admission)
+	return m.MediaControl.Close(ctx, roomID, admission)
+}
 
 // Log only stage names and technical categories. Errors from the database and
 // listener may include addresses, SQL, query values or connection credentials.
@@ -68,13 +80,24 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	media := rtc.New(cfg.Media, nil, time.Now)
-	service, err := rooms.Open(ctx, cfg.Connection, cfg.Portal, cfg.SigningKey, media, web.NewBarrier(cfg))
+	var control contracts.MediaControl = media
+	routes := []web.MediaRoutes{media}
+	var video *camera.Service
+	if cfg.CameraPort != "" {
+		video, err = camera.New(cfg.Portal, cfg.CameraPort)
+		if err != nil {
+			return stopped("camera/configure", err)
+		}
+		control = lectureMedia{MediaControl: media, camera: video}
+		routes = append(routes, video)
+	}
+	service, err := rooms.Open(ctx, cfg.Connection, cfg.Portal, cfg.SigningKey, control, web.NewBarrier(cfg))
 	if err != nil {
 		return errors.New("invalid LIVE_DB_CONNECTION")
 	}
 	defer service.Close()
 	server := &http.Server{
-		Addr: cfg.ListenAddr, Handler: web.NewHandler(cfg, service, media, time.Now),
+		Addr: cfg.ListenAddr, Handler: web.NewHandler(cfg, service, time.Now, routes...),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 60 * time.Second,
 		IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768,
 		BaseContext: func(net.Listener) context.Context { return ctx },
@@ -82,6 +105,11 @@ func run() error {
 	lifecycle := make(chan error, 1)
 	serving := make(chan error, 1)
 	maintained := make(chan struct{})
+	var cameraServing chan error
+	if video != nil {
+		cameraServing = make(chan error, 1)
+		go func() { cameraServing <- video.Serve(); close(cameraServing) }()
+	}
 	go func() { lifecycle <- service.Run(ctx); close(lifecycle) }()
 	go func() { media.Maintain(ctx); close(maintained) }()
 	go func() { serving <- server.ListenAndServe(); close(serving) }()
@@ -96,8 +124,14 @@ func run() error {
 		if !errors.Is(err, http.ErrServerClosed) {
 			failure = stopped("http/listen", err)
 		}
+	case err = <-cameraServing:
+		failure = stopped("camera/listen", err)
 	}
 	stop()
+	if video != nil {
+		_ = video.Close()
+		<-cameraServing
+	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err = server.Shutdown(shutdown); err != nil {

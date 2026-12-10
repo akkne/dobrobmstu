@@ -1,7 +1,10 @@
 services:
   live-lectures:
     networks: [live-media]
+    ports:
+      - "${LIVE_CAMERA_PORT:-8444}:8444/udp"
     environment:
+      LIVE_CAMERA_PORT: ${LIVE_CAMERA_PORT:-8444}
       Media__Janus: http://janus:8088/janus
       Media__JanusAdmin: http://janus:7088/admin
       Media__TurnHost: ${LIVE_MEDIA_IP:-127.0.0.1}
