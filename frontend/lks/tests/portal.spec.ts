@@ -4,6 +4,7 @@ const ALL_STATIC_ROUTES = [
   "/",
   "/calendar",
   "/study",
+  "/curriculum",
   "/ai",
   "/messages",
   "/university",

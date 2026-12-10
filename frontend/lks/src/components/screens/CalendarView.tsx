@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Loader2, LogOut, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, LogOut, Plus, Sparkles } from "lucide-react";
 import { IntegrationDayEvents } from "@/components/integrations/IntegrationEvents";
 import { LiveCalendarAgenda } from "@/components/shared/LiveCalendarAgenda";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
@@ -11,7 +11,7 @@ import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
 import { Chip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, RoundButton } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
@@ -274,8 +274,16 @@ export function CalendarView() {
       />
 
       <MeetingNoticeBanner />
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(245px,28.5%)] gap-4 items-start">
-        <GlassPanel padded={false} className="p-[15px] pb-3" aria-label={tr(lang, "Календарь", "Calendar")}>
+      <div className="overview-reveal grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(245px,28.5%)] gap-4 items-start">
+        <InteractiveCard
+          as="section"
+          rim
+          tilt={false}
+          accent="teal"
+          padded={false}
+          className="p-[15px] pb-3"
+          aria-label={tr(lang, "Календарь", "Calendar")}
+        >
           <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
             <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
               <label
@@ -600,19 +608,40 @@ export function CalendarView() {
               </div>
             </>
           )}
-        </GlassPanel>
+        </InteractiveCard>
 
-        <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-1 items-start">
-          {live ? <GlassPanel><Link className="underline" href="/planner">{tr(lang, "Распределение нагрузки", "Workload planning")}</Link></GlassPanel> : <PlanPanel />}
+        <div className="overview-reveal overview-reveal-secondary grid gap-3.5 md:grid-cols-2 lg:grid-cols-1 items-start">
+          {live ? (
+            <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <Link className="text-[14px] font-semibold text-ink hover:text-accent-text transition-colors" href="/planner">
+                  {tr(lang, "Распределение нагрузки", "Workload planning")}
+                </Link>
+              </div>
+            </InteractiveCard>
+          ) : (
+            <PlanPanel />
+          )}
           {authMode === "live" && ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
-          <GlassPanel aria-label={tr(lang, "Выбрать дату", "Select date")}>
+          <InteractiveCard rim dotGrid tilt={false} accent="blue" aria-label={tr(lang, "Выбрать дату", "Select date")}>
+            <div className="mb-2 flex items-center gap-2">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text">
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span className="text-[13px] font-semibold text-ink">
+                {tr(lang, "Навигация по датам", "Date picker")}
+              </span>
+            </div>
             <MiniCalendar
               onSelectDay={(d) => {
                 selectDay(d);
                 if (view === "month" || view === "year") setView("day");
               }}
             />
-          </GlassPanel>
+          </InteractiveCard>
         </div>
       </div>
     </div>
