@@ -6,7 +6,7 @@ import { parseInvite, type Invite } from "./invite";
 import { dictionary, errorText, type Words } from "./strings";
 import { AlertIcon, CheckIcon, CopyIcon, RefreshIcon } from "../ui/icons";
 
-export function PreparedLink({
+export function InvitationLink({
   roomId,
   request,
   t,

@@ -6,16 +6,14 @@ import {
   errorCode,
   items,
   json,
-  payload,
   record,
   room,
-  roomPath,
+  saveRoom,
   type Request,
   type Room,
 } from "./api";
 import { errorText, type Words } from "./strings";
 import { newId } from "../lectures/invitations";
-import { PreparedLink } from "./PreparedLink";
 import { AlertIcon, LinkIcon, RadioIcon, RefreshIcon } from "../ui/icons";
 
 async function deskRooms(request: Request, signal: AbortSignal) {
@@ -49,7 +47,6 @@ export function TeacherDesk({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const active = useRef<AbortController | null>(null);
   const intents = useRef(new Map<string, { id: string; title: string }>());
@@ -62,11 +59,6 @@ export function TeacherDesk({
         if (!ctrl.signal.aborted) {
           setRooms(rows);
           setReady(true);
-          setSelected((previous) =>
-            rows.some((r) => r.id === previous && r.state === "prepared")
-              ? previous
-              : (rows.find((r) => r.state === "prepared")?.id ?? null),
-          );
         }
       })
       .catch((e) => {
@@ -82,28 +74,10 @@ export function TeacherDesk({
     setBusy(true);
     setError("");
     try {
-      const result = room(
-        await json(request, roomPath(id) + (prepare ? "/prepare" : ""), {
-          ...payload("PUT", { title: name }),
-          signal: ctrl.signal,
-        }),
-      );
+      const result = await saveRoom(request, id, name, prepare, ctrl.signal);
       if (ctrl.signal.aborted) return;
-      if (result.id !== id || result.title !== name)
-        throw new ApiError("bad_response");
-      if (prepare && result.state === "prepared") {
-        setRooms((rows) => [result, ...rows.filter((row) => row.id !== id)]);
-        setSelected(id);
-        setTitle("");
-      } else if (result.state === "live" && !prepare) {
-        onRoom(result);
-      } else {
-        setRevision((v) => v + 1);
-        throw new ApiError(
-          result.state === "ended" ? "room_closed" : "bad_response",
-        );
-      }
       intents.current.delete(prepare ? "prepare" : "start");
+      onRoom(result);
     } catch (e) {
       if (!ctrl.signal.aborted) {
         setError(errorCode(e));
@@ -135,7 +109,6 @@ export function TeacherDesk({
   const live = rooms.find(
     (row) => row.state === "live" || row.state === "ending",
   );
-  const lessons = rooms.filter((row) => row.state === "prepared");
 
   return (
     <section className="glass-panel grid min-w-0 content-start gap-4 p-5 sm:p-6">
@@ -248,51 +221,6 @@ export function TeacherDesk({
             </button>
           </div>
         </form>
-      )}
-
-      {lessons.length > 0 && (
-        <section
-          aria-label={t.prepared}
-          className="grid gap-3 border-t border-hairline pt-4"
-        >
-          <h3 className="text-[15px] font-semibold text-ink">{t.prepared}</h3>
-          <div className="grid gap-2.5">
-            {lessons.map((lesson) => (
-              <article
-                key={lesson.id}
-                className="glass-strong grid gap-3 rounded-[16px] p-4"
-              >
-                <h4 className="text-[15px] font-bold text-ink wrap-anywhere">
-                  {lesson.title}
-                </h4>
-                {lesson.id === selected ? (
-                  <PreparedLink roomId={lesson.id} request={request} t={t} />
-                ) : (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setSelected(lesson.id)}
-                      className="btn-glass-pill !min-h-[40px] text-[13px]"
-                    >
-                      <LinkIcon className="h-4 w-4 text-accent-text" />
-                      <span>{t.showLink}</span>
-                    </button>
-                  </div>
-                )}
-                <div>
-                  <button
-                    type="button"
-                    disabled={busy || !!live}
-                    onClick={() => void save(lesson.id, lesson.title, false)}
-                    className="btn-primary-pill !min-h-[40px] text-[13px]"
-                  >
-                    {t.startLesson}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
       )}
     </section>
   );
