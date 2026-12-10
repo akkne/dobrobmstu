@@ -3,9 +3,12 @@ import { Linking, View } from "react-native";
 import { CameraView, scanFromURLAsync, useCameraPermissions } from "expo-camera";
 import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
+import { z } from "zod";
 import { Camera, ImagePlus } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import QRCode from "react-native-qrcode-svg";
+import { ApiError } from "../api/client";
+import { loadRoutingCampuses, loadRoutingPlaces } from "../api/routing";
 import {
   booking, grade, items, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
 } from "../api/contracts";
@@ -121,21 +124,55 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
   </Page>;
 }
 
+const directoryRoom = z.object({
+  id: z.string(), number: z.string(), building: z.string(), capacity: z.number(), equipment: z.array(z.string()),
+});
+const roomCard = z.union([roomDetail, directoryRoom]);
+const normalizedRoomCode = (code: string) => code.trim().normalize().toLowerCase().replace(/к/g, "k").replace(/л/g, "l");
+
 export function RoomDetail({ id }: { id: string }) {
   const { api, t, lang } = useSettings();
   const { user, navigate } = usePortal();
   const [dayInput, setDay] = useState(today);
   const [day, confirmDay] = useState(dayInput);
-  const resource = useResource(() => api.request(query(`/directory/rooms/${segment(id)}`, { day }), roomDetail), `${id}:${day}:${lang}`);
+  const resource = useResource(async () => {
+    try {
+      return await api.request(query(`/directory/rooms/${segment(id)}`, { day }), roomCard);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      const campuses = await loadRoutingCampuses(api);
+      const localized = id.replace(/(\d)k$/i, "$1к").replace(/(\d)l$/i, "$1л");
+      const queries = [...new Set([id, localized])];
+      const pages = await Promise.all(campuses.flatMap((campus) => queries.map((term) =>
+        loadRoutingPlaces(api, campus, { query: term }),
+      )));
+      const candidates = [...new Map(pages.flatMap(({ items }) => items)
+        .filter((place) => place.kind === "room" && normalizedRoomCode(place.code) === normalizedRoomCode(id))
+        .map((place) => [place.id, place])).values()];
+      if (candidates.length !== 1) throw error;
+      return candidates[0];
+    }
+  }, `${id}:${day}:${lang}`);
   return <Page>
-    <Card>
+    {(!resource.data || "lessons" in resource.data) && <Card>
       <Field label={t("Дата (ГГГГ-ММ-ДД)", "Date (YYYY-MM-DD)")} value={dayInput} onChangeText={setDay} maxLength={10} />
       <Button label={t("Проверить занятость", "Check schedule")} disabled={!validDate(dayInput)} onPress={() => {
         if (day === dayInput) resource.retry();
         else confirmDay(dayInput);
       }} />
-    </Card>
-    <Data resource={resource}>{(item) => <>
+    </Card>}
+    <Data resource={resource}>{(item) => {
+      if ("kind" in item) return <Card title={item.name[lang]}>
+        <Entry title={t("Код аудитории", "Room code")} detail={item.code} />
+        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
+      </Card>;
+      if ("number" in item) return <Card title={item.number}>
+        <Label>{item.building}</Label>
+        <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
+        <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
+        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
+      </Card>;
+      return <>
       <Card title={item.label}>
         <Label>{t(item.buildingRu, item.buildingEn)}</Label>
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
@@ -156,7 +193,7 @@ export function RoomDetail({ id }: { id: string }) {
           <QRCode value={`POTOK:ROOM:${item.id}`} size={112} />
         </View>
       </Card>
-    </>}</Data>
+    </>; }}</Data>
   </Page>;
 }
 
@@ -234,10 +271,10 @@ function roomCode(value: string): string | undefined {
   if (/^https?:\/\//i.test(payload)) {
     try {
       const url = new URL(payload);
-      payload = url.hash || url.pathname;
+      payload = decodeURIComponent(url.hash || url.pathname);
     } catch { return undefined; }
   }
-  return /^(?:(?:POTOK|BURMALSTU):ROOM:|#room\?id=|\/room\/)?([a-z0-9-]{1,64})$/i.exec(payload)?.[1].toLowerCase();
+  return /^(?:(?:POTOK|BURMALSTU):ROOM:|#room\?id=|\/room\/)?([a-zа-яё0-9-]{1,64})$/iu.exec(payload.normalize())?.[1].toLowerCase();
 }
 
 export function ScanQr() {
