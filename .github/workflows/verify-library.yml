@@ -53,7 +53,8 @@ jobs:
           dotnet format backend/library_service/LibraryService.slnx --no-restore --verify-no-changes
           dotnet format backend/ai_context/AiContext.slnx --no-restore --verify-no-changes --include \
             backend/ai_context/src/Events/EventReader.cs backend/ai_context/src/Events/EventSink.cs \
-            backend/ai_context/src/Events/Streams.cs backend/ai_context/src/Library/Library*.cs \
+            backend/ai_context/src/Events/Streams.cs backend/ai_context/src/Events/KafkaWorker.cs \
+            backend/ai_context/src/Library/Library*.cs \
             backend/ai_context/tests/integration/LibraryIngestionTests.cs
       - name: Start isolated stack
         run: |
