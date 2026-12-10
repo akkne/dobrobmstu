@@ -9,6 +9,7 @@ import { addDays, addMonths, dateShort, dayNum, formatDay, monthStart, monthTitl
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, Toggle, useConfirm, usePalette } from "../ui";
 import { LessonRow, PickGroup } from "./Study";
+import { ConnectedCalendars } from "./ConnectedCalendars";
 import { TeachingCalendar } from "./TeachingCalendar";
 import { useSchedule } from "../schedule";
 
@@ -107,6 +108,7 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
             onPress={() => navigate({ name: "tasks" })} />}
         </>;
       }}</Data></Card>
+      <ConnectedCalendars start={start} end={end} />
       {user.role === "teacher" && <TeachingCalendar start={start} end={end} />}
       <Card title={t("Расписание группы", "Group timetable")}><PickGroup />{group && <Data resource={lessons}>
         {list => list.map(item => <LessonRow lesson={item} key={item.id} />)}</Data>}</Card>
