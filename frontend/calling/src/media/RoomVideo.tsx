@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ScreenIcon, VideoIcon } from "../ui/icons";
+import { ScreenIcon, VideoIcon, VideoOffIcon } from "../ui/icons";
 import { json, record, roomPath, type Request } from "../conference/api";
 import s from "../conference/room.module.css";
 import type { Language } from "../lectures/copy";
@@ -16,6 +16,9 @@ const sources = ["camera", "screen"] as const;
 const unavailable: Sources = { camera: false, screen: false };
 const labels = {
   ru: {
+    layout: "Раскладка видео",
+    tiles: "Плитки",
+    focused: "Экран крупно",
     title: "Видео",
     waiting: "Ожидаем видео ведущего",
     connecting: "Подключаем видео…",
@@ -34,7 +37,7 @@ const labels = {
     },
     screen: {
       title: "Демонстрация экрана",
-      button: "Экран",
+      button: "Демонстрация",
       preview: "Предпросмотр экрана",
       picture: "Экран ведущего",
       enable: "Показать экран",
@@ -44,6 +47,9 @@ const labels = {
     },
   },
   en: {
+    layout: "Video layout",
+    tiles: "Tiles",
+    focused: "Focus on screen",
     title: "Video",
     waiting: "Waiting for presenter video",
     connecting: "Connecting video…",
@@ -62,7 +68,7 @@ const labels = {
     },
     screen: {
       title: "Screen sharing",
-      button: "Screen",
+      button: "Share screen",
       preview: "Screen preview",
       picture: "Presenter screen",
       enable: "Share screen",
@@ -84,12 +90,13 @@ export function RoomVideo({
   language: Language;
   request: Request;
   roomId: string;
-  controls: HTMLDivElement | null;
+  controls: Record<Source, HTMLDivElement | null>;
 }) {
   const copy = labels[language];
   const path = roomPath(roomId) + "/video";
   const [published, setPublished] = useState<Sources>(unavailable);
   const [error, setError] = useState(false);
+  const [layout, setLayout] = useState<"tiles" | "focused">("tiles");
 
   useEffect(() => {
     if (host) return;
@@ -119,7 +126,19 @@ export function RoomVideo({
   }, [host, path, request]);
 
   return (
-    <section aria-label={copy.title} className={s.videoGrid}>
+    <section aria-label={copy.title} className={s.videoGrid} data-layout={layout}>
+      <div className={s.videoLayout} role="group" aria-label={copy.layout}>
+        {(["tiles", "focused"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={layout === value}
+            onClick={() => setLayout(value)}
+          >
+            {copy[value]}
+          </button>
+        ))}
+      </div>
       {!host && !published.camera && !published.screen && (
         <p className={s.videoNotice} role={error ? "alert" : "status"}>{error ? copy.error : copy.waiting}</p>
       )}
@@ -131,7 +150,7 @@ export function RoomVideo({
           path={path + "/" + source}
           request={request}
           language={language}
-          controls={controls}
+          controls={controls[source]}
         />
       ))}
     </section>
@@ -155,12 +174,12 @@ function VideoFeed({
 }) {
   const copy = labels[language];
   const text = copy[source];
-  const Icon = source === "camera" ? VideoIcon : ScreenIcon;
   const [state, setState] = useState<State>(host ? "off" : "connecting");
   const [visible, setVisible] = useState(false);
   const element = useRef<HTMLVideoElement>(null);
   const session = useRef<AbortController | null>(null);
   const active = state === "connecting" || state === "on" || state === "play";
+  const CameraIcon = active ? VideoIcon : VideoOffIcon;
 
   const start = useCallback(async () => {
     if (session.current || !element.current) return;
@@ -307,7 +326,7 @@ function VideoFeed({
           aria-pressed={active}
           onClick={active ? stop : () => void start()}
         >
-          <Icon />
+          {source === "camera" ? <CameraIcon /> : <ScreenIcon />}
           <span>{text.button}</span>
         </button>,
         controls,

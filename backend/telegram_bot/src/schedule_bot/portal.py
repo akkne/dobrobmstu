@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated, Literal
+from urllib.parse import quote
 from uuid import UUID
 
 import aiohttp
@@ -8,6 +9,8 @@ from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationErr
 
 Language = Literal["ru", "en"]
 GroupId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
+ScheduleGroupId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]{1,128}$")]
+PreferenceAction = Literal["language", "group", "continue"]
 TELEGRAM_PATH = "/internal/v1/telegram"
 
 
@@ -20,9 +23,12 @@ class PortalError(Exception):
 
 class Identity(BaseModel):
     id: UUID
-    role: Literal["student", "teacher", "admin"]
+    role: Literal["student", "teacher", "admin", "lead"]
     chatId: int = Field(gt=0)
+    linkId: UUID
     language: Language
+    setupStep: Literal["language", "group"] | None = None
+    scheduleGroupId: ScheduleGroupId | None = None
     accessToken: str = Field(pattern=r"^[A-Za-z0-9_-]{1,1024}$")
 
     @property
@@ -33,6 +39,11 @@ class Identity(BaseModel):
 class GroupContext(BaseModel):
     userId: UUID
     groups: list[GroupId]
+
+
+class ScheduleGroup(BaseModel):
+    id: ScheduleGroupId
+    name: str
 
 
 class Lesson(BaseModel):
@@ -57,12 +68,21 @@ class PasswordReset(BaseModel):
 
 class Portal:
     def __init__(
-        self, session: aiohttp.ClientSession, sso: str, planner: str, ai: str, key: str
+        self,
+        session: aiohttp.ClientSession,
+        sso: str,
+        planner: str,
+        ai: str,
+        key: str,
+        directory: str,
+        scheduling: str,
     ) -> None:
         self.session = session
         self.sso = sso + TELEGRAM_PATH
         self.planner = planner + TELEGRAM_PATH
         self.ai = ai + TELEGRAM_PATH
+        self.directory = directory + TELEGRAM_PATH
+        self.scheduling = scheduling + TELEGRAM_PATH
         self.service_headers = {"Authorization": f"Bearer {key}"}
 
     async def request[T](
@@ -145,6 +165,34 @@ class Portal:
                 return None
             raise
 
+    async def preference(
+        self, identity: Identity, action: PreferenceAction, value: str
+    ) -> Identity:
+        updated = await self.request(
+            "PUT",
+            self.sso + "/preferences",
+            TypeAdapter(Identity),
+            self.service_headers,
+            body={
+                "chatId": identity.chatId,
+                "linkId": str(identity.linkId),
+                "action": action,
+                "value": value,
+            },
+        )
+        if updated.linkId != identity.linkId or updated.id != identity.id:
+            raise PortalError(503)
+        return updated
+
+    async def schedule_groups(self, identity: Identity, query: str) -> list[ScheduleGroup]:
+        return await self.request(
+            "GET",
+            self.directory + "/schedule-groups",
+            TypeAdapter(list[ScheduleGroup]),
+            identity.headers,
+            params={"query": query},
+        )
+
     async def recipients(self) -> AsyncIterator[UUID]:
         params: dict[str, str] = {}
         while True:
@@ -190,6 +238,18 @@ class Portal:
             (item for item in schedule.items if start <= item.startsAt < end),
             key=lambda item: (item.startsAt, item.id),
         )
+
+    async def group_timetable(
+        self, identity: Identity, group: str, start: datetime, end: datetime
+    ) -> list[Lesson]:
+        schedule = await self.request(
+            "GET",
+            f"{self.scheduling}/schedule-groups/{quote(group, safe='')}/schedule",
+            TypeAdapter(Schedule),
+            identity.headers,
+            params={"from": start.isoformat(), "to": end.isoformat()},
+        )
+        return [lesson for lesson in schedule.items if start <= lesson.startsAt < end]
 
     async def can_read_change(self, identity: Identity, lesson: str, revision: int) -> bool:
         try:

@@ -17,6 +17,7 @@ from schedule_bot.telegram import Telegram
 
 CHAT = 123456
 ACCOUNT = UUID("ca8f924a-bb84-432a-ad5e-dfa61607e344")
+LINK = UUID("fc5fb2bb-6c8f-4225-b0da-2efc46119419")
 TOKEN = "fixture-only"
 KEY = "fixture-only-service-key"
 RESET = "01ab" * 16
@@ -31,6 +32,9 @@ class Fixture:
         self.commands: list[dict] = []
         self.groups: list[str] = ["physics"]
         self.linked = False
+        self.language = "en"
+        self.setup_step = None
+        self.selected_group = None
         self.changed = False
 
     async def upstream(self, request: web.Request) -> web.Response:
@@ -38,7 +42,7 @@ class Fixture:
         self.calls.append(path)
         key = (
             f"Bearer {KEY}"
-            if path in {"redeem", "resolve", "recipients", "password-reset"}
+            if path in {"redeem", "resolve", "recipients", "preferences", "password-reset"}
             else f"Telegram {TOKEN}"
         )
         assert request.headers["Authorization"] == key
@@ -46,13 +50,31 @@ class Fixture:
             return web.json_response([str(ACCOUNT)])
         if path == "redeem":
             assert await request.json() == {"token": "ticket", "chatId": CHAT, "language": "en"}
+            if self.linked:
+                return web.Response(status=404)
             self.linked = True
+            self.setup_step = "language"
             return web.Response(status=204)
         if path == "password-reset":
             assert await request.json() == {"chatId": CHAT}
             return web.json_response({"token": RESET}) if self.linked else web.Response(status=404)
-        if path == "resolve":
-            assert request.query in ({"chatId": str(CHAT)}, {"userId": str(ACCOUNT)})
+        if path in {"resolve", "preferences"}:
+            if path == "resolve":
+                assert request.query in ({"chatId": str(CHAT)}, {"userId": str(ACCOUNT)})
+            else:
+                body = await request.json()
+                assert body["chatId"] == CHAT and body["linkId"] == str(LINK)
+                action, value = body["action"], body["value"]
+                if action == "language":
+                    self.language = value
+                    if self.setup_step == "language":
+                        self.setup_step = "group"
+                elif action == "group":
+                    self.selected_group = value
+                else:
+                    assert action == "continue" and self.setup_step == "group"
+                    self.selected_group = self.selected_group or value
+                    self.setup_step = None
             if not self.linked:
                 return web.Response(status=404)
             return web.json_response(
@@ -60,7 +82,10 @@ class Fixture:
                     "id": str(ACCOUNT),
                     "role": "student",
                     "chatId": CHAT,
-                    "language": "en",
+                    "linkId": str(LINK),
+                    "language": self.language,
+                    "setupStep": self.setup_step,
+                    "scheduleGroupId": self.selected_group,
                     "accessToken": TOKEN,
                 }
             )
@@ -69,17 +94,28 @@ class Fixture:
             return web.json_response(not self.changed)
         if path == "groups":
             return web.json_response({"userId": str(ACCOUNT), "groups": self.groups})
+        if path == "schedule-groups":
+            catalog = {"physics": "Physics", "math": "Mathematics"}
+            query = request.query["query"].casefold()
+            return web.json_response(
+                [
+                    {"id": code, "name": label}
+                    for code, label in catalog.items()
+                    if query in {code, label.casefold()}
+                ]
+            )
         if path == "questions":
             assert request.headers["Accept-Language"] in {"ru", "en"}
             assert await request.json() == {"groupId": "physics", "question": "Next class?"}
             return web.json_response({"text": "Quantum mechanics in 124"})
-        assert request.path == "/internal/v1/telegram/groups/physics/schedule"
+        other = request.path == "/internal/v1/telegram/schedule-groups/math/schedule"
+        assert other or request.path == "/internal/v1/telegram/groups/physics/schedule"
         return web.json_response(
             {
                 "items": [
                     {
                         "id": "l1",
-                        "title": "Quantum mechanics",
+                        "title": "Algebra" if other else "Quantum mechanics",
                         "startsAt": "2026-12-11T12:05:00+03:00",
                         "endsAt": "2026-12-11T13:05:00+03:00",
                         "room": "124",
@@ -120,7 +156,7 @@ async def setup(fixture: Fixture, unused_port: int) -> AsyncIterator[tuple[Teleg
         async with aiohttp.ClientSession() as session:
             telegram = Telegram(session, "123:fixture", origin)
             await telegram.configure()
-            yield telegram, Portal(session, origin, origin, origin, KEY)
+            yield telegram, Portal(session, origin, origin, origin, KEY, origin, origin)
     finally:
         await runner.cleanup()
 
@@ -161,21 +197,52 @@ async def test_inline_timetable_and_copilot_validate_identity_and_use_current_gr
             ["start", "help", "reset_password"]
         ] * 3
 
-        await run(callback(f"tomorrow:{language}"))
+        await run(message("/start"))
         assert fixture.calls == ["resolve"]
-        assert fixture.sent[-1]["text"].startswith("Подключите" if language == "ru" else "Link")
+        connect = fixture.sent[-1]["reply_markup"]["inline_keyboard"]
+        assert connect == [
+            [
+                {
+                    "text": "Sign in to the portal",
+                    "url": "https://portal.example.test/auth?mode=signin&lang=en#returnTo=%2Fnotifications%3Flang%3Den",
+                }
+            ]
+        ]
         await run(message("/start ticket"))
         assert fixture.linked
-        await run(callback(f"menu:{language}"))
+        assert fixture.sent[-1]["text"] == "Выберите язык / Choose your language"
+        await run(callback(f"language:{language}"))
+        assert "Physics" in fixture.sent[-1]["text"]
+        group_keyboard = fixture.sent[-1]["reply_markup"]["inline_keyboard"]
+        assert group_keyboard[0][0]["text"] == ("Продолжить" if language == "ru" else "Continue")
+        await run(callback(f"continue:{language}"))
+        assert fixture.selected_group == "physics" and fixture.setup_step is None
         keyboard = fixture.sent[-1]["reply_markup"]["inline_keyboard"]
         assert keyboard[0][1] == {"text": "✨ AI Copilot", "callback_data": f"copilot:{language}"}
-        assert keyboard[1][0]["url"] == f"https://portal.example.test/notifications?lang={language}"
+        assert keyboard[2][0]["url"] == f"https://portal.example.test/notifications?lang={language}"
+        assert keyboard[-1][0]["callback_data"] == f"reset_password:{language}"
 
         await run(callback(f"tomorrow:{language}"))
         assert fixture.calls[-3:] == ["resolve", "groups", "schedule"]
         assert (
             schedule in fixture.sent[-1]["text"] and "Quantum mechanics" in fixture.sent[-1]["text"]
         )
+        await run(callback(f"group:{language}"))
+        await run(callback(f"find-group:{language}"))
+        group_prompt = fixture.sent[-1]["text"]
+        await run(
+            message("Mathematics", reply_to_message={"from": {"id": 123}, "text": group_prompt})
+        )
+        assert "Mathematics" in fixture.sent[-1]["text"]
+        await run(callback(f"continue:{language}"))
+        assert fixture.selected_group == "math" and fixture.groups == ["physics"]
+
+        commands = Commands(portal, telegram, lambda: NOW, "https://portal.example.test")
+        await run(message("/start ticket"))
+        assert f"tomorrow:{language}" in str(fixture.sent[-1]["reply_markup"])
+        await run(callback(f"tomorrow:{language}"))
+        assert schedule in fixture.sent[-1]["text"] and "Algebra" in fixture.sent[-1]["text"]
+        assert "Quantum mechanics" not in fixture.sent[-1]["text"]
         await run(callback(f"copilot:{language}"))
         assert fixture.sent[-1]["reply_markup"] == {"force_reply": True}
         prompt = fixture.sent[-1]["text"]

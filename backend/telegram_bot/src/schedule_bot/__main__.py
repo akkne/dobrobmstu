@@ -52,6 +52,8 @@ class Settings:
     web_url: str
     sso: str
     planner: str
+    directory: str
+    scheduling: str
     ai: str
     notifications: str
     digest_time: time
@@ -79,6 +81,8 @@ class Settings:
             origin("TELEGRAM_WEB_URL", "https://localhost:8443"),
             origin("SSO_ORIGIN", "http://sso:8080"),
             origin("PLANNER_ORIGIN", "http://planner:8080"),
+            origin("TELEGRAM_DIRECTORY_ORIGIN", "http://academic-directory:8080"),
+            origin("TELEGRAM_SCHEDULING_ORIGIN", "http://scheduling:8080"),
             origin("AI_CALL_ORIGIN", "http://ai-call-service:8080"),
             origin("NOTIFICATIONS_ORIGIN", "http://notifications:8080"),
             time.fromisoformat(raw_time),
@@ -159,7 +163,15 @@ async def run(settings: Settings) -> None:
         ) as consumer,
         asyncio.TaskGroup() as tasks,
     ):
-        portal = Portal(session, settings.sso, settings.planner, settings.ai, settings.service_key)
+        portal = Portal(
+            session,
+            settings.sso,
+            settings.planner,
+            settings.ai,
+            settings.service_key,
+            settings.directory,
+            settings.scheduling,
+        )
         telegram = Telegram(session, settings.token, settings.api_base)
         events = Events(producer)
         workers = [

@@ -297,7 +297,7 @@ export function Settings({
                     act(async () => window.location.assign(await issueLink(request)))
                   }
                 >
-                  {tr("Привязать Telegram", "Link Telegram")}
+                  {tr("Подключить Telegram", "Connect Telegram")}
                 </button>
               )}
             </>

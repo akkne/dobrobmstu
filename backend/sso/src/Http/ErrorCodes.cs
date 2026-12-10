@@ -13,6 +13,7 @@ internal static class ErrorCodes
     internal const string ConcurrentUpdate = "concurrent_update";
     internal const string InvalidRequest = "invalid_request";
     internal const string DatabaseUnavailable = "database_unavailable";
+    internal const string TelegramUnavailable = "telegram_unavailable";
     internal const string InternalError = "internal_error";
     internal const string RateLimited = "rate_limited";
 }

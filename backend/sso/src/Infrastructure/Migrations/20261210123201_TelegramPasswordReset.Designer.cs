@@ -12,7 +12,7 @@ using Sso.Infrastructure;
 namespace Sso.Infrastructure.Migrations
 {
     [DbContext(typeof(IdentityDatabase))]
-    [Migration("20261210122041_TelegramPasswordReset")]
+    [Migration("20261210123201_TelegramPasswordReset")]
     partial class TelegramPasswordReset
     {
         /// <inheritdoc />
@@ -173,6 +173,14 @@ namespace Sso.Infrastructure.Migrations
                     b.Property<string>("PasswordResetHash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ScheduleGroupId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("SetupStep")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
 
                     b.HasKey("AccountId");
 
