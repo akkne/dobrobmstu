@@ -102,5 +102,7 @@
 
 | [Library Service владеет каталогом НТБ](0091-library-service.md) | 2026-12-10 |
 | [Кабинет преподавателя и материалы занятия](0094-teacher-workspace.md) | 2026-12-10 |
+| [Routing Service владеет картами и маршрутами кампусов](0096-routing-service.md) | 2026-12-10 |
+| [Схемы и граф Routing хранятся в PostgreSQL](0097-routing-map-storage.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
