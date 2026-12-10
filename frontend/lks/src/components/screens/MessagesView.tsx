@@ -37,6 +37,7 @@ export function MessagesView() {
   const urlContactId = searchParams.get("id");
   const [pickedForUrl, setPickedForUrl] = useState<{ base: string | null; id: string } | null>(null);
   const [mobileView, setMobileView] = useState<"thread" | "list">("thread");
+  const [isCompact, setIsCompact] = useState(false);
   const [query, setQuery] = useState("");
   const [pickerAccount, setPickerAccount] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -60,6 +61,14 @@ export function MessagesView() {
     contacts.find((c) => c.id === selectedContactId) ??
     filteredContacts[0] ??
     contacts[0];
+
+  useEffect(() => {
+    const mql = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsCompact(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (streamRef.current) {
@@ -106,6 +115,8 @@ export function MessagesView() {
   };
 
   const unreadTotal = contacts.filter((c) => c.unread).length;
+  const showList = !isCompact || !activeContact || mobileView === "list";
+  const showThread = !isCompact || (Boolean(activeContact) && mobileView === "thread");
 
   return (
     <div className="grid gap-5">
@@ -149,7 +160,8 @@ export function MessagesView() {
         accent="amber"
         className="overview-reveal grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] overflow-hidden h-[calc(100dvh-210px)] min-h-[380px] md:h-[calc(100dvh-215px)]"
       >
-        <aside className={`${!activeContact || mobileView === "list" ? "flex" : "hidden md:flex"} md:order-2 flex-col min-w-0 min-h-0 md:border-l border-hairline`}>
+        {showList && (
+        <aside className="flex md:order-2 flex-col min-w-0 min-h-0 md:border-l border-hairline">
           <div className="shrink-0 p-3 border-b border-hairline">
             <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
               <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
@@ -236,9 +248,10 @@ export function MessagesView() {
             )}
           </div>
         </aside>
+        )}
 
-        {activeContact ? (
-          <div className={`${mobileView === "thread" ? "flex" : "hidden md:flex"} md:order-1 flex-col min-w-0 min-h-0`}>
+        {showThread && (activeContact ? (
+          <div className="flex md:order-1 flex-col min-w-0 min-h-0">
             <header className="shrink-0 flex items-center justify-between gap-3 border-b border-hairline px-3 sm:px-4 py-3">
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <RoundButton
@@ -384,12 +397,12 @@ export function MessagesView() {
             </footer>
           </div>
         ) : (
-          <div className={`${mobileView === "thread" ? "block" : "hidden md:block"} md:order-1 p-6 text-[13px] text-ink-muted`}>
+          <div className="md:order-1 p-6 text-[13px] text-ink-muted">
             {canStartConversation && contacts.length === 0
               ? tr(lang, "У вас пока нет диалогов.", "You have no conversations yet.")
               : tr(lang, "Выберите диалог", "Select a conversation")}
           </div>
-        )}
+        ))}
       </InteractiveCard>
     </div>
   );
