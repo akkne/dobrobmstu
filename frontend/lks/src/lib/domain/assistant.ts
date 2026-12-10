@@ -228,8 +228,8 @@ export function buildContextualAssistantAnswer(params: {
     return {
       title: tr(
         lang,
-        "Уточни, какой сервис нужен: карта кампуса, документы, бронирование, обращения или поиск команды.",
-        "Which service do you need: campus map, documents, booking, support requests or team search?",
+        "Уточни, какой сервис нужен: карта кампуса, документы, бронирование аудитории, обращения или поиск команды.",
+        "Which service do you need: campus map, documents, room booking, support requests or team search?",
       ),
     };
   }

@@ -296,7 +296,7 @@ export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
   {
     id: "booking",
     icon: "calendar-plus",
-    title: ["Бронирование", "Booking"],
+    title: ["Бронирование аудитории", "Room booking"],
     description: ["Интервалы и статусы заявок", "Time slots and booking status"],
   },
   {
@@ -308,7 +308,7 @@ export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
   {
     id: "qr-codes",
     icon: "qr-code",
-    title: ["QR-коды", "QR codes"],
+    title: ["Аудитория по QR-кодам", "Room by QR codes"],
     description: ["Навигация по кампусу", "Campus navigation"],
   },
   {

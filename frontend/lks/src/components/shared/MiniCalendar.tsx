@@ -39,9 +39,12 @@ export function MonthGrid({
   );
 
   return (
-    <div className={`grid grid-cols-7 gap-0.5 text-center ${big ? "mt-3" : ""}`}>
+    <div className={`grid grid-cols-7 text-center ${big ? "mt-4 gap-1.5" : "gap-0.5"}`}>
       {headers.map((h) => (
-        <span key={h} className="py-1 text-[11px] font-semibold text-ink-muted">
+        <span
+          key={h}
+          className={`font-semibold text-ink-muted ${big ? "py-1.5 text-[12px]" : "py-1 text-[11px]"}`}
+        >
           {h}
         </span>
       ))}
@@ -73,8 +76,10 @@ export function MonthGrid({
               month: "long",
               year: "numeric",
             })}
-            className={`relative grid place-items-center content-center gap-0.5 rounded-[10px] text-[13px] tabular-num transition-colors cursor-pointer ${
-              big ? "min-h-[61px] border border-hairline" : "min-h-[32px]"
+            className={`relative grid place-items-center content-center gap-0.5 tabular-num transition-colors cursor-pointer ${
+              big
+                ? "min-h-[96px] sm:min-h-[108px] rounded-[12px] border border-hairline text-[15px]"
+                : "min-h-[32px] rounded-[10px] text-[13px]"
             } ${
               pressed
                 ? "bg-selected font-bold text-accent-text"
@@ -86,7 +91,9 @@ export function MonthGrid({
             <span
               className={
                 isToday
-                  ? "grid h-6 w-6 place-items-center rounded-full bg-accent-cta text-white"
+                  ? big
+                    ? "grid h-8 w-8 place-items-center rounded-full bg-accent-cta text-white"
+                    : "grid h-6 w-6 place-items-center rounded-full bg-accent-cta text-white"
                   : ""
               }
             >
@@ -95,7 +102,7 @@ export function MonthGrid({
             {hasEvents && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-1 h-1 w-1 rounded-full bg-accent"
+                className={`absolute rounded-full bg-accent ${big ? "bottom-2 h-1.5 w-1.5" : "bottom-1 h-1 w-1"}`}
               />
             )}
           </button>

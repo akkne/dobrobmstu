@@ -159,16 +159,16 @@ export function CalendarView() {
           item.status === "moved" ? "is-moved" : ""
         } ${
           item.status === "cancelled" ? "is-cancelled" : ""
-        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] hover:shadow-glass hover:-translate-y-px transition-all duration-150`}
+        } flex flex-col justify-center gap-1 overflow-hidden rounded-[10px] px-2.5 py-1.5 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] hover:shadow-glass hover:-translate-y-px transition-all duration-150`}
       >
         <strong
-          className={`line-clamp-2 text-[11px] xl:text-[12px] font-semibold leading-tight ${
+          className={`line-clamp-2 text-[12px] xl:text-[13px] font-semibold leading-tight ${
             item.status === "cancelled" ? "line-through" : ""
           }`}
         >
           {isWeek ? (COMPACT_TITLES[item.title] ?? item.title) : item.title}
         </strong>
-        <small className="tabular-num whitespace-nowrap text-[10px] xl:text-[11px] leading-none text-[var(--kind-ink)]">
+        <small className="tabular-num whitespace-nowrap text-[11px] xl:text-[12px] leading-none text-[var(--kind-ink)]">
           {time}
           {statusLabel
             ? ` · ${statusLabel}`
@@ -223,8 +223,8 @@ export function CalendarView() {
         />
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(245px,28.5%)] gap-4 items-start">
-        <GlassPanel padded={false} className="p-[15px] pb-3" aria-label={tr(lang, "Календарь", "Calendar")}>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_276px] xl:grid-cols-[minmax(0,1fr)_296px] gap-4 items-start">
+        <GlassPanel padded={false} className="p-5 pb-4" aria-label={tr(lang, "Календарь", "Calendar")}>
           <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
             <div className="flex items-center gap-2">
               <RoundButton
@@ -259,7 +259,7 @@ export function CalendarView() {
           </div>
 
           {view === "year" ? (
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
               {Array.from({ length: 12 }, (_, idx) => {
                 const mDay = addMonths(`${day.slice(0, 4)}-01-01`, idx);
                 return (
@@ -270,7 +270,7 @@ export function CalendarView() {
                       selectDay(mDay);
                       setView("month");
                     }}
-                    className="min-h-[65px] rounded-[12px] border border-hairline p-2 text-center font-medium text-ink hover:bg-selected transition-colors cursor-pointer"
+                    className="min-h-[108px] rounded-[14px] border border-hairline p-4 text-center text-[16px] font-semibold text-ink hover:bg-selected transition-colors cursor-pointer"
                   >
                     {capitalize(formatDay(mDay, lang, { month: "long" }))}
                   </button>
@@ -291,19 +291,19 @@ export function CalendarView() {
               <div
                 style={
                   {
-                    "--hour-height": "39px",
+                    "--hour-height": "56px",
                     "--columns": columns.length,
                   } as React.CSSProperties
                 }
-                className={`mt-3.5 ${isWeek ? "hidden sm:block" : ""}`}
+                className={`mt-4 ${isWeek ? "hidden sm:block" : ""}`}
               >
                 <div
                   style={{
-                    gridTemplateColumns: `39px repeat(${columns.length}, minmax(0, 1fr))`,
+                    gridTemplateColumns: `48px repeat(${columns.length}, minmax(0, 1fr))`,
                   }}
                   className="grid border-b border-hairline"
                 >
-                  <span className="self-end pb-2 text-[10px] text-ink-muted">UTC+3</span>
+                  <span className="self-end pb-2 text-[11px] text-ink-muted">UTC+3</span>
                   {columns.map((colDay) => {
                     const isToday = colDay === TODAY;
                     return (
@@ -316,7 +316,7 @@ export function CalendarView() {
                           selectDay(colDay);
                           setView("day");
                         }}
-                        className={`grid min-h-[55px] content-center justify-items-center gap-0.5 rounded-t-[12px] text-[11px] font-semibold cursor-pointer ${
+                        className={`grid min-h-[66px] content-center justify-items-center gap-1 py-1.5 rounded-t-[12px] text-[12px] font-semibold cursor-pointer ${
                           isToday ? "bg-selected/50 text-ink" : "text-ink-muted"
                         }`}
                       >
@@ -326,7 +326,7 @@ export function CalendarView() {
                           ).replace(/\.$/, "")}
                         </span>
                         <b
-                          className={`tabular-num grid h-7 w-7 place-items-center rounded-full text-[14px] ${
+                          className={`tabular-num grid h-8 w-8 place-items-center rounded-full text-[15px] ${
                             isToday ? "bg-accent-cta text-white" : "text-ink"
                           }`}
                         >
@@ -339,7 +339,7 @@ export function CalendarView() {
 
                 <div
                   style={{
-                    gridTemplateColumns: `39px repeat(${columns.length}, minmax(0, 1fr))`,
+                    gridTemplateColumns: `48px repeat(${columns.length}, minmax(0, 1fr))`,
                   }}
                   className="grid"
                 >
@@ -348,7 +348,7 @@ export function CalendarView() {
                       <span
                         key={idx}
                         style={{ "--tick": idx } as React.CSSProperties}
-                        className="cal-tick tabular-num absolute left-0 translate-y-[3px] text-[10px] text-ink-muted"
+                        className="cal-tick tabular-num absolute left-0 translate-y-[3px] text-[11px] text-ink-muted"
                       >
                         {clock(480 + idx * 60)}
                       </span>
@@ -380,7 +380,7 @@ export function CalendarView() {
                             style={{ "--start": 6.933 } as React.CSSProperties}
                             className="cal-now-line pointer-events-none absolute inset-x-0 z-10 h-px"
                           >
-                            <span className="tabular-num absolute left-1 bottom-0.5 rounded bg-glass px-1 text-[10px] font-semibold text-danger">
+                            <span className="tabular-num absolute left-1 bottom-0.5 rounded bg-glass px-1 text-[11px] font-semibold text-danger">
                               {DEMO_NOW_CLOCK}
                             </span>
                           </div>
@@ -442,10 +442,10 @@ export function CalendarView() {
                   />
                 )}
 
-              <div className="flex flex-wrap items-center gap-3.5 px-0.5 pt-2.5 text-[12px] text-ink-muted">
+              <div className="flex flex-wrap items-center gap-4 px-0.5 pt-3.5 text-[13px] text-ink-muted">
                 {legendKinds.map((kind) => (
                   <span key={kind} className={`kind-${kind} inline-flex items-center gap-1.5`}>
-                    <span className="cal-swatch inline-block h-2 w-2 rounded-[3px]" aria-hidden="true" />
+                    <span className="cal-swatch inline-block h-2.5 w-2.5 rounded-[3px]" aria-hidden="true" />
                     {word(lang, KIND_LABELS[kind])}
                   </span>
                 ))}

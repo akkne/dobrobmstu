@@ -145,7 +145,8 @@ test.describe("Potok LKS Portal E2E", () => {
 
   test("university widgets QR, teacher room booking and admin approval", async ({ page }) => {
     await page.goto("/university");
-    await page.getByRole("button", { name: /QR-коды/ }).click();
+    await expect(page.getByRole("button", { name: /Бронирование аудитории/ })).toBeVisible();
+    await page.getByRole("button", { name: /Аудитория по QR-кодам/ }).click();
     await expect(page.getByRole("img", { name: "POTOK:ROOM:637k" })).toBeVisible();
     await page.getByRole("button", { name: /Закрыть|Close/i }).first().click();
 
@@ -205,6 +206,8 @@ test.describe("Potok LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: "Университет" })).toBeVisible();
     await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
     await expect(page.getByRole("heading", { name: "University" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Room booking/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Room by QR codes/ })).toBeVisible();
     await page.getByRole("button", { name: /Toggle color theme|Переключить тему/i }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
