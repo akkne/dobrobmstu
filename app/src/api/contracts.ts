@@ -52,16 +52,9 @@ export const proposal = z.object({
 export const preferences = z.object({
   startTime: text, endTime: text, timeZone: text, weekends: z.boolean(),
 });
-export const conversation = z.object({
-  id, ...localized, unread: z.boolean(), lastPreviewRu: text.nullish(), lastPreviewEn: text.nullish(),
-});
-export const message = z.object({
-  id, authorName: text, text, sentAt: text, own: z.boolean(), attachmentName: text.nullish(),
-});
-export const sendMessage = z.object({ status: z.literal("applied"), message });
 export const assistant = z.object({
   text,
-  sources: z.array(z.object({ id, kind: text, label: text.nullish(), groupId: id.nullish(), startsAt: text.nullish() })),
+  sources: z.array(z.object({ id, kind: text, label: text.nullish(), groupId: id.nullish(), startsAt: text.nullish(), href: text.nullish() })),
   action: z.object({ kind: z.literal("create_ticket"), service: text, location: text, description: text }).nullish(),
 });
 export const room = z.object({
@@ -81,7 +74,12 @@ export const teacher = z.object({
   id, displayName: text, disciplines: z.array(text), department: text.optional(), officeRoomId: id.nullish(),
 });
 export const search = z.object({ groups: z.array(group), rooms: z.array(room), teachers: z.array(teacher) });
-export const news = z.object({ id, ...localized, bodyRu: text, bodyEn: text, publishedAt: text });
+export const news = z.union([
+  z.object({ id, ...localized, bodyRu: text, bodyEn: text, publishedAt: text }),
+  z.object({ id, title: text, body: text, publishedAt: text }).transform(({ id, title, body, publishedAt }) => ({
+    id, titleRu: title, titleEn: title, bodyRu: body, bodyEn: body, publishedAt,
+  })),
+]);
 export const grade = z.object({ gradeId: id, subject: text, value: text, scale: text, assessedAt: text });
 export const team = z.object({
   id, nameRu: text, nameEn: text, projectRu: text, projectEn: text, skillRu: text, skillEn: text,
