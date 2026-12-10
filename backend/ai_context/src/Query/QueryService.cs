@@ -1,11 +1,12 @@
 using AiContext.Events;
+using AiContext.Library;
 using AiContext.Search;
 using AiContext.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace AiContext.Query;
 
-public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex index, TimeProvider clock)
+public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex index, TimeProvider clock, LibraryCatalog library)
 {
     public async Task<object> ExecuteAsync(QueryRequest request, SessionHeaders session, CancellationToken ct)
     {
@@ -71,6 +72,10 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                     hasGaps |= change.MissingVersions > 0;
                 }
                 break;
+            case "librarySearch":
+                if (request.GroupId != null || string.IsNullOrWhiteSpace(request.Query) || request.Query.Length > 256) throw Invalid();
+                facts.AddRange(await library.SearchAsync(request.Query.Trim(), ct));
+                break;
             case "search":
                 if (string.IsNullOrWhiteSpace(request.Query) || request.Query.Length > 256) throw Invalid();
                 IReadOnlyList<Candidate> hits;
@@ -94,10 +99,11 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
         return new
         {
             facts,
-            sources = facts.Select(f => new { source = f.Source, kind = f.EntityType, id = f.EntityId, version = f.EntityVersion, href = $"/internal/v1/context/{f.EntityType}/{f.EntityId}" }),
+            sources = facts.Select(f => new { source = f.Source, kind = f.EntityType, id = f.EntityId, version = f.EntityVersion, href = f.Source == LibraryCatalog.Source ? f.Data.GetProperty("sourceUrl").GetString()
+                : $"/internal/v1/context/{f.EntityType}/{f.EntityId}" }),
             completeness = new
             {
-                mode = request.Intent is "current" or "nextLesson" or "nextLessonTeacher" or "scheduleOnDate" or "groupAccess" ? "owner" : "observedCurrentVersions",
+                mode = request.Intent is "current" or "nextLesson" or "nextLessonTeacher" or "scheduleOnDate" or "groupAccess" ? "owner" : request.Intent == "librarySearch" ? "catalog" : "observedCurrentVersions",
                 historyComplete = false,
                 hasVersionGaps = hasGaps,
                 observedFrom = facts.Select(x => x.OccurredAt).Min()
