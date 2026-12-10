@@ -75,7 +75,15 @@ internal static class DeliveryOverviewRoutes
     }
 
     private static IQueryable<DeliveryRow> Telegram(NotificationDatabase db, DateTimeOffset now) =>
-        db.Notices.AsNoTracking().Select(x => new DeliveryRow(x.Id, x.Type,
-            x.ExpiresAt <= now && (x.State == "pending" || x.State == "queued" || x.State == "sending") ? "expired" : x.State,
-            x.CreatedAt, x.DueAt, x.ExpiresAt, x.DeliveredAt, x.Attempts));
+        db.Notices.AsNoTracking().Select(x => new DeliveryRow
+        {
+            NoticeId = x.Id,
+            Type = x.Type,
+            State = x.ExpiresAt <= now && (x.State == "pending" || x.State == "queued" || x.State == "sending") ? "expired" : x.State,
+            CreatedAt = x.CreatedAt,
+            DueAt = x.DueAt,
+            ExpiresAt = x.ExpiresAt,
+            DeliveredAt = x.DeliveredAt,
+            Attempts = x.Attempts
+        });
 }

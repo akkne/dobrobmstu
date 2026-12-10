@@ -6,4 +6,7 @@
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/Notifications.Unit.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/integration/">
+    <Project Path="tests/integration/Notifications.Integration.Tests.csproj" />
+  </Folder>
 </Solution>
