@@ -22,12 +22,17 @@ const states = {
   obsolete: ["Устарело", "Obsolete"],
   unregistered: ["Устройство отключено", "Device unregistered"],
   failed: ["Ошибка", "Failed"],
+  unknown: ["Исход неизвестен", "Outcome unknown"],
+  throttled: ["Провайдер ограничил отправку", "Provider throttled delivery"],
 } as const;
 
 const types = {
   classStart: ["Начало занятия", "Class reminder"],
   scheduleChange: ["Изменение расписания", "Schedule change"],
   digest: ["Дайджест", "Digest"],
+  grades: ["Оценки", "Grades"],
+  event: ["Событие", "Event"],
+  deadline: ["Срок сдачи", "Deadline"],
 } as const;
 
 export function DeliveryDesk({ lang, days, refresh, changed, links }: {
