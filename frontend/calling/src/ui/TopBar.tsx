@@ -10,7 +10,6 @@ type TopBarProps = {
   onLanguage: (lang: Language) => void;
   section: string;
   languageLabel: string;
-  compact?: boolean;
 };
 
 export function TopBar({
@@ -18,7 +17,6 @@ export function TopBar({
   onLanguage,
   section,
   languageLabel,
-  compact = false,
 }: TopBarProps) {
   const { theme, toggleTheme } = useTheme();
   const brand = language === "ru" ? "поток." : "potok.";
@@ -28,15 +26,11 @@ export function TopBar({
       : "Toggle color theme";
 
   return (
-    <header
-      className={`glass-topbar sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-3 px-[clamp(14px,3vw,28px)] py-2 ${
-        compact ? "" : ""
-      }`}
-    >
+    <header className="glass-topbar sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-3 px-[clamp(14px,3vw,28px)] py-2">
       <div className="mx-auto flex w-full max-w-[1360px] items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
-            href="/"
+            href="/calls"
             className="group inline-flex min-h-[40px] items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap no-underline"
           >
             <PotokLogo className="h-[21px] w-[25px] text-accent transition-transform duration-300 group-hover:scale-105" />

@@ -86,6 +86,7 @@ services:
       timeout: 1s
       retries: 30
   live-edge:
+    depends_on: [lks, calling]
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.edge

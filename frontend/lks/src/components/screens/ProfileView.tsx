@@ -1,8 +1,7 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import React from "react";
 import {
   Bell,
   KeyRound,
@@ -19,10 +18,10 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DEMO_ROLES, tr, word } from "@/lib/i18n/dictionaries";
 import type { DemoRole } from "@/lib/schemas/portal";
+import { openAuth } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function ProfileView() {
-  const router = useRouter();
   const {
     lang,
     authMode,
@@ -139,7 +138,7 @@ export function ProfileView() {
             {authMode === "live" && ssoUser ? (
               <DangerPill
                 onClick={() => {
-                  void signOut().then(() => router.push("/login"));
+                  void signOut().then(() => openAuth());
                 }}
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -147,10 +146,13 @@ export function ProfileView() {
               </DangerPill>
             ) : (
               <>
-                <Link href="/login" className="btn-primary-pill">
+                <PrimaryPill onClick={() => openAuth()}>
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
                   <span>{tr(lang, "Войти через SSO", "Sign in with SSO")}</span>
-                </Link>
+                </PrimaryPill>
+                <GlassPill onClick={() => openAuth("register")}>
+                  {tr(lang, "Зарегистрироваться", "Register")}
+                </GlassPill>
                 <GlassPill onClick={() => openDialog("reset-demo")}>
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>

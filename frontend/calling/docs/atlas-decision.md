@@ -1,6 +1,6 @@
 # Дизайн-решение «поток. | Лекторий» — Academic Liquid Glass × Яндекс Телемост (`web-design-atlas`)
 
-Документ фиксирует 7 обязательных решений по методологии `web-design-atlas` для микросервиса онлайн-лекций (`frontend/calling`) и синхронизирован с [`DESIGN.md`](../../../DESIGN.md), [`docs/live-lectures/DESIGN.md`](../../../docs/live-lectures/DESIGN.md) и [`docs/decisions/0060-calling-liquid-glass-telemost-ui.md`](../../../docs/decisions/0060-calling-liquid-glass-telemost-ui.md).
+Документ фиксирует 7 обязательных решений по методологии `web-design-atlas` для микросервиса онлайн-лекций (`frontend/calling`) и синхронизирован с [`DESIGN.md`](../../../DESIGN.md), [`docs/live-lectures/DESIGN.md`](../../../docs/live-lectures/DESIGN.md) и [`docs/decisions/0062-calling-liquid-glass-telemost-ui.md`](../../../docs/decisions/0062-calling-liquid-glass-telemost-ui.md).
 
 ## 1. Тон, аудитория и якорь идеи
 

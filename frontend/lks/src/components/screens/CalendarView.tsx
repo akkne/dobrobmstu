@@ -3,6 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { IntegrationDayEvents } from "@/components/integrations/IntegrationEvents";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
@@ -32,6 +33,8 @@ export function CalendarView() {
   const router = useRouter();
   const {
     lang,
+    authMode,
+    ssoUser,
     day,
     selectDay,
     view,
@@ -453,6 +456,7 @@ export function CalendarView() {
 
         <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-1 items-start">
           <PlanPanel />
+          {authMode === "live" && ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
           <GlassPanel aria-label={tr(lang, "Выбрать дату", "Select date")}>
             <MiniCalendar
               onSelectDay={(d) => {

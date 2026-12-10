@@ -28,8 +28,6 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
   const pathname = usePathname();
   const { lang } = usePortal();
 
-  if (pathname === "/login") return null;
-
   const isActive = (id: string): boolean => {
     if (pathname === "/") return id === "overview";
     if (pathname === "/calendar" || (pathname === "/schedule" && searchView === "calendar")) {

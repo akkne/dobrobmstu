@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  login,
   logout,
   json,
   person,
@@ -18,15 +17,16 @@ export function Account({
   t,
   user,
   onUser,
-  open,
+  language,
+  returnHash,
 }: {
   request: Request;
   t: Words;
   user: Person | null;
   onUser: (person: Person | null) => void;
-  open: boolean;
+  language: "en" | "ru";
+  returnHash?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lookup = useRef<AbortController | null>(null);
@@ -55,27 +55,14 @@ export function Account({
     return () => controller.abort();
   }, [request, onUser]);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    lookup.current?.abort();
-    const data = new FormData(e.currentTarget);
-    setBusy(true);
-    setError("");
-    try {
-      onUser(
-        await login(
-          request,
-          String(data.get("login") ?? "").trim(),
-          String(data.get("password") ?? ""),
-        ),
-      );
-      setExpanded(false);
-    } catch (e) {
-      setError(errorCode(e));
-    } finally {
-      setBusy(false);
-    }
+  function openAuth(mode: "signin" | "register") {
+    const { pathname, search, hash } = location;
+    const state = new URLSearchParams({
+      returnTo: pathname + search + (hash || returnHash || ""),
+    });
+    location.assign(
+      new URL(`${location.origin}/auth?mode=${mode}&lang=${language}#${state}`),
+    );
   }
 
   async function signOut() {
@@ -136,76 +123,34 @@ export function Account({
     );
   }
 
-  if (!expanded && !open) {
-    return (
-      <div>
+  return (
+    <div className="glass-inset grid gap-2.5 rounded-[18px] p-3.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          className="btn-glass-pill w-full justify-between"
-          onClick={() => setExpanded(true)}
+          className="btn-primary-pill flex-1"
+          onClick={() => openAuth("signin")}
         >
-          <span className="inline-flex items-center gap-2">
-            <UserIcon className="h-4 w-4 text-accent-text" />
-            <span>{t.signIn}</span>
-          </span>
-          <span aria-hidden="true">→</span>
+          <UserIcon className="h-4 w-4" />
+          <span>{t.signIn}</span>
         </button>
-      </div>
-    );
-  }
-
-  return (
-    <form
-      className="glass-inset grid gap-3.5 rounded-[20px] p-4 sm:p-5"
-      onSubmit={submit}
-    >
-      <h2 className="text-[18px] font-bold tracking-tight text-ink">
-        {t.signIn}
-      </h2>
-      <div className="grid gap-1.5">
-        <label
-          htmlFor="calling-login"
-          className="text-[13px] font-semibold text-ink-secondary"
+        <button
+          type="button"
+          className="btn-glass-pill flex-1"
+          onClick={() => openAuth("register")}
         >
-          {t.email}
-        </label>
-        <input
-          id="calling-login"
-          type="email"
-          name="login"
-          autoComplete="username"
-          required
-          className="min-h-[44px] w-full rounded-[12px] border border-input-border bg-glass-strong px-3.5 py-2 text-[15px] text-ink"
-        />
-      </div>
-      <div className="grid gap-1.5">
-        <label
-          htmlFor="calling-password"
-          className="text-[13px] font-semibold text-ink-secondary"
-        >
-          {t.password}
-        </label>
-        <input
-          id="calling-password"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          className="min-h-[44px] w-full rounded-[12px] border border-input-border bg-glass-strong px-3.5 py-2 text-[15px] text-ink"
-        />
+          <span>{t.register}</span>
+        </button>
       </div>
       {error && (
         <p
           role="alert"
-          className="flex items-center gap-2 rounded-[12px] border border-danger-border bg-danger-bg px-3 py-2 text-[13px] font-medium text-danger"
+          className="flex items-center gap-2 text-[13px] font-medium text-danger"
         >
           <AlertIcon className="h-4 w-4 shrink-0" />
           <span>{errorText(t, error)}</span>
         </p>
       )}
-      <button type="submit" disabled={busy} className="btn-primary-pill w-full">
-        {busy ? t.working : t.signIn}
-      </button>
-    </form>
+    </div>
   );
 }

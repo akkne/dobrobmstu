@@ -76,6 +76,10 @@ export async function requestPasswordResetSso(email: string, lang: Language): Pr
   });
 }
 
+export async function confirmEmailSso(token: string, lang: Language): Promise<void> {
+  await apiVoid("/api/v1/email/confirm", { method: "POST", body: { token }, lang });
+}
+
 export async function resendVerificationSso(email: string, lang: Language): Promise<void> {
   await apiVoid("/api/v1/email/resend", {
     method: "POST",

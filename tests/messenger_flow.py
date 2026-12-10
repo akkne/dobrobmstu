@@ -5,7 +5,7 @@ import json
 import secrets
 import time
 from contextlib import ExitStack, contextmanager
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -25,13 +25,13 @@ def call(method, url, *, body=None, headers=None, expected=200):
         return response.status, json.loads(raw) if raw else None
 
 
-def wait_ready(url):
+def wait_ready(url, expected=200):
     deadline = time.monotonic() + 90
     while True:
         try:
-            call("GET", url)
+            call("GET", url, expected=expected)
             return
-        except (URLError, RuntimeError):
+        except (OSError, RuntimeError):
             if time.monotonic() >= deadline:
                 raise
             time.sleep(1)
@@ -78,6 +78,7 @@ def run(gateway, service=None):
     wait_ready(gateway.rstrip("/") + "/health/ready")
     if service:
         wait_ready(service + "/health/ready")
+    wait_ready(conversations, expected=401)
     errors = [call("GET", conversations, headers={"Accept-Language": lang}, expected=401)[1] for lang in ("ru", "en")]
     assert errors[0]["code"] == errors[1]["code"] and errors[0]["message"] != errors[1]["message"]
     with ExitStack() as stack:

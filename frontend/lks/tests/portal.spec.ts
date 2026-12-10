@@ -17,7 +17,7 @@ const ALL_STATIC_ROUTES = [
   "/search",
   "/profile",
   "/settings",
-  "/login",
+  "/auth",
   "/admin",
 ] as const;
 

@@ -124,3 +124,9 @@ stateDiagram-v2
 | `integrations.disconnect.keepData` | Отключить аккаунт, но оставить импортированные события | Disconnect account and keep imported events |
 | `integrations.disconnect.purgeData` | Отключить и удалить все импортированные события | Disconnect and delete all imported events |
 | `integrations.empty` | Внешние календари ещё не подключены. Выберите сервис ниже. | No external calendars connected yet. Choose a service below. |
+
+## Интерфейс в портале
+
+Раздел доступен по `/settings/integrations` из «Настроек». Используется общая сессия портала и `/api/v1/integrations`. Каталог, подключения, конфликты, история и состояние задачи загружаются с сервера. Выбор доступа Google делается перед переходом к OAuth. iCloud подключается через форму адреса и пароля приложения. Отключение предусматривает явный выбор судьбы импортированных событий.
+
+События проекции доступны в карточке календаря и на выбранную дату основного календаря портала. Управление импортом и экспортом файлов остаётся в модальном окне «Импорт и экспорт». [Фактические маршруты](../../backend/integrations/docs/api-schema.md)

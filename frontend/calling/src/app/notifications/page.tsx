@@ -13,7 +13,7 @@ import { trackPointerSheen } from "../../ui/pointerSheen";
 export default function NotificationsPage() {
   const [language, setLanguage] = useState<Language>("ru");
   const [user, setUser] = useState<Person | null>(null);
-  const request = useMemo(() => authRequest("ru"), []);
+  const request = useMemo(() => authRequest(language), [language]);
 
   useEffect(() => {
     const desired =
@@ -52,7 +52,7 @@ export default function NotificationsPage() {
           <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.03em] text-ink">
             {title}
           </h1>
-          <Link href="/" className="btn-glass-pill no-underline">
+          <Link href="/calls" className="btn-glass-pill no-underline">
             <span aria-hidden="true">←</span>
             <span>{language === "ru" ? "На главную" : "Home"}</span>
           </Link>
@@ -67,7 +67,7 @@ export default function NotificationsPage() {
             t={dictionary[language]}
             user={user}
             onUser={setUser}
-            open
+            language={language}
           />
         </section>
 

@@ -57,6 +57,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const [urlError, setUrlError] = useState(false);
+  const [returnHash, setReturnHash] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const active = useRef<AbortController | null>(null);
   const opened = useRef<string | null>(null);
@@ -107,6 +108,8 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       setBusy(false);
       setFailure(null);
       setOutcome("");
+      // The room scrubs its invitation from the address bar after reading it.
+      setReturnHash(location.hash);
       const entry = openInvitation(id);
       remember(id, entry);
       setView(entry);
@@ -213,7 +216,6 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
         section={t.service}
         languageLabel={t.language}
       />
-
       {outcome ? (
         <main className={styles.mainOutcome}>
           <section
@@ -225,7 +227,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
             </div>
             <h1>{errorText(words, outcome)}</h1>
             <Link
-              href="/"
+              href="/calls"
               className="btn-primary-pill no-underline"
               onClick={() => setOutcome("")}
             >
@@ -291,9 +293,8 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
               t={words}
               user={user}
               onUser={setUser}
-              open={
-                !!roomId && view.kind !== "invalid" && view.kind !== "initial"
-              }
+              language={language}
+              returnHash={returnHash}
             />
 
             {!roomId && user && (
@@ -434,7 +435,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                   </p>
                 )}
                 <div>
-                  <Link href="/" className="btn-glass-pill w-max no-underline">
+                  <Link href="/calls" className="btn-glass-pill w-max no-underline">
                     <span aria-hidden="true">←</span>
                     <span>{t.back}</span>
                   </Link>
