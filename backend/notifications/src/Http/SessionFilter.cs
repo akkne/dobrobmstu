@@ -22,8 +22,13 @@ internal sealed class SessionFilter(IHttpClientFactory clients) : IEndpointFilte
                 return Results.StatusCode((int)response.StatusCode);
             if (!response.IsSuccessStatusCode) return Results.StatusCode(503);
             var profile = await response.Content.ReadFromJsonAsync<JsonElement>(http.RequestAborted);
-            http.Items["user"] = profile.GetProperty("id").GetGuid();
+            if (profile.ValueKind != JsonValueKind.Object || !profile.TryGetProperty("id", out var id) ||
+                id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var user)) return Results.StatusCode(503);
+            http.Items["user"] = user;
+            if (profile.TryGetProperty("role", out var role) && role.ValueKind == JsonValueKind.String)
+                http.Items["role"] = role.GetString();
         }
+        catch (JsonException) { return Results.StatusCode(503); }
         catch (HttpRequestException) { return Results.StatusCode(503); }
         catch (TaskCanceledException) when (!http.RequestAborted.IsCancellationRequested) { return Results.StatusCode(503); }
         return await next(context);

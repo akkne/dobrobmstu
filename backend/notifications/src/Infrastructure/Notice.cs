@@ -16,6 +16,7 @@ internal sealed class Notice
     public DateTimeOffset? ScheduledAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset DueAt { get; set; }
+    public DateTimeOffset? DeliveredAt { get; set; }
     public DateTimeOffset? ReadAt { get; set; }
     public bool Visible { get; set; }
     public required string State { get; set; }
