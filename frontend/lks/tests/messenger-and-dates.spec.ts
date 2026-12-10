@@ -13,11 +13,12 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
 
     // Open People directory tab and inspect a Headman (Староста) card with full student info
     await page.getByRole("button", { name: "Люди", exact: true }).click();
+    const directory = page.locator("aside");
     const peopleSearch = page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" });
     await expect(peopleSearch).toBeVisible();
     await peopleSearch.fill("Морозова");
 
-    await page.getByRole("button", { name: /Морозова Екатерина Сергеевна/ }).click();
+    await directory.getByRole("button", { name: /Морозова Екатерина Сергеевна/ }).click();
     const profileCard = page.getByRole("article", { name: "Морозова Екатерина Сергеевна" });
     await expect(profileCard).toBeVisible();
     await expect(profileCard.getByText("Студент", { exact: true })).toBeVisible();
@@ -43,7 +44,7 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
     await page.getByRole("button", { name: "Найти человека" }).click();
     await page.getByRole("button", { name: "Студенты", exact: true }).click();
     await expect(page.getByRole("button", { name: /Соколов Артём Дмитриевич/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Морозова Екатерина Сергеевна/ })).toBeVisible();
+    await expect(directory.getByRole("button", { name: /Морозова Екатерина Сергеевна/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Преподаватели", exact: true }).click();
     await page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" }).fill("Воронов");
@@ -61,7 +62,7 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
     await expect(page.getByRole("button", { name: "People", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Headmen", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search users by full name" }).fill("Морозова");
-    await page.getByRole("button", { name: /Морозова Екатерина Сергеевна/ }).click();
+    await directory.getByRole("button", { name: /Морозова Екатерина Сергеевна/ }).click();
     const cardEn = page.getByRole("article", { name: "Морозова Екатерина Сергеевна" });
     await expect(cardEn.getByText("Student", { exact: true })).toBeVisible();
     await expect(cardEn.getByText("Headman", { exact: true })).toBeVisible();
