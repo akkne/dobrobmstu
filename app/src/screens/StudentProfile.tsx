@@ -1,3 +1,4 @@
+import { GroupPicker } from "./GroupPicker";
 import { useState } from "react";
 import {
   studyModes, studentProfile, studentProfileEnvelope, type StudentProfile, type StudentProfileDraft,
@@ -28,9 +29,7 @@ export function StudentProfileFields({ value, onChange, disabled }: {
   return <>
     <Field label={t("ФИО", "Full name")} value={value.fullName}
       onChangeText={(fullName) => onChange({ ...value, fullName })} autoComplete="name" maxLength={100} editable={!disabled} />
-    <Field label={t("Учебная группа", "Study group")} value={value.group}
-      onChangeText={(group) => onChange({ ...value, group })} maxLength={128} editable={!disabled} />
-    <Label kind="muted">{t("Введите название группы как в расписании.", "Enter the group name from your timetable.")}</Label>
+    <GroupPicker value={value.group} disabled={disabled} onChange={(group) => onChange({ ...value, group })} />
     <Field label={t("Номер студенческого билета", "Student ID number")} value={value.studentIdNumber}
       onChangeText={(studentIdNumber) => onChange({ ...value, studentIdNumber })} maxLength={64} editable={!disabled} />
     <Label kind="muted">{t("Форма обучения", "Mode of study")}</Label>
@@ -43,7 +42,7 @@ export function StudentProfileFields({ value, onChange, disabled }: {
 
 function draftFrom(profile: StudentProfile | null): StudentProfileDraft {
   return profile ? {
-    fullName: profile.fullName, group: profile.groupName,
+    fullName: profile.fullName, group: profile.groupId,
     studentIdNumber: profile.studentIdNumber, studyMode: profile.studyMode,
   } : emptyStudentProfile;
 }
