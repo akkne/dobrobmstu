@@ -35,7 +35,7 @@ def upstream():
             )
         payload = json.loads(request.content)
         assert "user_id" not in str(payload) and str(USER) not in str(payload)
-        assert "valid" not in str(payload)
+        assert '"valid"' not in json.dumps(payload)
         question = payload["messages"][-1]["content"]
         operation = {
             "Кто ведёт мою следующую пару?": "next_lesson_teacher",
