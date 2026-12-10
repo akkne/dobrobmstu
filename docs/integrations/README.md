@@ -18,7 +18,7 @@
 | **Архитектор / Tech Lead** | [03-system-architecture.md](03-system-architecture.md) | [01-research.md](01-research.md), [04-provider-architecture.md](04-provider-architecture.md), [adr/README.md](adr/README.md) |
 | **Backend-разработчик** | [04-provider-architecture.md](04-provider-architecture.md) | [06-database-design.md](06-database-design.md), [08-synchronization-engine.md](08-synchronization-engine.md), [09-calendar-domain.md](09-calendar-domain.md), [10-conflict-resolution.md](10-conflict-resolution.md), [13-background-jobs.md](13-background-jobs.md), [19-adding-new-providers.md](19-adding-new-providers.md) |
 | **Security Engineer** | [07-authentication-and-security.md](07-authentication-and-security.md) | [05-provider-capabilities.md](05-provider-capabilities.md), [06-database-design.md](06-database-design.md), [11-api-specification.md](11-api-specification.md) |
-| **Frontend / UX-разработчик** | [12-frontend-and-ux.md](12-frontend-and-ux.md) | [11-api-specification.md](11-api-specification.md), [02-requirements.md](02-requirements.md), [DESIGN.md](../../DESIGN.md) |
+| **Frontend / UX-разработчик** | [12-frontend-and-ux.md](12-frontend-and-ux.md) | [11-api-specification.md](11-api-specification.md), [02-requirements.md](02-requirements.md), [DESIGN.md](../DESIGN.md) |
 | **QA / SRE / DevOps** | [15-testing-strategy.md](15-testing-strategy.md) | [14-observability.md](14-observability.md), [17-deployment-and-configuration.md](17-deployment-and-configuration.md), [18-risks-and-limitations.md](18-risks-and-limitations.md), [20-acceptance-criteria.md](20-acceptance-criteria.md) |
 | **Product / Project Manager** | [02-requirements.md](02-requirements.md) | [05-provider-capabilities.md](05-provider-capabilities.md), [16-implementation-roadmap.md](16-implementation-roadmap.md), [20-acceptance-criteria.md](20-acceptance-criteria.md) |
 
@@ -51,7 +51,7 @@
 ### Связь с документацией портала
 
 - [Общая архитектура портала](../architecture.md) · [Технологический стек](../tech-stack.md) · [Стиль кода](../code-style.md)
-- [Общий контракт API](../api-schema.md) · [Дизайн-система](../design-system.md) · [Спецификация DESIGN.md](../../DESIGN.md)
+- [Общий контракт API](../api-schema.md) · [Дизайн-система](../design-system.md) · [Спецификация DESIGN.md](../DESIGN.md)
 - [Правила документации микросервисов](../microservices/README.md) · [Журнал архитектурных решений](../decisions/README.md)
 
 ---

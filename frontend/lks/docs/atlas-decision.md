@@ -1,6 +1,6 @@
 # Дизайн-решение Burmalstu — Academic Liquid Glass (`web-design-atlas`)
 
-Документ фиксирует 7 обязательных решений по методологии `web-design-atlas` и синхронизирован с [`DESIGN.md`](../../../DESIGN.md) и эталонным прототипом [`frontend/index.html`](../../index.html).
+Документ фиксирует 7 обязательных решений по методологии `web-design-atlas` и синхронизирован с [`DESIGN.md`](../../../docs/DESIGN.md) и эталонным прототипом [`frontend/index.html`](../../index.html).
 
 ## 1. Тон, аудитория и якорь идеи
 

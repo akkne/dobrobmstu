@@ -1,7 +1,7 @@
 # DESIGN.md — Дизайн-система и фронтенд-спецификация Burmalstu (Liquid Glass)
 
 > **Статус:** канонический стандарт интерфейса университетского портала **Burmalstu**.
-> **Синхронизация:** основана на утверждённых эталонных экранах (`Обзор`, `Учёба`, `Задачи и нагрузка`, `AI-помощник`, `Мессенджер`, `Заметки`), а также требованиях [`docs/design-system.md`](docs/design-system.md), [`docs/code-style.md`](docs/code-style.md), [`docs/screens.md`](docs/screens.md), [`docs/features-description.md`](docs/features-description.md), [`docs/api-schema.md`](docs/api-schema.md) и [`backend/sso/docs/api-schema.md`](backend/sso/docs/api-schema.md).
+> **Синхронизация:** основана на утверждённых эталонных экранах (`Обзор`, `Учёба`, `Задачи и нагрузка`, `AI-помощник`, `Мессенджер`, `Заметки`), а также требованиях [`docs/design-system.md`](design-system.md), [`docs/code-style.md`](code-style.md), [`docs/screens.md`](screens.md), [`docs/features-description.md`](features-description.md), [`docs/api-schema.md`](api-schema.md) и [`backend/sso/docs/api-schema.md`](../backend/sso/docs/api-schema.md).
 
 ---
 
@@ -38,7 +38,7 @@
 
 ## 2. Токены дизайн-системы и Tailwind CSS 4 (`@theme inline`)
 
-По требованиям [`docs/code-style.md`](docs/code-style.md) все цвета, поверхности, радиусы и тени обеих тем задаются CSS-переменными в `frontend/src/app/globals.css` и подключаются через `@theme inline`. Запрещено зашивать произвольные hex-значения и тени в JSX-компонентах.
+По требованиям [`docs/code-style.md`](code-style.md) все цвета, поверхности, радиусы и тени обеих тем задаются CSS-переменными в `frontend/src/app/globals.css` и подключаются через `@theme inline`. Запрещено зашивать произвольные hex-значения и тени в JSX-компонентах.
 
 ### 2.1 Светлая тема (Light — «Ice Liquid Glass», по умолчанию)
 
