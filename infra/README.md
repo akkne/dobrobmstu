@@ -42,3 +42,7 @@ docker compose -f compose.yaml -f compose.messenger.yaml up -d --build api-gatew
 ```
 
 Для работающего экземпляра добавьте `-f compose.messenger.yaml` к его текущему набору файлов Compose и сохраните имя проекта. Шлюз переключит раздел `/api/v1/messenger` с локального фасада на Messenger. Сервис начинает с пустой собственной БД. [Контракт, команды проверки и метрики](../backend/messenger/docs/README.md)
+
+## Classroom Reservation
+
+Для уже работающего LKS добавьте compose.classroom.yaml к текущей конфигурации с тем же именем проекта и существующим файлом .env. Этот оверлей добавляет Classroom Reservation, Scheduling и Academic Directory со своими томами. Для установленного академического стека сервис уже включён в compose.academic.yaml. [Настройка, регистрация аудиторий и проверка](../backend/classroom_reservation/docs/README.md)

@@ -1,0 +1,123 @@
+# Add classroom reservation to an LKS stack using compose.yaml.
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+x-redis: &redis
+  image: redis:7-alpine
+  restart: unless-stopped
+  command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+
+x-service-environment: &service-environment
+  ASPNETCORE_HTTP_PORTS: 8080
+  Kafka__BootstrapServers: kafka:9092
+  Sso__BaseUrl: http://sso:8080
+  Directory__BaseUrl: http://academic-directory:8080
+
+services:
+  academic-topics:
+    image: apache/kafka:latest
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for topic in academic-directory.events.v1 scheduling.events.v1 planner.events.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic notifications.events.v1 --partitions 1 --replication-factor 1
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  academic-directory-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: ${ACADEMIC_DIRECTORY_DB_PASSWORD:?Set ACADEMIC_DIRECTORY_DB_PASSWORD in .env}
+    networks: [academic-directory-data]
+    volumes:
+      - academic-directory-pg:/var/lib/postgresql/data
+
+  academic-directory-redis:
+    <<: *redis
+    networks: [academic-directory-data]
+
+  academic-directory:
+    build: ./backend/academic_directory
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      ConnectionStrings__Database: Host=academic-directory-db;Database=portal;Username=portal;Password=${ACADEMIC_DIRECTORY_DB_PASSWORD:?Set ACADEMIC_DIRECTORY_DB_PASSWORD in .env}
+      Redis__ConnectionString: academic-directory-redis:6379,abortConnect=false
+    networks: [default, sso-api, academic-directory-data]
+    depends_on:
+      academic-directory-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+      academic-directory-redis:
+        condition: service_started
+
+  scheduling-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: ${SCHEDULING_DB_PASSWORD:?Set SCHEDULING_DB_PASSWORD in .env}
+    networks: [scheduling-data]
+    volumes:
+      - scheduling-pg:/var/lib/postgresql/data
+
+  scheduling-redis:
+    <<: *redis
+    networks: [scheduling-data]
+
+  scheduling:
+    build: ./backend/scheduling
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      ConnectionStrings__Database: Host=scheduling-db;Database=portal;Username=portal;Password=${SCHEDULING_DB_PASSWORD:?Set SCHEDULING_DB_PASSWORD in .env}
+      Redis__ConnectionString: scheduling-redis:6379,abortConnect=false
+    networks: [default, sso-api, scheduling-data]
+    depends_on:
+      scheduling-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+      scheduling-redis:
+        condition: service_started
+
+  classroom-reservation:
+    build: ./backend/classroom_reservation
+    restart: unless-stopped
+    environment:
+      Scheduling__BaseUrl: http://scheduling:8080
+    networks: [sso-api]
+    depends_on:
+      scheduling:
+        condition: service_started
+      academic-directory:
+        condition: service_started
+      sso:
+        condition: service_started
+
+  lks:
+    depends_on:
+      classroom-reservation:
+        condition: service_started
+
+networks:
+  academic-directory-data:
+    internal: true
+  scheduling-data:
+    internal: true
+
+volumes:
+  academic-directory-pg:
+  scheduling-pg:
