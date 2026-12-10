@@ -126,6 +126,10 @@ export async function readAcademicProfile(lang: Language, signal?: AbortSignal) 
   return apiJson("/api/v1/academic/me", academicProfile, { lang, signal });
 }
 
+export function readGroupPreference(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/academic/me/group", z.object({ selectedGroupId: z.string().nullable() }), { lang, signal });
+}
+
 export function fetchStudyGroups(lang: Language, signal?: AbortSignal) {
   return apiJson("/api/v1/study-groups", z.object({ groups: z.array(GroupOptionSchema) }), { lang, signal });
 }
@@ -134,14 +138,14 @@ export async function fetchGroups(
   lang: Language,
   query?: string,
   signal?: AbortSignal,
-): Promise<{ items: GroupOption[] }> {
+): Promise<{ items: GroupOption[]; catalog: GroupOption[] }> {
   const qs = query ? `?q=${encodeURIComponent(query)}&limit=2000` : "?limit=2000";
   const [available, catalog] = await Promise.all([
     apiJson(`/api/v1/groups${qs}`, GroupsListSchema, { lang, signal }),
     fetchStudyGroups(lang, signal).catch(() => undefined),
   ]);
   const byName = new Map(catalog?.groups.map((g) => [g.name, g]));
-  return { items: available.items.map((g) => {
+  return { catalog: catalog?.groups ?? [], items: available.items.map((g) => {
     const entry = byName.get(g.name);
     return { ...g, faculty: entry?.faculty, department: entry?.department };
   }) };

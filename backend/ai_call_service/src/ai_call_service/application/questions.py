@@ -3,7 +3,7 @@ from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from ai_call_service.application.ports import Library, Planner, Projections
+from ai_call_service.application.ports import Planner, Projections, QuestionContext
 from ai_call_service.domain.errors import ServiceError
 from ai_call_service.domain.models import Answer, Operation, Plan, Source
 
@@ -18,12 +18,12 @@ class Questions:
         projections: Projections,
         planner: Planner,
         timezone: ZoneInfo,
-        library: Library | None = None,
+        context: QuestionContext | None = None,
     ) -> None:
         self.projections = projections
         self.planner = planner
         self.timezone = timezone
-        self.library = library
+        self.context = context
 
     async def ask(
         self, user_id: UUID, group_id: str | None, question: str, language: str, now: datetime
@@ -32,10 +32,10 @@ class Questions:
             raise ServiceError("invalid_input", 400)
         if group_id is not None and (not group_id.strip() or len(group_id) > 128):
             raise ServiceError("invalid_input", 400)
-        if self.library is None and group_id is not None:
+        if self.context is None and group_id is not None:
             await self.projections.authorize(user_id, group_id, now)
         plan = await self.plan(question, now, language)
-        if plan.operation == Operation.LIBRARY_SEARCH and self.library is not None:
+        if plan.operation == Operation.LIBRARY_SEARCH and self.context is not None:
             if (
                 plan.query is None
                 or not plan.query.strip()
@@ -43,7 +43,7 @@ class Questions:
                 or plan.day is not None
             ):
                 raise ServiceError("model_invalid_response")
-            return await self.library_answer(self.library, plan.query.strip(), language)
+            return await self.library_answer(self.context, plan.query.strip(), language)
         if plan.operation == Operation.WORKLOAD_PLAN:
             return Answer(
                 local(
@@ -79,13 +79,19 @@ class Questions:
                     "I can help with schedules, library searches, workload planning and personal events.",
                 )
             )
-        if group_id is None:
-            return self.select_group(language)
-        if self.library is not None:
-            await self.projections.authorize(user_id, group_id, now)
         if (plan.operation == Operation.SCHEDULE_ON_DATE) != (plan.day is not None):
             raise ServiceError("model_invalid_response")
-        snapshot = await self.projections.read(user_id, group_id, plan, now)
+        if self.context is not None:
+            try:
+                snapshot = await self.context.read(user_id, group_id, plan, now)
+            except ServiceError as error:
+                if error.code == "group_required":
+                    return self.select_group(language)
+                raise
+        elif group_id is not None:
+            snapshot = await self.projections.read(user_id, group_id, plan, now)
+        else:
+            return self.select_group(language)
         if not snapshot.lessons:
             until = snapshot.coverage_end.astimezone(self.timezone).isoformat()
             return Answer(
@@ -108,9 +114,9 @@ class Questions:
             sources[("lesson", lesson.id)] = Source(
                 "lesson",
                 lesson.id,
-                group_id,
+                lesson.group_id,
                 lesson.starts_at,
-                label=lesson.title if self.library is not None else None,
+                label=lesson.title if self.context is not None else None,
             )
             if plan.operation == Operation.NEXT_LESSON_TEACHER:
                 teacher = teachers.get(lesson.teacher_id or "")
@@ -123,9 +129,15 @@ class Questions:
                     sources[("teacher", teacher.id)] = Source(
                         "teacher",
                         teacher.id,
-                        group_id,
-                        href=f"/api/v1/teachers/{teacher.id}" if self.library is not None else None,
-                        label=teacher.display_name if self.library is not None else None,
+                        lesson.group_id,
+                        href=f"/api/v1/teachers/{teacher.id}" if self.context is not None else None,
+                        label=teacher.display_name if self.context is not None else None,
+                    )
+                elif lesson.teacher_name:
+                    line += (
+                        local(language, " Преподаватель: ", " Teacher: ")
+                        + lesson.teacher_name
+                        + "."
                     )
                 else:
                     line += local(language, " Преподаватель не указан.", " Teacher not specified.")
@@ -155,7 +167,7 @@ class Questions:
         ):
             return Plan(Operation.NEXT_LESSON_TEACHER)
 
-        if self.library is not None:
+        if self.context is not None:
             prefix, _, terms = question.strip().partition(":")
             if prefix.casefold() in {"каталог", "library", "isbn"}:
                 if not terms.strip() or len(terms.strip()) > 256:
@@ -164,7 +176,7 @@ class Questions:
         return await self.planner.plan(question, now.astimezone(self.timezone), language)
 
     @staticmethod
-    async def library_answer(library: Library, query: str, language: str) -> Answer:
+    async def library_answer(library: QuestionContext, query: str, language: str) -> Answer:
         books = await library.search_library(query)
         if not books:
             return Answer(

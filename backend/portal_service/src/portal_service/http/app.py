@@ -56,6 +56,7 @@ from portal_service.http.contracts import (
 )
 from portal_service.http.errors import error_response
 from portal_service.infrastructure.bmstu_catalog import BmstuScheduleCatalog
+from portal_service.infrastructure.directory_groups import readable_group
 from portal_service.infrastructure.sqlite_store import SqlitePortalRepository
 from portal_service.infrastructure.sso_client import SsoIdentityClient
 
@@ -232,9 +233,20 @@ def create_app(
             "groups": [selected] if selected and cat.get_group(selected) else [],
         }
 
+    @app.get("/api/v1/academic/me/group")
+    def get_academic_group(caller: CallerDep) -> dict[str, str | None]:
+        return {"selectedGroupId": store.get_selected_group(caller.id)}
+
     @app.put("/api/v1/academic/me/group")
-    def set_academic_group(body: GroupSelectionInput, caller: CallerDep) -> dict[str, object]:
-        if cat.get_group(body.groupId) is None:
+    async def set_academic_group(
+        body: GroupSelectionInput, caller: CallerDep, request: Request
+    ) -> dict[str, object]:
+        if cat.get_group(body.groupId) is None and not await readable_group(
+            cfg.directory_origin,
+            body.groupId,
+            request.headers.get("authorization"),
+            request.cookies.get("__Host-sso"),
+        ):
             raise NotFoundError("Группа не найдена.", "Study group was not found.")
         store.set_selected_group(caller.id, body.groupId)
         return {"selectedGroupId": body.groupId}

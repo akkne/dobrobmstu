@@ -8,7 +8,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from ai_call_service.domain.errors import ServiceError
 from ai_call_service.domain.models import Book, Lesson, Operation, Plan, Snapshot, Teacher
@@ -21,6 +21,7 @@ _INTENTS: dict[Operation, ScheduleIntent] = {
     Operation.SCHEDULE_ON_DATE: "scheduleOnDate",
 }
 _ERRORS = {
+    "group_required": (409, "group_required"),
     "invalid_query": (400, "invalid_input"),
     "unauthorized": (401, "unauthorized"),
     "hidden": (404, "not_found"),
@@ -104,10 +105,28 @@ class Completeness(Contract):
     observedFrom: None
 
 
+class CatalogLesson(Contract):
+    id: str = Field(min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=1024)
+    startsAt: AwareDatetime
+    endsAt: AwareDatetime
+    room: str | None = Field(max_length=1024)
+    teacher: str | None = Field(max_length=1024)
+
+
+class CatalogSchedule(Contract):
+    groupId: str = Field(min_length=1, max_length=128)
+    catalogLessons: list[CatalogLesson] = Field(max_length=100)
+
+
 class ContextReply(Contract):
+    groupId: str | None = Field(default=None, min_length=1, max_length=128)
     facts: list[Fact] = Field(max_length=101)
     sources: list[Source] = Field(max_length=101)
     completeness: Completeness
+
+
+_SCHEDULE_REPLY = TypeAdapter(ContextReply | CatalogSchedule)
 
 
 @dataclass(frozen=True)
@@ -192,6 +211,13 @@ class ContextSession:
         body = await self._post(payload)
         try:
             result = ContextReply.model_validate_json(body)
+        except ValidationError:
+            raise ServiceError("context_unavailable") from None
+        return self._validate_reply(payload, result)
+
+    @staticmethod
+    def _validate_reply(payload: ContextQuery, result: ContextReply) -> ContextReply:
+        try:
             origins = {(s.source, s.kind, s.id, s.version) for s in result.sources}
             facts = {(f.source, f.entityType, f.entityId, f.entityVersion) for f in result.facts}
             if (
@@ -210,7 +236,9 @@ class ContextSession:
         except (ValidationError, ValueError):
             raise ServiceError("context_unavailable") from None
 
-    async def read(self, user_id: UUID, group_id: str, plan: Plan, now: datetime) -> Snapshot:
+    async def read(
+        self, user_id: UUID, group_id: str | None, plan: Plan, now: datetime
+    ) -> Snapshot:
         start = now
         end = now + timedelta(days=7)
         if plan.day is not None:
@@ -218,13 +246,35 @@ class ContextSession:
                 raise ServiceError("data_outside_coverage")
             start = datetime.combine(plan.day, time.min, self.transport.timezone)
             end = datetime.combine(plan.day + timedelta(days=1), time.min, self.transport.timezone)
-        facts = await self._query(
-            ContextQuery(intent=_INTENTS[plan.operation], groupId=group_id, from_=start, to=end)
-        )
+        query = ContextQuery(intent=_INTENTS[plan.operation], groupId=group_id, from_=start, to=end)
+        body = await self._post(query)
         lessons: list[Lesson] = []
         teachers: list[Teacher] = []
         try:
-            for fact in facts.facts:
+            reply = _SCHEDULE_REPLY.validate_json(body)
+            group_id = reply.groupId or group_id
+            if group_id is None:
+                raise ValueError
+            if isinstance(reply, CatalogSchedule):
+                for entry in reply.catalogLessons:
+                    if not start <= entry.startsAt < end or entry.endsAt <= entry.startsAt:
+                        raise ValueError
+                    lessons.append(
+                        Lesson(
+                            entry.id,
+                            group_id,
+                            entry.title,
+                            entry.startsAt,
+                            entry.endsAt,
+                            entry.room,
+                            None,
+                            entry.teacher,
+                        )
+                    )
+                fact_rows: list[Fact] = []
+            else:
+                fact_rows = self._validate_reply(query, reply).facts
+            for fact in fact_rows:
                 if fact.source == "scheduling" and fact.entityType == "lesson":
                     item = LessonData.model_validate_json(json.dumps(fact.data))
                     if (

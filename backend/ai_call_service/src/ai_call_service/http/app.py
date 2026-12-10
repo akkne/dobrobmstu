@@ -140,8 +140,8 @@ def build_app(
                 # The legacy adapter rejects unauthorized groups before probing the model.
                 await owner.authorize(user, body.groupId, now)
                 await check_model()
-            library = owner if isinstance(owner, ContextSession) else None
-            answer = await Questions(owner, planner, settings.timezone, library).ask(
+            context = owner if isinstance(owner, ContextSession) else None
+            answer = await Questions(owner, planner, settings.timezone, context).ask(
                 user, body.groupId, body.question, lang, now
             )
             response.headers["X-Portal-Answer-Source"] = (

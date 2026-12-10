@@ -52,6 +52,7 @@ public static class ContextEndpoints
         {
             400 => ("Проверьте параметры запроса.", "Check the query parameters."),
             401 => ("Требуются ключ сервиса и действующая сессия.", "A service key and an active session are required."),
+            409 when code == "group_required" => ("Выберите учебную группу.", "Select a study group."),
             404 => ("Объект не найден.", "Object not found."),
             _ => ("Не удалось подтвердить данные источника.", "The source data could not be verified.")
         };

@@ -31,6 +31,10 @@ public sealed class QueryHttpTests
         var version = 1;
         var ownerCalls = 0;
         var scheduleEmpty = false;
+        string? selected = null;
+        string? profileGroup = "ИУ5-12/4";
+        var membershipCount = 0;
+        var catalogRevision = false;
         var groupReadable = true;
         var at = DateTimeOffset.UtcNow;
         var title = "Lab";
@@ -44,16 +48,26 @@ public sealed class QueryHttpTests
         });
         builder.AddContextService();
         builder.Services.RemoveAll<IHostedService>();
-        foreach (var name in new[] { "sso", "scheduling", "elastic", "academic_directory" })
+        foreach (var name in new[] { "sso", "scheduling", "elastic", "academic_directory", "portal" })
             builder.Services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new PeerHandler(request =>
             {
+                if (name == "portal")
+                {
+                    Assert.Equal("/api/v1/academic/me/group", request.RequestUri!.AbsolutePath);
+                    return Json(new { selectedGroupId = selected });
+                }
                 if (name == "academic_directory")
                 {
+                    var groups = new[] { new { id = "g", name = "Managed" }, new { id = "g2", name = "Second" } };
+                    if (request.RequestUri!.AbsolutePath == "/api/v1/groups") return Json(groups);
+                    if (request.RequestUri.AbsolutePath == "/api/v1/academic/me") return Json(new { groups = groups.Take(membershipCount) });
                     Assert.Equal("/internal/v1/groups/g/access", request.RequestUri!.AbsolutePath);
                     return Json(new { canRead = groupReadable });
                 }
                 if (name == "sso")
                 {
+                    if (request.RequestUri!.AbsolutePath == "/api/v1/users/me/student-profile")
+                        return Json(new { studentProfile = profileGroup == null ? null : new { groupId = profileGroup } });
                     Assert.Equal("/api/v1/users/me", request.RequestUri!.AbsolutePath);
                     return ssoStatus == HttpStatusCode.OK ? Json(new { id = Guid.NewGuid(), role = "student" }) : new(ssoStatus);
                 }
@@ -70,11 +84,17 @@ public sealed class QueryHttpTests
                     }) : new(searchStatus);
                 ownerCalls++;
                 if (ownerStatus != HttpStatusCode.OK) return new(ownerStatus);
-                if (request.RequestUri!.AbsolutePath == "/api/v1/groups/g/schedule")
+                if (request.RequestUri!.AbsolutePath == "/api/v1/schedule-catalog/groups/schedule")
+                {
+                    var group = QueryHelpers.ParseQuery(request.RequestUri.Query)["group"].ToString();
+                    Assert.Contains(group, new[] { "ИУ5-12/4", "Managed", "ИУ6-13" });
+                    return Json(new { items = new[] { new { id = "catalog:20261211", title = "Lab", startsAt = at, endsAt = at.AddHours(1), status = "scheduled", room = "101", teacher = "Ivanov" } } });
+                }
+                if (request.RequestUri.AbsolutePath == "/api/v1/groups/g/schedule")
                 {
                     var parameters = QueryHelpers.ParseQuery(request.RequestUri.Query);
                     Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$", parameters["from"].ToString());
-                    return Json(new { items = scheduleEmpty ? [] : new[] { new { id = "a", startsAt = at, revision = version } } });
+                    return Json(new { items = scheduleEmpty ? [] : new[] { new { id = "a", startsAt = at, revision = catalogRevision ? 0 : version } } });
                 }
                 Assert.Equal("/internal/v1/context/lesson/a", request.RequestUri.AbsolutePath);
                 return Json(new
@@ -157,6 +177,23 @@ public sealed class QueryHttpTests
         searchStatus = HttpStatusCode.ServiceUnavailable;
         await Query(search, HttpStatusCode.ServiceUnavailable);
         Assert.Single((await Query(next)).GetProperty("facts").EnumerateArray());
+        var implicitGroup = new { next.intent, next.from, next.to };
+        var byProfile = await Query(implicitGroup);
+        Assert.Equal("ИУ5-12/4", byProfile.GetProperty("groupId").GetString());
+        Assert.Equal("Ivanov", byProfile.GetProperty("catalogLessons")[0].GetProperty("teacher").GetString());
+        selected = "ИУ6-13";
+        Assert.Equal(selected, (await Query(implicitGroup)).GetProperty("groupId").GetString());
+        await Query(new { next.intent, next.from, next.to, groupId = "unknown" }, HttpStatusCode.NotFound);
+        selected = null;
+        profileGroup = null;
+        Assert.Equal("group_required", (await Query(implicitGroup, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+        membershipCount = 1;
+        Assert.Equal("g", (await Query(implicitGroup)).GetProperty("groupId").GetString());
+        membershipCount = 2;
+        await Query(implicitGroup, HttpStatusCode.Conflict);
+        catalogRevision = true;
+        Assert.Single((await Query(next)).GetProperty("catalogLessons").EnumerateArray());
+        catalogRevision = false;
         var groupChanges = new { changes.intent, changes.from, changes.to, groupId = "g" };
         Assert.Single((await Query(groupChanges)).GetProperty("facts").EnumerateArray());
         groupReadable = false;

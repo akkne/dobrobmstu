@@ -31,6 +31,7 @@ class Lesson:
     ends_at: datetime
     room: str | None
     teacher_id: str | None
+    teacher_name: str | None = None
 
 
 @dataclass(frozen=True)

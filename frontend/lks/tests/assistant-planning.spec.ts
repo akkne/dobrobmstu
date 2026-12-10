@@ -149,3 +149,36 @@ test("assistant scopes unrelated questions and hands planning actions to Planner
   await expect(page.getByText("Событие сохранено: Тренировка")).toBeVisible();
   await expect.poll(() => eventRequest).toEqual({ text: eventText });
 });
+
+test("uses the student's profile group when the directory has no membership", async ({ page }) => {
+  const name = "ИУ5-12/4";
+  await page.addInitScript(() => window.sessionStorage.setItem(
+    "burmalstu.sso.v1", JSON.stringify({ access: "access", refresh: "refresh" }),
+  ));
+  await page.route("**/api/v1/**", route => route.fulfill({ json: {} }));
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
+  await page.route("**/api/v1/groups?**", route => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/study-groups", route => route.fulfill({ json: { groups: [{ id: name, name }] } }));
+  await page.route("**/api/v1/users/me/student-profile", route => route.fulfill({ json: {
+    studentProfile: { fullName: "Student", groupId: name, groupName: name, studentIdNumber: "123", studyMode: "fullTime" },
+  } }));
+  await page.route("**/api/v1/assistant/questions", route => {
+    expect(route.request().postDataJSON().groupId).toBe(name);
+    return route.fulfill({ json: { text: "Алгебра 10:00", sources: [], action: null } });
+  });
+  await page.goto("/ai");
+  for (const [label, input, button] of [
+    [`Учебная группа: ${name}. Изменить`, "Спросить помощника", "Спросить"],
+    [`Academic group: ${name}. Change`, "Ask the assistant", "Ask"],
+  ]) {
+    await expect(page.getByRole("button", { name: label })).toBeVisible();
+    await page.getByRole("textbox", { name: input }).fill("Расписание на завтра?");
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(page.getByText("Алгебра 10:00").last()).toBeVisible();
+    if (button === "Спросить") {
+      await page.getByRole("button", { name: "Профиль: Student" }).click();
+      await page.getByRole("button", { name: /Переключить язык интерфейса/ }).click();
+      await page.keyboard.press("Escape");
+    }
+  }
+});

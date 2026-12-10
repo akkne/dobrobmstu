@@ -5,7 +5,7 @@
 | Группа | Маршруты | Особенности контракта |
 | --- | --- | --- |
 | Готовность | `GET /health/ready` | Проверяет доступность SQLite и возвращает `{"status":"ready"}` |
-| Справочник | `GET /academic/me`, `PUT /academic/me/group`, `GET /groups`, `GET /groups/{id}`, `GET /teachers`, `GET /directory/rooms/{id}` | Группы из настроенной выгрузки. У пользователя без выбранной группы `selectedGroupId` равен `null`. Лимит каталога до 2000 записей |
+| Справочник | `GET /academic/me`, `GET, PUT /academic/me/group`, `GET /groups`, `GET /groups/{id}`, `GET /teachers`, `GET /directory/rooms/{id}` | Группы из настроенной выгрузки. У пользователя без выбранной группы `selectedGroupId` равен `null`. Лимит каталога до 2000 записей |
 | Расписание и брони | `GET /groups/{id}/schedule`, `GET /rooms`, `GET/POST /requests`, `GET /requests/{id}`, `POST /requests/{id}/decision`, `POST /requests/{id}/cancel` | `Idempotency-Key`, `revision`, `409 room_unavailable` и `409 concurrent_update` |
 | Планировщик | `GET/POST /planner/tasks`, `PATCH/DELETE /planner/tasks/{id}`, `PUT /planner/tasks/{id}/reminder`, `GET/POST /planner/events`, `DELETE /planner/events/{id}`, `GET/PUT /planner/preferences`, `GET/DELETE /planner/study-blocks`, `POST /planner/proposals`, `POST /planner/proposals/{id}/confirm` | Оптимистичная блокировка `revision` и `Idempotency-Key` при подтверждении плана |
 | Мессенджер | `GET /messenger/conversations`, `GET /messenger/conversations/{id}/messages`, `PUT /messenger/conversations/{id}/messages/{clientMessageId}`, `POST /messenger/conversations/{id}/read` | Идемпотентная отправка по `clientMessageId`, `409 message_conflict` при изменении текста. Новые диалоги создаёт [Messenger](../../messenger/docs/api-schema.md) |
@@ -26,3 +26,5 @@ SSO вызывает `POST /internal/v1/study-groups/resolve` в сети сер
 `GET /api/v1/messenger/conversations/{conversationId}/messages/{messageId}/attachment` возвращает `{name, base64}` владельцу диалога. Если у старого сообщения сохранено только имя, или запрашивается чужой файл, сервер возвращает 404. Имя, текст и содержимое не включаются в журналы приложения.
 
 События группы доступны по `GET /group-events?groupId=…`. Создание `POST /group-events` разрешено старосте указанной группы, удаление `DELETE /group-events/{id}` доступно автору. Тело создания содержит `title`, `day`, `start`, `end` и `groupId`. Личные события рабочего календаря обслуживает Planner.
+
+Выбор группы хранится отдельно для каждого пользователя. Gateway направляет точный маршрут `/api/v1/academic/me/group` в Portal Service и в учебном стеке. GET возвращает `{selectedGroupId}` с nullable-значением. PUT принимает имя из выгрузки или ID группы, доступной в Academic Directory. Адрес Directory задаёт `PORTAL_DIRECTORY_ORIGIN` в академическом оверлее.

@@ -27,5 +27,9 @@ class ReadyProjections(Projections, Protocol):
     async def ready(self) -> None: ...
 
 
-class Library(Protocol):
+class QuestionContext(Protocol):
+    async def read(
+        self, user_id: UUID, group_id: str | None, plan: Plan, now: datetime
+    ) -> Snapshot: ...
+
     async def search_library(self, query: str) -> tuple[Book, ...]: ...

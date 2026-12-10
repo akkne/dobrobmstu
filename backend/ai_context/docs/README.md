@@ -12,6 +12,7 @@ AI Context читает Kafka и предоставляет AI Call провер
 | Sso__BaseUrl | http://sso:8080 |
 | Directory__BaseUrl | http://academic-directory:8080 |
 | Scheduling__BaseUrl | http://scheduling:8080 |
+| Portal__BaseUrl | http://portal-service:8080, выбор группы текущего пользователя |
 | Planner__BaseUrl | http://planner:8080 |
 | ASPNETCORE_HTTP_PORTS | 8080 |
 

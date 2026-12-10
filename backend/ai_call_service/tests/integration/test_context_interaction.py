@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from datetime import timedelta
 
 import httpx
 from conftest import NOW
@@ -145,3 +146,41 @@ class _Authenticated:
         from uuid import UUID
 
         return UUID(int=1)
+
+
+async def test_profile_group_schedule_without_browser_group(settings):
+    def peer(request):
+        payload = json.loads(request.content)
+        assert payload["intent"] == "nextLessonTeacher" and "groupId" not in payload
+        assert request.headers["Cookie"] == "__Host-sso=student"
+        return httpx.Response(
+            200,
+            json={
+                "groupId": "ИУ5-12/4",
+                "catalogLessons": [
+                    {
+                        "id": "entry:20261210",
+                        "title": "Семинар",
+                        "startsAt": NOW.isoformat(),
+                        "endsAt": (NOW + timedelta(hours=1)).isoformat(),
+                        "room": "201",
+                        "teacher": "Иванов",
+                    }
+                ],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(peer)) as peers:
+        context = ContextProjections(peers, "http://context", "test-secret", 1, settings.timezone)
+        app = build_app(settings, _Authenticated(), context, None, lambda: NOW)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://ai"
+        ) as client:
+            response = await client.post(
+                "/api/v1/assistant/questions",
+                json={"question": "Кто ведёт мою следующую пару?"},
+                headers={"Cookie": "__Host-sso=student"},
+            )
+        assert response.status_code == 200
+        assert "Иванов" in response.json()["text"]
+        assert response.json()["sources"][0]["groupId"] == "ИУ5-12/4"
