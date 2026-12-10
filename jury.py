@@ -1,0 +1,413 @@
+#!/usr/bin/env python3
+"""Restore the jury snapshot into a dedicated local Compose project and start it."""
+
+import fcntl
+import gzip
+import hashlib
+import json
+import re
+import secrets
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from infra.scripts import jury
+
+ROOT = jury.ROOT
+DATA = ROOT / "jury-data"
+RUNTIME = ROOT / ".jury-runtime"
+LAYERS = (*jury.LAYERS, "compose.observability.yaml", "compose.jury-snapshot.yaml")
+RAW = {
+    "kafka": "kafka-data",
+    "grafana": "grafana-data",
+    "prometheus": "prometheus-data",
+    "loki": "loki-data",
+}
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def unpack_catalog(name):
+    target = RUNTIME / name
+    if target.is_dir():
+        return
+    with tempfile.TemporaryDirectory(dir=RUNTIME) as temp:
+        staging = Path(temp) / name
+        staging.mkdir(mode=0o755)
+        with tarfile.open(DATA / (name + ".tar.gz")) as archive:
+            for entry in archive:
+                path = Path(entry.name)
+                if (
+                    path.is_absolute()
+                    or ".." in path.parts
+                    or not (entry.isfile() or entry.isdir())
+                ):
+                    raise ValueError(f"Недопустимый путь каталога: {entry.name}")
+                archive.extract(entry, staging, set_attrs=False)
+                (staging / path).chmod(0o755 if entry.isdir() else 0o644)
+        staging.rename(target)
+
+
+def telegram_environment():
+    path = DATA / "telegram.token"
+    if not path.exists() or not (token := path.read_text().strip()):
+        return {}
+    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+        raise ValueError("Проверьте формат jury-data/telegram.token")
+    try:
+        with urlopen(
+            f"https://api.telegram.org/bot{token}/getMe", timeout=15
+        ) as result:
+            name = json.load(result)["result"]["username"]
+    except (URLError, OSError, ValueError, KeyError, TypeError):
+        raise RuntimeError(
+            "Telegram не подтвердил токен из jury-data/telegram.token"
+        ) from None
+    return {
+        "TELEGRAM_ENABLED": "true",
+        "TELEGRAM_BOT_NAME": name,
+        "TELEGRAM_BOT_TOKEN": token,
+    }
+
+
+class Stack:
+    def __init__(self, path, telegram):
+        self.command = jury.compose_command(path, LAYERS)
+        self.env = {**jury.compose_environment(), **telegram}
+        self.config = json.loads(
+            self.compose("config", "--format", "json", capture_output=True).stdout
+        )
+        self.project = self.config["name"]
+        if not re.fullmatch(r"burmalstu-jury-[0-9a-f]{12}", self.project):
+            raise ValueError("Некорректное имя проекта жюри")
+
+    def compose(self, *args, **kwargs):
+        return subprocess.run(
+            [*self.command, *args], cwd=ROOT, env=self.env, check=True, **kwargs
+        )
+
+    def put_volume(self, key, file, command):
+        name = self.config["volumes"][key]["name"]
+        if name != f"{self.project}_{key}":
+            raise ValueError(f"Ожидался отдельный том для {key}")
+        subprocess.run(
+            [
+                "docker",
+                "volume",
+                "create",
+                "--label",
+                f"com.docker.compose.project={self.project}",
+                "--label",
+                f"com.docker.compose.volume={key}",
+                name,
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        labels = (
+            json.loads(
+                subprocess.check_output(
+                    [
+                        "docker",
+                        "volume",
+                        "inspect",
+                        "--format",
+                        "{{json .Labels}}",
+                        name,
+                    ]
+                )
+            )
+            or {}
+        )
+        if (
+            labels.get("com.docker.compose.project") != self.project
+            or labels.get("com.docker.compose.volume") != key
+        ):
+            raise RuntimeError(f"Том {name} не принадлежит стенду жюри")
+        with (DATA / file).open("rb") as src:
+            subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-i",
+                    "--network",
+                    "none",
+                    "--mount",
+                    f"type=volume,source={name},target=/restore",
+                    "--entrypoint",
+                    "sh",
+                    "postgres:17",
+                    "-ec",
+                    command,
+                ],
+                stdin=src,
+                check=True,
+            )
+
+    def search(self, index, endpoint, method, data=None, mime="application/json"):
+        args = [
+            "exec",
+            "-T",
+            "context-search",
+            "curl",
+            "--silent",
+            "--show-error",
+            "--fail",
+            "-X",
+            method,
+            "-H",
+            f"Content-Type: {mime}",
+        ]
+        if data is not None:
+            args.extend(["--data-binary", "@-"])
+        return json.loads(
+            self.compose(
+                *args,
+                f"http://localhost:9200/{index}/{endpoint}",
+                input=data,
+                capture_output=True,
+            ).stdout
+        )
+
+    def restore(self, m):
+        for service, key in RAW.items():
+            extract = "tar -xzpf - --numeric-owner -C /restore"
+            if service == "grafana":
+                # Grafana installs plugins for the target CPU on first startup.
+                extract = (
+                    'if [ "$(uname -m)" = x86_64 ]; then '
+                    + extract
+                    + "; else "
+                    + extract
+                    + " --exclude='./plugins/*'; fi"
+                )
+            self.put_volume(key, service + ".tar.gz", extract)
+        self.put_volume(
+            "portal-data",
+            "portal.sqlite3",
+            "cat > /restore/portal.sqlite3 && chown 10001:999 /restore /restore/portal.sqlite3",
+        )
+        for service in m["redis"]:
+            self.put_volume(
+                service.removesuffix("-redis") + "-rdb",
+                service + ".rdb",
+                "cat > /restore/dump.rdb && chmod 644 /restore/dump.rdb",
+            )
+        print("Запускаем хранилища и восстанавливаем базы.", flush=True)
+        self.compose(
+            "up",
+            "-d",
+            "--wait",
+            "--wait-timeout",
+            "300",
+            *m["postgres"],
+            *m["mongo"],
+            "context-search",
+        )
+        for service, dbs in m["postgres"].items():
+            for db in dbs:
+                with (DATA / f"{service}.{db}.pgdump").open("rb") as src:
+                    self.compose(
+                        "exec",
+                        "-T",
+                        service,
+                        "sh",
+                        "-ec",
+                        "exec pg_restore --clean --if-exists --no-owner --no-acl "
+                        '--single-transaction --exit-on-error -U "$POSTGRES_USER" -d "$1"',
+                        "--",
+                        db,
+                        stdin=src,
+                    )
+        for service, dbs in m["mongo"].items():
+            self.compose("run", "--rm", "--no-deps", service + "-init")
+            for db in dbs:
+                with (DATA / f"{service}.{db}.archive.gz").open("rb") as src:
+                    self.compose(
+                        "exec",
+                        "-T",
+                        service,
+                        "sh",
+                        "-ec",
+                        "exec mongorestore --quiet --drop --stopOnError --archive --gzip "
+                        '--username "$MONGO_INITDB_ROOT_USERNAME" --password '
+                        '"$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin '
+                        '--nsInclude "$1.*"',
+                        "--",
+                        db,
+                        stdin=src,
+                    )
+        existing = self.search("_cat", "indices?format=json&h=index", "GET")
+        for index in m["indices"]:
+            if index not in {row["index"] for row in existing}:
+                self.search(
+                    index, "", "PUT", (DATA / (index + ".index.json")).read_bytes()
+                )
+            with gzip.open(DATA / (index + ".bulk.gz"), "rb") as records:
+                batch = bytearray()
+                for action in records:
+                    batch.extend(action + next(records))
+                    if len(batch) >= 1024 * 1024:
+                        self.bulk(index, bytes(batch))
+                        batch.clear()
+                if batch:
+                    self.bulk(index, bytes(batch))
+        for service, buckets in (("minio", []), ("news-minio", ["news"])):
+            inventory = json.loads((DATA / (service + ".s3.json")).read_text())
+            if inventory != {"buckets": buckets, "objects": 0}:
+                raise ValueError(f"Нужен импорт объектов {service}")
+        self.compose(
+            "up", "-d", "--wait", "--wait-timeout", "120", "minio", "news-minio"
+        )
+        self.compose("run", "--rm", "--no-deps", "news-minio-init")
+
+    def bulk(self, index, data):
+        response = self.search(
+            index,
+            "_bulk?refresh=true&filter_path=errors",
+            "POST",
+            data,
+            "application/x-ndjson",
+        )
+        if response["errors"]:
+            raise RuntimeError(f"Ошибка восстановления документов {index}")
+
+
+def main():
+    manifest = DATA / "manifest.json"
+    if not manifest.is_file():
+        raise ValueError("Скопируйте папку jury-data из комплекта организатора в корень репозитория.")
+    m = json.loads(manifest.read_text())
+    if m["schema"] != 1:
+        raise ValueError("Неизвестный формат снимка")
+    RUNTIME.mkdir(mode=0o700, exist_ok=True)
+    with (RUNTIME / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for name, want in m["sha256"].items():
+            if Path(name).name != name or digest(DATA / name) != want:
+                raise ValueError(f"Не совпала контрольная сумма {name}")
+        for name in ("schedule", "library"):
+            unpack_catalog(name)
+        env = RUNTIME / "stand.env"
+        if not env.exists():
+            jury.create_env(
+                env,
+                {
+                    "GRAFANA_ADMIN_PASSWORD": secrets.token_hex(24),
+                    "LIBRARY_METADATA_DIR": "./.jury-runtime/library",
+                    "BMSTU_GROUPS_FILE": "./.jury-runtime/schedule/bmstu-schedule.json",
+                },
+            )
+        stack = Stack(env, telegram_environment())
+        state = RUNTIME / "restore.json"
+        identity = {
+            "project": stack.project,
+            "manifest": digest(DATA / "manifest.json"),
+        }
+        record = json.loads(state.read_text()) if state.exists() else {}
+        volumes = set(
+            subprocess.check_output(
+                [
+                    "docker",
+                    "volume",
+                    "ls",
+                    "-q",
+                    "--filter",
+                    f"label=com.docker.compose.project={stack.project}",
+                ],
+                text=True,
+            ).splitlines()
+        )
+        if record and record["identity"] != identity:
+            raise RuntimeError(
+                "Снимок или проект изменился. Для нового стенда используйте отдельную копию репозитория."
+            )
+        if not record and volumes:
+            raise RuntimeError(
+                "Обнаружены существующие тома без отметки восстановления."
+            )
+
+        def mark(status, expected):
+            tmp = state.with_suffix(".tmp")
+            tmp.write_text(
+                json.dumps(
+                    {
+                        "identity": identity,
+                        "status": status,
+                        "volumes": sorted(expected),
+                    }
+                )
+            )
+            tmp.replace(state)
+
+        if record.get("status") == "ready":
+            if missing := set(record["volumes"]) - volumes:
+                raise RuntimeError(
+                    "Отсутствуют тома восстановленного стенда: "
+                    + ", ".join(sorted(missing))
+                )
+        else:
+            mark("restoring", [])
+            stack.restore(m)
+            volumes = subprocess.check_output(
+                [
+                    "docker",
+                    "volume",
+                    "ls",
+                    "-q",
+                    "--filter",
+                    f"label=com.docker.compose.project={stack.project}",
+                ],
+                text=True,
+            ).splitlines()
+            mark("ready", volumes)
+        stack.compose("up", "-d", "--wait", "--wait-timeout", "150", "ollama")
+        stack.compose(
+            "exec",
+            "-T",
+            "ollama",
+            "sh",
+            "-ec",
+            'ollama show "$1" >/dev/null 2>&1 || exec ollama pull "$1"',
+            "--",
+            "qwen3.5:4b",
+        )
+        stack.compose("up", "-d", "--build", "--wait", "--wait-timeout", "600")
+        jury.wait_http(jury.GATEWAY + "/health/ready", 120)
+        jury.wait_http(jury.PORTAL + "/", 120)
+        jury.wait_http(jury.PORTAL + "/health/news/ready", 120)
+        jury.wait_http(jury.GATEWAY + "/health/assistant/ready", 600)
+        with tempfile.TemporaryDirectory() as temp:
+            ca = Path(temp) / "root.crt"
+            stack.compose(
+                "cp", "live-edge:/data/caddy/pki/authorities/local/root.crt", str(ca)
+            )
+            for route in ("/auth", "/calls"):
+                jury.wait_http(jury.LKS + route, 120, ca)
+        print(
+            f"Стенд готов. Портал {jury.PORTAL}, вход {jury.LKS}/auth, звонки {jury.LKS}/calls."
+        )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        subprocess.CalledProcessError,
+    ) as error:
+        sys.exit(f"Ошибка запуска: {error}")
