@@ -39,5 +39,11 @@ internal static class ServiceRegistration
         services.AddScoped<ITransaction, Transaction>();
         services.AddScoped<IReadinessCheck, DatabaseReadinessCheck>();
         services.AddScoped<Caller>();
+        services.AddDataProtection();
+        services.AddOptions<TelegramOptions>().Bind(config.GetSection("Telegram"))
+            .Validate(options => options.IsValid(), "Configure Telegram:BotName and Telegram:ServiceKey together.")
+            .ValidateOnStart();
+        services.AddScoped<ITelegramLinks, TelegramLinkStore>();
+        services.AddScoped<TelegramLinks>();
     }
 }
