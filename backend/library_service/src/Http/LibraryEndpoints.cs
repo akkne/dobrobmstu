@@ -11,6 +11,7 @@ internal static class LibraryEndpoints
     {
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/ready", ReadyAsync);
+        app.MapGet("/internal/v1/operations/overview", CatalogOverview.ReadAsync);
         app.MapGet("/books", ListAsync);
         app.MapGet("/books/{id}", FindAsync);
     }

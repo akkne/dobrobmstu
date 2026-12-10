@@ -8,6 +8,7 @@ public sealed class RoomRequest
     public string? LessonId { get; set; }
     public long? LessonRevision { get; set; }
     public required string RoomId { get; set; }
+    public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }
     public string Status { get; set; } = "pending";

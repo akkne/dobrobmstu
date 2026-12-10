@@ -14,13 +14,17 @@
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | Учебный профиль, группы, помещения, преподаватели, ведомость и импорт CSV. Методы под /academic, /admin/academic, /groups, /directory, /offerings, /teachers | Расширение интеграций CRM |
 | [Scheduling](../backend/scheduling/docs/api-schema.md) | Расписание группы, загрузка занятия, проверка помещений, заявки и решения. Публичные пути под /groups/{groupId}/schedule, /admin/scheduling, /rooms и /requests | Загрузка производственной выгрузки |
+| [Очередь Scheduling](../backend/scheduling/docs/api-schema.md#очередь-администратора) | Очередь броней и переносов, проверка занятости и сводка под `/admin/scheduling` | Роль admin |
 | [Routing](../backend/routing/docs/api-schema.md) | `/routing/campuses` для каталога, карт, поиска помещений и расчёта пути через Gateway и SSO | — |
 | [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания, недельная сводка `/planner/workload` и календарь `/me/calendar` | Интеграции внешних календарей |
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
 | [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
-| [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`. С AI-оверлеем также доступны история, черновики и решения под `/support/tickets` | — |
+| [Состояние портала](../backend/api_gateway/docs/api-schema.md#состояние-портала) | Трафик, готовность и агрегаты активности под `/admin/operations`. Навигационные события под `/portal-activity` | Gateway и SSO |
+| [Предметные сводки](admin-workspace.md) | `/admin/users/overview`, `/admin/news/overview`, `/admin/academic/grades/import/overview`, `/admin/scheduling/data-overview`, `/live-rooms/overview`, `/admin/operations/sources/{source}` | Роль admin |
+| [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`, рабочие карточки под `/support/staff/work` и сводка под `/support/staff/overview`. С AI-оверлеем также доступны история, черновики, решения и переписка под `/support/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
+| [Диагностика доставки](../backend/notifications/docs/api-schema.md#диагностика-доставки) | `/admin/delivery/overview` и `/admin/delivery/issues` | Роль admin |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | [GET/POST/DELETE /users/me/telegram-link в SSO](../backend/sso/docs/api-schema.md#привязка-telegram), личные /start, /help и /reset_password, выбор языка и группы, расписание, Copilot, Kafka-задания | — |
 

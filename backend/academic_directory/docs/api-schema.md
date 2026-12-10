@@ -76,3 +76,5 @@ CSV в UTF-8, до 1 МиБ и 1000 строк данных. Заголовок 
 Подтверждённое создание, изменение или удаление оценки создаёт событие `grades` в `notifications.events.v1` для связанного аккаунта студента. Уведомление сообщает о факте изменения, без значения оценки. Неизменившаяся строка импорта не публикуется повторно.
 
 `GET /internal/v1/context/lesson-teacher/{accountId}` по действующей SSO-сессии разрешает UUID преподавателя из Scheduling в карточку `teacher`. Возвращает `entityType`, `entityId`, `entityVersion`, `data.id` и `data.name`. При отсутствии однозначной карточки возвращает 404.
+
+`GET /api/v1/admin/academic/grades/import/overview?days=1` требует роль admin и допускает 1, 7 и 30 дней. Ответ `{updatedAt,lastImportAt,rows}`. Элемент `rows` содержит `previous,files,created,updated,unchanged`. Только подтверждённые импорты попадают в выборку.

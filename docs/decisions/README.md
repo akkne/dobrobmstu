@@ -74,15 +74,11 @@
 | [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
 | [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
-| [Ревизии публикаций News и курсоры ленты](0069-news-core.md) | 2026-12-10 |
 | [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
 | [Мобильный клиент burmalstu](0069-burmalstu-mobile.md) | 2026-12-10 |
-| [Роль старосты и данные профиля](0074-representative-and-profile-details.md) | 2026-12-10 |
-| [Мобильная доставка событий Notifications](0072-mobile-push-delivery.md) | 2026-12-10 |
 | [Общие данные мобильного клиента и ЛКС](0073-shared-mobile-web-workspace.md) | 2026-12-10 |
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
 | [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
-| [News Admin и публичный портал](0073-news-portal-web.md) | 2026-12-10 |
 | [Каталог литературы в AI Context](0074-ai-library-catalog.md) | 2026-12-10 |
 | [AI Call читает контекст по действующей SSO-сессии](0075-ai-call-current-context.md) | 2026-12-10 |
 | [Естественный язык для личного планирования](0076-ai-personal-planning.md) | 2026-12-10 |
@@ -107,7 +103,6 @@
 | [Схемы и граф Routing хранятся в PostgreSQL](0097-routing-map-storage.md) | 2026-12-10 |
 | [Опубликованные карты Routing и демонстрационная навигация ЛКС](0107-routing-live-publication.md) | 2026-12-10 |
 | [Отдельный экран 404 публичного портала](0098-standalone-portal-404.md) | 2026-12-10 |
-| [Восстановление пароля через привязанный Telegram](0098-telegram-password-recovery.md) | 2026-12-10 |
 | [Отдельный экран 404 личного кабинета](0099-standalone-lks-404.md) | 2026-12-10 |
 | [Учебные данные владельца аккаунта в SSO](0100-student-profile-onboarding.md) | 2026-12-10 |
 | [Проверка названия группы по справочнику расписания](0101-study-group-catalog.md) | 2026-12-10 |
@@ -120,6 +115,14 @@
 | [Документы вне карточки «Входящие»](0109-lks-inbox-documents.md) | 2026-12-10 |
 | [Аналитика распределения нагрузки в Personal Planner](0110-planner-workload.md) | 2026-12-10 |
 | [Каталог расписания для планирования нагрузки](0111-planner-schedule-catalog.md) | 2026-12-10 |
+| [Рабочая очередь обращений администратора](0112-support-staff-workflow.md) | 2026-12-10 |
+| [Панель администратора в личном кабинете](0113-admin-lks.md) | 2026-12-10 |
 | [Общие задачи и группа без дисциплины](0114-planner-shared-tasks.md) | 2026-12-10 |
+| [Восстановление пароля через привязанный Telegram](0115-telegram-password-recovery.md) | 2026-12-10 |
+| [Ревизии публикаций News и курсоры ленты](0116-news-core.md) | 2026-12-10 |
+| [Мобильная доставка событий Notifications](0117-mobile-push-delivery.md) | 2026-12-10 |
+| [News Admin и публичный портал](0118-news-portal-web.md) | 2026-12-10 |
+| [Роль старосты и данные профиля](0119-representative-and-profile-details.md) | 2026-12-10 |
+| [Операционные показатели в панели администратора](0125-admin-operational-telemetry.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

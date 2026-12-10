@@ -24,6 +24,7 @@ import { openAuth } from "@/lib/auth-navigation";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import type { Language, TicketRecord } from "@/lib/schemas/portal";
+import { SupportThreadView } from "./SupportThreadView";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const inputClass = "glass-inset rounded-[11px] px-3 py-2 text-[14px] text-ink outline-none";
@@ -638,11 +639,12 @@ function SupportCard({
           </div>
         </>
       )}
-      {ticket.status === "kept" && (
+      {ticket.status === "kept" && <>
         <p className="text-[13px] font-semibold text-success">
           {tr(lang, "Зарегистрировано", "Registered")}
         </p>
-      )}
+        <SupportThreadView id={ticket.id} lang={lang} />
+      </>}
     </article>
   );
 }

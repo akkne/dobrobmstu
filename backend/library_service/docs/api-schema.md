@@ -22,3 +22,5 @@
 Недопустимый диапазон или длина возвращают 400 с кодом `invalid_filter`. ASP.NET Core возвращает 400 при невозможности прочитать числовой параметр. Каждый элемент `items` имеет поля библиографической записи `data` из контракта событий.
 
 [Библиографическая запись](kafka.md) · [Контракт помощника](../../ai_call_service/docs/api-schema.md)
+
+`GET /internal/v1/operations/overview` предназначен для внутренней сети и возвращает `{updatedAt,active,withdrawn,rejected,pending,oldestPendingAt,lastImportedAt}`. Публичный доступ проходит через административный маршрут Gateway.

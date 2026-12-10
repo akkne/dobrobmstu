@@ -8,7 +8,7 @@
 | CatalogScheduleEntries | Нормализованные записи локальной выгрузки: исходный ID события, группа, ID группы источника, дисциплина, время, часовой пояс, правило повторения, аудитория, описание, ФИО преподавателей и их стабильные ID. Индексы по группе, времени и GIN по преподавателям |
 | CatalogScheduleSnapshots | Неизменённые JSONB-файлы групп и преподавателей с временем импорта; записи заменяются атомарно вместе с каталогом |
 | Rooms | PK Id, Label, Capacity и Equipment (text[]). Локальная копия карточки зарегистрированной аудитории |
-| Requests | UUID PK Id, AuthorId, Kind, LessonId и LessonRevision для переноса, интервал и RoomId, Status и Revision, Reason, DecidedBy, DecidedAt. Подтверждённая самостоятельная заявка является бронью с тем же ID |
+| Requests | UUID PK Id, AuthorId, Kind, LessonId и LessonRevision для переноса, интервал и RoomId, Status и Revision, Reason, DecidedBy, CreatedAt и DecidedAt. Индексы по (Status, CreatedAt, Id) и DecidedAt обслуживают очередь и отчёт. Подтверждённая самостоятельная заявка является бронью с тем же ID |
 | Receipts | PK (Actor, Key), Fingerprint SHA-256 метода, пути и типизированного тела, статус и JSON результата или машинный код зафиксированного конфликта |
 | Outbox | Sequence (identity PK), уникальные EventId и (EntityType, EntityId, EntityVersion), Payload и PublishedAt. Индекс (PublishedAt, Sequence) обслуживает очередь |
 | Gates | Строка commands сериализует изменения и хранит ревизию выдачи. Независимая строка publisher упорядочивает публикацию нескольких экземпляров |
@@ -22,3 +22,5 @@
 [Поведение HTTP и Kafka](api-schema.md) · [Метрики](metrics.md)
 
 Миграция `LessonWorkloadClassification` добавляет nullable текстовые поля `LessonKind` и `DeliveryMode` таблицы `Lessons`. Старые экземпляры получают NULL. В сводке Planner их время учитывается в сегменте занятий без типа, пока не поступит явный тип или формат онлайн.
+
+Миграция `AdminRequestQueue` восстанавливает время подачи из первого сохранённого события заявки. Для карточек без такого события значение остаётся null.

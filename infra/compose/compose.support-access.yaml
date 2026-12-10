@@ -48,7 +48,7 @@ services:
       ReverseProxy__Routes__access-requests__ClusterId: support
       ReverseProxy__Routes__access-requests__Match__Path: /api/v1/support/access-requests
       ReverseProxy__Routes__access-staff-queue__ClusterId: support
-      ReverseProxy__Routes__access-staff-queue__Match__Path: /api/v1/support/staff/tickets
+      ReverseProxy__Routes__access-staff-queue__Match__Path: /api/v1/support/staff/{**rest}
       ReverseProxy__Clusters__support__Destinations__support__Address: http://support-service:8080
     depends_on:
       support-service:

@@ -15,7 +15,7 @@ import { DEMO_ROLES, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionarie
 import { SsoRoleSchema, type SsoRole, type SsoUser } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
-export function AdminView() {
+export function AdminView({ embedded = false }: { embedded?: boolean }) {
   const { lang, authMode, ssoUser, effectiveRole, bookings, setRole, announce } = usePortal();
 
   const [users, setUsers] = useState<SsoUser[]>([]);
@@ -117,7 +117,7 @@ export function AdminView() {
 
   return (
     <div className="grid gap-5">
-      <PageHeader
+      {!embedded && <PageHeader
         title={tr(lang, "Администрирование", "Administration")}
         subtitle={tr(
           lang,
@@ -132,7 +132,7 @@ export function AdminView() {
             </span>
           </Link>
         }
-      />
+      />}
 
       {effectiveRole !== "admin" ? (
         <InteractiveCard rim dotGrid tilt={false} accent="amber" className="grid gap-3 max-w-[600px]">

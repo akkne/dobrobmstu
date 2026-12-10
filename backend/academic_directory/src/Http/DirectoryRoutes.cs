@@ -85,6 +85,7 @@ public static class DirectoryRoutes
             await grades.DeleteAsync(id, revision, ct);
             return Results.NoContent();
         });
+        admin.MapGet("/grades/import/overview", GradeImportOverview.ReadAsync);
         admin.MapPost("/grades/import", (HttpContext http, GradeRegister grades, CancellationToken ct) => grades.ImportAsync(http, ct));
     }
 

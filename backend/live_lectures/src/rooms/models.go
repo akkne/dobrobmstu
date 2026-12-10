@@ -14,6 +14,7 @@ type Operation string
 
 const (
 	ListRooms                Operation = "list"
+	Overview                 Operation = "overview"
 	GetRoom                  Operation = "get"
 	StartRoom                Operation = "create"
 	PrepareRoom              Operation = "prepare"
@@ -35,6 +36,7 @@ type Command struct {
 	Profile                                                contracts.Profile
 	Limit                                                  *int
 	ExpectedVersion                                        int64
+	Days                                                   int
 }
 type Result struct {
 	Status     int

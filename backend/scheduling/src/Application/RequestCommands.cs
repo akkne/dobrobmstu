@@ -28,6 +28,7 @@ public sealed class RequestCommands(SchedulingDb db, Placements placements, Even
             RoomId = room.Id,
             LessonId = input.LessonId,
             LessonRevision = lessonRevision,
+            CreatedAt = clock.GetUtcNow(),
             StartsAt = time.Start,
             EndsAt = time.End
         };
@@ -49,6 +50,7 @@ public sealed class RequestCommands(SchedulingDb db, Placements placements, Even
             Id = Guid.NewGuid(),
             AuthorId = actor.Id,
             Kind = "booking",
+            CreatedAt = now,
             RoomId = room.Id,
             StartsAt = time.Start,
             EndsAt = time.End,

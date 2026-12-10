@@ -99,8 +99,15 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
         return new
         {
             facts,
-            sources = facts.Select(f => new { source = f.Source, kind = f.EntityType, id = f.EntityId, version = f.EntityVersion, href = f.Source == LibraryCatalog.Source ? f.Data.GetProperty("sourceUrl").GetString()
-                : $"/internal/v1/context/{f.EntityType}/{f.EntityId}" }),
+            sources = facts.Select(f => new
+            {
+                source = f.Source,
+                kind = f.EntityType,
+                id = f.EntityId,
+                version = f.EntityVersion,
+                href = f.Source == LibraryCatalog.Source ? f.Data.GetProperty("sourceUrl").GetString()
+                : $"/internal/v1/context/{f.EntityType}/{f.EntityId}"
+            }),
             completeness = new
             {
                 mode = request.Intent is "current" or "nextLesson" or "nextLessonTeacher" or "scheduleOnDate" or "groupAccess" ? "owner" : request.Intent == "librarySearch" ? "catalog" : "observedCurrentVersions",

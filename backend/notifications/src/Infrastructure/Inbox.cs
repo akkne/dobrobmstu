@@ -109,10 +109,12 @@ internal sealed class Inbox(NotificationDatabase db, TimeProvider clock)
 
     public Task<int> CompleteAsync(DeliveryResult result, CancellationToken ct)
     {
-        var next = clock.GetUtcNow().AddSeconds(Math.Clamp(result.RetryAfter, 2, 86400));
+        var now = clock.GetUtcNow();
+        var next = now.AddSeconds(Math.Clamp(result.RetryAfter, 2, 86400));
         return db.Notices.Where(n => n.Id == result.Id && n.Attempt == result.Attempt && n.State == "sending")
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.State, result.Status == "retry" ? "pending" : result.Status)
                 .SetProperty(n => n.Visible, n => n.Visible && result.Status != "obsolete")
+                .SetProperty(n => n.DeliveredAt, result.Status == "sent" ? now : (DateTimeOffset?)null)
                 .SetProperty(n => n.NextAttempt, next), ct);
     }
 

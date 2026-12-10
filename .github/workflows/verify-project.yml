@@ -206,6 +206,8 @@ jobs:
       - run: dotnet format backend/notifications/Notifications.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/notifications/Notifications.slnx --no-restore
       - run: dotnet test backend/notifications/Notifications.slnx --no-build
+        env:
+          NOTIFICATIONS_TEST_DATABASE: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       - name: Check notifications consumer with Kafka
         run: |
           docker compose --project-directory . up --build -d notifications

@@ -17,6 +17,8 @@ internal sealed class NotificationDatabase(DbContextOptions<NotificationDatabase
         notice.HasIndex(n => new { n.RecipientId, n.EventId }).IsUnique();
         notice.HasIndex(n => new { n.State, n.NextAttempt });
         notice.HasIndex(n => new { n.RecipientId, n.DueAt });
+        notice.HasIndex(n => n.CreatedAt);
+        notice.HasIndex(n => n.DeliveredAt);
         var devices = model.Entity<PushDevice>();
         devices.HasIndex(d => d.Token).IsUnique();
         devices.HasIndex(d => new { d.UserId, d.ExpiresAt });

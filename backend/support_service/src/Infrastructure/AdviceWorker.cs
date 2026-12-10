@@ -78,7 +78,7 @@ internal sealed class AdviceWorker(IServiceScopeFactory scopes, IOptions<Support
         OutboxMessage? retry = null;
         if (advice is not null || ticket.Attempt >= MaxAttempts)
         {
-            ticket.RecordAdvice(advice);
+            ticket.RecordAdvice(advice, clock.GetUtcNow());
         }
         else
         {

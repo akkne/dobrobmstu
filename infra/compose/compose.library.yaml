@@ -26,7 +26,7 @@ services:
       Kafka__BootstrapServers: kafka:9092
       Library__ImportPath: /catalog
       Library__ScanSeconds: ${LIBRARY_SCAN_SECONDS:-15}
-    networks: [default, library-data]
+    networks: [default, sso-api, library-data]
     volumes:
       - type: bind
         source: ${LIBRARY_METADATA_DIR:?Set LIBRARY_METADATA_DIR to the input directory}
@@ -44,6 +44,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  api-gateway:
+    environment:
+      Operations__Sources__Library: http://library-service:8080
 
 networks:
   library-data:
