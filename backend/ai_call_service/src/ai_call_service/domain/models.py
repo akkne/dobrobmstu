@@ -9,6 +9,9 @@ class Operation(StrEnum):
     NEXT_LESSON_TEACHER = "next_lesson_teacher"
     SCHEDULE_ON_DATE = "schedule_on_date"
     LIBRARY_SEARCH = "library_search"
+    WORKLOAD_PLAN = "workload_plan"
+    CREATE_EVENT = "create_event"
+    FEATURE_HELP = "feature_help"
     UNSUPPORTED = "unsupported"
 
 
@@ -68,3 +71,4 @@ class Answer:
     text: str
     sources: tuple[Source, ...] = ()
     action: None = None
+    intent: Literal["workload_plan", "create_event", "feature_help"] | None = None

@@ -200,8 +200,8 @@ function AssistantSessionView() {
               <p className="text-center text-[14px] sm:text-[15px] leading-[1.5] text-ink-secondary max-w-[520px]">
                 {tr(
                   lang,
-                  "Подскажу расписание и аудитории, найду преподавателя или подберу учебники в библиотеке университета.",
-                  "Ask about your classes, rooms, instructors, or find textbooks in the university library.",
+                  "Помогу с расписанием, преподавателями, учебниками, личными событиями и планированием нагрузки.",
+                  "Ask about classes, instructors, textbooks, personal events or planning your workload.",
                 )}
               </p>
             </div>
@@ -239,7 +239,7 @@ function AssistantSessionView() {
                   {entry.question}
                 </div>
                 {entry.status === "answered" ? (
-                  <AssistantReplyCard reply={entry.reply} />
+                  <AssistantReplyCard reply={entry.reply} question={entry.question} />
                 ) : (
                   <StateBlock
                     variant="error"

@@ -6,15 +6,26 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { addNaturalEvent, confirmPersonalPlan, generateManualPlan, generatePersonalPlan, readPersonalTask, type PersonalTask, type PlanPreview } from "@/lib/api/planner";
 import { dateInZone, eventDate, localDate, newCommandKey, planningError, planningMidnight } from "@/lib/domain/personal-calendar";
+import type { AssistantHandoff } from "@/lib/assistant-planning-handoff";
 import { tr } from "@/lib/i18n/dictionaries";
 import { addDays } from "@/lib/i18n/format";
 import type { Language } from "@/lib/schemas/portal";
 
 const field = "glass-inset rounded-[9px] px-2.5 py-2";
 
-export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Language; timeZone?: string; onChange: () => void }) {
-  const [text, setText] = useState("");
-  const [eventText, setEventText] = useState("");
+export function LivePersonalPlanner({
+  lang,
+  timeZone,
+  onChange,
+  initialRequest,
+}: {
+  lang: Language;
+  timeZone?: string;
+  onChange: () => void;
+  initialRequest: AssistantHandoff | null;
+}) {
+  const [text, setText] = useState(() => initialRequest?.intent === "workload_plan" ? initialRequest.text : "");
+  const [eventText, setEventText] = useState(() => initialRequest?.intent === "create_event" ? initialRequest.text : "");
   const [chosenFrom, setFrom] = useState<string>();
   const [chosenTo, setTo] = useState<string>();
   const today = timeZone ? dateInZone(new Date(), timeZone) : "";
@@ -33,7 +44,6 @@ export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Langua
   const pending = useRef<AbortController | null>(null);
   const fallback = tr(lang, "Не удалось выполнить запрос.", "The request could not be completed.");
   useEffect(() => () => pending.current?.abort(), []);
-
   function resetProposal() {
     setProposal(null);
     setPlanDay(null);
