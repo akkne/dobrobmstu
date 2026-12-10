@@ -114,7 +114,7 @@ func TestControllerLifecycle(t *testing.T) {
 	host := contracts.Profile{ID: "00000000-0000-4000-8000-000000000003", DisplayName: "Преподаватель", Role: "teacher"}
 	user := contracts.Profile{ID: "00000000-0000-4000-8000-000000000004", DisplayName: "Student", Role: "student"}
 	room := rooms.Command{RoomID: rid, Title: "Lecture", Profile: host}
-	call := func(cmd rooms.Command, op string, status int, code string) map[string]any {
+	call := func(cmd rooms.Command, op rooms.Operation, status int, code string) map[string]any {
 		t.Helper()
 		cmd.Operation = op
 		r, err := service.Do(ctx, cmd)

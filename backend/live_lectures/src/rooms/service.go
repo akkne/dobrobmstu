@@ -96,38 +96,32 @@ func (s *Service) Do(ctx context.Context, c Command) (Result, error) {
 	var r Result
 	var err error
 	switch c.Operation {
-	case "roster":
+	case ListRooms:
+		r, err = s.read(ctx, c, operation.list)
+	case GetRoom:
+		r, err = s.read(ctx, c, operation.get)
+	case GetInvitation:
+		r, err = s.read(ctx, c, operation.general)
+	case ListRemovals:
+		r, err = s.read(ctx, c, operation.removals)
+	case ListParticipants:
 		r, err = s.roster(ctx, c)
-	case "list", "get", "invitation", "removals":
-		r, err = s.read(ctx, c, operation.dispatch)
-	default:
-		r, err = s.write(ctx, c, operation.dispatch)
-	}
-	return r, dbError(err)
-}
-func (o operation) dispatch() (Result, error) {
-	switch o.c.Operation {
-	case "list":
-		return o.list()
-	case "create", "prepare":
-		return o.save()
-	case "get":
-		return o.get()
-	case "end":
-		return o.end()
-	case "invitation", "rotate":
-		return o.general()
-	case "admit":
-		return o.admit()
-	case "presence":
-		return o.heartbeat()
-	case "leave":
-		return o.leave()
-	case "remove", "personal":
-		return o.moderate()
-	case "removals":
-		return o.removals()
+	case StartRoom, PrepareRoom:
+		r, err = s.write(ctx, c, operation.save)
+	case EndRoom:
+		r, err = s.write(ctx, c, operation.end)
+	case RotateInvitation:
+		r, err = s.write(ctx, c, operation.general)
+	case AdmitParticipant:
+		r, err = s.write(ctx, c, operation.admit)
+	case RenewPresence:
+		r, err = s.write(ctx, c, operation.heartbeat)
+	case LeaveRoom:
+		r, err = s.write(ctx, c, operation.leave)
+	case RemoveParticipant, CreatePersonalInvitation:
+		r, err = s.write(ctx, c, operation.moderate)
 	default:
 		return Result{}, hidden()
 	}
+	return r, dbError(err)
 }
