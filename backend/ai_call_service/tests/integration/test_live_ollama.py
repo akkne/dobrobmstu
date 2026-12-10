@@ -1,10 +1,14 @@
 import os
 from dataclasses import replace
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
 from ai_call_service.infrastructure.ollama import OllamaPlanner
+from ai_call_service.planning.nlp import PlanningNlp
+from ai_call_service.planning.service import event_input
 
 
 async def test_real_candidate_metadata_schema_and_ru_en(settings):
@@ -14,3 +18,39 @@ async def test_real_candidate_metadata_schema_and_ru_en(settings):
     settings = replace(settings, llm_url=url, model=os.getenv("LLM_MODEL", "qwen3.5:4b"))
     async with httpx.AsyncClient(trust_env=False) as client:
         await OllamaPlanner(client, settings).check()
+
+
+@pytest.mark.parametrize(
+    ("lang", "text", "starts_at", "ends_at"),
+    [
+        (
+            "ru",
+            "Завтра с 18:00 до 19:30 тренировка в спортзале",
+            "2026-12-11T18:00:00+03:00",
+            "2026-12-11T19:30:00+03:00",
+        ),
+        (
+            "en",
+            "Training at the gym tomorrow from 18:00 to 19:30",
+            "2026-12-11T18:00:00+03:00",
+            "2026-12-11T19:30:00+03:00",
+        ),
+    ],
+)
+async def test_real_candidate_extracts_local_event_with_exact_evidence(
+    settings, lang, text, starts_at, ends_at
+):
+    url = os.getenv("AI_LIVE_OLLAMA_URL")
+    if not url:
+        pytest.skip("Set AI_LIVE_OLLAMA_URL to explicitly evaluate a local candidate")
+    settings = replace(settings, llm_url=url, model=os.getenv("LLM_MODEL", "qwen3.5:4b"))
+    zone = ZoneInfo("Europe/Moscow")
+    now = datetime(2026, 12, 10, 12, tzinfo=zone)
+    async with httpx.AsyncClient(trust_env=False) as client:
+        nlp = PlanningNlp(OllamaPlanner(client, settings))
+        draft = await nlp.event(text, now, zone, lang)
+    assert event_input(draft, text, now, zone.key)["interval"] == {
+        "kind": "timed",
+        "startsAt": starts_at,
+        "endsAt": ends_at,
+    }
