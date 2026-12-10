@@ -169,4 +169,45 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await page.getByRole("button", { name: "Подтвердить" }).first().click();
     await expect(page.getByText("Подтверждено").first()).toBeVisible();
   });
+
+  test("mobile viewport (390x844) renders key routes without horizontal overflow", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileRoutes = ["/", "/university", "/calendar", "/study", "/ai", "/messages", "/rooms", "/auth"];
+    for (const route of mobileRoutes) {
+      await page.goto(route);
+      await expect(page.locator("h1").first()).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow, `Mobile horizontal overflow detected on ${route}`).toBe(false);
+    }
+  });
+
+  test("keyboard search shortcut (Ctrl+K) and reduced-motion mode", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /Привет/ })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.locator("#burmalstu-main").click({ position: { x: 10, y: 10 } });
+
+    await page.keyboard.press("Control+k");
+    const searchDialog = page.getByRole("dialog", { name: /Поиск по порталу/ });
+    await expect(searchDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(searchDialog).toBeHidden();
+
+    await page.goto("/university");
+    await expect(page.getByRole("heading", { name: "Университет" })).toBeVisible();
+    await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+    await expect(page.getByRole("heading", { name: "University" })).toBeVisible();
+    await page.getByRole("button", { name: /Toggle color theme|Переключить тему/i }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    expect(errors).toEqual([]);
+  });
 });
