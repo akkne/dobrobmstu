@@ -4,18 +4,35 @@ import { Preferences } from "../components/preferences";
 import { accountUrl } from "../lib/config";
 import type { Locale } from "../../admin/src/contracts";
 import { landing, type LandingCopy } from "./copy";
+import { FlowLines, ProductPreview } from "./product-preview";
+import { featureVisuals } from "./feature-visuals";
 
 const sections = ["/#features", "/#students", "/#instructors", "/news"];
+
+function Navigation({ locale, text }: { locale: Locale; text: LandingCopy }) {
+  return <nav aria-label={locale === "ru" ? "Основная навигация" : "Main navigation"}>
+    {sections.map((href, index) => <Link href={href} key={href}>{text.nav[index]}</Link>)}
+  </nav>;
+}
+
+function AccountAction({ text, compact = false }: { text: LandingCopy; compact?: boolean }) {
+  return <a href={accountUrl()} className="button primary landing-action">
+    {compact ? text.login : text.account}<span aria-hidden="true">↗</span>
+  </a>;
+}
 
 export function LandingHeader({ locale, theme }: { locale: Locale; theme: "light" | "dark" }) {
   const text = landing[locale];
   return <header className="site-header landing-header"><div className="shell header-inner">
     <Link href="/" className="brand"><Waves />{text.brand}</Link>
-    <nav aria-label={locale === "ru" ? "Основная навигация" : "Main navigation"}>
-      {sections.map((href, index) => <Link href={href} key={href}>{text.nav[index]}</Link>)}
-    </nav>
-    <div className="actions header-actions"><Preferences locale={locale} theme={theme} />
-      <a href={accountUrl()} className="button primary">{text.login}<span aria-hidden="true"> ↗</span></a>
+    <div className="desktop-nav"><Navigation locale={locale} text={text} /></div>
+    <div className="header-actions">
+      <Preferences locale={locale} theme={theme} />
+      <AccountAction text={text} compact />
+      <details className="mobile-nav">
+        <summary aria-label={text.menu}><span /><span /></summary>
+        <Navigation locale={locale} text={text} />
+      </details>
     </div>
   </div></header>;
 }
@@ -35,36 +52,16 @@ export function LandingFooter({ locale }: { locale: Locale }) {
   </div></footer>;
 }
 
-function ProductPreview({ text }: { text: LandingCopy }) {
-  return <section className="preview-frame" aria-label={text.previewName + " · " + text.demo}>
-    <div className="preview-bar"><strong>{text.previewName}</strong><span>{text.demo}</span></div>
-    <div className="preview-grid">
-      <div className="preview-schedule">
-        <span>{text.nextLesson}</span>
-        <h2>{text.lesson}</h2>
-        <p>{text.time} · {text.room}</p>
-        <hr />
-        <strong>{text.today}</strong>
-        <ul>{text.lessons.map((item, i) => <li key={item}><time>{["10:15", "12:00", "14:30"][i]}</time>{item}</li>)}</ul>
-      </div>
-      <div className="preview-side">
-        <div><strong>{text.tasks}</strong><span>☐ {text.task}</span></div>
-        <div><strong>{text.assistant}</strong><span>✧ {text.prompt}</span></div>
-        <div><strong>{text.messages}</strong><span>◌ {text.message}</span></div>
-      </div>
-    </div>
-  </section>;
-}
-
 export function Hero({ text }: { text: LandingCopy }) {
   return <section className="hero">
+    <FlowLines />
     <div className="shell hero-inner">
       <div className="hero-copy">
-        <h1>{text.hero[0]}<span>{text.hero[1]}</span></h1>
+        <h1>{text.hero[0]} <span>{text.hero[1]}</span></h1>
         <p>{text.intro}</p>
         <div className="actions">
-          <a href={accountUrl()} className="button primary">{text.account}<span aria-hidden="true"> ↗</span></a>
-          <a href="#features" className="button">{text.whatsInside}</a>
+          <AccountAction text={text} />
+          <a href="#features" className="button landing-action secondary-action">{text.whatsInside}<span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <ProductPreview text={text} />
@@ -73,16 +70,20 @@ export function Hero({ text }: { text: LandingCopy }) {
 }
 
 export function FeatureSections({ text }: { text: LandingCopy }) {
-  const glyphs = ["▤", "✓", "✧", "◌", "▷", "◴", "▧"];
   return <>
     <section id="features" className="shell section-pad" aria-labelledby="feature-heading">
       <h2 id="feature-heading">{text.features}</h2>
       <div className="bento">
-        {text.cards.map(([title, description], i) => <article className="feature-card panel" key={title}>
-          <span aria-hidden="true" className="feature-icon">{glyphs[i]}</span>
-          <h3>{title}</h3><p>{description}</p>
-          {i === 3 && <span className="feature-status">{text.planned}</span>}
-        </article>)}
+        {text.cards.map(([title, description], i) => {
+          const Visual = featureVisuals[i];
+          return <article className="feature-card panel" key={title}>
+            <div className="feature-copy">
+              <h3>{title}</h3><p>{description}</p>
+            </div>
+            <div className="feature-visual" aria-hidden="true"><Visual text={text} /></div>
+            {(i === 2 || i === 3 || i === 4) && <span className="feature-status">{text.demo}</span>}
+          </article>;
+        })}
       </div>
     </section>
     <div className="shell audience-grid">
@@ -97,7 +98,7 @@ export function FeatureSections({ text }: { text: LandingCopy }) {
 export function Closing({ text }: { text: LandingCopy }) {
   return <section className="shell section-pad">
     <div className="closing panel"><div><Waves /><h2>{text.cta}</h2></div>
-      <a href={accountUrl()} className="button primary">{text.account}<span aria-hidden="true"> ↗</span></a>
+      <AccountAction text={text} />
     </div>
   </section>;
 }

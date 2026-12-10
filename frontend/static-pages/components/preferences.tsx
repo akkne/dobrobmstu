@@ -10,7 +10,7 @@ export function Preferences({ locale, theme }: { locale: "ru" | "en"; theme: "li
   }
   return <div className="preferences">
     <button className="quiet-button" type="button" onClick={() => write("portal_language", locale === "ru" ? "en" : "ru")}
-      aria-label={locale === "ru" ? "Switch to English" : "Переключить на русский"}>{locale === "ru" ? "EN" : "RU"}</button>
+      aria-label={locale === "ru" ? "EN · Switch to English" : "RU · Переключить на русский"}>{locale === "ru" ? "EN" : "RU"}</button>
     <button className="quiet-button theme-control" type="button" aria-label={locale === "ru" ? "Переключить цветовую тему" : "Switch color theme"}
       aria-pressed={theme === "dark"} onClick={() => {
         const next = theme === "dark" ? "light" : "dark";

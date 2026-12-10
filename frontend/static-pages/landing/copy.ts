@@ -8,6 +8,18 @@ const ru = {
   features: "Возможности платформы",
   whatsInside: "Что внутри",
   previewName: "Личный кабинет",
+  menu: "Меню",
+  previewNav: ["Обзор", "Расписание", "Задачи", "Помощник", "Сообщения"],
+  previewDay: "Среда, 9 декабря",
+  week: ["Пн", "Вт", "Ср", "Чт", "Пт"],
+  moreTasks: ["Прочитать конспект", "Решить задачи"],
+  chatLine: "Встретимся у аудитории?",
+  chatReply: "Да, буду к 14:20",
+  lectureTitle: "Математический анализ",
+  noticeTitle: "Лабораторная перенесена",
+  requestTitle: "Бронирование аудитории",
+  received: "Отправлена",
+  reviewing: "На рассмотрении",
   demo: "Демо",
   today: "Расписание на сегодня",
   nextLesson: "Ближайшее занятие",
@@ -46,7 +58,7 @@ const ru = {
   admin: "Управление новостями",
   footer: "Цифровая университетская платформа",
   cta: "Ваш учебный день начинается здесь",
-  planned: "В разработке",
+
 };
 
 const en: typeof ru = {
@@ -59,6 +71,18 @@ const en: typeof ru = {
   features: "Platform features",
   whatsInside: "Explore the platform",
   previewName: "Your dashboard",
+  menu: "Menu",
+  previewNav: ["Overview", "Schedule", "Tasks", "Assistant", "Messages"],
+  previewDay: "Wednesday, 9 December",
+  week: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  moreTasks: ["Read the lecture notes", "Solve the exercises"],
+  chatLine: "Meet outside the classroom?",
+  chatReply: "Yes, see you at 14:20",
+  lectureTitle: "Mathematical analysis",
+  noticeTitle: "Lab session rescheduled",
+  requestTitle: "Classroom booking",
+  received: "Submitted",
+  reviewing: "In review",
   demo: "Demo",
   today: "Today’s schedule",
   nextLesson: "Next class",
@@ -97,7 +121,7 @@ const en: typeof ru = {
   admin: "Manage news",
   footer: "Your digital university workspace",
   cta: "Your study day starts here",
-  planned: "In development",
+
 };
 
 export const landing = { ru, en };
