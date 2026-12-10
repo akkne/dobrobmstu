@@ -67,14 +67,19 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(calendar).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Заметки", exact: true })).toHaveCount(0);
 
-    const deadlineBox = await deadlines.boundingBox();
-    const calendarBox = await calendar.boundingBox();
-    expect(deadlineBox!.width).toBeCloseTo(calendarBox!.width, 0);
+    const [deadlineBox, calendarBox] = await deadlines.evaluate(
+      (deadlineCard, calendarCard) => [deadlineCard, calendarCard].map((card) => {
+        const { top, bottom, width, height } = card.getBoundingClientRect();
+        return { top, bottom, width, height };
+      }),
+      await calendar.elementHandle(),
+    );
+    expect(deadlineBox.width).toBeCloseTo(calendarBox.width, 0);
     if (isMobile) {
-      expect(calendarBox!.y).toBeGreaterThan(deadlineBox!.y + deadlineBox!.height);
+      expect(calendarBox.top).toBeGreaterThan(deadlineBox.bottom);
     } else {
-      expect(deadlineBox!.y).toBeCloseTo(calendarBox!.y, 0);
-      expect(deadlineBox!.height).toBeCloseTo(calendarBox!.height, 0);
+      expect(deadlineBox.top).toBeCloseTo(calendarBox.top, 0);
+      expect(deadlineBox.height).toBeCloseTo(calendarBox.height, 0);
     }
 
     const task = deadlines.getByRole("listitem").filter({ hasText: "Подготовиться к семинару" });
