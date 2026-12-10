@@ -70,7 +70,8 @@ export const GroupOptionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   program: z.string().optional(),
-  faculty: z.string().optional(),
+  faculty: z.string().nullish(),
+  department: z.string().nullish(),
 });
 export type GroupOption = z.infer<typeof GroupOptionSchema>;
 
