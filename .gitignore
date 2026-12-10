@@ -21,3 +21,6 @@ __pycache__/
 .ruff_cache/
 /backend/telegram_bot/data/
 .agents/skills/web-design-atlas/
+
+/.jury-runtime/
+/jury-data/telegram.token
