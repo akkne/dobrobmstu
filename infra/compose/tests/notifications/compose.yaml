@@ -3,6 +3,11 @@ services:
     environment:
       Telegram__BotName: NotificationFixtureBot
       Telegram__ServiceKey: test-only-telegram-service-key-for-fixture
+  notifications:
+    environment:
+      Push__Enabled: "true"
+      Push__Origin: http://telegram-fixture:8080
+      Push__AccessToken: ""
   telegram-fixture:
     networks: [default, sso-api]
     build: ./tests/notifications
@@ -12,6 +17,7 @@ services:
     environment:
       TELEGRAM_BOT_TOKEN: "123:fixture"
       TELEGRAM_SERVICE_KEY: test-only-telegram-service-key-for-fixture
+      TELEGRAM_DIRECTORY_ORIGIN: http://telegram-fixture:8080
       PLANNER_ORIGIN: http://telegram-fixture:8080
       TELEGRAM_API_BASE: http://telegram-fixture:8080
     depends_on:
