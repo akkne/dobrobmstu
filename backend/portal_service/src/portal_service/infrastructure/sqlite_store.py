@@ -244,36 +244,47 @@ class SqlitePortalRepository:
 
     def _remove_retired_workspace_records(self) -> None:
         with self._tx(immediate=True) as conn:
-            if conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
-                return
-            conn.execute(
-                """DELETE FROM tasks WHERE revision = 1 AND created_at = ?
-                   AND id IN (owner_user_id || ':program', owner_user_id || ':math',
-                              owner_user_id || ':seminar', owner_user_id || ':download')""",
-                ("2026-12-09T10:00:00+03:00",),
-            )
-            conn.execute(
-                """DELETE FROM notes WHERE revision = 1 AND saved = 0
-                   AND id IN (owner_user_id || ':calculus', owner_user_id || ':english',
-                              owner_user_id || ':project')""",
-            )
-            conn.execute(
-                """DELETE FROM messages WHERE
-                   (conversation_id = user_id || ':office' AND client_message_id IN ('seed-off-1', 'seed-off-2'))
-                   OR (conversation_id = user_id || ':tutor' AND client_message_id = 'seed-tut-1')
-                   OR (conversation_id = user_id || ':irina' AND client_message_id = 'seed-iri-1')""",
-            )
-            conn.execute(
-                """DELETE FROM conversations
-                   WHERE id IN (user_id || ':office', user_id || ':tutor', user_id || ':irina')
-                   AND NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id)""",
-            )
-            conn.execute(
-                """UPDATE conversations SET title_ru = 'Архив переписки', title_en = 'Archived messages',
-                   initials_ru = 'АП', initials_en = 'AM', unread = 0
-                   WHERE id IN (user_id || ':office', user_id || ':tutor', user_id || ':irina')""",
-            )
-            conn.execute("PRAGMA user_version = 1")
+            version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+            if version < 1:
+                conn.execute(
+                    """DELETE FROM tasks WHERE revision = 1 AND created_at = ?
+                       AND id IN (owner_user_id || ':program', owner_user_id || ':math',
+                                  owner_user_id || ':seminar', owner_user_id || ':download')""",
+                    ("2026-12-09T10:00:00+03:00",),
+                )
+                conn.execute(
+                    """DELETE FROM notes WHERE revision = 1 AND saved = 0
+                       AND id IN (owner_user_id || ':calculus', owner_user_id || ':english',
+                                  owner_user_id || ':project')""",
+                )
+                conn.execute(
+                    """DELETE FROM messages WHERE
+                       (conversation_id = user_id || ':office' AND client_message_id IN ('seed-off-1', 'seed-off-2'))
+                       OR (conversation_id = user_id || ':tutor' AND client_message_id = 'seed-tut-1')
+                       OR (conversation_id = user_id || ':irina' AND client_message_id = 'seed-iri-1')""",
+                )
+                conn.execute(
+                    """DELETE FROM conversations
+                       WHERE id IN (user_id || ':office', user_id || ':tutor', user_id || ':irina')
+                       AND NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id)""",
+                )
+                conn.execute(
+                    """UPDATE conversations SET title_ru = 'Архив переписки', title_en = 'Archived messages',
+                       initials_ru = 'АП', initials_en = 'AM', unread = 0
+                       WHERE id IN (user_id || ':office', user_id || ':tutor', user_id || ':irina')""",
+                )
+            if version < 2:
+                conn.execute(
+                    """DELETE FROM conversations WHERE peer_json IS NOT NULL
+                       AND substr(id, 1, length(user_id) + 4) = user_id || ':dm:'
+                       AND NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id)"""
+                )
+                conn.execute(
+                    """UPDATE conversations SET title_ru = 'Архив переписки', title_en = 'Archived messages',
+                       initials_ru = 'АП', initials_en = 'AM', peer_json = NULL
+                       WHERE peer_json IS NOT NULL AND substr(id, 1, length(user_id) + 4) = user_id || ':dm:'"""
+                )
+                conn.execute("PRAGMA user_version = 2")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._db_path, timeout=15.0, isolation_level=None)
@@ -1235,59 +1246,6 @@ class SqlitePortalRepository:
             last_time_en=str(row["last_time_en"]),
             peer=peer,
         )
-
-    def open_direct_conversation(
-        self, *, user_id: str, peer: dict[str, object], now_iso: str
-    ) -> ConversationRecord:
-        peer_id = str(peer["id"]).strip()
-        full_name = str(peer["fullName"]).strip()
-        words = [part for part in full_name.split() if part]
-        initials = "".join(word[0].upper() for word in words[:2]) or full_name[:2].upper()
-        conv_id = f"{user_id}:dm:{peer_id}"
-        peer_json = json.dumps(peer, ensure_ascii=False)
-        short_time = now_iso[11:16] if len(now_iso) >= 16 else "12:00"
-        with self._tx(immediate=True) as conn:
-            existing = conn.execute(
-                "SELECT * FROM conversations WHERE user_id = ? AND id = ?",
-                (user_id, conv_id),
-            ).fetchone()
-            if existing is not None:
-                conn.execute(
-                    """UPDATE conversations
-                       SET title_ru = ?, title_en = ?, initials_ru = ?, initials_en = ?, peer_json = ?
-                       WHERE user_id = ? AND id = ?""",
-                    (full_name, full_name, initials, initials, peer_json, user_id, conv_id),
-                )
-                refreshed = conn.execute(
-                    "SELECT * FROM conversations WHERE user_id = ? AND id = ?",
-                    (user_id, conv_id),
-                ).fetchone()
-                assert refreshed is not None
-                return self._row_to_conversation(refreshed)
-            conn.execute(
-                """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
-                   unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en, peer_json)
-                   VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)""",
-                (
-                    conv_id,
-                    user_id,
-                    full_name,
-                    full_name,
-                    initials,
-                    initials,
-                    "Новый диалог",
-                    "New conversation",
-                    short_time,
-                    short_time,
-                    peer_json,
-                ),
-            )
-            created = conn.execute(
-                "SELECT * FROM conversations WHERE user_id = ? AND id = ?",
-                (user_id, conv_id),
-            ).fetchone()
-            assert created is not None
-            return self._row_to_conversation(created)
 
     def list_messages(self, user_id: str, conversation_id: str) -> list[MessageRecord]:
         with self._tx(immediate=True) as conn:
