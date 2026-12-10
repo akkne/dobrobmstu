@@ -1,5 +1,12 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { RoomAudio } from "../media/RoomAudio";
 import {
   authRequest,
@@ -18,7 +25,23 @@ import { dictionary, errorText } from "./strings";
 import { Chat } from "./Chat";
 import { Participants, finish } from "./Participants";
 import type { Language } from "../lectures/copy";
+import {
+  AlertIcon,
+  ChatIcon,
+  CloseIcon,
+  LogOutIcon,
+  PhoneOffIcon,
+  RadioIcon,
+  UsersIcon,
+} from "../ui/icons";
+import { trackPointerSheen } from "../ui/pointerSheen";
 import s from "./room.module.css";
+
+function formatClock(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
 
 export function RoomView({
   roomId,
@@ -37,6 +60,7 @@ export function RoomView({
   useEffect(() => {
     lang.current = language;
   }, [language]);
+
   const request: Request = useCallback(
     (path, init) => authRequest(lang.current, admission)(path, init),
     [admission],
@@ -48,9 +72,12 @@ export function RoomView({
   const [fault, setFault] = useState("");
   const [presenceError, setPresenceError] = useState(false);
   const [panel, setPanel] = useState<"participants" | "chat" | null>(null);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const sidebarClose = useRef<HTMLButtonElement>(null);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const [narrow, setNarrow] = useState(false);
+
   useEffect(() => {
     const width = matchMedia("(max-width:767px)");
     const update = () => setNarrow(width.matches);
@@ -58,13 +85,16 @@ export function RoomView({
     width.addEventListener("change", update);
     return () => width.removeEventListener("change", update);
   }, []);
+
   useEffect(() => {
     if (panel) sidebarClose.current?.focus();
   }, [panel]);
+
   function closePanel() {
     setPanel(null);
     requestAnimationFrame(() => panelTrigger.current?.focus());
   }
+
   function togglePanel(
     next: "chat" | "participants",
     trigger: HTMLButtonElement,
@@ -73,6 +103,7 @@ export function RoomView({
     if (panel === next) closePanel();
     else setPanel(next);
   }
+
   const [unread, setUnread] = useState(0);
   const [confirm, setConfirm] = useState<"leave" | "end" | null>(null);
   const [closing, setClosing] = useState(false);
@@ -80,6 +111,7 @@ export function RoomView({
   const action = useRef<AbortController | null>(null);
   const host =
     current?.host.id === user.id && user.role === "teacher" && !admission;
+
   const terminal = useCallback(
     (code: string) => {
       if (
@@ -96,6 +128,15 @@ export function RoomView({
     },
     [onExit],
   );
+
+  useEffect(() => {
+    if (current?.state !== "live" || closing) return;
+    const timer = window.setInterval(() => {
+      setElapsed((value) => value + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [current?.state, closing]);
+
   useEffect(() => {
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -143,6 +184,7 @@ export function RoomView({
       clearTimeout(timer);
     };
   }, [path, roomId, request, terminal, onExit, closing]);
+
   useEffect(() => {
     if (current?.state !== "live" || closing) return;
     const ctrl = new AbortController();
@@ -170,11 +212,13 @@ export function RoomView({
       clearTimeout(timer);
     };
   }, [current?.state, path, request, terminal, closing]);
+
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
     if (confirm) dialog.current?.showModal();
     else dialog.current?.close();
   }, [confirm]);
+
   async function close() {
     if (!confirm || action.current) return;
     const ending = confirm === "end";
@@ -200,40 +244,104 @@ export function RoomView({
       action.current = null;
     }
   }
-  if (!current)
+
+  if (!current) {
     return (
       <main className={s.outcome}>
-        <h1>{t.loading}</h1>
-        {fault && <p role="alert">{errorText(t, fault)}</p>}
+        <section
+          className={`glass-panel glass-panel-interactive ${s.outcomeCard}`}
+          onPointerMove={trackPointerSheen}
+        >
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
+            <RadioIcon className="h-6 w-6" />
+          </div>
+          <h1>{t.loading}</h1>
+          {fault && (
+            <p role="alert" className={s.bannerAlert}>
+              <AlertIcon className="h-4 w-4 shrink-0" />
+              <span>{errorText(t, fault)}</span>
+            </p>
+          )}
+        </section>
       </main>
     );
+  }
+
   const live = current.state === "live" && !closing;
+  const hostInitials = Array.from(current.host.displayName.trim().split(/\s+/))
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0]?.toUpperCase() ?? "")
+    .join("");
+  const haloStyle = {
+    "--level": audioLevel.toFixed(3),
+  } as CSSProperties;
+
   return (
     <main className={s.room}>
-      <div className={s.roomHead}>
-        <h1>{current.title}</h1>
-        <span>{live ? t.live : t.ending}</span>
+      <div
+        className={`glass-panel glass-panel-interactive ${s.roomHead}`}
+        onPointerMove={trackPointerSheen}
+      >
+        <div className={s.roomTitleWrap}>
+          <h1>{current.title}</h1>
+        </div>
+        <div className={s.roomMeta}>
+          <span className={s.livePill}>
+            <span aria-hidden="true" className={s.liveDot} />
+            {live ? t.live : t.ending}
+          </span>
+          <span aria-hidden="true" className={`glass-inset ${s.timerChip}`}>
+            {formatClock(elapsed)}
+          </span>
+        </div>
       </div>
-      {fault && <p role="alert">{errorText(t, fault)}</p>}
-      {presenceError && <p role="status">{t.presence}</p>}
+
+      {fault && (
+        <p role="alert" className={s.bannerAlert}>
+          <AlertIcon className="h-4 w-4 shrink-0" />
+          <span>{errorText(t, fault)}</span>
+        </p>
+      )}
+      {presenceError && (
+        <p role="status" className={s.bannerStatus}>
+          <AlertIcon className="h-4 w-4 shrink-0" />
+          <span>{t.presence}</span>
+        </p>
+      )}
+
       <div className={s.layout}>
         <div className={s.stage} inert={narrow && !!panel}>
+          <div className="w-full" aria-hidden="true" />
           <div className={s.speaker}>
-            <div className={s.avatar} aria-hidden="true">
-              {Array.from(current.host.displayName)[0]?.toUpperCase()}
+            <div className={s.haloWrap} style={haloStyle}>
+              <span
+                aria-hidden="true"
+                className={`${s.haloRing} ${s.haloRingOuter}`}
+              />
+              <span aria-hidden="true" className={s.haloRing} />
+              <span
+                aria-hidden="true"
+                className={`${s.haloRing} ${s.haloRingInner}`}
+              />
+              <div className={s.avatar} aria-hidden="true">
+                {hostInitials || "П"}
+              </div>
             </div>
             <h2>{current.host.displayName}</h2>
-            <span>{t.host}</span>
+            <span className={s.roleBadge}>{t.host}</span>
           </div>
+
           {live && (
             <RoomAudio
               roomId={roomId}
               role={host ? "host" : "listener"}
               language={language}
               request={request}
+              onLevel={setAudioLevel}
             />
           )}
         </div>
+
         {live && (
           <aside
             hidden={!panel}
@@ -244,17 +352,26 @@ export function RoomView({
               )
                 closePanel();
             }}
-            className={s.aside}
+            className={`glass-panel ${s.aside}`}
             aria-label={panel === "chat" ? t.chat : t.participants}
           >
             <div className={s.sideHead}>
-              <h2>{panel === "chat" ? t.chat : t.participants}</h2>
+              <div className={s.sideHeadTitle}>
+                {panel === "chat" ? (
+                  <ChatIcon className="h-[18px] w-[18px] text-accent-text" />
+                ) : (
+                  <UsersIcon className="h-[18px] w-[18px] text-accent-text" />
+                )}
+                <h2>{panel === "chat" ? t.chat : t.participants}</h2>
+              </div>
               <button
+                type="button"
                 ref={sidebarClose}
                 aria-label={t.back}
                 onClick={closePanel}
+                className={s.closeBtn}
               >
-                ×
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
             <div hidden={panel !== "participants"} className={s.rosterScroll}>
@@ -283,37 +400,72 @@ export function RoomView({
           </aside>
         )}
       </div>
-      <nav inert={narrow && !!panel} className={s.bar} aria-label={t.details}>
-        <button
-          disabled={!live}
-          aria-pressed={panel === "participants"}
-          onClick={(e) => togglePanel("participants", e.currentTarget)}
+
+      <div className={s.dockWrap}>
+        <nav
+          inert={narrow && !!panel}
+          className={`glass-dock ${s.bar}`}
+          aria-label={t.details}
         >
-          {t.participants} ({members.length})
-        </button>
-        <button
-          disabled={!live}
-          aria-pressed={panel === "chat"}
-          onClick={(e) => togglePanel("chat", e.currentTarget)}
-        >
-          {t.chat}
-          {unread > 0 && " (" + unread + ")"}
-        </button>
-        <button disabled={closing} onClick={() => setConfirm("leave")}>
-          {t.leave}
-        </button>
-        {host && (
           <button
-            className={s.danger}
-            disabled={closing}
-            onClick={() => setConfirm("end")}
+            type="button"
+            disabled={!live}
+            aria-pressed={panel === "participants"}
+            onClick={(e) => togglePanel("participants", e.currentTarget)}
+            className={s.dockBtn}
           >
-            {t.end}
+            <UsersIcon className="h-4 w-4" />
+            <span>
+              {t.participants} ({members.length})
+            </span>
           </button>
-        )}
-      </nav>
+
+          <button
+            type="button"
+            disabled={!live}
+            aria-pressed={panel === "chat"}
+            onClick={(e) => togglePanel("chat", e.currentTarget)}
+            className={s.dockBtn}
+          >
+            <ChatIcon className="h-4 w-4" />
+            <span>
+              {t.chat}
+              {unread > 0 && " (" + unread + ")"}
+            </span>
+            {unread > 0 && (
+              <span aria-hidden="true" className={s.unreadDot} />
+            )}
+          </button>
+
+          <span aria-hidden="true" className={s.dockDivider} />
+
+          <button
+            type="button"
+            disabled={closing}
+            onClick={() => setConfirm("leave")}
+            className={s.dockBtn}
+          >
+            <LogOutIcon className="h-4 w-4" />
+            <span>{t.leave}</span>
+          </button>
+
+          {host && (
+            <button
+              type="button"
+              className="btn-danger-solid"
+              disabled={closing}
+              onClick={() => setConfirm("end")}
+            >
+              <PhoneOffIcon className="h-4 w-4" />
+              <span>{t.end}</span>
+            </button>
+          )}
+        </nav>
+      </div>
+
       <dialog
         ref={dialog}
+        className={s.modalDialog}
         onCancel={() => setConfirm(null)}
         aria-label={confirm === "end" ? t.end : t.leave}
       >
@@ -326,8 +478,20 @@ export function RoomView({
               : t.leaveConfirm}
         </p>
         <div className={s.tools}>
-          <button onClick={() => setConfirm(null)}>{t.cancel}</button>
-          <button onClick={close}>{confirm === "end" ? t.end : t.leave}</button>
+          <button
+            type="button"
+            className="btn-glass-pill"
+            onClick={() => setConfirm(null)}
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            className={confirm === "end" ? "btn-danger-solid" : "btn-primary-pill"}
+            onClick={close}
+          >
+            {confirm === "end" ? t.end : t.leave}
+          </button>
         </div>
       </dialog>
     </main>
