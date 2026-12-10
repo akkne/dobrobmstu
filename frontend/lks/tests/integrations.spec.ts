@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
 
 const account = "973ffb6d-d265-4a05-8c28-0965ce426fe7";
 const connection = "05f92f6b-9c9b-4a97-8804-62abacc25882";
@@ -82,7 +83,7 @@ test("manages a calendar connection and localizes the form and errors", async ({
   await page.getByRole("button", { name: "Проверить и подключить" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Проверьте адрес Apple Account" })).toBeVisible();
 
-  await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+  await switchLanguage(page, "en");
   await expect(page.getByRole("heading", { name: "Calendar integrations" })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Check your Apple Account email" })).toBeVisible();
   await expect(page.getByLabel("Apple Account email")).toHaveValue("fixture@icloud.example");

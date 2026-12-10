@@ -1,14 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage, switchTheme } from "./helpers";
 
 const ALL_STATIC_ROUTES = [
   "/",
   "/calendar",
   "/study",
   "/curriculum",
+  "/grades",
   "/ai",
   "/messages",
   "/university",
-  "/notes",
+  "/news",
   "/planner",
   "/lead",
   "/room/637k",
@@ -24,7 +26,7 @@ const ALL_STATIC_ROUTES = [
 ] as const;
 
 test.describe("Burmalstu LKS Portal E2E", () => {
-  test("renders all 19 routes without uncaught page errors or horizontal overflow", async ({
+  test("renders all 21 routes without uncaught page errors or horizontal overflow", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -52,7 +54,13 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(nav.getByRole("link", { name: "Главная", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("link", { name: "Burmalstu, Главная" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Переключить тему/i }).click();
+    const header = page.locator("header").first();
+    await expect(header.getByRole("button", { name: /Другие разделы|More sections/i })).toHaveCount(0);
+    await expect(
+      header.getByRole("button", { name: /Переключить тему|Toggle color theme|Переключить язык|Switch interface language/i }),
+    ).toHaveCount(0);
+
+    await switchTheme(page, "dark");
     await expect(html).toHaveAttribute("data-theme", "dark");
     await expect(page.locator("body")).toHaveCSS("background-color", "rgb(4, 7, 12)");
 
@@ -63,7 +71,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.locator(".bg-scrim")).toHaveCSS("background-color", "rgba(3, 7, 13, 0.72)");
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /Переключить язык/i }).click();
+    await switchLanguage(page, "en");
     await expect(html).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { name: /Hi,/ })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
@@ -121,7 +129,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await calendar.getByRole("button", { name: "Следующий день" }).click();
     await expect(selectedDay).not.toHaveAttribute("datetime", firstDay!);
 
-    await page.getByRole("button", { name: "Переключить язык" }).click();
+    await switchLanguage(page, "en");
     const deadlinesEn = page.getByRole("region", { name: "Upcoming deadlines" });
     const calendarEn = page.getByRole("region", { name: "Calendar", exact: true });
     await expect(deadlinesEn.getByRole("button", { name: /Planned.*\d{2}:\d{2}/ }).first()).toBeVisible();
@@ -136,7 +144,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("calendar view modes and lesson detail navigation", async ({ page }) => {
+  test("calendar view modes and lesson detail navigation", async ({ page, isMobile }) => {
     await page.goto("/calendar");
 
     await page.getByRole("button", { name: "День", exact: true }).click();
@@ -162,6 +170,13 @@ test.describe("Burmalstu LKS Portal E2E", () => {
       "aria-pressed",
       "true",
     );
+    if (isMobile) {
+      await expect(page.getByText(/Суббота/)).toBeVisible();
+      await expect(page.getByText(/Воскресенье/)).toBeVisible();
+    } else {
+      await expect(page.getByText("Сб", { exact: true })).toBeVisible();
+      await expect(page.getByText("Вс", { exact: true })).toBeVisible();
+    }
 
     await page.goto("/lesson/informatics");
     await expect(page.getByRole("heading", { name: /Теоретическая информатика/ })).toBeVisible();
@@ -195,7 +210,10 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(workload.getByText("Выполнено 2 из 5")).toBeVisible();
     await expect(added).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Переключить язык" }).click();
+    await expect(page.getByRole("link", { name: /Успеваемость/ })).toHaveAttribute("href", "/grades");
+    await expect(page.getByRole("link", { name: /Заметки/ })).toHaveCount(0);
+
+    await switchLanguage(page, "en");
     const tasksEn = page.getByRole("region", { name: "Tasks", exact: true });
     await tasksEn.getByRole("button", { name: "Completed 2", exact: true }).click();
     await expect(tasksEn.getByRole("list")).toHaveCount(1);
@@ -212,7 +230,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.getByRole("link", { name: "Open planner" }).click();
     await expect(page).toHaveURL(/\/planner$/);
-    await page.getByRole("button", { name: "Switch interface language" }).click();
+    await switchLanguage(page, "ru");
     await page.getByRole("button", { name: /Добавить в календарь/ }).click();
     const preview = page.getByRole("dialog");
     await expect(preview).toBeVisible();
@@ -239,7 +257,46 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
 
     await page.goto("/tickets");
-    await expect(page.getByRole("link", { name: "Войти", exact: true })).toHaveAttribute("href", "/auth#returnTo=%2Ftickets");
+    const signInLink = page.getByRole("link", { name: "Войти", exact: true });
+    await expect(signInLink).toHaveAttribute("href", "/auth?mode=signin#returnTo=%2Ftickets");
+    await signInLink.click();
+    await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Ftickets");
+  });
+
+  test("grades and campus news views work in RU and EN without removed widgets", async ({ page }) => {
+    await page.goto("/university");
+    await expect(page.getByText("Поиск команды")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Открыть новости кампуса|Все новости/i })).toHaveAttribute(
+      "href",
+      "/news",
+    );
+    await expect(page.getByRole("link", { name: /Вся успеваемость/i })).toHaveAttribute(
+      "href",
+      "/grades",
+    );
+
+    await page.goto("/grades");
+    await expect(page.getByRole("heading", { name: "Успеваемость", level: 1 })).toBeVisible();
+    await expect(page.getByText("Средний балл (GPA)")).toBeVisible();
+    await page.getByRole("button", { name: /Экзамены/ }).click();
+    await page.getByRole("searchbox", { name: "Поиск по предметам" }).fill("Абвгдежз");
+    await expect(page.getByText("Дисциплины не найдены")).toBeVisible();
+    await page.getByRole("searchbox", { name: "Поиск по предметам" }).clear();
+    await page.getByRole("button", { name: /Все семестры/ }).click();
+    await switchLanguage(page, "en");
+    await expect(page.getByRole("heading", { name: "Academic progress", level: 1 })).toBeVisible();
+    await expect(page.getByText("Grade point average")).toBeVisible();
+
+    await switchLanguage(page, "ru");
+    await page.goto("/news");
+    await expect(page.getByRole("heading", { name: "Новости кампуса", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Читать полностью" }).click();
+    const articleDialog = page.getByRole("dialog");
+    await expect(articleDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(articleDialog).toBeHidden();
+    await switchLanguage(page, "en");
+    await expect(page.getByRole("heading", { name: "Campus news", level: 1 })).toBeVisible();
   });
 
   test("messenger chat selection and outgoing message", async ({ page }) => {
@@ -310,9 +367,9 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.goto("/university");
     await expect(page.getByRole("heading", { name: "Университет" })).toBeVisible();
-    await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+    await switchLanguage(page, "en");
     await expect(page.getByRole("heading", { name: "University" })).toBeVisible();
-    await page.getByRole("button", { name: /Toggle color theme|Переключить тему/i }).click();
+    await switchTheme(page, "dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
     expect(errors).toEqual([]);

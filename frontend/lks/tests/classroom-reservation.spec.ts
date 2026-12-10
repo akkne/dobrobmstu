@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
 
 const account = {
   id: "c46f4642-a834-459f-89bb-320635b786cf",
@@ -68,7 +69,7 @@ for (const language of ["ru", "en"] as const) {
 
     await page.goto("/university");
     if (language === "en") {
-      await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+      await switchLanguage(page, "en");
     }
     await page.getByRole("button", { name: new RegExp(labels.widget, "i") }).click();
     const modal = page.getByRole("dialog", { name: labels.widget });

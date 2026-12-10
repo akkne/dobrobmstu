@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
 
 test.use({ timezoneId: "UTC" });
 
@@ -226,7 +227,7 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await expect(page.getByRole("alert").filter({ hasText: "Upstream unavailable" })).toBeVisible();
   await page.getByRole("button", { name: "Повторить", exact: true }).click();
   await expect(early).toBeVisible();
-  await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+  await switchLanguage(page, "en");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-11");
   await expect(early).toBeVisible();
 });
@@ -428,9 +429,18 @@ test("auth screen switches between sign in, register, and forgot password modes 
   await expect(forgotBtn).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("heading", { name: "Вход в Burmalstu" })).toBeVisible();
 
+  const submitSigninBox = await page.locator("form button[type='submit']").boundingBox();
+  const signInBtnBox = await signInBtn.boundingBox();
+  const forgotBtnBox = await forgotBtn.boundingBox();
+  expect(signInBtnBox!.y).toBeGreaterThan(submitSigninBox!.y + submitSigninBox!.height - 1);
+  expect(forgotBtnBox!.y).toBeGreaterThan(submitSigninBox!.y + submitSigninBox!.height - 1);
+
   await registerBtn.click();
   await expect(registerBtn).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Регистрация в Burmalstu" })).toBeVisible();
+  const submitRegisterBox = await page.locator("form button[type='submit']").boundingBox();
+  const forgotBelowCreateBox = await forgotBtn.boundingBox();
+  expect(forgotBelowCreateBox!.y).toBeGreaterThan(submitRegisterBox!.y + submitRegisterBox!.height - 1);
 
   await forgotBtn.click();
   await expect(forgotBtn).toHaveAttribute("aria-pressed", "true");
