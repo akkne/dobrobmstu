@@ -23,4 +23,4 @@ python3 tests/messenger_flow.py "http://localhost:$GATEWAY_PORT" --service "http
 
 [Запрос без сессии для HTTP Client](integration/access.http) · [Контракт](../docs/api-schema.md)
 
-Для проверки WebSocket установите `websockets>=15` в тестовое окружение Python и выполните `python3 tests/messenger_websocket.py "http://localhost:$GATEWAY_PORT"`. Проверка открывает два устройства получателя и по одному соединению автора и постороннего.
+Для проверки WebSocket установите `websockets==17.4` в тестовое окружение Python и выполните `python3 tests/messenger_websocket.py "http://localhost:$GATEWAY_PORT"`. Проверка открывает два устройства получателя и по одному соединению автора и постороннего.
