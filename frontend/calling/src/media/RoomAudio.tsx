@@ -7,6 +7,14 @@ import {
   negotiate,
   type MediaRequest,
 } from "./transport";
+import {
+  HeadphonesIcon,
+  MicIcon,
+  MicOffIcon,
+  MonitorSpeakerIcon,
+  VolumePlayIcon,
+} from "../ui/icons";
+import s from "../conference/room.module.css";
 
 type Status =
   | "off"
@@ -17,6 +25,7 @@ type Status =
   | "permission"
   | "play";
 type Source = "mic" | "tab";
+
 const words = {
   ru: {
     title: "Звук",
@@ -55,11 +64,15 @@ const words = {
       "Audio source unavailable. Check permission and choose a source with audio.",
   },
 };
+
+const VU_WEIGHTS = [0.35, 0.55, 0.72, 0.88, 1.0, 0.94, 0.85, 0.76, 0.68, 0.54, 0.42, 0.3];
+
 type Props = {
   roomId: string;
   role: "host" | "listener";
   language: "ru" | "en";
   request: MediaRequest;
+  onLevel?: (level: number) => void;
 };
 
 async function capture(source: Source): Promise<MediaStreamTrack> {
@@ -81,31 +94,47 @@ export function RoomAudio({
   role,
   language,
   request,
+  onLevel,
 }: Props): ReactElement {
   const [status, setStatus] = useState<Status>("off");
   const [meterTrack, setMeterTrack] = useState<MediaStreamTrack | null>(null);
+  const [rms, setRms] = useState(0);
   const meter = useRef<HTMLMeterElement>(null);
   const [active, setActive] = useState(false);
   const [source, setSource] = useState<Source>("mic");
   const el = useRef<HTMLAudioElement>(null);
   const api = useRef(request);
+  const levelCb = useRef(onLevel);
   const session = useRef<AbortController | null>(null);
   const peer = useRef<RTCPeerConnection | null>(null);
   const local = useRef<MediaStreamTrack | null>(null);
   const t = words[language];
+
   useEffect(() => {
     api.current = request;
   }, [request]);
+
+  useEffect(() => {
+    levelCb.current = onLevel;
+  }, [onLevel]);
+
   useEffect(
     () => () => {
       session.current?.abort();
       local.current?.stop();
+      levelCb.current?.(0);
     },
     [roomId, role],
   );
 
   useEffect(() => {
-    if (!meterTrack) return;
+    if (!meterTrack) {
+      queueMicrotask(() => {
+        setRms(0);
+        levelCb.current?.(0);
+      });
+      return;
+    }
     const context = new AudioContext();
     const input = context.createMediaStreamSource(
       new MediaStream([meterTrack]),
@@ -118,8 +147,10 @@ export function RoomAudio({
       analyser.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const sample of samples) sum += sample * sample;
-      if (meter.current)
-        meter.current.value = Math.min(1, Math.sqrt(sum / samples.length));
+      const value = Math.min(1, Math.sqrt(sum / samples.length) * 2.4);
+      if (meter.current) meter.current.value = value;
+      setRms(value);
+      levelCb.current?.(value);
     }, 120);
     return () => {
       clearInterval(timer);
@@ -134,6 +165,8 @@ export function RoomAudio({
     session.current = null;
     setActive(false);
     setMeterTrack(null);
+    setRms(0);
+    levelCb.current?.(0);
     local.current?.stop();
     local.current = null;
     setStatus("off");
@@ -293,51 +326,116 @@ export function RoomAudio({
   }
 
   return (
-    <section aria-label={t.title}>
-      <p role="status">{t[status]}</p>
+    <section aria-label={t.title} className={s.audioPod}>
+      <p role="status" className={s.audioStatus}>
+        <span
+          aria-hidden="true"
+          className={s.statusDot}
+          data-state={status}
+        />
+        <span>{t[status]}</span>
+      </p>
+
       <audio ref={el} autoPlay />
-      {meterTrack && <meter ref={meter} min={0} max={1} aria-label={t.level} />}
-      {active ? (
+
+      {meterTrack && (
         <>
-          {role === "host" && (status === "on" || status === "permission") && (
-            <button
-              type="button"
-              onClick={() =>
-                void switchSource(source === "mic" ? "tab" : "mic")
-              }
-            >
-              {source === "mic" ? t.tab : t.mic}
-            </button>
-          )}
-          {role === "listener" && status === "play" && (
-            <button
-              type="button"
-              onClick={() =>
-                void el.current
-                  ?.play()
-                  .then(() => setStatus("on"))
-                  .catch(() => setStatus("play"))
-              }
-            >
-              {t.resume}
-            </button>
-          )}
-          <button type="button" onClick={stop}>
-            {t.stop}
-          </button>
-        </>
-      ) : (
-        <>
-          <button type="button" onClick={() => void start()}>
-            {role === "host" ? t.start : t.listen}
-          </button>
-          {role === "host" && (
-            <button type="button" onClick={() => void start("tab")}>
-              {t.tab}
-            </button>
-          )}
+          <meter
+            ref={meter}
+            min={0}
+            max={1}
+            aria-label={t.level}
+            className="sr-only"
+          />
+          <div className={s.vuBars} aria-hidden="true">
+            {VU_WEIGHTS.map((weight, idx) => {
+              const threshold = (idx + 1) / VU_WEIGHTS.length;
+              const lit = rms >= threshold * 0.55;
+              const height = Math.round(
+                5 + weight * (lit ? 14 * Math.max(0.35, rms) : 4),
+              );
+              return (
+                <i
+                  key={idx}
+                  data-lit={lit}
+                  style={{ height: `${height}px` }}
+                />
+              );
+            })}
+          </div>
         </>
       )}
+
+      <div className={s.audioActions}>
+        {active ? (
+          <>
+            {role === "host" && (status === "on" || status === "permission") && (
+              <button
+                type="button"
+                className={s.audioBtn}
+                onClick={() =>
+                  void switchSource(source === "mic" ? "tab" : "mic")
+                }
+              >
+                {source === "mic" ? (
+                  <MonitorSpeakerIcon className="h-4 w-4" />
+                ) : (
+                  <MicIcon className="h-4 w-4" />
+                )}
+                <span>{source === "mic" ? t.tab : t.mic}</span>
+              </button>
+            )}
+            {role === "listener" && status === "play" && (
+              <button
+                type="button"
+                className={`${s.audioBtn} ${s.audioBtnPrimary}`}
+                onClick={() =>
+                  void el.current
+                    ?.play()
+                    .then(() => setStatus("on"))
+                    .catch(() => setStatus("play"))
+                }
+              >
+                <VolumePlayIcon className="h-4 w-4" />
+                <span>{t.resume}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`${s.audioBtn} ${s.audioBtnDanger}`}
+              onClick={stop}
+            >
+              <MicOffIcon className="h-4 w-4" />
+              <span>{t.stop}</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`${s.audioBtn} ${s.audioBtnPrimary}`}
+              onClick={() => void start()}
+            >
+              {role === "host" ? (
+                <MicIcon className="h-4 w-4" />
+              ) : (
+                <HeadphonesIcon className="h-4 w-4" />
+              )}
+              <span>{role === "host" ? t.start : t.listen}</span>
+            </button>
+            {role === "host" && (
+              <button
+                type="button"
+                className={s.audioBtn}
+                onClick={() => void start("tab")}
+              >
+                <MonitorSpeakerIcon className="h-4 w-4" />
+                <span>{t.tab}</span>
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
