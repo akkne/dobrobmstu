@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Sso.Tests;
 
-internal sealed class TestApp(bool mail) : WebApplicationFactory<Program>
+internal sealed class TestApp(bool mail, IStudyGroupCatalog? studyGroups = null) : WebApplicationFactory<Program>
 {
     public const string Password = "sample-passphrase-one";
     public const string TelegramServiceKey = "fixture-only-telegram-service-key-for-tests";
@@ -27,9 +27,14 @@ internal sealed class TestApp(bool mail) : WebApplicationFactory<Program>
     {
         builder.UseSetting("ConnectionStrings:Sso", _connection);
         builder.UseSetting("SSO_EMAIL_ENABLED", mail.ToString());
+        builder.UseSetting("StudyGroupCatalog:BaseUrl", "");
         builder.UseSetting("Telegram:BotName", "FixtureBot");
         builder.UseSetting("Telegram:ServiceKey", TelegramServiceKey);
-        builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            if (studyGroups is not null) services.AddSingleton(studyGroups);
+        });
     }
 
     public async Task<HttpClient> StartAsync(bool cookies = false)

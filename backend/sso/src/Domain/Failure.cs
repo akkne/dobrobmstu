@@ -10,5 +10,7 @@ public enum Failure
     InvalidToken,
     NotFound,
     Conflict,
-    EmailUnconfirmed
+    EmailUnconfirmed,
+    StudyGroupNotFound,
+    StudyGroupCatalogUnavailable
 }

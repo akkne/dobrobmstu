@@ -10,6 +10,14 @@ Support Service на .NET 10 хранит обращения и предвари
 
 ## Запуск
 
+Для заявок на доступ без AI задайте `SUPPORT_DB_PASSWORD`. Запустите базовый Compose с [оверлеем заявок на доступ](../../../infra/compose/compose.support-access.yaml).
+
+```bash
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.support-access.yaml up -d --build lks
+```
+
+Форма доступна на `/auth?mode=recovery&support=1`. После отправки она показывает номер заявки. Администратор находит этот номер в `GET /api/v1/support/staff/tickets` и получает контакт для ответа. Оба варианта установки используют один том `support-pg` в пределах проекта Compose. При полном запуске выберите следующий оверлей.
+
 В `.env` задайте настройки [учебного контура и локального AI](../../../infra/README.md), пароль `SUPPORT_DB_PASSWORD` и два независимых ключа `SUPPORT_AI_KEY` и `SUPPORT_DOCUMENTS_KEY`. Для каждого значения можно использовать `openssl rand -hex 32`. Подготовьте модель и том по [инструкции AI Call](../../ai_call_service/docs/README.md).
 
 ```bash

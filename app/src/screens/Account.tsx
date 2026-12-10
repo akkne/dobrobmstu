@@ -7,6 +7,7 @@ import { ApiError, userSchema } from "../api/client";
 import { group, items, query } from "../api/contracts";
 import { titles } from "../navigation";
 import { useAction, usePortal, useResource, useSettings } from "../state";
+import { StudentProfileCard } from "./StudentProfile";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm } from "../ui";
 
 export function Profile() {
@@ -35,6 +36,7 @@ export function Profile() {
       {success && <Label kind="accent">{t("Имя сохранено", "Name saved")}</Label>}
       <ActionState action={action} />
     </Card>
+    {(user.role === "student" || user.role === "lead") && <StudentProfileCard key={user.id} accountId={user.id} />}
     <Card title={t("Контакты и фото", "Contacts and photo")}>
       <Data resource={details}>{(value) => <ProfileDetails key={JSON.stringify(value)}
         initial={value} refresh={details.retry} />}</Data>

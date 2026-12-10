@@ -10,4 +10,12 @@ public sealed class TelegramLink
     public Guid LinkId { get; set; }
     public string? ChallengeHash { get; set; }
     public DateTimeOffset? ChallengeExpiresAt { get; set; }
+    public string? PasswordResetHash { get; set; }
+    public DateTimeOffset? PasswordResetExpiresAt { get; set; }
+
+    internal void ClearPasswordReset()
+    {
+        PasswordResetHash = null;
+        PasswordResetExpiresAt = null;
+    }
 }

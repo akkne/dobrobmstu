@@ -7,6 +7,7 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unicodedata import category, normalize
 from zoneinfo import ZoneInfo
 
 from portal_service.domain.models import (
@@ -401,6 +402,24 @@ _SAMPLE_GRADES: tuple[GradeRecord, ...] = (
 )
 
 
+def _bmstu_group(name: str, source_url: str | None = None) -> GroupInfo:
+    return GroupInfo(
+        id=name,
+        name=name,
+        program="МГТУ им. Н.Э. Баумана",
+        faculty=name.split("-", 1)[0],
+        source_url=source_url,
+    )
+
+
+def _normalize_group_name(value: str) -> str:
+    return "".join(
+        "-" if category(char) == "Pd" or char == "−" else char
+        for char in normalize("NFKC", value).casefold()
+        if not char.isspace()
+    )
+
+
 def _norm_room_token(value: str) -> str:
     return value.lower().replace("к", "k").strip()
 
@@ -427,8 +446,20 @@ class BmstuScheduleCatalog:
         self._teachers: dict[str, TeacherInfo] = {}
 
         self._seed_canonical()
+        seeded_count = len(self._groups)
         if schedule_file is not None and schedule_file.is_file():
             self._load_bmstu_file(schedule_file)
+        self._group_names = {group.name: group for group in self._groups.values()}
+        if len(self._groups) == seeded_count:
+            path = Path(__file__).with_name("data") / "bmstu-group-names.txt"
+            for name in path.read_text(encoding="utf-8").splitlines():
+                self._group_names.setdefault(name, _bmstu_group(name))
+        self._groups_by_normalized_name: dict[str, GroupInfo | None] = {}
+        for group in self._group_names.values():
+            key = _normalize_group_name(group.name)
+            self._groups_by_normalized_name[key] = (
+                None if key in self._groups_by_normalized_name else group
+            )
         self._index_teachers()
 
     def _seed_canonical(self) -> None:
@@ -499,14 +530,7 @@ class BmstuScheduleCatalog:
             name = str(entry.get("name", "")).strip()
             if not name or name in self._groups:
                 continue
-            faculty = name.split("-", 1)[0]
-            self._groups[name] = GroupInfo(
-                id=name,
-                name=name,
-                program="МГТУ им. Н.Э. Баумана",
-                faculty=faculty,
-                source_url=entry.get("url"),
-            )
+            self._groups[name] = _bmstu_group(name, entry.get("url"))
             self._group_order.append(name)
             raw_events = entry.get("events")
             if isinstance(raw_events, list):
@@ -538,6 +562,11 @@ class BmstuScheduleCatalog:
                 if len(items) >= limit:
                     break
         return items
+
+    def resolve_group(self, name: str) -> GroupInfo | None:
+        return self._group_names.get(name) or self._groups_by_normalized_name.get(
+            _normalize_group_name(name)
+        )
 
     def get_group(self, group_id: str) -> GroupInfo | None:
         return self._groups.get(group_id)

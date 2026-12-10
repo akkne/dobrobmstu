@@ -60,10 +60,19 @@ test("registration resumes after email verification and returns to the portal pa
   let verified = false;
 
   await page.route("**/api/v1/users", (route) => {
-    expect(route.request().postDataJSON()).toEqual({
+    const payload = route.request().postDataJSON();
+    if (payload.studentProfile.group === "Несуществующая группа") {
+      return route.fulfill({ status: 400, json: { code: "study_group_not_found", message: "Invalid group" } });
+    }
+    expect(payload).toEqual({
       email: account.email,
-      displayName: account.displayName,
       password: "my-test-password",
+      studentProfile: {
+        fullName: "Иванов Иван Иванович",
+        group: "иу5 – 12/4",
+        studentIdNumber: "00042",
+        studyMode: "fullTime",
+      },
     });
     registered = true;
     return route.fulfill({ status: 201, json: { ...account, emailVerified: false } });
@@ -84,9 +93,30 @@ test("registration resumes after email verification and returns to the portal pa
   await page.goto(destination);
   await page.getByRole("button", { name: "Зарегистрироваться", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Регистрация в Burmalstu" })).toBeVisible();
-  await page.getByLabel("Имя и фамилия").fill(account.displayName);
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Пароль").fill("my-test-password");
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await expect(page.getByRole("heading", { name: "Учебные данные" })).toBeVisible();
+  expect(registered).toBe(false);
+  await page.getByLabel("ФИО").fill("Иванов Иван Иванович");
+  await page.getByLabel("Учебная группа").fill("Несуществующая группа");
+  await page.getByLabel("Номер студенческого билета").fill("00042");
+  await page.getByRole("radio", { name: "Очная", exact: true }).check();
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page.getByText("Группа не найдена. Проверьте её название.")).toBeVisible();
+  expect(registered).toBe(false);
+
+  const switchLanguage = page.getByRole("button", { name: /Переключить язык|Switch interface language/i });
+  await switchLanguage.click();
+  await expect(page.getByText("Study group not found. Check the group name.")).toBeVisible();
+  await expect(page.getByLabel("Student ID number")).toHaveValue("00042");
+  await expect(page.getByRole("radio", { name: "Full-time", exact: true })).toBeChecked();
+  await page.getByLabel("Study group", { exact: true }).fill("иу5 – 12/4");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByLabel("Email")).toHaveValue(account.email);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Study group", { exact: true })).toHaveValue("иу5 – 12/4");
+  await switchLanguage.click();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
   await expect(page.getByRole("heading", { name: "Подтвердите email" })).toBeVisible();
@@ -97,6 +127,57 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByRole("button", { name: "Подтвердить и войти" }).click();
   await expect(page).toHaveURL(baseURL + destination);
   await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
+});
+
+test("study details can be edited in the account and remain saved after reloading", async ({ page }) => {
+  let profile = {
+    fullName: "Иванов Иван Иванович",
+    groupId: "ИУ5-12/4",
+    groupName: "ИУ5-12/4",
+    studentIdNumber: "00042",
+    studyMode: "fullTime",
+  };
+  await page.addInitScript(() => {
+    sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
+  });
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
+  await page.route("**/api/v1/users/me/student-profile", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { studentProfile: profile } });
+    const data = route.request().postDataJSON();
+    if (data.group === "unknown") {
+      return route.fulfill({ status: 400, json: { code: "study_group_not_found", message: "Invalid group" } });
+    }
+    expect(data).toEqual({
+      fullName: "Петрова Анна Сергеевна", group: "иу5 − 12/5", studentIdNumber: "0043-А", studyMode: "partTime",
+    });
+    profile = {
+      fullName: data.fullName, groupId: "ИУ5-12/5", groupName: "ИУ5-12/5",
+      studentIdNumber: data.studentIdNumber, studyMode: data.studyMode,
+    };
+    return route.fulfill({ json: profile });
+  });
+
+  await page.goto("/profile");
+  const section = page.getByRole("region", { name: /Учебные данные|Study details/ });
+  await expect(section.getByText("00042")).toBeVisible();
+  await section.getByRole("button", { name: "Изменить учебные данные" }).click();
+  await section.getByLabel("ФИО").fill("Петрова Анна Сергеевна");
+  await section.getByLabel("Учебная группа").fill("unknown");
+  await section.getByLabel("Номер студенческого билета").fill("0043-А");
+  await section.getByRole("radio", { name: "Очно-заочная", exact: true }).check();
+  await section.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(section.getByRole("alert")).toHaveText("Группа не найдена. Проверьте её название.");
+
+  await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+  await expect(section.getByRole("alert")).toHaveText("Study group not found. Check the group name.");
+  await section.getByLabel("Study group").fill("иу5 − 12/5");
+  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(section.getByRole("status")).toHaveText("Study details saved.");
+  await expect(section.getByText("ИУ5-12/5")).toBeVisible();
+  await page.reload();
+  await expect(section.getByText("Петрова Анна Сергеевна")).toBeVisible();
+  await expect(section.getByText("0043-А")).toBeVisible();
+  await expect(section.getByText("Part-time", { exact: true })).toBeVisible();
 });
 
 test("sign-in uses the portal home for a return address outside connected services", async ({ page, baseURL }) => {

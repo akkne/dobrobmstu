@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text.Json;
 using SupportService.Domain;
@@ -6,7 +7,7 @@ namespace SupportService.Application;
 
 internal sealed class TicketService(ITicketStore store, TimeProvider clock)
 {
-    internal async Task<TicketView> CreateAsync(Guid ownerId, Guid commandId, CreateTicket input, CancellationToken ct)
+    internal Task<TicketView> CreateAsync(Guid ownerId, Guid commandId, CreateTicket input, CancellationToken ct)
     {
         var location = input.Location?.Trim();
         var description = input.Description?.Trim();
@@ -14,32 +15,60 @@ internal sealed class TicketService(ITicketStore store, TimeProvider clock)
             description is null or { Length: < 1 or > 400 } || location.Contains('\0') || description.Contains('\0'))
             throw new SupportFailure(400, "invalid_ticket");
 
-        var hash = Convert.ToHexString(SHA256.HashData(
-            JsonSerializer.SerializeToUtf8Bytes(new CreateTicket(input.Service, location, description))));
-        var existing = await store.FindCommandAsync(ownerId, commandId, ct);
-        if (existing is not null) return Replay(existing, hash);
-
         var ticket = new Ticket
         {
             Id = Guid.NewGuid(),
             CommandId = commandId,
             OwnerId = ownerId,
             Service = input.Service!,
-            RequestHash = hash,
+            RequestHash = Hash(new CreateTicket(input.Service, location, description)),
             CreatedAt = clock.GetUtcNow()
         };
         ticket.SetText(location, description);
+        return InsertAsync(ticket, OutboxMessage.AdviceRequested, attempt: 1, ct);
+    }
+
+    internal async Task<Guid> CreateAccessRequestAsync(Guid commandId, CreateAccessRequest input, CancellationToken ct)
+    {
+        var email = input.ContactEmail?.Trim();
+        var description = input.Description?.Trim();
+        if (email is null or { Length: > 254 } || email.Any(char.IsControl) ||
+            !MailAddress.TryCreate(email, out var address) || address.Address != email ||
+            description is null or { Length: < 1 or > 400 } || description.Contains('\0'))
+            throw new SupportFailure(400, "invalid_ticket");
+
+        var ticket = new Ticket
+        {
+            Id = Guid.NewGuid(),
+            CommandId = commandId,
+            ContactEmail = email,
+            Service = "it",
+            RequestHash = Hash(new CreateAccessRequest(email, description)),
+            CreatedAt = clock.GetUtcNow()
+        };
+        ticket.SetText(null, description);
+        ticket.Decide(SupportRules.Kept, ticket.CreatedAt);
+        return (await InsertAsync(ticket, OutboxMessage.TicketKept, attempt: 0, ct)).Id;
+    }
+
+    private async Task<TicketView> InsertAsync(Ticket ticket, string topic, int attempt, CancellationToken ct)
+    {
+        var existing = await store.FindCommandAsync(ticket.OwnerId, ticket.CommandId, ct);
+        if (existing is not null) return Replay(existing, ticket.RequestHash);
         var request = new OutboxMessage
         {
             TicketId = ticket.Id,
-            Topic = OutboxMessage.AdviceRequested,
-            Attempt = 1,
+            Topic = topic,
+            Attempt = attempt,
             AvailableAt = ticket.CreatedAt
         };
         if (await store.InsertAsync(ticket, request, ct)) return TicketView.From(ticket);
-        existing = await store.FindCommandAsync(ownerId, commandId, ct);
-        return Replay(existing ?? throw new SupportFailure(503, "support_unavailable"), hash);
+        existing = await store.FindCommandAsync(ticket.OwnerId, ticket.CommandId, ct);
+        return Replay(existing ?? throw new SupportFailure(503, "support_unavailable"), ticket.RequestHash);
     }
+
+    private static string Hash<T>(T input) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input)));
 
     internal async Task<TicketView> DecideAsync(Guid ownerId, Guid id, string? decision, CancellationToken ct)
     {

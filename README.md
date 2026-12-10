@@ -19,11 +19,11 @@
 
 [Сервис нотификаций](backend/notifications/docs/README.md) принимает события Kafka, хранит ленту и планирует отправку. Запуск после настройки `.env` — `docker compose --project-directory . -f infra/compose/compose.yaml up -d --build notifications`.
 
-[Telegram](backend/telegram_bot/docs/README.md) показывает расписание из учебного профиля, принимает вопросы к Copilot и доставляет уведомления по веб-настройкам.
+[Telegram](backend/telegram_bot/docs/README.md) показывает расписание из учебного профиля, принимает вопросы к Copilot, доставляет уведомления и помогает восстановить пароль через привязанный личный чат.
 
 Учебные сервисы доступны через API Gateway. Academic Directory хранит справочник и оценки, Scheduling — занятия и заявки, Personal Planner — личные записи и общие задания. Их изменения поступают через Kafka в AI Context. [Запуск учебного контура](infra/README.md#учебные-сервисы-и-доставка-в-ai-context) · [События и права чтения](docs/portal-events.md)
 
-[Support Service](backend/support_service/docs/README.md) принимает обращения, запрашивает справку у AI Call и регистрирует обращения после подтверждения пользователем.
+[Support Service](backend/support_service/docs/README.md) принимает заявки на доступ без входа. Для вошедших пользователей он запрашивает справку у AI Call и регистрирует обращения после подтверждения.
 
 [Library Service](backend/library_service/README.md) принимает метаданные НТБ и передаёт версии карточек через Kafka для поиска помощником.
 

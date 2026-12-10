@@ -9,5 +9,6 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<SupportDb>().Database.MigrateAsync();
 }
+app.UseRateLimiter();
 app.MapSupport();
 await app.RunAsync();

@@ -4,7 +4,8 @@ internal sealed class Ticket
 {
     public Guid Id { get; init; }
     public long Sequence { get; private set; }
-    public Guid OwnerId { get; init; }
+    public Guid? OwnerId { get; init; }
+    public string? ContactEmail { get; init; }
     public Guid CommandId { get; init; }
     public string RequestHash { get; init; } = "";
     public string Service { get; init; } = "";
@@ -17,7 +18,7 @@ internal sealed class Ticket
     public int Attempt { get; private set; } = 1;
     public Advice? Advice { get; private set; }
 
-    internal void SetText(string location, string description)
+    internal void SetText(string? location, string description)
     {
         Location = location;
         Description = description;
