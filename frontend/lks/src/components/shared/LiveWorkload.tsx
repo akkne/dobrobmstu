@@ -163,7 +163,6 @@ export function LiveWorkload({ lang }: { lang: Language }) {
       </> : <StateBlock variant="loading" message={tr(lang, "Загрузка нагрузки…", "Loading workload…")} />}
     {preferences && <LivePlannerPreferences key={preferences.revision} saved={preferences} lang={lang} pending={pending}
       onSave={value => void run(signal => saveWorkloadPreferences(value, lang, signal), tr(lang, "Настройки сохранены", "Preferences saved"))} />}
-    {preferences && <LivePersonalPlanner key={preferences.timeZone} lang={lang} timeZone={preferences.timeZone}
-      onChange={refreshPersonalCalendar} />}
+    <LivePersonalPlanner lang={lang} timeZone={preferences?.timeZone} onChange={refreshPersonalCalendar} />
   </div>;
 }

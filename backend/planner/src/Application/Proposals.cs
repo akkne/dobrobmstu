@@ -15,9 +15,9 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
             fields = progress?.Fields ?? WorkItems.DefaultProgress();
         }
         var now = clock.GetUtcNow();
-        var blocks = await store.Active(Types.Block).Where(e => e.OwnerId == user && e.TargetId == target.Id && e.EndsAt > now)
-            .Select(e => new { e.StartsAt, e.EndsAt }).ToListAsync(ct);
-        var bookedMinutes = (int)blocks.Sum(b => (b.EndsAt!.Value - b.StartsAt!.Value).TotalMinutes);
+        var blocks = await store.Active(Types.Block).Where(e => e.OwnerId == user && e.TargetId == target.Id).ToListAsync(ct);
+        var bookedMinutes = blocks.Sum(block => WorkFields.AllocatedMinutes(
+            CalendarData.Interval(block), (string?)block.Fields["status"] == "done", now, target.DueAt));
         var priority = (string?)(fields["personalPriority"] ?? fields["priority"]) switch { "high" => 0, "low" => 2, _ => 1 };
         return (fields.Text("status") == "done", Math.Max(0, ((int?)fields["estimatedMinutes"] ?? fallback) - bookedMinutes), priority);
     }

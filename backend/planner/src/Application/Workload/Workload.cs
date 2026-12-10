@@ -32,7 +32,8 @@ public sealed class Workload(PlannerStore store, Preferences preferences, Calend
             var dateOnly = (string?)fields["due"]?["kind"] == "date";
             DateOnly? dueDay = due.HasValue ? WorkloadRules.Day(dateOnly ? due.Value.AddTicks(-1) : due.Value, rules.Zone) : null;
             var estimate = (int?)state["estimatedMinutes"];
-            var allocated = byTarget[entry.Id].Sum(block => AllocatedMinutes(block, now, due));
+            var allocated = byTarget[entry.Id].Sum(block => WorkFields.AllocatedMinutes(
+                CalendarData.Interval(block), (string?)block.Fields["status"] == "done", now, due));
             var offering = KnownOffering((string?)fields["offeringId"], names);
             if (offering is null && (string?)fields["lessonId"] is { } lessonId)
                 offering = lessonOfferings.GetValueOrDefault(lessonId);
@@ -61,8 +62,8 @@ public sealed class Workload(PlannerStore store, Preferences preferences, Calend
         }
         foreach (var entry in data.Blocks)
         {
-            var task = taskMap[entry.TargetId!.Value];
-            intervals.Add(new(task.Category, CalendarData.Interval(entry), task.Id, task.OfferingId));
+            if (taskMap.TryGetValue(entry.TargetId!.Value, out var task))
+                intervals.Add(new(task.Category, CalendarData.Interval(entry), task.Id, task.OfferingId));
         }
         return WorkloadRules.Summarize(weekStart, now, rules, tasks, intervals, names);
     }
@@ -70,10 +71,4 @@ public sealed class Workload(PlannerStore store, Preferences preferences, Calend
     private static string? KnownOffering(string? id, IReadOnlyDictionary<string, string> names) =>
         id is not null && names.ContainsKey(id) ? id : null;
 
-    private static int AllocatedMinutes(PlannerEntry block, DateTimeOffset now, DateTimeOffset? due)
-    {
-        var period = CalendarData.Interval(block);
-        return (string?)block.Fields["status"] == "done" ? WorkloadRules.MinutesWithin(period, period) :
-            WorkloadRules.MinutesWithin(period, new(now, due ?? DateTimeOffset.MaxValue));
-    }
 }

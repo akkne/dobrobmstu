@@ -23,7 +23,7 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners, 
             {
                 try
                 {
-                    foreach (var lesson in await owners.LessonsAsync(group, period, ct))
+                    foreach (var lesson in await owners.LessonsAsync(group, period, ct, includeCatalog: !partial))
                         lessons[lesson.Text("id")] = lesson;
                 }
                 catch (PlannerError e) when (partial && e.Status is 404 or 503) { scheduling = "unavailable"; }

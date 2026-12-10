@@ -127,10 +127,12 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         throw PlannerError.Unavailable();
     }
 
-    public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct)
+    public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct, bool includeCatalog = false)
     {
         var prefix = Telegram ? "/internal/v1/telegram" : "/api/v1";
-        var records = await ReadPagesAsync("Scheduling", SchedulePath($"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule", period), ct);
+        var path = SchedulePath($"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule", period);
+        if (includeCatalog && !Telegram) path += "&includeCatalog=true";
+        var records = await ReadPagesAsync("Scheduling", path, ct);
         try
         {
             return records.Where(item => (string?)item["status"] != "cancelled").Select(item =>

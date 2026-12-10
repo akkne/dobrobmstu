@@ -12,11 +12,14 @@ import type { Language } from "@/lib/schemas/portal";
 
 const field = "glass-inset rounded-[9px] px-2.5 py-2";
 
-export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Language; timeZone: string; onChange: () => void }) {
+export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Language; timeZone?: string; onChange: () => void }) {
   const [text, setText] = useState("");
   const [eventText, setEventText] = useState("");
-  const [from, setFrom] = useState(() => dateInZone(new Date(), timeZone));
-  const [to, setTo] = useState(() => addDays(dateInZone(new Date(), timeZone), 6));
+  const [chosenFrom, setFrom] = useState<string>();
+  const [chosenTo, setTo] = useState<string>();
+  const today = timeZone ? dateInZone(new Date(), timeZone) : "";
+  const from = chosenFrom ?? today;
+  const to = chosenTo ?? (today ? addDays(today, 6) : "");
   const [proposal, setProposal] = useState<PlanPreview | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [eventMessage, setEventMessage] = useState("");
@@ -66,7 +69,7 @@ export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Langua
   }
 
   async function propose() {
-    if (pending.current) return;
+    if (pending.current || !timeZone) return;
     resetProposal();
     setPlanMessage("");
     if (!from || !to || from > to) {
@@ -129,7 +132,7 @@ export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Langua
       <GlassPanel className="flex flex-col gap-3 h-full">
         <h2 className="text-lg font-semibold">{tr(lang, "Подобрать учебные блоки", "Find study blocks")}</h2>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void propose(); }}>
-          <fieldset disabled={busy !== null} className="grid gap-3">
+          <fieldset disabled={busy !== null || !timeZone} className="grid gap-3">
             <div className="grid sm:grid-cols-2 gap-2">
               <label className="grid gap-1">{tr(lang, "С даты", "From date")}
                 <input required type="date" value={from} className={field} onChange={e => { setFrom(e.target.value); resetProposal(); }} />

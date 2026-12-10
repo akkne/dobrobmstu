@@ -5,7 +5,7 @@ using Scheduling.Infrastructure;
 
 namespace Scheduling.Application;
 
-public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements placements, ScheduleCache cache)
+public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements placements, ScheduleCache cache, CatalogScheduleReads catalog)
 {
     public async Task<object> TeachingAsync(Actor actor, Interval time, int skip, int limit, CancellationToken ct)
     {
@@ -23,10 +23,16 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
         return db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled" && x.TeacherAccountId == actor.Id);
     }
 
-    public async Task<SchedulePage> GroupAsync(Actor actor, string group, Interval time, int skip, int limit, CancellationToken ct)
+    public async Task<SchedulePage> GroupAsync(Actor actor, string group, Interval time, int skip, int limit, CancellationToken ct, bool includeCatalog = false)
     {
         var access = await owners.AccessAsync(group, ct);
         if (!access.CanRead) throw Fault.Hidden();
+        if (includeCatalog && await db.CatalogScheduleEntries.AnyAsync(ct) &&
+            !await db.Lessons.AnyAsync(lesson => lesson.GroupIds.Contains(group), ct))
+        {
+            var name = await owners.GroupNameAsync(group, ct);
+            return await catalog.PlannerScheduleAsync(group, name, time, skip, limit, ct);
+        }
         var version = await db.Gates.Where(x => x.Id == "commands").Select(x => x.Version).SingleAsync(ct);
         var identity = JsonSerializer.Serialize(new { group, access.SubgroupIds, actor.IsAdmin, time, skip, limit, version });
         return await cache.ReadAsync(identity, async () =>
