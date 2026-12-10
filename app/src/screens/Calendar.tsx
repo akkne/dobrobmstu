@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
@@ -9,6 +9,7 @@ import { addDays, addMonths, dateShort, dayNum, formatDay, monthStart, monthTitl
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, Toggle, useConfirm, usePalette } from "../ui";
 import { LessonRow, PickGroup } from "./Study";
+import { asPortalTask, readWorkTasks } from "../api/workload";
 import { ConnectedCalendars } from "./ConnectedCalendars";
 import { TeachingCalendar } from "./TeachingCalendar";
 import { useSchedule } from "../schedule";
@@ -28,7 +29,10 @@ export function AgendaRow({ item, refresh }: { item: AgendaItem; refresh?: () =>
   const time = item.interval?.kind === "allDay" ? t("Весь день", "All day") : campusDateTime(item.startsAt).time;
   const open = () => {
     if (item.kind === "personalEvent") navigate({ name: "event", day, id: item.sourceId });
-    else if (item.kind === "deadline") navigate({ name: "tasks" });
+    else if (item.kind === "deadline") void action.run(async () => {
+      const match = (await readWorkTasks(api)).find(task => task.id === item.sourceId);
+      navigate(match ? { name: "task", task: asPortalTask(match) } : { name: "tasks" });
+    });
     else navigate({ name: "calendar", day });
   };
   return <View>
@@ -57,6 +61,7 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
   const { api, lang, t } = useSettings();
   const { group, navigate, user } = usePortal();
   const [picked, setPicked] = useState(day);
+  useEffect(() => setPicked(day), [day]);
   const start = mode === "week" ? weekStart(day) : mode === "month" || mode === "year" ? monthStart(day) : day;
   const end = mode === "week" ? addDays(start, 7) : mode === "day" ? addDays(day, 1) : addMonths(start, 1);
   const data = useResource(() => readCalendar(api, start, end), [lang, start, end, group].join(":"), mode !== "year");
@@ -71,6 +76,10 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
     : addDays(day, offset * (mode === "week" ? 7 : 1)), mode);
   const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000);
   const first = weekStart(start);
+  const eventDays = new Set([
+    ...(data.data?.items.map(agendaDay) ?? []), ...(lessons.data?.map(item => campusDateTime(item.startsAt).day) ?? []),
+    ...(groupEvents.data?.map(item => item.day) ?? []), ...(repeats.data?.map(item => item.day) ?? []),
+  ]);
   return <Page>
     <Card>
       <Row>{(Object.keys(modes) as Mode[]).map(key => <Button key={key} label={modes[key]} selected={mode === key}
@@ -87,7 +96,7 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
       })}</Row> : mode !== "day" && <View>{Array.from({ length: Math.ceil((days + (Date.parse(start) - Date.parse(first)) / 86400000) / 7) }, (_, row) =>
         <View key={row} style={{ flexDirection: "row" }}>{Array.from({ length: 7 }, (_, col) => {
           const value = addDays(first, row * 7 + col);
-          return <View key={value} style={{ flex: 1 }}>{value >= start && value < end && <DayCell day={value} selected={value === day}
+          return <View key={value} style={{ flex: 1 }}>{value >= start && value < end && <DayCell day={value} selected={value === day} hasEvents={eventDays.has(value)}
             onPress={() => select(value, "day")} />}</View>;
         })}</View>)}</View>}
       <Row><Button label={t("Сегодня", "Today")} icon={CalendarDays} onPress={() => select(today(), "day")} />
@@ -121,13 +130,14 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
   </Page>;
 }
 
-function DayCell({ day, selected, onPress }: { day: string; selected: boolean; onPress: () => void }) {
-  const { lang } = useSettings();
+function DayCell({ day, selected, hasEvents, onPress }: { day: string; selected: boolean; hasEvents: boolean; onPress: () => void }) {
+  const { lang, t } = useSettings();
   const p = usePalette();
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}
-    accessibilityLabel={formatDay(day, lang, { dateStyle: "full" })}
+    accessibilityLabel={[formatDay(day, lang, { dateStyle: "full" }), hasEvents && t("Есть события", "Has events")].filter(Boolean).join(", ")}
     style={{ alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 12, backgroundColor: selected ? p.selected : undefined }}>
     <Label kind="muted">{formatDay(day, lang, { weekday: "short" })}</Label><Label>{dayNum(day)}</Label>
+    <View style={{ width: 5, height: 5, marginTop: 2, borderRadius: 3, backgroundColor: hasEvents ? p.cta : "transparent" }} />
   </Pressable>;
 }
 
