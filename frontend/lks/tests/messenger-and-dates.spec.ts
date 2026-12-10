@@ -58,7 +58,7 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
     await switchLanguage(page, "en");
     await switchTheme(page, "dark");
     await expect(page.getByRole("heading", { name: "Messages", level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Chats", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Chats(?: \d+)?$/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "People", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Headmen", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search users by full name" }).fill("Морозова");
