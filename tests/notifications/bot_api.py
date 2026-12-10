@@ -3,11 +3,12 @@
 import json
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from uuid import uuid4
 
-updates, sent = [], []
+updates, sent, pushes = [], [], []
 retried = set()
 lock = threading.Lock()
 
@@ -25,6 +26,9 @@ class BotApi(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path.startswith("/internal/v1/telegram/schedule-groups?"):
+            self.reply([{"id": "fixture", "name": "Fixture group"}])
+            return
         if self.path == "/internal/v1/telegram/groups":
             request = Request(
                 "http://sso:8080/internal/v1/telegram/profile",
@@ -32,19 +36,38 @@ class BotApi(BaseHTTPRequestHandler):
             )
             try:
                 with urlopen(request, timeout=5) as response:
-                    self.reply({"userId": json.load(response)["id"], "groups": []})
+                    self.reply(
+                        {"userId": json.load(response)["id"], "groups": ["fixture"]}
+                    )
             except HTTPError as error:
                 self.reply({}, status=error.code)
             return
         with lock:
-            self.reply(sent)
+            self.reply(pushes if self.path == "/pushes" else sent)
 
     def do_POST(self):
-        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.headers.get("Transfer-Encoding") == "chunked":
+            body = bytearray()
+            while size := int(self.rfile.readline().split(b";", 1)[0], 16):
+                body.extend(self.rfile.read(size))
+                self.rfile.readline()
+            self.rfile.readline()
+        else:
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+        data = json.loads(body)
         method = self.path.rsplit("/", 1)[-1]
         if method == "getUpdates":
             time.sleep(0.2)
         with lock:
+            if self.path == "/api/v2/push/send":
+                pushes.append(data)
+                self.reply({"data": {"status": "ok", "id": str(uuid4())}})
+                return
+            if self.path == "/api/v2/push/getReceipts":
+                self.reply(
+                    {"data": {ticket: {"status": "ok"} for ticket in data["ids"]}}
+                )
+                return
             result = True
             if method == "getMe":
                 result = {"id": 123, "username": "NotificationFixtureBot"}
