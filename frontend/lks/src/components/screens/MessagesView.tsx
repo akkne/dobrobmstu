@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Download, Paperclip, Search, Send, X } from "lucide-react";
+import { Download, MessageSquarePlus, Paperclip, Search, Send, X } from "lucide-react";
+import { NewConversation } from "@/components/shared/NewConversation";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { PrimaryPill, RoundButton } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
@@ -23,6 +24,9 @@ export function MessagesView() {
   const {
     lang,
     contacts,
+    ssoUser,
+    canStartConversation,
+    startConversation,
     selectedContactId,
     setSelectedContactId,
     sendMessage,
@@ -33,6 +37,7 @@ export function MessagesView() {
   const urlContactId = searchParams.get("id");
   const [pickedForUrl, setPickedForUrl] = useState<{ base: string | null; id: string } | null>(null);
   const [query, setQuery] = useState("");
+  const [pickerAccount, setPickerAccount] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [fileError, setFileError] = useState("");
@@ -85,10 +90,11 @@ export function MessagesView() {
     e.preventDefault();
     if (!activeContact || sending) return;
     const text = draft.trim();
-    if (!text && !attachment) return;
+    const file = activeContact.memberIds ? undefined : attachment ?? undefined;
+    if (!text && !file) return;
     setSending(true);
     try {
-      if (!(await sendMessage(activeContact.id, text, attachment ?? undefined))) return;
+      if (!(await sendMessage(activeContact.id, text, file))) return;
       setDraft("");
       setAttachment(null);
       setFileError("");
@@ -104,6 +110,12 @@ export function MessagesView() {
     <div className="grid gap-5">
       <PageHeader
         title={tr(lang, "Мессенджер", "Messages")}
+        actions={canStartConversation && ssoUser && (
+          <PrimaryPill onClick={() => setPickerAccount(ssoUser.id)} aria-haspopup="dialog">
+            <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+            {tr(lang, "Новый диалог", "New conversation")}
+          </PrimaryPill>
+        )}
         eyebrow={
           unreadTotal > 0 ? (
             <Chip>
@@ -112,6 +124,21 @@ export function MessagesView() {
           ) : undefined
         }
       />
+
+      {canStartConversation && ssoUser && pickerAccount === ssoUser.id && (
+        <NewConversation lang={lang} onClose={() => setPickerAccount(null)} onSelect={async (recipient) => {
+          const threadId = await startConversation(recipient);
+          if (!threadId) return false;
+          setPickedForUrl({ base: urlContactId, id: threadId });
+          setQuery("");
+          setDraft("");
+          setAttachment(null);
+          setFileError("");
+          if (fileRef.current) fileRef.current.value = "";
+          setPickerAccount(null);
+          return true;
+        }} />
+      )}
 
       <InteractiveCard
         padded={false}
@@ -196,7 +223,7 @@ export function MessagesView() {
             </div>
 
             <footer className="shrink-0 border-t border-hairline p-3 grid gap-2">
-              {attachment && (
+              {attachment && !activeContact.memberIds && (
                 <div className="glass-inset inline-flex items-center gap-2 justify-self-start rounded-full px-3 py-1 text-[12px] text-ink">
                   <Paperclip className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                   <span className="truncate max-w-[200px]">{attachment.name}</span>
@@ -217,19 +244,23 @@ export function MessagesView() {
               )}
 
               <form onSubmit={handleSend} className="flex items-center gap-2">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  className="hidden"
-                  onChange={handleFileChange}
-                  aria-label={tr(lang, "Прикрепить файл", "Attach file")}
-                />
-                <RoundButton
-                  onClick={() => fileRef.current?.click()}
-                  aria-label={tr(lang, "Прикрепить файл", "Attach file")}
-                >
-                  <Paperclip className="h-4 w-4" aria-hidden="true" />
-                </RoundButton>
+                {!activeContact.memberIds && (
+                  <>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      className="hidden"
+                      onChange={handleFileChange}
+                      aria-label={tr(lang, "Прикрепить файл", "Attach file")}
+                    />
+                    <RoundButton
+                      onClick={() => fileRef.current?.click()}
+                      aria-label={tr(lang, "Прикрепить файл", "Attach file")}
+                    >
+                      <Paperclip className="h-4 w-4" aria-hidden="true" />
+                    </RoundButton>
+                  </>
+                )}
                 <label className="sr-only" htmlFor="burmalstu-chat-input">
                   {tr(lang, "Сообщение", "Message")}
                 </label>
@@ -242,7 +273,7 @@ export function MessagesView() {
                   placeholder={tr(lang, "Написать сообщение...", "Write a message...")}
                   className="glass-inset min-w-0 flex-1 rounded-full px-4 py-2 text-[14px] text-ink"
                 />
-                <PrimaryPill type="submit" disabled={sending || (!draft.trim() && !attachment)}>
+                <PrimaryPill type="submit" disabled={sending || (!draft.trim() && (!attachment || Boolean(activeContact.memberIds)))}>
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">{tr(lang, "Отправить", "Send")}</span>
                 </PrimaryPill>
@@ -251,7 +282,9 @@ export function MessagesView() {
           </div>
         ) : (
           <div className="p-6 text-[13px] text-ink-muted">
-            {tr(lang, "Выберите диалог справа", "Select a conversation on the right")}
+            {canStartConversation && contacts.length === 0
+              ? tr(lang, "У вас пока нет диалогов.", "You have no conversations yet.")
+              : tr(lang, "Выберите диалог справа", "Select a conversation on the right")}
           </div>
         )}
 

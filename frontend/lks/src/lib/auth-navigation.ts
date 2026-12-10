@@ -38,7 +38,7 @@ export function authDestination(origin: string, hash: string, role?: SsoRole): s
 
   const path = url.pathname.endsWith("/") && url.pathname !== "/" ? url.pathname.slice(0, -1) : url.pathname;
   if (path === "/calls" || path === "/notifications" || callInvitation.test(path)) return url.href;
-  if (role === "teacher") return path === teacherHome ? url.href : home;
+  if (role === "teacher") return path === teacherHome || path === "/messages" ? url.href : home;
   if (portalPages.has(path) || detailPage.test(path)) return url.href;
   return fallback;
 }
