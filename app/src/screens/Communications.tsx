@@ -178,13 +178,6 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
   const [input, setInput] = useState("");
   const action = useAction();
   const sourceAction = useAction();
-  const prompts = [
-    t("Когда ближайшая пара?", "When is my next class?"),
-    t("Что в расписании на завтра?", "What is on my schedule tomorrow?"),
-    t("Какие задачи предстоят?", "What tasks are coming up?"),
-    t("Помоги составить обращение", "Help me draft a support ticket"),
-    t("Каталог: линейная алгебра", "Library: linear algebra"),
-  ];
   const ask = (question: string) => action.run(async () => {
     const answer = await api.request("/assistant/questions", assistant, {
       method: "POST", body: { question, ...(group ? { groupId: group } : {}) },
@@ -221,10 +214,6 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
         editable={!action.busy} maxLength={2000} />
       <Button primary label={t("Отправить", "Send")} disabled={!input.trim() || action.busy} onPress={() => void ask(input.trim())} />
       <ActionState action={action} />
-      <Row>{prompts.map((prompt) => <Button label={prompt} key={prompt} disabled={action.busy} onPress={() => {
-        setInput(prompt);
-        void ask(prompt);
-      }} />)}</Row>
     </Card>
     <ActionState action={sourceAction} />
     {history.slice().reverse().map(({ id, question, answer }) => <Card title={question} key={id}>
