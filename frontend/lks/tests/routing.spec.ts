@@ -25,6 +25,7 @@ test("signed-in navigation searches the published revision and follows the acces
     id: id(10), email: "routing@example.test", displayName: "Student", role: "student",
   } }));
   let submissions = 0;
+  let searches=0, maps=0;
   await page.route("**/api/v1/routing/campuses**", (route) => {
     const url = new URL(route.request().url());
     const prefix = "/api/v1/routing/campuses";
@@ -42,12 +43,14 @@ test("signed-in navigation searches the published revision and follows the acces
       }] } });
     }
     if (path.endsWith("/places")) {
+      searches++;
       expect(url.searchParams.get("revisionId")).toBe(revisionId);
       return route.fulfill({ json: {
         revisionId, items: url.searchParams.get("q") === "212Л" ? [room] : [], nextCursor: null,
       } });
     }
     if (path.includes("/maps/")) {
+      maps++;
       expect(url.searchParams.get("revisionId")).toBe(revisionId);
       const isSecond = path.endsWith(secondMap);
       return route.fulfill({ json: {
@@ -77,9 +80,15 @@ test("signed-in navigation searches the published revision and follows the acces
 
   await page.goto("/navigation");
   await page.getByRole("button", { name: "Построение маршрута" }).click();
+  await expect(page.getByRole("searchbox", { name: "Корпус или аудитория" })).toBeVisible();
+  expect(searches).toBe(0);
   await page.getByRole("searchbox", { name: "Корпус или аудитория" }).fill("212л");
   await page.getByRole("button", { name: "T1 · Аудитория 212л" }).click();
-  await page.getByRole("button", { name: "Проложить сюда" }).click();
+  await expect(page.getByRole("button",{name:/Откуда.*Главный вход/})).toBeVisible();
+  expect(maps).toBe(0);
+  await page.getByRole("button",{name:"Поменять местами"}).click();
+  await expect(page.getByRole("button",{name:/Откуда.*212л/})).toBeVisible();
+  await page.getByRole("button",{name:"Поменять местами"}).click();
   await page.getByRole("switch", { name: "Без лестниц" }).check();
   await page.getByRole("button", { name: "Построить маршрут" }).click();
   await expect(page.getByRole("complementary", { name: "Маршрут" }).getByRole("alert")).toHaveText("Для этих точек по выбранному профилю нет проверенного маршрута.");
