@@ -77,7 +77,7 @@ test("notification preferences retain edits across languages and handle conflict
 for (const language of ["ru", "en"] as const) {
   test(`links Telegram directly from notification settings in ${language}`, async ({ page }) => {
     const url = `https://t.me/FixtureBot?start=${"ab".repeat(32)}`;
-    const button = language === "ru" ? "Привязать Telegram" : "Link Telegram";
+    const button = language === "ru" ? "Подключить Telegram" : "Connect Telegram";
     let posts = 0;
     await page.route("**/api/v1/users/me", (route) =>
       route.fulfill({

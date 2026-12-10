@@ -47,7 +47,7 @@ export function TelegramLinkButton({ lang }: { lang: Language }) {
         <Send className="h-4 w-4" aria-hidden="true" />
         {state === "loading"
           ? tr(lang, "Открываем Telegram…", "Opening Telegram…")
-          : tr(lang, "Привязать Telegram", "Link Telegram")}
+          : tr(lang, "Подключить Telegram", "Connect Telegram")}
       </GlassPill>
       {state === "error" && (
         <p className="max-w-[200px] text-[12px] text-danger" role="alert">

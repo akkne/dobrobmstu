@@ -45,12 +45,17 @@
 
 ## Привязка Telegram
 
-Telegram Service проверяет сессию через обычный GET /api/v1/users/me и использует возвращённый id. Одноразовую ссылку, погашение и отзыв обслуживает [Telegram Service](../../telegram_bot/docs/api-schema.md). Все Telegram-идентификаторы принадлежат его базе.
-
-## Привязка Telegram
-
 `GET /api/v1/users/me/telegram-link` возвращает `{linked}`. `POST` возвращает 201 с `{url, expiresAt}` для настроенного имени бота. `DELETE` возвращает 204 и отзывает привязку, активную ссылку и делегированные полномочия.
 
-Внутренние маршруты `/internal/v1/telegram/redeem`, `/resolve` и `/recipients` требуют отдельный ключ сервиса в `Authorization: Bearer …`. Погашение принимает `{token, chatId, language}` и возвращает 204 или 404. `GET /resolve` принимает один параметр `chatId` или `userId`, возвращает `{id, role, chatId, language, accessToken}` или 404. `GET /recipients?after=<UUID>` возвращает до 100 UUID активных связанных аккаунтов. `GET /internal/v1/telegram/profile` проверяет `Authorization: Telegram …`, срок действия, текущую роль и состояние привязки. Обычная сессия портала и Telegram-полномочия имеют разные контракты.
+Маршруты под `/internal/v1/telegram` требуют ключ бота в `Authorization: Bearer …` для следующих операций.
+
+| Метод | Данные |
+| --- | --- |
+| `POST /redeem` | Принимает `{token, chatId, language}`. Погашает ссылку и начинает настройку с выбора языка. Возвращает 204 или 404. |
+| `GET /resolve` | Принимает `chatId` или `userId`. Возвращает `{id, role, chatId, linkId, language, setupStep, scheduleGroupId, accessToken}` или 404. Поле `setupStep` содержит `language`, `group` или `null` после настройки. |
+| `PUT /preferences` | Принимает `{chatId, linkId, action, value}`. Действие `language` сохраняет `ru` или `en`, `group` сохраняет ID группы, `continue` завершает настройку и сохраняет ID группы по умолчанию, если пользователь не выбирал другую. Возвращает состояние как у `/resolve` или 404 при недействительной привязке или неподходящем действии. |
+| `GET /recipients?after=<UUID>` | Возвращает до 100 UUID активных связанных аккаунтов. |
+
+`GET /internal/v1/telegram/profile` проверяет `Authorization: Telegram …`, срок действия, текущую роль и состояние привязки. Обычная сессия портала и Telegram-полномочия имеют разные контракты.
 
 Роль `lead` требует параметра `leadGroupId` в административной операции назначения. Профиль возвращает идентификатор закреплённой группы. Учётная запись с другой ролью имеет значение null.

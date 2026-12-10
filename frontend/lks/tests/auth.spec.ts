@@ -84,6 +84,19 @@ test("sign-in uses the portal home for a return address outside connected servic
   await expect(page).toHaveURL(baseURL + "/");
 });
 
+test("sign-in from Telegram returns to notification settings", async ({ page }) => {
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 401 }));
+  await page.route("**/api/v1/session", (route) => route.fulfill({ json: session }));
+  await page.route("**/notifications?lang=en", (route) =>
+    route.fulfill({ contentType: "text/plain", body: "Notification settings" }),
+  );
+  await page.goto("/auth?mode=signin&lang=en#returnTo=%2Fnotifications%3Flang%3Den");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill("my-test-password");
+  await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL("/notifications?lang=en");
+});
+
 test("login prevents duplicate submission, translates errors, and opens schedule on success", async ({ page, baseURL }) => {
   let loginCalls = 0;
   const firstLoginGate = createDeferred();

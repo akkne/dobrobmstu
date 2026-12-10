@@ -30,6 +30,8 @@
 
 `GET /internal/v1/telegram/groups/{id}/schedule` использует тот же формат интервала и страницы, что и групповой календарь. Полномочия `Authorization: Telegram …` проверяются в SSO. Группа и подгруппы проверяются в Academic Directory по личному учебному профилю, в том числе для аккаунта с административной ролью.
 
+`GET /internal/v1/telegram/schedule-groups/{id}/schedule?from=...&to=...` принимает полномочия `Authorization: Telegram …` и интервал до суток. Для выбранной группы возвращает только запланированные занятия, назначенные всей группе. Ответ содержит `{items}` с `id`, `title`, `startsAt`, `endsAt` и `room` каждого занятия.
+
 
 `GET /internal/v1/telegram/lessons/{id}/changes/{revision}` возвращает `true`, если адресату доступна актуальная версия занятия, включая отменённое. Ответ содержит только признак доступа.
 

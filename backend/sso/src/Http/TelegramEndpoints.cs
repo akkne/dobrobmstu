@@ -35,6 +35,11 @@ internal static class TelegramEndpoints
         }).AddEndpointFilter<TransactionFilter>();
         bot.MapPost("/redeem", async (TelegramRedemption input, TelegramLinks links, CancellationToken ct) =>
             await links.RedeemAsync(input.Token, input.ChatId, input.Language, ct) ? Results.NoContent() : Results.NotFound());
+        bot.MapPut("/preferences", async (TelegramPreference input, TelegramLinks links, CancellationToken ct) =>
+        {
+            var identity = await links.UpdatePreferenceAsync(input.ChatId, input.LinkId, input.Action, input.Value, ct);
+            return identity is null ? Results.NotFound() : Results.Ok(identity);
+        });
         bot.MapGet("/resolve", async (Guid? userId, long? chatId, TelegramLinks links, CancellationToken ct) =>
         {
             if (userId.HasValue == chatId.HasValue) return Results.BadRequest();

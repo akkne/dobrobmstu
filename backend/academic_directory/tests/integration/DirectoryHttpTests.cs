@@ -45,7 +45,9 @@ public sealed class DirectoryHttpTests
         await SeedAsync(app, c);
         Assert.Equal(2, (await GetAsync(c, "groups")).GetArrayLength());
         const string groups = "/internal/v1/telegram/groups";
+        const string catalog = "/internal/v1/telegram/schedule-groups?query=NEW";
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(groups)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(catalog)).StatusCode);
 
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Telegram", "admin");
         Assert.Empty((await GetAsync(c, groups)).EnumerateArray());
@@ -57,6 +59,9 @@ public sealed class DirectoryHttpTests
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Telegram", "student");
         Assert.Equal("g", Assert.Single((await GetAsync(c, groups)).EnumerateArray()).GetProperty("id").GetString());
         Assert.False((await GetAsync(c, groups + "/new/access")).GetProperty("canRead").GetBoolean());
+        var scheduleGroup = Assert.Single((await GetAsync(c, catalog)).EnumerateArray());
+        Assert.Equal("new", scheduleGroup.GetProperty("id").GetString());
+        Assert.Equal(new[] { "id", "name" }, scheduleGroup.EnumerateObject().Select(x => x.Name));
     }
 
     [Fact]

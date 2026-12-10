@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 const linkPath = "**/api/v1/users/me/telegram-link";
 
 for (const language of ["ru", "en"] as const) {
-  test(`opens the bot from the task list in ${language} after retry`, async ({ page }) => {
+  test(`opens the bot from the profile in ${language} after retry`, async ({ page }) => {
     const url = `https://t.me/FixtureBot?start=${"ab".repeat(32)}`;
-    const button = language === "ru" ? "Привязать Telegram" : "Link Telegram";
+    const button = language === "ru" ? "Подключить Telegram" : "Connect Telegram";
     let posts = 0;
     await page.route(linkPath, (route) => {
       if (route.request().method() === "GET") return route.fulfill({ json: { linked: false } });
@@ -46,13 +46,13 @@ test("sends a linked account to notification settings", async ({ page }) => {
   );
 
   await page.goto("/profile");
-  await page.getByRole("button", { name: "Привязать Telegram" }).click();
+  await page.getByRole("button", { name: "Подключить Telegram" }).click();
   await expect(page).toHaveURL("/notifications?lang=ru");
 });
 
-test("asks a signed-out user to sign in and retains the task page", async ({ page }) => {
+test("asks a signed-out user to sign in and retains the profile page", async ({ page }) => {
   await page.route(linkPath, (route) => route.fulfill({ status: 401 }));
   await page.goto("/profile");
-  await page.getByRole("button", { name: "Привязать Telegram" }).click();
+  await page.getByRole("button", { name: "Подключить Telegram" }).click();
   await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Fprofile");
 });
