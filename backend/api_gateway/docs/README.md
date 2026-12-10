@@ -36,3 +36,5 @@ docker compose --project-directory . -f infra/compose/compose.yaml config --quie
 [API](api-schema.md) · [Данные](database-schema.md) · [Карта бэкенда](../../../docs/backend-plan.md)
 
 Панель администратора читает ограниченные по времени показатели внешних операций, готовность настроенных upstream и агрегаты активности. [Метрики](metrics.md)
+
+Оверлей мониторинга включает экспорт гистограммы и журнала завершённых операций через OpenTelemetry. [Ряды, метки и проверка](metrics.md#экспорт-в-prometheus-и-loki)

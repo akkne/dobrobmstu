@@ -34,7 +34,38 @@
 
 ## Архитектура и технологии
 
-Портал разделён на интерфейсы и серверные сервисы. Внешние HTTP-запросы проходят через API Gateway; SSO отвечает за пользователей и сессии. Серверные компоненты используют C#/.NET, Go и Python, а данные принадлежат отдельным сервисам. Для событий и уведомлений применяется Kafka. AI Call Service обращается к локальной модели через Ollama. Подробные границы и ограничения компонентов описаны в [архитектуре](docs/architecture.md), [технологическом стеке](docs/tech-stack.md) и паспортах сервисов.
+В `backend/` находятся **19 микросервисов** с собственным Dockerfile: **14 на C#/.NET 10, 3 на Python и 2 на Go**. Таблица охватывает все оверлеи и опциональные профили Compose. Состав конкретного стенда зависит от выбранного сценария.
+
+| Сервис | Язык | Назначение | Данные и инфраструктура |
+| --- | --- | --- | --- |
+| [API Gateway](backend/api_gateway/docs/README.md) | C# | Принимает внешние запросы и маршрутизирует их к владельцам API | YARP, SSO, Kafka для команд Messenger. Своей БД нет |
+| [SSO](backend/sso/docs/README.md) | C# | Управляет аккаунтами, ролями, сессиями и привязками Telegram | PostgreSQL 17, EF Core |
+| [Portal Service](backend/portal_service/docs/README.md) | Python | Локальный фасад веб- и мобильного кабинета, читает выгрузку расписания | FastAPI, SQLite в томе `portal-data`, SSO |
+| [Academic Directory](backend/academic_directory/docs/README.md) | C# | Хранит группы, преподавателей, аудитории, учебные профили и оценки | PostgreSQL 17, Redis, Kafka |
+| [Scheduling](backend/scheduling/docs/README.md) | C# | Ведёт расписание, переносы занятий и занятость аудиторий | PostgreSQL 17, Redis, Kafka, Academic Directory |
+| [Personal Planner](backend/planner/docs/README.md) | C# | Объединяет расписание, личные задачи, напоминания и учебную нагрузку | PostgreSQL 17, Redis, Kafka, Scheduling |
+| [Classroom Reservation](backend/classroom_reservation/docs/README.md) | C# | Ищет свободные аудитории и передаёт бронь владельцу расписания | HTTP API Scheduling, без собственной БД |
+| [Routing](backend/routing/docs/README.md) | C# | Отдаёт планы кампусов и строит маршруты между помещениями | PostgreSQL 17, геометрия в JSONB, SSO |
+| [Library Service](backend/library_service/docs/README.md) | C# | Ведёт библиографические карточки НТБ и передаёт их поиску | PostgreSQL 17, outbox и Kafka |
+| [AI Context](backend/ai_context/docs/README.md) | C# | Собирает учебные события и подбирает разрешённые источники для помощника | PostgreSQL 17, Kafka, Elasticsearch, API владельцев |
+| [AI Call Service](backend/ai_call_service/docs/README.md) | Python | Обрабатывает вопросы, вызывает локальную модель и планировщик | FastAPI, Ollama, SSO, AI Context. В резервном режиме читает собственную PostgreSQL 17 |
+| [Support Service](backend/support_service/docs/README.md) | C# | Ведёт черновики и обращения в службы, запрашивает справку у помощника | PostgreSQL 17, Kafka, SSO, AI Call |
+| [Notifications](backend/notifications/docs/README.md) | C# | Формирует ленту, выдаёт задания Telegram и мобильной доставки | PostgreSQL 17, Kafka, опциональный Expo Push |
+| [Telegram Bot](backend/telegram_bot/docs/README.md) | Python | Показывает расписание, принимает вопросы и доставляет уведомления | Telegram Bot API, Kafka, HTTP API портала. Привязка хранится в SSO |
+| [Integrations](backend/integrations/docs/README.md) | C# | Синхронизирует внешние календари, ведёт подключения и конфликты | PostgreSQL 17, Kafka, Google Calendar и Apple CalDAV по настройке |
+| [Messenger](backend/messenger/docs/README.md) | C# | Обслуживает диалоги вне лекций и хранит историю сообщений | MongoDB 8 (replica set), Redis для страниц истории, Kafka, SSO |
+| [Live Lectures](backend/live_lectures/docs/README.md) | Go | Управляет комнатами, допуском и медиасеансами онлайн-лекций | PostgreSQL 17, Janus, coturn, SSO, HTTP API чата |
+| [Chat Service](backend/chat_service/docs/README.md) | Go | Сохраняет сообщения лекции и применяет отзыв доступа | Отдельная MongoDB 8 (replica set), Live Lectures. В сети чата предусмотрен MinIO для вложений |
+| [News](backend/news/docs/README.md) | C# | Публикует новости, управляет редакциями и медиафайлами | PostgreSQL 17, Redis для подписанных ссылок, закрытый MinIO, SSO |
+
+### Сколько баз и инфраструктурных компонентов
+
+- **16 прикладных БД** во всех конфигурациях: **13 PostgreSQL**, **2 MongoDB** и **1 SQLite**. PostgreSQL Integrations входит в профиль `integrations`. При работе помощника через AI Context его отдельная PostgreSQL не требуется. SQLite фасада — файл внутри тома.
+- **5 отдельных Redis** обслуживают Academic Directory, Scheduling, Planner, Messenger и News.
+- **1 Elasticsearch** хранит производные поисковые индексы AI Context. **2 MinIO** обслуживают отдельные контуры News и чата лекций.
+- **1 брокер Kafka** в режиме KRaft передаёт команды и события. **Ollama** выполняет локальную модель. **Janus** передаёт медиапотоки WebRTC, **coturn** обеспечивает ретрансляцию, **Caddy** принимает HTTPS и HTTP/3.
+
+Числа относятся к уникальным прикладным сервисам и их хранилищам. Клиенты, миграторы, инициализаторы, тестовые контейнеры и хранилища телеметрии учитываются отдельно. [Файлы Compose](infra/compose/) · [Архитектура](docs/architecture.md) · [Технологический стек](docs/tech-stack.md)
 
 Укажите фактические версии и конфигурацию стенда, на которых выполнялась финальная проверка:
 
@@ -60,10 +91,17 @@ python3 infra/scripts/jury.py
 **Тестовые учётные записи:** `[указать способ получения; не публиковать реальные пароли]`
 **Команда загрузки контрольных данных:** `[команда для расписания и остальных выбранных функций]`
 
+## Метрики и журналы
+
+[Оверлей Docker Compose](infra/compose/compose.observability.yaml) добавляет **Prometheus, Loki и Grafana**. Шлюз через OpenTelemetry передаёт длительность запросов по операциям и классам HTTP-статуса в Prometheus, а записи с операцией и точным статусом — в Loki. Prometheus также опрашивает `/metrics` Messenger, когда запущен его оверлей. На [локальной панели Grafana](http://127.0.0.1:13001/d/portal-operations/) видны скорость запросов, p95 задержки, состояние сбора, число сохранённых сообщений и журнал шлюза. Срок хранения метрик и журналов — семь дней.
+
+[Запуск, вход и проверочные запросы](infra/runbooks/observability.md) · [Каталог действующих и планируемых метрик](docs/metrics.md)
+
 ## Проверки и демонстрация
 
 | Проверка | Как повторить | Результат финальной версии |
 | --- | --- | --- |
+| Мониторинг HTTP и Messenger | [Сквозная проверка Grafana](infra/runbooks/observability.md) | 10.12.2026, локальный Compose: после одного запроса без сессии счётчик 4xx вырос с 525 до 526, Loki показал `operation=other status=401`. Prometheus получил от Messenger число сохранённых сообщений (5). Панель открылась на RU и EN. |
 | Запуск и готовность | `[команда, адрес, ожидаемый статус]` | `[дата, результат, ссылка на лог или отчёт]` |
 | Доступ к защищённому API | `[запрос с тестовой учётной записью и без неё]` | `[статусы и подтверждённое разграничение]` |
 | Расписание и помощник | `[выбрать группу, задать вопрос, сверить ответ с API]` | `[пример вопроса, ожидаемые данные и фактический результат]` |

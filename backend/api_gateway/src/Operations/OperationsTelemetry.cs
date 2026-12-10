@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace ApiGateway.Operations;
 
-internal sealed class OperationsTelemetry(RequestDelegate next, OperationsMetrics metrics)
+internal sealed class OperationsTelemetry(RequestDelegate next, OperationsMetrics metrics, OperationExport? export = null)
 {
     private const string AnswerSourceHeader = "X-Portal-Answer-Source";
 
@@ -39,8 +39,12 @@ internal sealed class OperationsTelemetry(RequestDelegate next, OperationsMetric
         finally
         {
             if (!context.RequestAborted.IsCancellationRequested)
-                metrics.Record(operation, completed ? context.Response.StatusCode : 500, source,
-                    Stopwatch.GetElapsedTime(started).TotalMilliseconds, context.TraceIdentifier);
+            {
+                var status = completed ? context.Response.StatusCode : 500;
+                var duration = Stopwatch.GetElapsedTime(started);
+                metrics.Record(operation, status, source, duration.TotalMilliseconds, context.TraceIdentifier);
+                export?.Record(operation, status, duration);
+            }
         }
     }
 }

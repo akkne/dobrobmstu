@@ -6,6 +6,8 @@
 - [images/](images/) — контексты сборки [Caddy](images/caddy/), [Janus](images/janus/) и [coturn](images/coturn/) для онлайн-лекций.
 - [runbooks/](runbooks/) — инструкции по выкладке [AI Context](runbooks/ai/ai-context-rollout.md), [личного планирования](runbooks/ai/ai-personal-planning-rollout.md) и [News](runbooks/news/news-volga-stand-02.md).
 
+[Мониторинг портала](runbooks/observability.md) — запуск Grafana, Prometheus и Loki, источники данных и проверка доставки.
+
 ## Первоначальная настройка
 
 [Демостенд для жюри](runbooks/jury.md) автоматически готовит окружение и запускает локальные сервисы.

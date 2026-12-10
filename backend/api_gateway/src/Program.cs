@@ -6,6 +6,7 @@ using ApiGateway.Operations;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddGateway();
 builder.AddOperations();
+builder.AddOperationExport();
 var app = builder.Build();
 app.UseMiddleware<OperationsTelemetry>();
 app.UseMiddleware<ForwardingErrors>();
