@@ -244,6 +244,7 @@ async def test_proposal_resolves_open_busy_range_and_keeps_owner_ids_out_of_mode
                         "estimatedMinutes": 120,
                         "priority": "normal",
                         "category": "homework",
+                        "subjectHint": "физике",
                         "due": {
                             "date": {"kind": "weekday", "weekday": 5, "nextWeek": False},
                             "time": None,
@@ -285,6 +286,7 @@ async def test_proposal_resolves_open_busy_range_and_keeps_owner_ids_out_of_mode
                 "estimatedMinutes": 120,
                 "priority": "normal",
                 "category": "homework",
+                "subjectHint": "физике",
                 "due": {"kind": "date", "date": "2026-12-11", "timeZone": "Europe/Moscow"},
             }
         ]
@@ -302,7 +304,7 @@ async def test_proposal_resolves_open_busy_range_and_keeps_owner_ids_out_of_mode
                 {
                     "from": "2026-12-09T00:00:00+03:00",
                     "to": "2026-12-13T00:00:00+03:00",
-                    "text": "До пятницы два часа на отчёт. Завтра после 16:00 занят. Не больше часа в день.",
+                    "text": "До пятницы два часа на отчёт по физике. Завтра после 16:00 занят. Не больше часа в день.",
                 }
             )
         )

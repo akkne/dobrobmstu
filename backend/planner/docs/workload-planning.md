@@ -48,6 +48,7 @@ Scheduling передаёт `offeringId`, `lessonKind` и `deliveryMode`. Для
 | `totals` | `weeklyTotalMinutes`, `classMinutes`, `personalMinutes`, `weeklyTaskMinutes`, `openTaskMinutes`, `openTasksWithoutEstimate`, `openTasksWithoutDue`, `overdueTasks`, `completedTasks`, `totalTasks`, `completionPct`, `dailyAverageMinutes`, `dailyCapacityMinutes`, `maxStudyMinutesPerDay`, `intensity`, `intensityScore`, `peakDay` (запись дня или null) |
 | `dailySeries` | Семь записей с `day`, `lectureMin`, `seminarMin`, `practiceMin`, `onlineMin`, `unknownMin`, `personalMin`, `scheduledTaskMinutes`, `forecastTaskMinutes`, `taskMin`, `capacityMinutes`, `classesCount`, `tasksCount`, `totalMin`, `intensity` |
 | `taskCategories` | `category`, `count`, `pendingCount`, `doneCount`, `pendingMinutes`, `totalMinutes`, `sharePct` |
+| `taskGroups` | Те же поля. Для задач с доступным `offeringId` сохраняется группировка по категории. Остальные попадают в группу `noSubject` («Без дисциплины»). Каждая задача входит в одну группу |
 | `priorities` | `priority`, `count`, `pendingMinutes`, `sharePct` |
 | `activityMix` | `id`, `minutes`, `count`, `sharePct` |
 | `subjectLoads`, `offerings` | Разбивка с `offeringId`, `subject`, `classMinutes`, `taskMinutes`, `totalMinutes`, `taskCount`, `sharePct` и список доступных курсов `{id,title}`. Пустой `offeringId` обозначает записи без проверяемой дисциплины |
@@ -86,6 +87,12 @@ flowchart LR
 AI Call получает текст, язык и локальную дату по настройкам пользователя. Схема разбора уже поддерживает временную занятость, разрешённые окна, дневные лимиты, черновые задачи и упоминания существующих задач по названию. AI Call валидирует ответ модели и передаёт структуру в Planner. Planner разрешает ссылки в области текущей сессии и использует `SlotPlanner`. При недостатке данных возвращается `needsClarification`. При подтверждении Planner перечитывает доступ, дедлайны, настройки и занятость и записывает выбранные блоки и новые задачи в одной транзакции. Сводка и ручной подбор доступны при отказе Ollama. [API AI Call](../../ai_call_service/docs/api-schema.md#личное-планирование) · [Сценарий AI Call](../../ai_call_service/src/ai_call_service/planning/service.py) · [Алгоритм Planner](../src/Domain/SlotPlanner.cs)
 
 Если на вкладке появится объяснение от ИИ, AI Call сможет по запросу прочитать разрешённую сводку через API Planner и передать модели только агрегаты по дням, остаткам и срочности. Источники, числа, интервалы и действия берутся из ответа Planner. Текущие подсказки для уровней нагрузки уже переводятся на клиенте и могут работать по коду `intensity`. [Правила интеграций с моделями](../../../docs/integrations/README.md)
+
+## Общий список задач и календарь
+
+Карточка нагрузки и задачи раздела «Учёба» читают сводку и записи Personal Planner. После создания, отметки выполнения или подтверждения плана список, календарь и карточка используют обновлённые серверные данные. Подтверждённое время видно как блок, задача с датой — как срок, а открытая задача без даты видна отдельно в календаре. Категория подготовки сохраняется в задаче даже при отсутствии дисциплины.
+
+AI Call передаёт `subjectHint` только если название содержится во введённом пользователем тексте. Planner сопоставляет название без учёта регистра и повторных пробелов и принимает единственное точное совпадение среди доступных курсов Directory. При подтверждении учебная ссылка проверяется заново. При отсутствии или неоднозначности совпадения задача относится к «Без дисциплины». Пользователь может выбрать дисциплину впоследствии.
 
 ## Проверка на стенде
 

@@ -101,6 +101,21 @@ public static class WorkloadRules
         var completedTasks = tasks.Count - open.Length;
         var relevantDate = Day(now, rules.Zone);
         var subjectTotal = subjects.Values.Sum(subject => subject.ClassMinutes + subject.TaskMinutes);
+        object CategoryStats(string category, IReadOnlyList<WorkloadTask> matching)
+        {
+            var pending = matching.Where(task => !task.Done).ToArray();
+            var pendingMinutes = pending.Sum(task => task.RemainingMinutes ?? 0);
+            return new
+            {
+                category,
+                count = matching.Count,
+                pendingCount = pending.Length,
+                doneCount = matching.Count - pending.Length,
+                pendingMinutes,
+                totalMinutes = matching.Sum(task => task.EstimatedMinutes ?? 0),
+                sharePct = Percent(pendingMinutes, openTaskMinutes)
+            };
+        }
         var totals = new
         {
             weeklyTotalMinutes,
@@ -132,21 +147,10 @@ public static class WorkloadRules
             offerings = offeringNames.OrderBy(pair => pair.Value, StringComparer.Ordinal)
                 .Select(pair => new { id = pair.Key, title = pair.Value }),
             taskCategories = Categories.Select(category =>
-            {
-                var matching = tasks.Where(task => task.Category == category).ToArray();
-                var pending = matching.Where(task => !task.Done).ToArray();
-                var pendingMinutes = pending.Sum(task => task.RemainingMinutes ?? 0);
-                return new
-                {
-                    category,
-                    count = matching.Length,
-                    pendingCount = pending.Length,
-                    doneCount = matching.Length - pending.Length,
-                    pendingMinutes,
-                    totalMinutes = matching.Sum(task => task.EstimatedMinutes ?? 0),
-                    sharePct = Percent(pendingMinutes, openTaskMinutes)
-                };
-            }),
+                CategoryStats(category, tasks.Where(task => task.Category == category).ToArray())),
+            taskGroups = Categories.Select(category =>
+                CategoryStats(category, tasks.Where(task => task.OfferingId is not null && task.Category == category).ToArray()))
+                .Append(CategoryStats("noSubject", tasks.Where(task => task.OfferingId is null).ToArray())),
             priorities = Priorities.Select(priority =>
             {
                 var matching = open.Where(task => task.Priority == priority).ToArray();

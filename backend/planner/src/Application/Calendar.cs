@@ -39,9 +39,12 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners, 
         return new(lessons.Values.ToList(), personal.Where(e => e.Kind == Types.Event).ToList(), blocks, assignments, scheduling, directory, occupiedBlocks);
     }
 
-    public async Task<object> ReadAsync(Guid user, Period period, CancellationToken ct)
+    public async Task<object> ReadAsync(Guid user, Period period, CancellationToken ct, bool includeUndated = false)
     {
         var data = await LoadAsync(user, period, true, ct);
+        var offeringNames = data.DirectoryStatus == "available" ? await owners.OfferingNamesAsync(ct) : null;
+        string? Subject(PlannerEntry entry) => (string?)entry.Fields["offeringId"] is { } id
+            ? offeringNames?.GetValueOrDefault(id) : null;
         var items = new List<JsonObject>();
         var materials = await teaching.MaterialsAsync(data.Lessons.Select(l => l.Identifier("id")).ToArray(), ct);
         foreach (var lesson in data.Lessons)
@@ -62,11 +65,12 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners, 
         }
         var targetIds = data.Blocks.Select(b => b.TargetId).ToArray();
         var tasksForBlocks = await store.Active(Types.Task).Where(t => t.OwnerId == user && targetIds.Contains(t.Id)).ToListAsync(ct);
-        var titles = tasksForBlocks.Concat(data.Assignments).ToDictionary(t => t.Id, t => t.Fields.Text("title"));
+        var targets = tasksForBlocks.Concat(data.Assignments).ToDictionary(t => t.Id);
         foreach (var entry in data.Events.Concat(data.Blocks))
         {
             var fields = entry.Fields;
-            var title = entry.TargetId.HasValue ? titles.GetValueOrDefault(entry.TargetId.Value) : (string?)fields["title"];
+            var task = entry.TargetId.HasValue ? targets.GetValueOrDefault(entry.TargetId.Value) : null;
+            var title = task is null ? (string?)fields["title"] : task.Fields.Text("title");
             items.Add(Input.Json(new
             {
                 kind = entry.Kind,
@@ -75,6 +79,7 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners, 
                 startsAt = entry.StartsAt,
                 endsAt = entry.EndsAt,
                 title,
+                taskSubject = task is null ? null : Subject(task),
                 target = fields["target"],
                 interval = fields["interval"],
                 actions = new[] { "edit", "delete" }
@@ -86,16 +91,26 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners, 
             block["conflict"] = data.Lessons.Any(l => slot.Intersects(new(l.Instant("startsAt"), l.Instant("endsAt")))) ||
                 data.Events.Any(e => e.Fields.Flag("busy") && slot.Intersects(CalendarData.Interval(e)));
         }
-        var tasks = await store.Active(Types.Task).Where(e => e.OwnerId == user && e.DueAt >= period.Start && e.DueAt <= period.End.AddDays(1)).ToListAsync(ct);
+        var tasks = await store.Active(Types.Task).Where(e => e.OwnerId == user &&
+            (e.DueAt >= period.Start && e.DueAt <= period.End.AddDays(1) ||
+                includeUndated && e.DueAt == null && e.Status != "done")).ToListAsync(ct);
         foreach (var entry in tasks.Concat(data.Assignments).Where(e => e.DueAt.HasValue))
         {
             // A date-only deadline is displayed on its local date. Overdue starts at the following midnight.
             var date = entry.Fields.Object("due");
             var instant = date.Text("kind") == "date" ? Input.Local(date.Date("date"), TimeOnly.MinValue, date.Zone()) : entry.DueAt!.Value;
             if (instant < period.Start || instant >= period.End) continue;
-            items.Add(Input.Json(new { kind = "deadline", sourceId = entry.Id, targetKind = entry.Kind, due = date, startsAt = instant, endsAt = instant, title = entry.Fields["title"], actions = new[] { "open" } }));
+            items.Add(Input.Json(new { kind = "deadline", sourceId = entry.Id, targetKind = entry.Kind, due = date, startsAt = instant, endsAt = instant, title = entry.Fields["title"], taskSubject = Subject(entry), actions = new[] { "open" } }));
         }
-        return new { items = items.OrderBy(i => i.Instant("startsAt")), sources = new { scheduling = data.SchedulingStatus, directory = data.DirectoryStatus, planner = "available" }, nextCursor = (string?)null };
+        var undatedAssignments = data.Assignments.Where(entry => includeUndated && !entry.DueAt.HasValue).ToArray();
+        var assignmentIds = undatedAssignments.Select(entry => entry.Id).ToArray();
+        var completed = assignmentIds.Length == 0 ? [] : await store.Active(Types.Progress)
+            .Where(entry => entry.OwnerId == user && assignmentIds.Contains(entry.TargetId!.Value)).ToListAsync(ct);
+        var doneAssignments = completed.Where(entry => entry.Fields.Text("status") == "done").Select(entry => entry.TargetId).ToHashSet();
+        var undatedTasks = tasks.Where(entry => !entry.DueAt.HasValue).Concat(undatedAssignments.Where(entry => !doneAssignments.Contains(entry.Id)))
+            .Select(entry => new { id = entry.Id, title = entry.Fields.Text("title"), taskSubject = Subject(entry) })
+            .OrderBy(task => task.title).ThenBy(task => task.id);
+        return new { items = items.OrderBy(i => i.Instant("startsAt")), undatedTasks, sources = new { scheduling = data.SchedulingStatus, directory = data.DirectoryStatus, planner = "available" }, nextCursor = (string?)null };
     }
 
     public async Task<JsonObject> EventAsync(Guid user, Guid? id, JsonObject input, CancellationToken ct)

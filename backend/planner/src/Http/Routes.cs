@@ -74,8 +74,8 @@ public static class Routes
         planner.MapGet("/proposals/{id:guid}", (Guid id, HttpContext h, Proposals proposals, CancellationToken ct) => proposals.ReadAsync(id, User(h), ct));
         planner.MapPost("/proposals/{id:guid}/confirm", (Guid id, HttpContext h, JsonObject body, Proposals proposals, CancellationToken ct) =>
             proposals.ConfirmAsync(id, User(h), h.Request.Headers["Idempotency-Key"].ToString(), body, ct));
-        authenticated.MapGet("/api/v1/me/calendar", (string from, string to, HttpContext h, Calendar calendar, CancellationToken ct) =>
-            calendar.ReadAsync(User(h), Input.Range(Input.Instant(from, "from"), Input.Instant(to, "to"), 31), ct));
+        authenticated.MapGet("/api/v1/me/calendar", (string from, string to, bool? includeUndated, HttpContext h, Calendar calendar, CancellationToken ct) =>
+            calendar.ReadAsync(User(h), Input.Range(Input.Instant(from, "from"), Input.Instant(to, "to"), 31), ct, includeUndated == true));
 
         var telegram = authenticated.MapGroup("/internal/v1/telegram");
         telegram.MapGet("/groups", async (HttpContext http, IOwners owners, CancellationToken ct) =>
