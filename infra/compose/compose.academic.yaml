@@ -57,6 +57,7 @@ services:
 
   portal-service:
     environment:
+      PORTAL_DIRECTORY_ORIGIN: http://academic-directory:8080
       PORTAL_SCHEDULE_FILE: /catalog/bmstu-schedule.json
     volumes:
       - "${BMSTU_GROUPS_FILE:-./schedule tables/bmstu-schedule.json}:/catalog/bmstu-schedule.json:ro"

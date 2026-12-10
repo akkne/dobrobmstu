@@ -10,12 +10,14 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
 {
     public async Task<object> ExecuteAsync(QueryRequest request, SessionHeaders session, CancellationToken ct)
     {
-        await owners.VerifyUserAsync(session, ct);
-        if (request.GroupId != null && !Streams.Identifier(request.GroupId)) throw Invalid();
+        var user = await owners.VerifyUserAsync(session, ct);
+        var schedule = request.Intent is "nextLesson" or "nextLessonTeacher" or "scheduleOnDate";
+        if (request.GroupId != null && !((schedule || request.Intent == "timeAdvice") ? ScheduleGroup.ValidName(request.GroupId) : Streams.Identifier(request.GroupId))) throw Invalid();
         if (request.GroupId != null && request.Intent is "changes" or "current" or "search")
             await owners.VerifyGroupAsync(request.GroupId, session, ct);
         var facts = new List<CurrentFact>();
         var hasGaps = false;
+        ScheduleGroup? resolvedGroup = null;
         switch (request.Intent)
         {
             case "current":
@@ -24,6 +26,20 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 if (current == null || !await InGroupAsync(current, request.GroupId, session, ct)) throw new QueryFailure(404, "hidden");
                 facts.Add(current);
                 break;
+            case "timeAdvice":
+                var from = clock.GetUtcNow();
+                var until = from.AddDays(2);
+                ScheduleGroup? adviceGroup = null;
+                try { adviceGroup = await owners.ScheduleGroupAsync(request.GroupId, user, session, ct); }
+                catch (QueryFailure failure) when (failure.Code == "group_required") { }
+                IReadOnlyList<CatalogLesson>? published = null;
+                if (adviceGroup != null)
+                {
+                    published = await owners.CatalogLessonsAsync(adviceGroup.Name, from, until, false, session, ct, includeOngoing: true);
+                    if (published == null && !adviceGroup.FromDirectory) throw new QueryFailure(503, "incomplete_schedule");
+                }
+                var advice = await owners.TimeAdviceAsync(from, until, published ?? [], session, ct);
+                return new { from, to = until, groupName = adviceGroup?.Name, advice };
             case "groupAccess":
                 if (request.GroupId == null) throw Invalid();
                 await owners.VerifyGroupAsync(request.GroupId, session, ct);
@@ -31,13 +47,18 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
             case "nextLesson":
             case "nextLessonTeacher":
             case "scheduleOnDate":
-                if (request.GroupId == null || request.Intent == "scheduleOnDate" && (request.From == null || request.To == null))
+                if (request.Intent == "scheduleOnDate" && (request.From == null || request.To == null))
                     throw Invalid();
                 var start = request.From ?? clock.GetUtcNow();
                 var end = request.To ?? ShiftDays(start, 7);
                 ValidateWindow(start, end);
                 if (request.Intent == "scheduleOnDate" && end - start > TimeSpan.FromDays(1)) throw Invalid();
-                await foreach (var entry in owners.ScheduleAsync(request.GroupId, start, end, session, ct))
+                var group = await owners.ScheduleGroupAsync(request.GroupId, user, session, ct);
+                resolvedGroup = group;
+                var catalog = await owners.CatalogLessonsAsync(group.Name, start, end, request.Intent != "scheduleOnDate", session, ct);
+                if (catalog != null) return new { groupId = group.Id, groupName = group.Name, catalogLessons = catalog };
+                if (!group.FromDirectory) throw new QueryFailure(503, "incomplete_schedule");
+                await foreach (var entry in owners.ScheduleAsync(group.Id, start, end, session, ct))
                 {
                     var lesson = await owners.ReadAsync("scheduling", "lesson", entry.Id, session, ct);
                     if (lesson == null) throw new QueryFailure(503, "incomplete_schedule");
@@ -96,7 +117,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 break;
             default: throw Invalid();
         }
-        return new
+        var result = new
         {
             facts,
             sources = facts.Select(f => new
@@ -116,6 +137,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 observedFrom = facts.Select(x => x.OccurredAt).Min()
             }
         };
+        return resolvedGroup != null ? new { groupId = resolvedGroup.Id, groupName = resolvedGroup.Name, result.facts, result.sources, result.completeness } : result;
     }
 
     private async Task<bool> InGroupAsync(CurrentFact fact, string? group, SessionHeaders session, CancellationToken ct)

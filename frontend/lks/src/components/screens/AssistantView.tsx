@@ -92,7 +92,7 @@ export function AssistantView() {
 }
 
 function AssistantSessionView() {
-  const { lang, aiHistory, askCustomQuestion, ssoUser, selectedGroupName, openDialog } = usePortal();
+  const { lang, aiHistory, askCustomQuestion, ssoUser, selectedGroupName, groupOptions, openDialog } = usePortal();
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
@@ -147,19 +147,19 @@ function AssistantSessionView() {
 
       <div className="relative z-10 shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-hairline px-4 sm:px-7 py-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          {selectedGroupName && (
+          {groupOptions.length > 0 && (
             <button
               type="button"
               onClick={() => openDialog("group")}
-              aria-label={tr(
+              aria-label={selectedGroupName ? tr(
                 lang,
                 `Учебная группа: ${selectedGroupName}. Изменить`,
                 `Academic group: ${selectedGroupName}. Change`,
-              )}
+              ) : tr(lang, "Выбрать учебную группу", "Select a study group")}
               className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-inset/80 px-3 py-1 text-[12px] font-semibold text-ink transition-colors hover:bg-selected hover:text-accent-text cursor-pointer"
             >
               <Users className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              <span>{selectedGroupName}</span>
+              <span>{selectedGroupName || tr(lang, "Выбрать группу", "Select group")}</span>
             </button>
           )}
           <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-muted">

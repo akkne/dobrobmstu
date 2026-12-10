@@ -32,6 +32,7 @@ export function ProfileView() {
     displayName,
     profileInfo,
     selectedGroupName,
+    refreshProfileGroup,
     effectiveRole,
     lessons,
     pendingTasks,
@@ -189,7 +190,7 @@ export function ProfileView() {
           </InteractiveCard>
         </div>
         {ssoUser && (ssoUser.role === "student" || ssoUser.role === "lead") && (
-          <StudentProfileCard key={ssoUser.id} lang={lang} />
+          <StudentProfileCard key={ssoUser.id} lang={lang} onSaved={refreshProfileGroup} />
         )}
       </div>
     </div>

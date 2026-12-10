@@ -31,7 +31,7 @@ function errorCode(error: unknown): string {
   return error instanceof PortalApiError ? error.code : "upstream_unavailable";
 }
 
-export function StudentProfileCard({ lang }: { lang: Language }) {
+export function StudentProfileCard({ lang, onSaved }: { lang: Language; onSaved: () => void }) {
   const titleId = useId();
   const errorId = useId();
   const [state, setState] = useState<ProfileState>({ status: "loading" });
@@ -72,6 +72,7 @@ export function StudentProfileCard({ lang }: { lang: Language }) {
       setState({ status: "ready", profile: updated });
       setDraft(null);
       setSaved(true);
+      onSaved();
     } catch (error) {
       if (!controller.signal.aborted) setSaveError(errorCode(error));
     } finally {

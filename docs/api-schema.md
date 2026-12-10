@@ -29,7 +29,7 @@
 | [Предметные сводки](admin-workspace.md) | `/admin/users/overview`, `/admin/news/overview`, `/admin/academic/grades/import/overview`, `/admin/scheduling/data-overview`, `/live-rooms/overview`, `/admin/operations/sources/{source}` | Роль admin |
 | [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`, рабочие карточки под `/support/staff/work` и сводка под `/support/staff/overview`. С AI-оверлеем также доступны история, черновики, решения и переписка под `/support/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
-| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources, action и необязательное намерение intent | Чтение через общий AI Context |
+| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательными groupId и previousScheduleDate. Возвращает scheduleDate для расписания, text, sources, action и необязательное намерение intent | Чтение через общий AI Context |
 | [Диагностика доставки](../backend/notifications/docs/api-schema.md#диагностика-доставки) | `/admin/delivery/overview` и `/admin/delivery/issues` | Роль admin |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | [GET/POST/DELETE /users/me/telegram-link в SSO](../backend/sso/docs/api-schema.md#привязка-telegram), личные /start, /help и /reset_password, выбор языка и группы, расписание, Copilot, Kafka-задания | — |
@@ -74,7 +74,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 | --- | --- | --- |
 | GET /groups | Вошедший пользователь | 200, список доступных групп с id и name |
 | GET /groups/{groupId}/schedule | Доступ к группе. Параметры from и to задают интервал | 200, занятия с id, title, startsAt, endsAt, room. Пустой список допустим |
-| POST /assistant/questions | Активная сессия. Обязательное поле question, необязательное groupId. Сервер проверяет выбранную группу | 200, text, sources, action и intent. Намерения workload_plan, create_event и feature_help открывают планировщик по действию пользователя |
+| POST /assistant/questions | Активная сессия. Обязательное поле question, необязательное groupId. AI Context проверяет выбранную группу либо определяет её из серверного выбора, SSO и учебного членства | 200, text, sources, action и intent. Для workload_plan AI Context возвращает персональный расчёт на 48 часов. Намерения workload_plan, create_event и feature_help открывают планировщик по действию пользователя |
 
 Пример вопроса при выбранной учебной группе и ответ до начала занятия:
 
@@ -137,7 +137,7 @@ Planner обслуживает `GET /api/v1/planner/teaching/calendar` и `PUT /
 
 В живом ЛКС список задач раздела «Учёба» и вкладка нагрузки используют Personal Planner. Сводка `GET /api/v1/planner/workload` содержит группу `noSubject` в `taskGroups`. В календаре параметр `includeUndated=true` добавляет открытые задачи без срока. [Формат задач, нагрузки и календаря](../backend/planner/docs/api-schema.md)
 
-Portal Service обслуживает резервные маршруты каталога и рабочего пространства по [своему контракту](../backend/portal_service/docs/api-schema.md). Каталог использует настроенную университетскую выгрузку. При отсутствии выбранной группы его `GET /academic/me` возвращает `selectedGroupId: null`. Запросы `POST /assistant/questions` проходят через Gateway в AI Call Service.
+Portal Service обслуживает резервные маршруты каталога и рабочего пространства по [своему контракту](../backend/portal_service/docs/api-schema.md). Точный маршрут `GET, PUT /academic/me/group` читает и сохраняет выбор в текущей сессии. Каталог использует настроенную университетскую выгрузку. При отсутствии выбранной группы его `GET /academic/me` возвращает `selectedGroupId: null`. Запросы `POST /assistant/questions` проходят через Gateway в AI Call Service.
 
 Portal Service хранит события группы и выдаёт их через `/api/v1/group-events`. Создание доступно назначенному старосте, удаление доступно автору. [Контракт событий группы](../backend/portal_service/docs/api-schema.md)
 

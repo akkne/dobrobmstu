@@ -18,6 +18,7 @@ class Settings:
     timezone_name: str
     bind_host: str
     port: int
+    directory_origin: str | None = None
 
     @property
     def tz(self) -> ZoneInfo:
@@ -48,6 +49,10 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     if port <= 0 or port > 65535:
         raise ValueError("PORTAL_PORT must be between 1 and 65535")
 
+    directory = source.get("PORTAL_DIRECTORY_ORIGIN", "").strip().rstrip("/")
+    if directory and not directory.startswith(("http://", "https://")):
+        raise ValueError("PORTAL_DIRECTORY_ORIGIN must start with http:// or https://")
+
     return Settings(
         sso_origin=sso_origin,
         db_path=Path(db_raw),
@@ -55,4 +60,5 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         timezone_name=timezone_name,
         bind_host=bind_host,
         port=port,
+        directory_origin=directory or None,
     )

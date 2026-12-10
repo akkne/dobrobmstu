@@ -22,7 +22,24 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
         return (fields.Text("status") == "done", Math.Max(0, ((int?)fields["estimatedMinutes"] ?? fallback) - bookedMinutes), priority);
     }
 
-    public async Task<JsonObject> CreateAsync(Guid user, JsonObject input, CancellationToken ct)
+    public Task<JsonObject> CreateAsync(Guid user, JsonObject input, CancellationToken ct) =>
+        CalculateAsync(user, input, null, ct);
+
+    public Task<JsonObject> AdviseAsync(Guid user, JsonObject input, CancellationToken ct)
+    {
+        input.Only("from", "to", "busy");
+        var range = Input.Range(input.Instant("from"), input.Instant("to"), 2);
+        var busy = input.Array("busy", 100).Select(node =>
+        {
+            var fields = node as JsonObject ?? throw PlannerError.Invalid("busy");
+            var interval = Input.Range(fields.Instant("startsAt"), fields.Instant("endsAt"), 2);
+            if (!interval.Intersects(range)) throw PlannerError.Invalid("busy");
+            return interval;
+        }).ToList();
+        return CalculateAsync(user, Input.Json(new { from = range.Start, to = range.End }), busy, ct);
+    }
+
+    private async Task<JsonObject> CalculateAsync(Guid user, JsonObject input, List<Period>? adviceBusy, CancellationToken ct)
     {
         input.Only("from", "to", "targets", "newTasks", "existingTitles", "additionalBusyIntervals", "allowedWindows", "dailyLimits");
         var assisted = input.ContainsKey("newTasks");
@@ -50,6 +67,7 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
         rules = temporary.Apply(rules);
         var busy = data.Busy();
         busy.AddRange(temporary.Busy);
+        if (adviceBusy != null) busy.AddRange(adviceBusy);
         var planner = new SlotPlanner(rules, busy, data.OccupiedBlocks.ToList());
 
         var known = targets.Select(t => TitleKey(t.Fields.Text("title"))).ToList();
@@ -117,6 +135,27 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
                 }
             }
             if (minutes > 0) unscheduled.Add(Input.Json(new { target = targetRef, title = candidate.Title, remainingMinutes = minutes, reason = "insufficient_time" }));
+        }
+        if (adviceBusy != null)
+        {
+            var suggestions = items.Cast<JsonObject>().Take(3).Select(i => new
+            {
+                title = (string?)i.Text("title"),
+                startsAt = i.Instant("startsAt"),
+                endsAt = i.Instant("endsAt")
+            }).ToList();
+            if (candidates.Count == 0)
+                foreach (var slot in planner.Allocate(new(range.Start > now ? range.Start : now, range.End), rules.Preferred, 1))
+                    suggestions.Add(new { title = (string?)null, startsAt = slot.Start, endsAt = slot.End });
+            return Input.Json(new
+            {
+                timeZone = rules.Zone.Id,
+                taskCount = candidates.Count,
+                breakMinutes = rules.Break,
+                nearestDueAt = candidates.Select(c => c.Due).Min(),
+                remainingMinutes = unscheduled.Sum(i => i!.AsObject().Number("remainingMinutes", 1, 10080)),
+                suggestions
+            });
         }
         var entry = store.Create(Types.Proposal, user);
         entry.StartsAt = range.Start;

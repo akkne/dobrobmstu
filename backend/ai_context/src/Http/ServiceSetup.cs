@@ -33,6 +33,7 @@ public static class ServiceSetup
         AddClient("sso", "Sso", "http://sso:8080");
         AddClient("scheduling", "Scheduling", "http://scheduling:8080");
         AddClient("academic_directory", "Directory", "http://academic-directory:8080");
+        AddClient("portal", "Portal", "http://portal-service:8080");
         AddClient("planner", "Planner", "http://planner:8080");
         AddClient("elastic", "Elasticsearch", "http://elasticsearch:9200");
 
