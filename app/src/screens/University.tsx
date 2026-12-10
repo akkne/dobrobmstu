@@ -18,7 +18,7 @@ export function University() {
   const { navigate, user } = usePortal();
   const stories = useResource(() => api.request("/news", items(news)).then((r) => r.items), lang);
   const grades = useResource(() => api.request("/academic/me/grades", items(grade)).then((r) => r.items), lang);
-  const services = ["rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai"] as const;
+  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai"] as const;
   return <Page>
     <Card title={t("Сервисы кампуса", "Campus services")}>
       {services.map((name) => <Entry key={name} title={t(...titles[name])} onPress={() => navigate({ name })} />)}

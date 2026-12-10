@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Accessibility, Building2, CalendarPlus, List, Map as MapIcon, MapPin, Navigation, Search } from "lucide-react";
+import { Accessibility, Building2, CalendarPlus, Map as MapIcon, MapPin, Navigation, Search } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -267,31 +267,25 @@ export function RoomsView() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/room/${encodeURIComponent(room.id)}`} className="btn-glass-pill">
-                    <List className="h-4 w-4" aria-hidden="true" />
-                    <span>{tr(lang, "Карточка", "Details")}</span>
-                  </Link>
-                  {canBook && (
-                    <PrimaryPill
-                      onClick={() => {
-                        if (!bookingFilter) {
-                          setBookingFilter({
-                            day: dayInput,
-                            start: startInput,
-                            end: endInput,
-                            capacity: Math.max(1, Number(capacityInput) || 1),
-                            equipment: equipmentInput,
-                          });
-                        }
-                        openDialog("booking-request", room.id);
-                      }}
-                    >
-                      <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                      <span>{tr(lang, "Подать заявку", "Request booking")}</span>
-                    </PrimaryPill>
-                  )}
-                </div>
+                {canBook && (
+                  <PrimaryPill
+                    onClick={() => {
+                      if (!bookingFilter) {
+                        setBookingFilter({
+                          day: dayInput,
+                          start: startInput,
+                          end: endInput,
+                          capacity: Math.max(1, Number(capacityInput) || 1),
+                          equipment: equipmentInput,
+                        });
+                      }
+                      openDialog("booking-request", room.id);
+                    }}
+                  >
+                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                    <span>{tr(lang, "Подать заявку", "Request booking")}</span>
+                  </PrimaryPill>
+                )}
               </InteractiveCard>
             ))
           )}
