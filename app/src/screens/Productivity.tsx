@@ -195,7 +195,14 @@ export function Planner({ initialText = "", week, compose }: { initialText?: str
   const [confirmId, setConfirmId] = useState("");
   const [message, setMessage] = useState("");
   const prefs = useResource(() => readPreferences(api), lang);
+  function editDraft(set: (value: string) => void, value: string) {
+    set(value);
+    setPreview(undefined);
+    setMessage("");
+  }
   const calculate = async (value: Preferences) => {
+    setPreview(undefined);
+    setMessage("");
     if (!validDate(from) || !validDate(to) || from > to) throw new Error(t("Проверьте даты периода.", "Check the planning dates."));
     const start = planningMidnight(from, value.timeZone);
     const end = planningMidnight(addDays(to, 1), value.timeZone);
@@ -224,9 +231,9 @@ export function Planner({ initialText = "", week, compose }: { initialText?: str
         })} />}</Data>
     </Card>}
     <Card title={compose ? t("Добавить задание с ИИ", "Add an assignment with AI") : t("Подобрать учебные блоки", "Find study blocks")}>
-      <Field label={t("С даты", "From date")} value={from} onChangeText={setFrom} maxLength={10} />
-      <Field label={t("По дату включительно", "Through date")} value={to} onChangeText={setTo} maxLength={10} />
-      <Field label={compose ? t("Опишите задание, срок и длительность", "Describe the assignment, deadline and duration") : t("Пожелания к плану", "Planning preferences")} value={wishes} onChangeText={setWishes} multiline maxLength={2000}
+      <Field label={t("С даты", "From date")} value={from} editable={!action.busy} onChangeText={v => editDraft(setFrom, v)} maxLength={10} />
+      <Field label={t("По дату включительно", "Through date")} value={to} editable={!action.busy} onChangeText={v => editDraft(setTo, v)} maxLength={10} />
+      <Field label={compose ? t("Опишите задание, срок и длительность", "Describe the assignment, deadline and duration") : t("Пожелания к плану", "Planning preferences")} value={wishes} editable={!action.busy} onChangeText={v => editDraft(setWishes, v)} multiline maxLength={2000}
         placeholder={t("Например: до пятницы два часа на отчёт", "For example: two hours for the report by Friday")} />
       <Button primary label={wishes.trim() ? t("Спланировать с ИИ", "Plan with AI") : t("Подобрать время", "Find time")}
         disabled={action.busy || !prefs.data || (compose && !wishes.trim())} onPress={() => void action.run(async () => { if (prefs.data) await calculate(prefs.data); })} />
