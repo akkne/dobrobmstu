@@ -154,15 +154,6 @@ export function buildContextualAssistantAnswer(params: {
       ),
     ],
     [
-      /команд|хакатон|team|hackathon/i,
-      "teams",
-      tr(
-        lang,
-        "Подбери студентов по навыкам, интересам и направлению обучения.",
-        "Find students by skill, interest and field of study.",
-      ),
-    ],
-    [
       /обращ|учебн. офис|support|academic office/i,
       "requests",
       tr(
@@ -228,8 +219,8 @@ export function buildContextualAssistantAnswer(params: {
     return {
       title: tr(
         lang,
-        "Уточни, какой сервис нужен: карта кампуса, документы, бронирование, обращения или поиск команды.",
-        "Which service do you need: campus map, documents, booking, support requests or team search?",
+        "Уточни, какой сервис нужен: карта кампуса, документы, бронирование или обращения.",
+        "Which service do you need: campus map, documents, booking or support requests?",
       ),
     };
   }

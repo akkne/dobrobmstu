@@ -32,7 +32,6 @@ const WIDGET_ACCENTS: Record<string, CardAccent> = {
   booking: "teal",
   faculty: "violet",
   "qr-codes": "amber",
-  teams: "emerald",
 };
 
 function WidgetIcon({ icon, large = false }: { icon: string; large?: boolean }) {
@@ -149,8 +148,8 @@ export function UniversityView() {
         title={tr(lang, "Университет", "University")}
         subtitle={tr(
           lang,
-          "Сервисы кампуса, аудитории, навигация и команды",
-          "Campus services, classrooms, navigation and teams",
+          "Сервисы кампуса, аудитории, навигация и новости",
+          "Campus services, classrooms, navigation and news",
         )}
         actions={
           <>
@@ -284,7 +283,7 @@ export function UniversityView() {
         )}
       </div>
 
-      <div className="overview-reveal grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="overview-reveal grid grid-cols-1 sm:grid-cols-2 gap-4">
         {secondaryWidgets.map((widget) => {
           const accent = WIDGET_ACCENTS[widget.id] ?? "blue";
           return (

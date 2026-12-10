@@ -15,7 +15,6 @@ import {
   DOCUMENTS_LIST,
   INITIAL_LESSONS,
   ROOM_CATALOG,
-  TEAM_CATALOG,
   TODAY,
 } from "@/lib/domain/demo-data";
 import { downloadBuiltinDocument, parseRoomCode } from "@/lib/domain/exchange";
@@ -40,8 +39,6 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
     decideBooking,
     campusQuestion,
     setCampusQuestion,
-    teamFilter,
-    setTeamFilter,
     openDialog,
     closeDialog,
     announce,
@@ -62,7 +59,7 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
     return (
       <div className="grid gap-3">
         <p className="text-[13px] text-ink-muted">
-          {tr(lang, "Условная схема кампуса", "Sample campus layout")}
+          {tr(lang, "Интерактивные схемы корпусов, этажей и пошаговые маршруты по кампусу.", "Interactive building floor plans and step-by-step campus routing.")}
         </p>
         <div className="glass-inset grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-[16px] p-3">
           <div className="bg-glass-strong border border-glass-border flex items-center gap-2 rounded-[10px] p-2.5">
@@ -77,6 +74,17 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
             <MapPin className="h-4 w-4 text-accent-text shrink-0" aria-hidden="true" />
             <strong>{tr(lang, "Главный вход", "Main entrance")}</strong>
           </div>
+        </div>
+        <div>
+          <PrimaryPill
+            onClick={() => {
+              closeDialog();
+              router.push("/navigation");
+            }}
+          >
+            {tr(lang, "Открыть интерактивную навигацию", "Open interactive navigation")}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </PrimaryPill>
         </div>
       </div>
     );
@@ -509,76 +517,6 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
             {tr(lang, "Все обращения", "All tickets")}
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </AccentLinkButton>
-        </div>
-      </div>
-    );
-  }
-
-  if (widgetId === "teams") {
-    const matches = TEAM_CATALOG.filter((item) => {
-      const sOk =
-        !teamFilter.skill ||
-        item.skill.some((v) => v.toLowerCase().includes(teamFilter.skill.toLowerCase()));
-      const iOk =
-        !teamFilter.interest ||
-        item.interest.some((v) => v.toLowerCase().includes(teamFilter.interest.toLowerCase()));
-      const fOk =
-        !teamFilter.field ||
-        item.field.some((v) => v.toLowerCase().includes(teamFilter.field.toLowerCase()));
-      return sOk && iOk && fOk;
-    });
-
-    return (
-      <div className="grid gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Навык", "Skill")}
-            <input
-              type="text"
-              maxLength={70}
-              value={teamFilter.skill}
-              onChange={(e) => setTeamFilter({ ...teamFilter, skill: e.target.value })}
-              className="glass-inset rounded-[9px] px-2.5 py-2"
-            />
-          </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Интерес", "Interest")}
-            <input
-              type="text"
-              maxLength={70}
-              value={teamFilter.interest}
-              onChange={(e) => setTeamFilter({ ...teamFilter, interest: e.target.value })}
-              className="glass-inset rounded-[9px] px-2.5 py-2"
-            />
-          </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Направление", "Field")}
-            <input
-              type="text"
-              maxLength={70}
-              value={teamFilter.field}
-              onChange={(e) => setTeamFilter({ ...teamFilter, field: e.target.value })}
-              className="glass-inset rounded-[9px] px-2.5 py-2"
-            />
-          </label>
-        </div>
-        <div className="grid divide-y divide-hairline">
-          {matches.length ? (
-            matches.map((item) => (
-              <article key={item.id} className="py-2.5">
-                <h3 className="font-semibold text-ink">
-                  {word(lang, item.title)} · {word(lang, item.project)}
-                </h3>
-                <p className="text-[13px] text-ink-muted">
-                  {word(lang, item.field)} · {word(lang, item.skill)} · {word(lang, item.interest)}
-                </p>
-              </article>
-            ))
-          ) : (
-            <p className="py-2.5 text-[13px] text-ink-muted">
-              {tr(lang, "Совпадений нет", "No matches")}
-            </p>
-          )}
         </div>
       </div>
     );

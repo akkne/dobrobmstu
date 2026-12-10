@@ -12,7 +12,7 @@ import {
   CheckSquare,
   ChevronRight,
   Compass,
-  Notebook,
+  GraduationCap,
   Plus,
   RotateCcw,
 } from "lucide-react";
@@ -48,7 +48,7 @@ function tasksByDeadline(tasks: PortalTask[]) {
 }
 
 export function StudyView() {
-  const { lang, visibleTasks, pendingTasks, lessons, notes, openDialog } = usePortal();
+  const { lang, visibleTasks, pendingTasks, lessons, openDialog } = usePortal();
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
   const selectedFilter = useRef<HTMLButtonElement>(null);
 
@@ -218,16 +218,16 @@ export function StudyView() {
                 />
               </button>
 
-              <Link href="/notes" className={TOOL_TILE}>
+              <Link href="/grades" className={TOOL_TILE}>
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)] transition-transform duration-200 group-hover:scale-105">
-                  <Notebook className="size-4" aria-hidden="true" />
+                  <GraduationCap className="size-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-ink group-hover:text-accent-text transition-colors">
-                    {tr(lang, "Заметки", "Notes")}
+                    {tr(lang, "Успеваемость", "Academic progress")}
                   </span>
                   <span className="block text-[12px] text-ink-muted tabular-num">
-                    {tr(lang, `Записей: ${notes.length}`, `Notes: ${notes.length}`)}
+                    {tr(lang, "Баллы и аттестация", "Scores and assessments")}
                   </span>
                 </span>
                 <ChevronRight

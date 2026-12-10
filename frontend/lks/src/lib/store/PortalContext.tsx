@@ -17,8 +17,13 @@ import {
 import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import { markThreadRead, postMessage, readHistory, readThreads } from "@/lib/api/messages";
 import {
-  bookmarkNote, markTask, readEvents, readNotes, readTasks, removeWorkspaceRecord,
-  writeEvent, writeNote, writeTask, type WorkspaceOptions,
+  markTask,
+  readEvents,
+  readTasks,
+  removeWorkspaceRecord,
+  writeEvent,
+  writeTask,
+  type WorkspaceOptions,
 } from "@/lib/api/workspace";
 import { listSupportTickets, serviceName } from "@/lib/api/support";
 import {
@@ -29,7 +34,6 @@ import {
   ROOM_CATALOG,
   TODAY,
   createInitialContacts,
-  createInitialNotes,
   createInitialTasks,
 } from "@/lib/domain/demo-data";
 import { isRoomAvailable } from "@/lib/domain/calendar";
@@ -51,7 +55,6 @@ import {
   type Lesson,
   type MeetingRecord,
   type PlannerPrefs,
-  type PortalNote,
   type PortalTask,
   type ProfileInfo,
   type RetakeRecord,
@@ -101,15 +104,11 @@ export type ModalName =
   | ""
   | "account-menu"
   | "group"
-  | "more"
   | "search"
   | "new-task"
   | "new-group-task"
   | "edit-task"
   | "delete-task"
-  | "new-note"
-  | "edit-note"
-  | "delete-note"
   | "preview-plan"
   | "plan-task"
   | "conference"
@@ -153,8 +152,6 @@ export interface PortalStateValue {
   tasks: PortalTask[];
   visibleTasks: PortalTask[];
   pendingTasks: PortalTask[];
-  notes: PortalNote[];
-  selectedNoteId: string;
   contacts: ContactThread[];
   selectedContactId: string;
   placed: PlanSlot[];
@@ -171,7 +168,6 @@ export interface PortalStateValue {
   aiHistory: AssistantHistoryEntry[];
   campusQuestion: string;
   bookingFilter: { day: string; start: string; end: string; capacity: number; equipment: string } | null;
-  teamFilter: { skill: string; interest: string; field: string };
   dialog: ModalName;
   modalId: string;
   toastText: string;
@@ -204,11 +200,6 @@ export interface PortalStateValue {
   // Events
   addEvent: (event: Omit<CalendarEvent, "id">) => void;
   deleteEvent: (eventId: string) => void;
-  // Notes
-  setSelectedNoteId: (noteId: string) => void;
-  saveNote: (payload: { id?: string; title: string; subtitle: string; text: string }) => Promise<string | null>;
-  deleteNote: (noteId: string) => void;
-  toggleNoteBookmark: (noteId: string) => void;
   // Messages
   setSelectedContactId: (contactId: string) => void;
   sendMessage: (contactId: string, text: string, attachment?: Attachment) => Promise<boolean>;
@@ -230,7 +221,6 @@ export interface PortalStateValue {
   saveMeeting: (lessonId: string, url: string) => void;
   toggleMeetingStarted: (lessonId: string, started: boolean) => void;
   refreshSupportSummary: () => void;
-  setTeamFilter: (filter: { skill: string; interest: string; field: string }) => void;
   // Profile / Exchange / Auth
   saveProfileInfo: (info: ProfileInfo) => void;
   importTasksBatch: (incoming: PortalTask[]) => number;
@@ -272,8 +262,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [scheduleState, setScheduleState] = useState<ScheduleState>({ status: "idle" });
 
   const [tasks, setTasks] = useState<PortalTask[]>(() => createInitialTasks());
-  const [notes, setNotes] = useState<PortalNote[]>(() => createInitialNotes());
-  const [selectedNoteId, setSelectedNoteId] = useState<string>("calculus");
   const [contacts, setContacts] = useState<ContactThread[]>(() => createInitialContacts());
   const [selectedContactId, setSelectedContactId] = useState<string>("office");
   const [placedRaw, setPlacedRaw] = useState<
@@ -317,7 +305,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     capacity: number;
     equipment: string;
   } | null>(null);
-  const [teamFilter, setTeamFilter] = useState({ skill: "", interest: "", field: "" });
 
   const [dialog, setDialog] = useState<ModalName>("");
   const [modalId, setModalId] = useState<string>("");
@@ -402,14 +389,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const s = parsedStorage;
       if (s.group) setGroup(s.group);
       if (s.tasks) setTasks(s.tasks);
-      if (s.notes) {
-        setNotes(s.notes);
-        if (s.note && s.notes.some((n) => n.id === s.note)) {
-          setSelectedNoteId(s.note);
-        } else if (s.notes[0]) {
-          setSelectedNoteId(s.notes[0].id);
-        }
-      }
       if (s.conversations) {
         setContacts((prev) =>
           prev.map((c) => {
@@ -495,12 +474,10 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         lang,
         theme,
         group,
-        note: selectedNoteId,
         contact: selectedContactId,
         AI: aiHistory.slice(-20),
         placed: placedRaw,
         tasks,
-        notes,
         conversations: contacts.map(({ id, unread, messages }) => ({ id, unread, messages })),
         role,
         profileInfo,
@@ -523,12 +500,10 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     lang,
     theme,
     group,
-    selectedNoteId,
     selectedContactId,
     aiHistory,
     placedRaw,
     tasks,
-    notes,
     contacts,
     role,
     profileInfo,
@@ -620,8 +595,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const ssoUserId = ssoUser?.role === "teacher" ? null : ssoUser?.id ?? null;
 
-  const workspaceSequence = useRef({ tasks: 0, notes: 0, events: 0, threads: 0, messages: 0 });
-  const workspaceWrites = useRef({ tasks: 0, notes: 0, events: 0, threads: 0, messages: 0 });
+  const workspaceSequence = useRef({ tasks: 0, events: 0, threads: 0, messages: 0 });
+  const workspaceWrites = useRef({ tasks: 0, events: 0, threads: 0, messages: 0 });
   type WorkspaceSection = keyof typeof workspaceSequence.current;
 
   const runWorkspace = useCallback(async <T,>(
@@ -653,11 +628,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     const refresh = () => {
       void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);
-      void runWorkspace("notes", readNotes, (data) => {
-        if (!active) return;
-        setNotes(data);
-        setSelectedNoteId((id) => data.some((note) => note.id === id) ? id : data[0]?.id ?? "");
-      }, false);
       void runWorkspace("events", (options) => readEvents(group, options),
         (data) => { if (active) setEvents(data); }, false);
     };
@@ -1144,75 +1114,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     },
     [authMode, runWorkspace, lang, announce],
   );
-
-  const saveNote = useCallback(
-    async (payload: { id?: string; title: string; subtitle: string; text: string }) => {
-      if (authMode === "live") {
-        let savedId: string | null = null;
-        await runWorkspace("notes", (options) => writeNote(payload, options), (note) => {
-          savedId = note.id;
-          setNotes((items) => payload.id ? items.map((item) => item.id === note.id ? note : item) : [note, ...items]);
-          setSelectedNoteId(note.id);
-          announce(tr(lang, "Заметка сохранена", "Note saved"));
-        });
-        return savedId;
-      }
-      if (payload.id) {
-        setNotes((prev) =>
-          prev.map((n) =>
-            n.id === payload.id
-              ? { ...n, title: payload.title, subtitle: payload.subtitle, text: payload.text }
-              : n,
-          ),
-        );
-        announce(tr(lang, "Заметка сохранена", "Note saved"));
-        return payload.id;
-      }
-      const id = `note-${Date.now()}`;
-      setNotes((prev) => [
-        { id, title: payload.title, subtitle: payload.subtitle, text: payload.text, date: TODAY },
-        ...prev,
-      ]);
-      setSelectedNoteId(id);
-      announce(tr(lang, "Заметка сохранена", "Note saved"));
-      return id;
-    },
-    [authMode, runWorkspace, lang, announce],
-  );
-
-  const deleteNote = useCallback(
-    (noteId: string) => {
-      if (authMode === "live") {
-        void runWorkspace("notes", (options) => removeWorkspaceRecord("notes", noteId, options), () => {
-          const next = notes.filter((item) => item.id !== noteId);
-          setNotes((items) => items.filter((item) => item.id !== noteId));
-          setSelectedNoteId((id) => id === noteId ? next[0]?.id ?? "" : id);
-          announce(tr(lang, "Заметка удалена", "Note deleted"));
-        });
-        return;
-      }
-      setNotes((prev) => {
-        const next = prev.filter((n) => n.id !== noteId);
-        if (selectedNoteId === noteId) {
-          setSelectedNoteId(next[0]?.id ?? "");
-        }
-        return next;
-      });
-      announce(tr(lang, "Заметка удалена", "Note deleted"));
-    },
-    [authMode, runWorkspace, notes, selectedNoteId, lang, announce],
-  );
-
-  const toggleNoteBookmark = useCallback((noteId: string) => {
-    if (authMode === "live") {
-      const current = notes.find((item) => item.id === noteId);
-      if (!current) return;
-      void runWorkspace("notes", (options) => bookmarkNote(noteId, !current.saved, options),
-        (note) => setNotes((items) => items.map((item) => item.id === note.id ? note : item)));
-      return;
-    }
-    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, saved: !n.saved } : n)));
-  }, [authMode, notes, runWorkspace]);
 
   const selectContact = useCallback((contactId: string) => {
     setSelectedContactId(contactId);
@@ -1734,9 +1635,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const resetDemo = useCallback(() => {
     setTasks(createInitialTasks());
-    setNotes(createInitialNotes());
     setContacts(createInitialContacts());
-    setSelectedNoteId("calculus");
     setSelectedContactId("office");
     setGroup(DEMO_GROUPS[0]);
     setGroupOptions(demoGroupOptions());
@@ -1753,7 +1652,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setMeetings([]);
     setCampusQuestion("");
     setBookingFilter(null);
-    setTeamFilter({ skill: "", interest: "", field: "" });
     setAiHistory([
       {
         id: "seed-ai-1",
@@ -1872,8 +1770,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     tasks,
     visibleTasks,
     pendingTasks,
-    notes,
-    selectedNoteId,
     contacts,
     selectedContactId,
     placed,
@@ -1890,7 +1786,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     aiHistory,
     campusQuestion,
     bookingFilter,
-    teamFilter,
     dialog,
     modalId,
     toastText,
@@ -1918,10 +1813,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     savePlannerPrefs,
     addEvent,
     deleteEvent,
-    setSelectedNoteId,
-    saveNote,
-    deleteNote,
-    toggleNoteBookmark,
     setSelectedContactId: selectContact,
     sendMessage,
     askPrompt,
@@ -1938,7 +1829,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     saveMeeting,
     toggleMeetingStarted,
     refreshSupportSummary,
-    setTeamFilter,
     saveProfileInfo,
     importTasksBatch,
     importEventsBatch,
