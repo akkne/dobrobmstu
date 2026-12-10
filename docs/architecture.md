@@ -36,7 +36,7 @@ flowchart TD
 
 [Общий API](api-schema.md) · [Правила документации микросервиса](microservices/README.md)
 
-[AI Call Service](../backend/ai_call_service/docs/README.md) читает собственные PostgreSQL-проекции, проверяет сессию в SSO и доступ к группе. Ollama выбирает только типизированную операцию, ответ и источники строит сервер. Три владельца уже доставляют события в отдельный [AI Context](../backend/ai_context/docs/README.md). Переход AI Call с собственных проекций на внутренний API контекста остаётся отдельной интеграцией.
+[AI Call Service](../backend/ai_call_service/docs/README.md) проверяет SSO и в режиме AI-002 вызывает внутренний API [AI Context](../backend/ai_context/docs/README.md) с реквизитами текущей сессии. Context сверяет расписание и права с владельцами, а библиографические результаты поиска в Elasticsearch проверяет по своему каноническому каталогу. Ollama выбирает типизированную операцию. Ответ и источники строит сервер. Режим PostgreSQL AI Call доступен оператору для отката.
 
 ## Переписка портала
 

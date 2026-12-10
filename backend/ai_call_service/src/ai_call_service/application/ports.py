@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from ai_call_service.domain.models import Plan, Snapshot
+from ai_call_service.domain.models import Book, Plan, Snapshot
 
 
 class Sessions(Protocol):
@@ -25,3 +25,7 @@ class Projections(Protocol):
 
 class ReadyProjections(Projections, Protocol):
     async def ready(self) -> None: ...
+
+
+class Library(Protocol):
+    async def search_library(self, query: str) -> tuple[Book, ...]: ...

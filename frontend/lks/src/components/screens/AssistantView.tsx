@@ -18,6 +18,13 @@ import { QUICK_PROMPTS } from "@/lib/domain/demo-data";
 import { tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
+const LIVE_PROMPTS: [string, string][] = [
+  ["Когда у меня ближайшая пара?", "When is my next class?"],
+  ["Кто ведёт ближайшую пару?", "Who teaches my next class?"],
+  ["Какое расписание на завтра?", "What is tomorrow’s schedule?"],
+  ["Каталог: линейная алгебра", "Library: линейная алгебра"],
+];
+
 export function AssistantView() {
   const { authMode, ssoUser } = usePortal();
   const sessionKey = `${authMode}:${ssoUser?.id ?? "anon"}`;
@@ -65,7 +72,9 @@ function AssistantSessionView() {
       <PageHeader
         title={tr(lang, "AI-помощник", "AI Assistant")}
         subtitle={
-          selectedGroupName
+          authMode === "live"
+            ? tr(lang, "Расписание и поиск литературы НТБ", "Schedule and BMSTU Library search")
+            : selectedGroupName
             ? tr(
                 lang,
                 `Расписание группы ${selectedGroupName}, дедлайны, кампус и черновики обращений`,
@@ -101,14 +110,17 @@ function AssistantSessionView() {
             </h2>
           </div>
           <div className="grid gap-2.5">
-            {QUICK_PROMPTS.map((pair, idx) => (
+            {(authMode === "live" ? LIVE_PROMPTS : QUICK_PROMPTS).map((pair, idx) => (
               <InteractiveCard
                 key={pair[1]}
                 as="button"
                 accent="blue"
                 tilt={false}
                 padded={false}
-                onClick={() => askPrompt(idx, pair)}
+                onClick={() => {
+                  if (authMode === "live") void askCustomQuestion(word(lang, pair));
+                  else askPrompt(idx, pair);
+                }}
                 className="group flex items-center justify-between gap-2 rounded-[16px] px-3.5 py-3 text-[13px] font-medium text-ink"
               >
                 <span className="wrap-anywhere">{word(lang, pair)}</span>
@@ -124,8 +136,12 @@ function AssistantSessionView() {
             <p>
               {tr(
                 lang,
-                "Можно спросить про конкретную пару, аудиторию, дедлайн или проблему в корпусе — помощник предложит черновик обращения.",
-                "Ask about a class, classroom, deadline, or campus issue — the assistant can draft a support ticket for confirmation.",
+                authMode === "live"
+                  ? "Для поиска по НТБ укажите название, автора, тему или ISBN после «Каталог:»."
+                  : "Можно спросить про конкретную пару, аудиторию, дедлайн или проблему в корпусе — помощник предложит черновик обращения.",
+                authMode === "live"
+                  ? "For library search, enter a title, author, subject or ISBN after ‘Library:’."
+                  : "Ask about a class, classroom, deadline, or campus issue — the assistant can draft a support ticket for confirmation.",
               )}
             </p>
           </div>

@@ -13,6 +13,8 @@ public static class DirectoryRoutes
         internalApi.MapGet("/groups/{id}/access", (string id, DirectoryAccess access, CancellationToken ct) => access.GroupAsync(id, ct));
         internalApi.MapGet("/offerings/{id}/access", (string id, DirectoryAccess access, CancellationToken ct) => access.OfferingAsync(id, ct));
         internalApi.MapGet("/context/{entityType}/{entityId}", (string entityType, string entityId, DirectoryQueries q, CancellationToken ct) => q.ContextAsync(entityType, entityId, ct));
+        internalApi.MapGet("/context/lesson-teacher/{accountId:guid}", (Guid accountId, DirectoryQueries q, CancellationToken ct) =>
+            q.LessonTeacherAsync(accountId, ct));
         api.MapGet("/academic/me", (DirectoryQueries q, CancellationToken ct) => q.MeAsync(ct));
         api.MapGet("/groups", (DirectoryQueries q, CancellationToken ct) => q.GroupsAsync(ct));
         api.MapGet("/groups/{id}", (string id, DirectoryQueries q, CancellationToken ct) => q.GroupAsync(id, ct));

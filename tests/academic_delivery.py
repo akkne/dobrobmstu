@@ -4,12 +4,15 @@ import argparse
 import json
 import os
 import secrets
+import subprocess
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 
 def call(base, path, *, token=None, key=None, method=None, body=None, idempotency_key=None, expected=(200,)):
@@ -51,7 +54,12 @@ def until(verify, label, timeout=90):
         time.sleep(1)
 
 
-def run(gateway, context):
+def run(gateway, context, assistant=False):
+    if assistant and (
+        os.environ.get("AI002_DISPOSABLE_STACK") != "1"
+        or os.environ.get("COMPOSE_PROJECT_NAME") != "ai002-ci"
+    ):
+        raise RuntimeError("--assistant runs destructive search tests only in the ai002-ci disposable project")
     prefix = uuid4().hex[:12]
     key = os.environ["CONTEXT_SERVICE_KEY"]
     api = gateway.rstrip("/") + "/api/v1"
@@ -78,6 +86,11 @@ def run(gateway, context):
 
     student_id, student = account("student")
     _, other = account("other")
+    teacher_account, _ = account("teacher")
+    teacher = f"teacher-{prefix}"
+    create("/admin/academic/teachers", {
+        "id": teacher, "accountId": teacher_account, "name": "Verified Test Teacher",
+    })
     now = datetime.now(timezone.utc)
     start = now + timedelta(hours=4)
     end = start + timedelta(hours=1)
@@ -99,7 +112,8 @@ def run(gateway, context):
         return call(api, f"/admin/scheduling/lessons/{lesson}", token=admin, method="PUT",
                     idempotency_key=f"{prefix}-{revision}", expected=(200, 201),
                     body={"title": "Kafka smoke", "roomId": room, "groupIds": [group], "subgroupIds": [],
-                          "startsAt": starts_at.isoformat(), "endsAt": ends_at.isoformat(), "revision": revision})
+                          "startsAt": starts_at.isoformat(), "endsAt": ends_at.isoformat(),
+                          "teacherAccountId": teacher_account, "revision": revision})
 
     save_lesson(0, start, end)
     available = urlencode({"from": now.isoformat(), "to": start.isoformat(), "equipment": "projector"})
@@ -145,11 +159,93 @@ def run(gateway, context):
     if {task_id, lesson, assignment_id} & outsiders_view.keys():
         raise AssertionError("Another student received restricted academic data")
     print("PASS All three Kafka streams, equipped room search, course audience, reschedule and student isolation.")
+    if assistant:
+        verify_assistant(gateway, api, context, key, student, other, group, lesson, teacher, start + timedelta(hours=1))
+
+
+def verify_assistant(gateway, api, context, key, student, other, group, lesson, teacher, start):
+    def ask(question, token=student, group_id=None, expected=(200,)):
+        body = {"question": question}
+        if group_id is not None:
+            body["groupId"] = group_id
+        return call(api, "/assistant/questions", token=token, body=body, expected=expected)
+
+    def context_query(payload, token=student, expected=(200,)):
+        return call(context, "/internal/v1/context/query", key=key, token=token, body=payload, expected=expected)
+
+    until(lambda: call(gateway, "/health/assistant/ready"), "AI call reachable and ready")
+    reply = ask("Who teaches my next class?", group_id=group)
+    assert [(s["kind"], s["id"]) for s in reply["sources"]] == [("lesson", lesson), ("teacher", teacher)]
+    assert "Verified Test Teacher" in reply["text"]
+    moscow = ZoneInfo("Europe/Moscow")
+    day = start.astimezone(moscow).date().isoformat()
+    bounds = urlencode({
+        "from": f"{day}T00:00:00+03:00",
+        "to": f"{(start.astimezone(moscow).date() + timedelta(days=1)).isoformat()}T00:00:00+03:00",
+    })
+    stored = call(api, f"/groups/{group}/schedule?{bounds}", token=student)["items"]
+    schedule = ask(f"Schedule on {day}", group_id=group)
+    assert [s["id"] for s in schedule["sources"]] == [item["id"] for item in stored] == [lesson]
+    assert ask("When is my next class?", other, group, (404,))["code"] == "not_found"
+    assert ask("What about it?")["sources"] == []
+    assert ask("A" * 501, expected=(400,))["code"] == "question_too_long"
+    assert ask("When is my next class?")["sources"] == []
+
+    def library_matches():
+        isbn = ask("ISBN: 978-5-7038-6184-4")
+        return len(isbn["sources"]) == 1 and isbn["sources"][0]["href"] == "https://library.bmstu.ru/Catalog/Details/575692"
+
+    until(library_matches, "library ISBN via Elasticsearch and the gateway")
+    for query in ("Рудаков", "Программирование на языке C++", "линейная алгебра"):
+        assert ask(f"Library: {query}")["sources"], query
+    assert ask("Library: 9780000000000")["sources"] == []
+    assert ask("Library: Рудаков", other, group)["sources"]
+    until(lambda: any(x["id"] == lesson for x in context_query({"intent": "search", "query": lesson})["sources"]),
+          "owner-verified academic search by ID")
+
+    def compose(*args):
+        subprocess.run(["docker", "compose", *args], check=True, timeout=90)
+
+    # Fault injection is only used in the isolated stack started by the workflow.
+    compose("stop", "context-search")
+    try:
+        assert ask("Library: Рудаков", expected=(503,))["code"] == "library_unavailable"
+        assert ask("When is my next class?", group_id=group)["sources"][0]["id"] == lesson
+    finally:
+        compose("start", "context-search")
+    until(library_matches, "library search after Elasticsearch restart")
+
+    # Rebuild both derivatives from PostgreSQL after removing only disposable CI indices.
+    compose("stop", "ai-context")
+    try:
+        compose("exec", "-T", "context-search", "curl", "-fsS", "-XDELETE",
+                "http://localhost:9200/ai-context-v1,ai-library-v1")
+        compose("run", "--rm", "--no-deps", "-T", "ai-context", "reindex")
+    finally:
+        compose("start", "ai-context")
+    until(library_matches, "library search rebuilt from PostgreSQL")
+    until(lambda: context_query({"intent": "search", "query": lesson})["facts"], "rebuilt academic search")
+
+    # The canonical withdrawal must be visible immediately, regardless of refresh lag.
+    replacement = json.loads(Path("backend/ai_context/catalog/bmstu-demo.json").read_text(encoding="utf-8"))[0]
+    replacement.update(version=2, withdrawn=True)
+    subprocess.run(["docker", "compose", "exec", "-T", "ai-context", "sh", "-c",
+                    "cat > /tmp/withdraw.json && dotnet AiContext.dll import-library /tmp/withdraw.json"],
+                   input=json.dumps([replacement]), text=True, check=True, timeout=30)
+    assert ask("ISBN: 978-5-7038-6184-4")["sources"] == []
+    assert ask("Library: линейная алгебра")["sources"]
+
+    call(api, "/session", token=student, method="DELETE", expected=(204,))
+    assert ask("Library: Рудаков", expected=(401,))["code"] == "unauthorized"
+    assert context_query({"intent": "librarySearch", "query": "Рудаков"}, expected=(401,))["code"] == "unauthorized"
+    print("PASS Gateway to AI Call to AI Context, live SSO and owners, schedule, true Elasticsearch, outage and revoked sessions.")
+
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gateway")
     parser.add_argument("context", help="loopback address of AI Context in the isolated test stack")
+    parser.add_argument("--assistant", action="store_true", help="run assistant and search outage checks on an isolated stack")
     args = parser.parse_args()
-    run(args.gateway, args.context)
+    run(args.gateway, args.context, args.assistant)
