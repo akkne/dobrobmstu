@@ -76,7 +76,7 @@ SESSION = GATEWAY + "/api/v1/session"
 LOCAL_HTTP = build_opener(ProxyHandler({}))
 
 
-def create_env() -> None:
+def create_env(path: Path = ENV_FILE, overrides: dict[str, str] | None = None) -> None:
     integrations_key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
     values = {
         "COMPOSE_PROJECT_NAME": f"burmalstu-jury-{secrets.token_hex(6)}",
@@ -105,13 +105,17 @@ def create_env() -> None:
     }
     values.update({name: secrets.token_hex(32) for name in SECRET_NAMES})
 
+    values.update(overrides or {})
+
     # Publish only a complete file and preserve an existing .env even on concurrent starts.
-    with tempfile.NamedTemporaryFile(mode="w", dir=ROOT, prefix=".env.jury-") as draft:
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=path.parent, prefix=".env.jury-"
+    ) as draft:
         draft.write(HEADER + "\n")
         draft.writelines(f"{key}={value}\n" for key, value in values.items())
         draft.flush()
         try:
-            os.link(draft.name, ENV_FILE)
+            os.link(draft.name, path)
         except FileExistsError:
             return
     print("Создан .env для демостенда.")
@@ -157,14 +161,14 @@ def compose_environment() -> dict[str, str]:
     }
 
 
-def compose(*args: str, extra_env: dict[str, str] | None = None) -> None:
+def compose_command(env_file: Path, layers: tuple[str, ...]) -> list[str]:
     command = [
         "docker",
         "compose",
         "--project-directory",
         str(ROOT),
         "--env-file",
-        str(ENV_FILE),
+        str(env_file),
         "--parallel",
         "2",
         "--profile",
@@ -172,8 +176,13 @@ def compose(*args: str, extra_env: dict[str, str] | None = None) -> None:
         "--profile",
         "integrations",
     ]
-    for layer in LAYERS:
+    for layer in layers:
         command.extend(("-f", str(COMPOSE_DIR / layer)))
+    return command
+
+
+def compose(*args: str, extra_env: dict[str, str] | None = None) -> None:
+    command = compose_command(ENV_FILE, LAYERS)
     env = compose_environment()
     env.update(extra_env or {})
     subprocess.run([*command, *args], cwd=ROOT, env=env, check=True)
