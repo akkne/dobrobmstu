@@ -15,7 +15,7 @@ Compose сохраняет БД в томе sso-data и выполняет ми�
 
 Образ PostgreSQL 17 задаёт общий параметр `POSTGRES_IMAGE`. После загрузки Docker автоматически поднимает базу и SSO; контейнер миграций остаётся завершённым. [Проверка восстановления](../../../infra/README.md#образы-postgresql-и-восстановление-после-перезагрузки).
 
-Первого администратора создаёт оператор. Задайте `SSO_ADMIN_EMAIL` и `SSO_ADMIN_PASSWORD` в окружении оболочки и выполните `docker compose --project-directory . -f infra/compose/compose.yaml run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin`. Повтор для занятого адреса завершается ошибкой. Публичная регистрация создаёт только студентов.
+Первого администратора создаёт оператор. Задайте `SSO_ADMIN_EMAIL` и `SSO_ADMIN_PASSWORD` в окружении оболочки и выполните `docker compose --project-directory . -f infra/compose/compose.yaml run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin`. Повтор для занятого адреса завершается ошибкой. При публичной регистрации пользователь выбирает роль студента или преподавателя.
 
 ## Учебные данные
 

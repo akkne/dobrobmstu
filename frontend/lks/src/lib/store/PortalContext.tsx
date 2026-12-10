@@ -16,7 +16,9 @@ import {
   selectAcademicGroup,
 } from "@/lib/api/portal";
 import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
-import { markThreadRead, postMessage, readHistory, readThreads } from "@/lib/api/messages";
+import {
+  conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads, type Recipient,
+} from "@/lib/api/messages";
 import {
   markTask,
   readEvents,
@@ -154,6 +156,7 @@ export interface PortalStateValue {
   visibleTasks: PortalTask[];
   pendingTasks: PortalTask[];
   contacts: ContactThread[];
+  canStartConversation: boolean;
   selectedContactId: string;
   placed: PlanSlot[];
   plan: ReturnType<typeof computeStudyPlan>;
@@ -202,6 +205,7 @@ export interface PortalStateValue {
   deleteEvent: (eventId: string) => void;
   // Messages
   setSelectedContactId: (contactId: string) => void;
+  startConversation: (recipient: Recipient) => Promise<string | null>;
   sendMessage: (contactId: string, text: string, attachment?: Attachment) => Promise<boolean>;
   // AI
   askCustomQuestion: (question: string) => Promise<void>;
@@ -232,7 +236,8 @@ export interface PortalStateValue {
 const PortalContext = createContext<PortalStateValue | null>(null);
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
-  const usesLegacyWorkspace = !["/planner", "/study", "/calendar"].includes(usePathname());
+  const pathname = usePathname();
+  const usesLegacyWorkspace = !["/planner", "/study", "/calendar"].includes(pathname);
   const [hydrated, setHydrated] = useState(false);
   const [authChecking, setAuthChecking] = useState(false);
   const [authMode, setAuthMode] = useState<"demo" | "live">("demo");
@@ -262,6 +267,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const [tasks, setTasks] = useState<PortalTask[]>(() => createInitialTasks());
   const [contacts, setContacts] = useState<ContactThread[]>(() => createInitialContacts());
+  const [canStartConversation, setCanStartConversation] = useState(false);
   const [selectedContactId, setSelectedContactId] = useState<string>("office");
   const [placedRaw, setPlacedRaw] = useState<
     Array<{ taskId: string; day: string; start: number; end: number }>
@@ -419,6 +425,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           if (!active || epoch !== sessionEpochRef.current || ctrl?.signal.aborted) return;
           setSsoUser(user);
           setAuthMode("live");
+          setContacts([]);
           setGroupsState({ status: "loading" });
           setAuthChecking(false);
         })
@@ -619,14 +626,18 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [authMode, group, runWorkspace, ssoUserId, usesLegacyWorkspace]);
 
 
-  const liveThreadSelected = contacts.some((item) => item.id === selectedContactId);
+  const messengerActor = ssoUser?.id;
+  const liveThread = contacts.find((item) => item.id === selectedContactId);
+  const liveThreadSelected = Boolean(liveThread);
+  const textOnlyThread = Boolean(liveThread?.memberIds);
   const messageAttempt = useRef<{ epoch: number; draft: string; id: string } | null>(null);
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (authMode !== "live" || !messengerActor) return;
     let active = true;
     const refresh = () => {
-      void runWorkspace("threads", readThreads, (threads) => {
+      void runWorkspace("threads", (options) => readThreads(messengerActor, options), ({ threads, canStartConversation }) => {
         if (!active) return;
+        setCanStartConversation(canStartConversation);
         setContacts((previous) => threads.map((item) => ({
           ...item, messages: previous.find((row) => row.id === item.id)?.messages ?? [],
         })));
@@ -634,15 +645,18 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       }, false);
     };
     refresh();
+    const timer = pathname === "/messages"
+      ? window.setInterval(() => { if (!document.hidden) refresh(); }, 12000)
+      : undefined;
     window.addEventListener("focus", refresh);
-    return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [authMode, ssoUserId, runWorkspace]);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [authMode, messengerActor, pathname, runWorkspace]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId || !selectedContactId || !liveThreadSelected) return;
+    if (authMode !== "live" || !messengerActor || !selectedContactId || !liveThreadSelected) return;
     let active = true;
     const refresh = () => {
-      void runWorkspace("messages", (options) => readHistory(selectedContactId, options), (messages) => {
+      void runWorkspace("messages", (options) => readHistory(selectedContactId, messengerActor, textOnlyThread, options), (messages) => {
         if (active) setContacts((threads) => threads.map((item) => item.id === selectedContactId ? { ...item, messages } : item));
       }, false);
     };
@@ -650,7 +664,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 12000);
     window.addEventListener("focus", refresh);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [authMode, ssoUserId, selectedContactId, runWorkspace, liveThreadSelected]);
+  }, [authMode, messengerActor, selectedContactId, textOnlyThread, runWorkspace, liveThreadSelected]);
 
   useEffect(() => {
     if (authMode !== "live" || !ssoUserId) return;
@@ -1101,12 +1115,30 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setSelectedContactId(contactId);
     const clearUnread = () => setContacts((items) =>
       items.map((item) => item.id === contactId && item.unread ? { ...item, unread: false } : item));
-    if (authMode === "live") {
+    if (authMode === "live" && !canStartConversation) {
       void runWorkspace("threads", (options) => markThreadRead(contactId, options), clearUnread);
     } else {
       clearUnread();
     }
-  }, [authMode, runWorkspace]);
+  }, [authMode, canStartConversation, runWorkspace]);
+
+  const startConversation = useCallback(async (recipient: Recipient): Promise<string | null> => {
+    if (authMode !== "live" || !canStartConversation || !messengerActor) return null;
+    const existing = contacts.find((thread) => thread.memberIds?.length === 2 && thread.memberIds.includes(recipient.id));
+    if (existing) {
+      setSelectedContactId(existing.id);
+      return existing.id;
+    }
+
+    let started: string | null = null;
+    await runWorkspace("threads", (options) => createConversation(recipient.id, options), (threadId) => {
+      const thread = conversationThread(threadId, [messengerActor, recipient.id], [recipient.fullName]);
+      setContacts((items) => items.some((item) => item.id === threadId) ? items : [thread, ...items]);
+      setSelectedContactId(threadId);
+      started = threadId;
+    });
+    return started;
+  }, [authMode, canStartConversation, contacts, messengerActor, runWorkspace]);
 
   const sendMessage = useCallback(
     async (contactId: string, text: string, attachment?: Attachment) => {
@@ -1615,7 +1647,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setMeetings([]);
     setBookingFilter(null);
     setProfileInfo({ name: "", email: "", avatar: "", notices: true });
-    setContacts(createInitialContacts());
+    setContacts(nextMode === "demo" ? createInitialContacts() : []);
+    setCanStartConversation(false);
     clearClientSessionStorage(langRef.current, themeRef.current);
   }, []);
 
@@ -1692,6 +1725,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     visibleTasks,
     pendingTasks,
     contacts,
+    canStartConversation,
     selectedContactId,
     placed,
     plan,
@@ -1734,6 +1768,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     addEvent,
     deleteEvent,
     setSelectedContactId: selectContact,
+    startConversation,
     sendMessage,
     askCustomQuestion,
     setBookingFilter,
