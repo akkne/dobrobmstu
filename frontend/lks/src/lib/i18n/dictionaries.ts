@@ -76,6 +76,7 @@ export const SCREEN_TITLES: Record<string, [string, string]> = {
   ai: ["AI", "AI"],
   messages: ["Мессенджер", "Messages"],
   university: ["Университет", "University"],
+  navigation: ["Навигация по кампусу", "Campus navigation"],
   notes: ["Заметки", "Notes"],
   profile: ["Личный кабинет", "My account"],
   settings: ["Настройки", "Settings"],

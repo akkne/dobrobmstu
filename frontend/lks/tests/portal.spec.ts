@@ -13,6 +13,7 @@ const ALL_STATIC_ROUTES = [
   "/lead",
   "/room/637k",
   "/rooms",
+  "/navigation",
   "/requests",
   "/tickets",
   "/search",
@@ -23,7 +24,7 @@ const ALL_STATIC_ROUTES = [
 ] as const;
 
 test.describe("Burmalstu LKS Portal E2E", () => {
-  test("renders all 18 routes without uncaught page errors or horizontal overflow", async ({
+  test("renders all 19 routes without uncaught page errors or horizontal overflow", async ({
     page,
   }) => {
     const errors: string[] = [];

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Building2,
@@ -106,6 +107,7 @@ const DEMO_GRADES: GradeCard[] = [
 ];
 
 export function UniversityView() {
+  const router = useRouter();
   const { lang, authMode, ssoUser, openDialog } = usePortal();
   const [liveNews, setLiveNews] = useState<NewsCard[] | null>(null);
   const [liveGrades, setLiveGrades] = useState<GradeCard[] | null>(null);
@@ -176,7 +178,7 @@ export function UniversityView() {
             dotGrid
             accent="blue"
             padded={false}
-            onClick={() => openDialog("university-widget", campusMapWidget.id)}
+            onClick={() => router.push("/navigation")}
             aria-label={tr(
               lang,
               `${campusMapWidget.title[0]}: ${campusMapWidget.description[0]}`,
