@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { KeyRound, MailCheck, Sparkles, UserPlus } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PotokLogo } from "@/components/ui/PotokLogo";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
@@ -116,12 +116,20 @@ export function LoginView() {
   };
 
   return (
-    <div className="mx-auto max-w-[460px] grid gap-4 py-4">
-      <GlassPanel className="grid gap-4">
+    <div className="mx-auto max-w-[460px] grid gap-4 py-6">
+      <InteractiveCard
+        rim
+        dotGrid
+        tilt={false}
+        accent="blue"
+        className="grid gap-4 bg-gradient-to-b from-glass-strong to-glass"
+      >
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="flex items-center gap-2">
-            <PotokLogo className="w-[26px] h-[22px] text-accent" />
-            <span className="text-[22px] font-bold tracking-[-0.025em] text-ink">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-selected text-accent shadow-xs">
+              <PotokLogo className="w-[24px] h-[20px] text-accent" />
+            </span>
+            <span className="text-[22px] font-bold tracking-[-0.03em] text-ink">
               {tr(lang, "поток.", "potok.")}
             </span>
           </div>
@@ -272,9 +280,9 @@ export function LoginView() {
             </div>
           </form>
         )}
-      </GlassPanel>
+      </InteractiveCard>
 
-      <GlassPanel className="grid gap-2.5">
+      <InteractiveCard accent="teal" tilt={false} className="grid gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <strong className="flex items-center gap-2 text-[14px] text-ink">
             <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -298,7 +306,7 @@ export function LoginView() {
         >
           {tr(lang, "Открыть деморежим", "Enter Demo mode")}
         </GlassPill>
-      </GlassPanel>
+      </InteractiveCard>
     </div>
   );
 }

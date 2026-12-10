@@ -6,6 +6,8 @@ import { Building2, RefreshCw, XCircle } from "lucide-react";
 import { Chip, WorkflowStatusChip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { getRoom } from "@/lib/domain/calendar";
 import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
 import { tr } from "@/lib/i18n/dictionaries";
@@ -30,30 +32,25 @@ export function RequestsView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Заявки на аудитории и пересдачи", "Booking & retake requests")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "Согласование броней, переносов и записей на пересдачу",
-              "Approval queue for classroom bookings, transfers, and retakes",
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link href="/rooms" className="btn-glass-pill">
-            <Building2 className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Подбор аудиторий", "Find room")}</span>
-          </Link>
-          <GlassPill onClick={() => openDialog("retakes")}>
-            {tr(lang, "Слоты пересдач", "Retake slots")}
-          </GlassPill>
-        </div>
-      </div>
+      <PageHeader
+        title={tr(lang, "Заявки на аудитории и пересдачи", "Booking & retake requests")}
+        subtitle={tr(
+          lang,
+          "Согласование броней, переносов и записей на пересдачу",
+          "Approval queue for classroom bookings, transfers, and retakes",
+        )}
+        actions={
+          <>
+            <Link href="/rooms" className="btn-glass-pill">
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Подбор аудиторий", "Find room")}</span>
+            </Link>
+            <GlassPill onClick={() => openDialog("retakes")}>
+              {tr(lang, "Слоты пересдач", "Retake slots")}
+            </GlassPill>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4 items-start">
         <GlassPanel className="grid gap-3">
@@ -66,13 +63,14 @@ export function RequestsView() {
 
           <div className="grid divide-y divide-hairline">
             {bookings.length === 0 ? (
-              <p className="py-3 text-[13px] text-ink-muted">
-                {tr(
+              <StateBlock
+                variant="empty"
+                message={tr(
                   lang,
                   "Заявок пока нет. Подберите свободную аудиторию в разделе «Аудитории».",
                   "No booking requests yet. Pick a free slot in the Rooms section.",
                 )}
-              </p>
+              />
             ) : (
               bookings.map((item) => (
                 <article key={item.id} className="grid gap-2 py-3">
@@ -136,9 +134,10 @@ export function RequestsView() {
 
           <div className="grid divide-y divide-hairline">
             {retakes.length === 0 ? (
-              <p className="py-3 text-[13px] text-ink-muted">
-                {tr(lang, "Заявок на пересдачу пока нет.", "No retake requests yet.")}
-              </p>
+              <StateBlock
+                variant="empty"
+                message={tr(lang, "Заявок на пересдачу пока нет.", "No retake requests yet.")}
+              />
             ) : (
               retakes.map((ret) => {
                 const slot = RETAKE_SLOTS.find((s) => s.id === ret.slot);

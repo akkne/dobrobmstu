@@ -6,6 +6,8 @@ import { CalendarPlus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { PortalApiError } from "@/lib/api/client";
 import { createAdminUser, listAdminUsers, updateAdminUserAccess } from "@/lib/api/sso";
 import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
@@ -108,27 +110,22 @@ export function AdminView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Администрирование", "Administration")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "Учётные записи Поток SSO, роли доступа и очередь аудиторных заявок",
-              "Potok SSO user accounts, access roles and classroom booking queue",
-            )}
-          </p>
-        </div>
-
-        <Link href="/requests" className="btn-glass-pill">
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          <span>
-            {tr(lang, `Очередь заявок (${pendingBookingsCount})`, `Requests queue (${pendingBookingsCount})`)}
-          </span>
-        </Link>
-      </div>
+      <PageHeader
+        title={tr(lang, "Администрирование", "Administration")}
+        subtitle={tr(
+          lang,
+          "Учётные записи Поток SSO, роли доступа и очередь аудиторных заявок",
+          "Potok SSO user accounts, access roles and classroom booking queue",
+        )}
+        actions={
+          <Link href="/requests" className="btn-glass-pill">
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {tr(lang, `Очередь заявок (${pendingBookingsCount})`, `Requests queue (${pendingBookingsCount})`)}
+            </span>
+          </Link>
+        }
+      />
 
       {effectiveRole !== "admin" ? (
         <GlassPanel className="grid gap-3 max-w-[600px]">
@@ -189,9 +186,12 @@ export function AdminView() {
             </div>
 
             {loadError && (
-              <p role="alert" className="text-[13px] text-danger font-medium">
-                {loadError}
-              </p>
+              <StateBlock
+                variant="error"
+                message={loadError}
+                retryLabel={tr(lang, "Обновить", "Refresh")}
+                onRetry={() => void loadUsers()}
+              />
             )}
 
             <div className="grid divide-y divide-hairline">
