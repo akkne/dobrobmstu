@@ -1,4 +1,4 @@
-import { TODAY } from "@/lib/domain/demo-data";
+import { DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
 import type { PlanSlot } from "@/lib/domain/planner";
 import { addDays, fromDay, mins, validDate, weekStart } from "@/lib/i18n/format";
 import type {
@@ -69,9 +69,14 @@ export interface SubjectLoadItem {
   sharePct: number;
 }
 
+export type DeadlineUrgency = "overdue" | "today" | "soon" | "upcoming";
+
 export interface DeadlineLoadItem {
   day: string;
   minutes: number;
+  remainingMinutes: number;
+  urgency: DeadlineUrgency;
+  urgencyPct: number;
   count: number;
   highPriorityCount: number;
 }
@@ -106,8 +111,38 @@ export function classifyIntensity(minutesPerDay: number): LoadIntensity {
   return "high";
 }
 
+const DAY_MINUTES = 1440;
+const DEADLINE_HORIZON_MINUTES = 7 * DAY_MINUTES;
+
 function durationMinutes(start: string, end: string): number {
   return Math.max(0, mins(end) - mins(start));
+}
+
+function computeDeadlineRemainingMinutes(
+  deadlineDay: string,
+  currentDay: string,
+  currentMinutes: number,
+): number {
+  const dayDiff = Math.round(
+    (fromDay(deadlineDay).getTime() - fromDay(currentDay).getTime()) / 86_400_000,
+  );
+  return (dayDiff + 1) * DAY_MINUTES - currentMinutes;
+}
+
+function classifyDeadlineUrgency(remainingMinutes: number): DeadlineUrgency {
+  if (remainingMinutes < 0) return "overdue";
+  if (remainingMinutes < DAY_MINUTES) return "today";
+  if (remainingMinutes < 2 * DAY_MINUTES) return "soon";
+  return "upcoming";
+}
+
+function computeDeadlineUrgencyPct(remainingMinutes: number): number {
+  if (remainingMinutes <= 0) return 100;
+  const clamped = Math.min(remainingMinutes, DEADLINE_HORIZON_MINUTES);
+  return Math.max(
+    10,
+    Math.min(100, Math.round((1 - clamped / DEADLINE_HORIZON_MINUTES) * 100)),
+  );
 }
 
 export function computeWorkloadAnalytics(params: {
@@ -118,6 +153,8 @@ export function computeWorkloadAnalytics(params: {
   events: CalendarEvent[];
   placed: PlanSlot[];
   plannerPrefs: PlannerPrefs;
+  nowDay?: string;
+  nowMinutes?: number;
 }): WorkloadSummary {
   const {
     referenceDay,
@@ -127,9 +164,16 @@ export function computeWorkloadAnalytics(params: {
     events,
     placed,
     plannerPrefs,
+    nowDay,
+    nowMinutes,
   } = params;
 
   const safeDay = validDate(referenceDay) ? referenceDay : TODAY;
+  const safeNowDay = validDate(nowDay) ? nowDay : TODAY;
+  const safeNowMinutes =
+    nowMinutes !== undefined && Number.isFinite(nowMinutes)
+      ? Math.max(0, Math.min(1439, Math.floor(nowMinutes)))
+      : mins(DEMO_NOW_CLOCK);
   const wStart = weekStart(safeDay);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(wStart, i));
   const dailyMap = new Map<string, DailyLoadPoint>();
@@ -364,12 +408,24 @@ export function computeWorkloadAnalytics(params: {
 
   const deadlineMap = new Map<string, DeadlineLoadItem>();
   for (const task of pendingTasks) {
-    const current = deadlineMap.get(task.date) ?? {
-      day: task.date,
-      minutes: 0,
-      count: 0,
-      highPriorityCount: 0,
-    };
+    if (!validDate(task.date)) continue;
+    let current = deadlineMap.get(task.date);
+    if (!current) {
+      const remainingMinutes = computeDeadlineRemainingMinutes(
+        task.date,
+        safeNowDay,
+        safeNowMinutes,
+      );
+      current = {
+        day: task.date,
+        minutes: 0,
+        remainingMinutes,
+        urgency: classifyDeadlineUrgency(remainingMinutes),
+        urgencyPct: computeDeadlineUrgencyPct(remainingMinutes),
+        count: 0,
+        highPriorityCount: 0,
+      };
+    }
     current.minutes += task.minutes;
     current.count += 1;
     if (task.priority === "high") current.highPriorityCount += 1;

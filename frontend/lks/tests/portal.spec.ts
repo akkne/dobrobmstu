@@ -238,8 +238,20 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await taskTypesEn.getByRole("button", { name: /Homework/ }).click();
     await expect(taskTypesEn.getByRole("button", { name: /Homework/ })).toHaveAttribute("aria-pressed", "true");
 
+    const deadlinesEn = page.getByRole("region", { name: "By subject & deadlines" });
+    await deadlinesEn.getByRole("button", { name: "Deadlines", exact: true }).click();
+    await expect(deadlinesEn.getByText("9h 4m left")).toBeVisible();
+    await expect(deadlinesEn.getByText("1d 9h left")).toBeVisible();
+    await expect(deadlinesEn.getByText("2d 9h left")).toBeVisible();
+    await expect(deadlinesEn.getByText("1h 45m")).toHaveCount(0);
+    await expect(deadlinesEn.getByText("50m")).toHaveCount(0);
+
     await switchLanguage(page, "ru");
     await expect(page.getByRole("region", { name: "Тип нагрузки" })).toBeVisible();
+    const deadlinesRu = page.getByRole("region", { name: "По дисциплинам и срокам" });
+    await expect(deadlinesRu.getByText("осталось 9 ч 4 мин")).toBeVisible();
+    await expect(deadlinesRu.getByText("осталось 1 д 9 ч")).toBeVisible();
+    await expect(deadlinesRu.getByText("осталось 2 д 9 ч")).toBeVisible();
     const weeklyRu = page.getByRole("region", { name: "Недельная нагрузка" });
     await weeklyRu.getByRole("button", { name: "Кривая ритма", exact: true }).click();
     await expect(weeklyRu.getByRole("button", { name: "Кривая ритма", exact: true })).toHaveAttribute(
