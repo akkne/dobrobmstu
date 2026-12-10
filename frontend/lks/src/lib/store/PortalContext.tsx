@@ -166,7 +166,6 @@ export interface PortalStateValue {
   meetings: MeetingRecord[];
   tickets: TicketRecord[];
   aiHistory: AssistantHistoryEntry[];
-  campusQuestion: string;
   bookingFilter: { day: string; start: string; end: string; capacity: number; equipment: string } | null;
   dialog: ModalName;
   modalId: string;
@@ -204,9 +203,7 @@ export interface PortalStateValue {
   setSelectedContactId: (contactId: string) => void;
   sendMessage: (contactId: string, text: string, attachment?: Attachment) => Promise<boolean>;
   // AI
-  askPrompt: (promptIndex: number, promptPair: [string, string]) => void;
   askCustomQuestion: (question: string) => Promise<void>;
-  setCampusQuestion: (question: string) => void;
   // University & Workflows
   setBookingFilter: (
     filter: { day: string; start: string; end: string; capacity: number; equipment: string } | null,
@@ -290,14 +287,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     },
   ]);
 
-  const [aiHistory, setAiHistory] = useState<AssistantHistoryEntry[]>([
-    {
-      id: "seed-ai-1",
-      question: ["Где следующая пара?", "Where is my next class?"],
-      promptIndex: 1,
-    },
-  ]);
-  const [campusQuestion, setCampusQuestion] = useState("");
+  const [aiHistory, setAiHistory] = useState<AssistantHistoryEntry[]>([]);
   const [bookingFilter, setBookingFilter] = useState<{
     day: string;
     start: string;
@@ -398,7 +388,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         );
       }
       if (s.contact) setSelectedContactId(s.contact);
-      if (s.AI) setAiHistory(s.AI.slice(-20));
       if (s.placed) setPlacedRaw(s.placed);
       if (s.role) setRoleState(s.role);
       if (s.profileInfo) setProfileInfo(s.profileInfo);
@@ -439,13 +428,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           setAuthMode("demo");
           setGroup(DEMO_GROUPS[0]);
           setGroupOptions(demoGroupOptions());
-          setAiHistory([
-            {
-              id: "seed-ai-1",
-              question: ["Где следующая пара?", "Where is my next class?"],
-              promptIndex: 1,
-            },
-          ]);
           applyDemoStorage();
           setAuthChecking(false);
         });
@@ -475,7 +457,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         theme,
         group,
         contact: selectedContactId,
-        AI: aiHistory.slice(-20),
         placed: placedRaw,
         tasks,
         conversations: contacts.map(({ id, unread, messages }) => ({ id, unread, messages })),
@@ -501,7 +482,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     theme,
     group,
     selectedContactId,
-    aiHistory,
     placedRaw,
     tasks,
     contacts,
@@ -1177,75 +1157,30 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [authMode, runWorkspace, lang, announce],
   );
 
-  const askPrompt = useCallback(
-    (promptIndex: number, promptPair: [string, string]) => {
-      setAiHistory((prev) => [
-        ...prev.slice(-19),
-        { id: `ai-${Date.now()}`, question: promptPair, promptIndex },
-      ]);
-      announce(tr(lang, "Помощник ответил", "Assistant answered"));
-    },
-    [lang, announce],
-  );
-
   const askCustomQuestion = useCallback(
-    async (question: string) => {
+    async (question: string): Promise<void> => {
       const clean = question.trim();
-      if (!clean) return;
-      if (authMode === "live" && ssoUser) {
-        const epoch = sessionEpochRef.current;
-        assistantAbortRef.current?.abort();
-        const ctrl = new AbortController();
-        assistantAbortRef.current = ctrl;
-        try {
-          const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal);
-          if (epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
-          setAiHistory((prev) => [
-            ...prev.slice(-19),
-            {
-              id: `ai-${Date.now()}`,
-              question: clean,
-              promptIndex: 4,
-              liveReply: {
-                text: reply.text,
-                sources: reply.sources,
-                action: reply.action ?? null,
-              },
-            },
-          ]);
-          announce(tr(langRef.current, "Помощник ответил", "Assistant answered"));
-          return;
-        } catch (err) {
-          if (
-            epoch !== sessionEpochRef.current ||
-            ctrl.signal.aborted ||
-            (err instanceof DOMException && err.name === "AbortError")
-          ) {
-            return;
-          }
-          const message = err instanceof PortalApiError
-            ? mapApiErrorMessage(err.code, langRef.current, err.message)
-            : tr(langRef.current, "Помощник недоступен. Повторите запрос.", "The assistant is unavailable. Try again.");
-          setAiHistory((prev) => [
-            ...prev.slice(-19),
-            {
-              id: `ai-${Date.now()}`,
-              question: clean,
-              promptIndex: 4,
-              liveReply: { text: message, sources: [], action: null },
-            },
-          ]);
-          announce(message);
-          return;
-        }
+      if (!clean || authMode !== "live" || !ssoUser) return;
+
+      const epoch = sessionEpochRef.current;
+      assistantAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      assistantAbortRef.current = ctrl;
+      const isCurrent = () => epoch === sessionEpochRef.current && !ctrl.signal.aborted;
+      const entry = { id: `ai-${Date.now()}`, question: clean };
+      try {
+        const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal);
+        if (!isCurrent()) return;
+        setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "answered", reply }]);
+        announce(tr(langRef.current, "Помощник ответил", "Assistant answered"));
+      } catch (error) {
+        if (!isCurrent()) return;
+        const code = error instanceof PortalApiError ? error.code : "unavailable";
+        const requestId = error instanceof PortalApiError ? error.requestId : undefined;
+        setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "error", code, requestId }]);
       }
-      setAiHistory((prev) => [
-        ...prev.slice(-19),
-        { id: `ai-${Date.now()}`, question: clean, promptIndex: 4 },
-      ]);
-      announce(tr(lang, "Помощник ответил", "Assistant answered"));
     },
-    [authMode, ssoUser, group, lang, announce],
+    [authMode, ssoUser, group, announce],
   );
 
   const submitBookingRequest = useCallback(
@@ -1650,15 +1585,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setRetakes([]);
     setGroupPosts([]);
     setMeetings([]);
-    setCampusQuestion("");
     setBookingFilter(null);
-    setAiHistory([
-      {
-        id: "seed-ai-1",
-        question: ["Где следующая пара?", "Where is my next class?"],
-        promptIndex: 1,
-      },
-    ]);
     setView("week");
     setOverviewView("month");
     selectDay(TODAY);
@@ -1684,7 +1611,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setRetakes([]);
     setGroupPosts([]);
     setMeetings([]);
-    setCampusQuestion("");
     setBookingFilter(null);
     setProfileInfo({ name: "", email: "", avatar: "", notices: true });
     setContacts(createInitialContacts());
@@ -1711,13 +1637,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     beginNewSessionScope();
     clearStoredTokens();
     clearUserSessionState("demo");
-    setAiHistory([
-      {
-        id: "seed-ai-1",
-        question: ["Где следующая пара?", "Where is my next class?"],
-        promptIndex: 1,
-      },
-    ]);
     announce(tr(langRef.current, "Открыт автономный деморежим", "Demo mode activated"));
   }, [beginNewSessionScope, clearUserSessionState, announce]);
 
@@ -1784,7 +1703,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     meetings,
     tickets,
     aiHistory,
-    campusQuestion,
     bookingFilter,
     dialog,
     modalId,
@@ -1815,9 +1733,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     deleteEvent,
     setSelectedContactId: selectContact,
     sendMessage,
-    askPrompt,
     askCustomQuestion,
-    setCampusQuestion,
     setBookingFilter,
     submitBookingRequest,
     decideBooking,

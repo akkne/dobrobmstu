@@ -182,7 +182,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: /Теоретическая информатика/ })).toBeVisible();
   });
 
-  test("task creation, completion toggle, and AI workload plan apply/remove", async ({ page }) => {
+  test("task creation, completion toggle, and workload plan apply/remove", async ({ page }) => {
     await page.goto("/study");
 
     const tasks = page.getByRole("region", { name: "Задачи", exact: true });
@@ -242,19 +242,21 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("button", { name: /Добавить в календарь/ })).toBeVisible();
   });
 
-  test("AI quick question, source navigation, and support sign-in", async ({ page }) => {
+  test("assistant and support require SSO in demo mode", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("burmalstu.offline.v1", JSON.stringify({
+        AI: [{ id: "legacy", question: "Старый демонстрационный вопрос", promptIndex: 1 }],
+      }));
+    });
     await page.goto("/ai");
 
-    await page.getByRole("button", { name: /Когда следующая пара/ }).click();
-    await page.locator("#burmalstu-ai-input").fill("Где ауд. 637к?");
-    await page.getByRole("button", { name: "Спросить" }).click();
-
-    await expect(page.getByText("Аудитория 637к").first()).toBeVisible();
-    const roomLink = page.getByRole("button", { name: /Карточка аудитории/ }).last();
-    await expect(roomLink).toBeVisible();
-    await roomLink.click();
-    await expect(page).toHaveURL(/\/room\/637k$/);
-    await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
+    await expect(page.getByText("Войдите, чтобы задать вопрос помощнику.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Спросить помощника" })).toHaveCount(0);
+    await expect(page.getByText("Старый демонстрационный вопрос")).toHaveCount(0);
+    await switchLanguage(page, "en");
+    await expect(page.getByText("Sign in to ask the assistant a question.")).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Fai");
 
     await page.goto("/tickets");
     const signInLink = page.getByRole("link", { name: "Войти", exact: true });

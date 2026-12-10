@@ -93,3 +93,45 @@ docker compose --project-directory . -f infra/compose/compose.yaml -f infra/comp
 Публичный интерфейс и редакция добавляются через `infra/compose/compose.portal-pages.yaml`. TLS завершается внешним reverse proxy. [Инструкции и восстановление](../frontend/static-pages/README.md).
 
 [Регламент развёртывания на volga-stand-02](runbooks/news/news-volga-stand-02.md).
+
+## Полный локальный стенд на macOS
+
+Docker Desktop запускает приложения и хранилища. Ollama работает на macOS и использует Metal на Apple Silicon. Последний [слой Compose](compose/compose.ai-host.yaml) передаёт AI Call адрес Ollama на хосте. Сетевой доступ браузера к модели не требуется. [Решение о локальном запуске](../docs/decisions/0104-macos-full-stack.md)
+
+В локальном `.env` заполните реквизиты БД и служебные ключи, указанные в [образце](../.env.example). Для уже созданных томов сохраните действующие пароли. Укажите существующий читаемый каталог в `LIBRARY_METADATA_DIR`. Пустой каталог подходит для старта библиотеки. Для перехода с публичного портала в ЛКС укажите `PORTAL_ACCOUNT_URL=https://localhost:8443/auth` и `NEWS_PORTAL_ORIGIN=http://localhost:8008`. Для AI задайте `LLM_BASE_URL=http://host.docker.internal:11434` и `LLM_MODEL=qwen3.5:4b`. Провайдеры календаря включаются отдельно после настройки реквизитов. [Календарные подключения](../backend/integrations/docs/README.md)
+
+Запустите локальный сервер Ollama с отключёнными облачными вызовами и подготовьте [модель](../docs/integrations/ollama-qwen3.5-4b.md). Для сборок Ollama без MLX можно скачать вариант GGUF и сохранить его под настроенным именем.
+
+```bash
+OLLAMA_NO_CLOUD=1 ollama serve
+# Во втором терминале.
+ollama pull qwen3.5:4b-q4_K_M
+ollama cp qwen3.5:4b-q4_K_M qwen3.5:4b
+```
+
+Из корня репозитория запустите Compose. Если расширяете работающий стенд, добавьте его имя через `-p`, чтобы использовать текущие тома.
+
+```bash
+stack=(docker compose --project-directory . --profile integrations
+  -f infra/compose/compose.yaml
+  -f infra/compose/compose.live.yaml
+  -f infra/compose/compose.media.yaml
+  -f infra/compose/compose.ai.yaml
+  -f infra/compose/compose.academic.yaml
+  -f infra/compose/compose.ai-context.yaml
+  -f infra/compose/compose.messenger.yaml
+  -f infra/compose/compose.library.yaml
+  -f infra/compose/compose.support.yaml
+  -f infra/compose/compose.news.yaml
+  -f infra/compose/compose.portal-pages.yaml
+  -f infra/compose/compose.ai-host.yaml)
+"${stack[@]}" config --quiet
+"${stack[@]}" up -d --build
+"${stack[@]}" ps -a
+curl --fail http://127.0.0.1:8000/health/ready
+curl --fail http://127.0.0.1:8000/health/assistant/ready
+```
+
+ЛКС и звонки открываются через [локальный HTTPS](https://localhost:8443), публичный портал — на [порту 8008](http://localhost:8008). Для доверия к локальному сертификату используйте [инструкцию запуска звонков](../docs/live-lectures/RUN.md). Войдите через SSO и откройте `/ai`, `/planner` и `/tickets`. Полнота ответов зависит от данных расписания, НТБ и справки служб в AI Context.
+
+У Telegram отдельный профиль. Для его запуска добавьте реквизиты тестового бота согласно [паспорту Telegram](../backend/telegram_bot/docs/README.md) и выполните `"${stack[@]}" up -d --build telegram-bot`. У [Routing](../backend/routing/docs/README.md) пока есть проект API и схемы.
