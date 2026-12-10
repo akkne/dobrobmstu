@@ -120,13 +120,13 @@ export function GlobalModals() {
       const emailOrGroup = ssoUser?.email ?? selectedGroupName;
 
       body = (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <div className="glass-inset flex items-center gap-3 rounded-[16px] p-3">
             <UserAvatar name={displayName} avatarUrl={profileInfo.avatar} size="md" />
-            <div className="min-w-0 flex-1 grid gap-0.5">
-              <div className="flex items-center justify-between gap-2">
-                <strong className="truncate text-[14px] font-bold text-ink">{displayName}</strong>
-                <Chip className="!px-2 !py-0.5 !text-[10px]">
+            <div className="min-w-0 flex-1 grid grid-cols-1 gap-0.5">
+              <div className="flex items-start justify-between gap-2">
+                <strong className="wrap-anywhere text-[14px] font-bold text-ink">{displayName}</strong>
+                <Chip className="shrink-0 !px-2 !py-0.5 !text-[10px]">
                   {effectiveRole && word(lang, ROLE_LABELS[effectiveRole])}
                 </Chip>
               </div>
@@ -230,7 +230,7 @@ export function GlobalModals() {
           </div>
 
           <div className="glass-inset grid gap-2.5 rounded-[16px] p-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-secondary">
                 <Palette className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 <span>{tr(lang, "Тема", "Theme")}</span>
@@ -248,7 +248,7 @@ export function GlobalModals() {
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-secondary">
                 <Globe className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 <span>{tr(lang, "Язык", "Language")}</span>
