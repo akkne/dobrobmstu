@@ -12,7 +12,7 @@ test("manages a calendar connection and localizes the form and errors", async ({
   let configured = false;
   let calls = 0;
   let job = "";
-  await page.addInitScript(() => sessionStorage.setItem("potok.sso.v1", JSON.stringify({ access: "fixture", refresh: "" })));
+  await page.addInitScript(() => sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "fixture", refresh: "" })));
   await page.route("**/api/v1/groups**", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));

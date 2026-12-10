@@ -189,11 +189,11 @@ function AssistantSessionView() {
             onSubmit={handleSubmit}
             className="flex flex-wrap sm:flex-nowrap items-center gap-2 border-t border-hairline pt-3"
           >
-            <label className="sr-only" htmlFor="potok-ai-input">
+            <label className="sr-only" htmlFor="burmalstu-ai-input">
               {tr(lang, "Спросить помощника", "Ask the assistant")}
             </label>
             <input
-              id="potok-ai-input"
+              id="burmalstu-ai-input"
               type="text"
               maxLength={300}
               value={question}

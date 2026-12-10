@@ -55,7 +55,7 @@ export function ProfileView() {
           </h1>
           <p className="mt-1 text-[13px] text-ink-muted">
             {authMode === "live" && ssoUser
-              ? tr(lang, "Авторизованная сессия Поток SSO", "Authenticated Potok SSO session")
+              ? tr(lang, "Авторизованная сессия Burmalstu SSO", "Authenticated Burmalstu SSO session")
               : tr(lang, "Автономный деморежим", "Offline demo mode")}
           </p>
         </div>

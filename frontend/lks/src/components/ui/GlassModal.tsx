@@ -91,7 +91,7 @@ export function GlassModal({
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="potok-dialog-title"
+            aria-labelledby="burmalstu-dialog-title"
             initial={{ opacity: 0, y: popover ? -8 : 14, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: popover ? -6 : 10, scale: 0.97 }}
@@ -101,7 +101,7 @@ export function GlassModal({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 id="potok-dialog-title" className="text-[19px] font-bold tracking-tight text-ink">
+              <h2 id="burmalstu-dialog-title" className="text-[19px] font-bold tracking-tight text-ink">
                 {title}
               </h2>
               <RoundButton ghost aria-label={closeLabel} onClick={onClose}>

@@ -2,7 +2,7 @@
 
 import React from "react";
 
-export function PotokLogo({ className = "w-[26px] h-[22px]" }: { className?: string }) {
+export function BurmalstuLogo({ className = "w-[26px] h-[22px]" }: { className?: string }) {
   return (
     <svg
       className={className}

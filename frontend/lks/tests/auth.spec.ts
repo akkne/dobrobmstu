@@ -53,7 +53,7 @@ test("registration resumes after email verification and returns to the portal pa
 
   await page.goto(destination);
   await page.getByRole("button", { name: "Зарегистрироваться", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Регистрация в Потоке" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Регистрация в Burmalstu" })).toBeVisible();
   await page.getByLabel("Имя и фамилия").fill(account.displayName);
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Пароль").fill("my-test-password");
@@ -75,7 +75,7 @@ test("sign-in uses the portal home for a return address outside connected servic
   const state = new URLSearchParams({ returnTo: "https://example.test/other-service" });
   await page.goto(`/auth?lang=en#${state}`);
 
-  await expect(page.getByRole("heading", { name: "Sign in to Potok" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Burmalstu" })).toBeVisible();
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill("my-test-password");
   await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
@@ -145,7 +145,7 @@ test("schedule handles group/date changes, start-time ordering, loading/empty/er
 
   await page.addInitScript(() => {
     window.sessionStorage.setItem(
-      "potok.sso.v1",
+      "burmalstu.sso.v1",
       JSON.stringify({ access: "test-access", refresh: "test-refresh" }),
     );
   });
@@ -321,7 +321,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
     if (!window.sessionStorage.getItem("test-initialized")) {
       window.sessionStorage.setItem("test-initialized", "1");
       window.sessionStorage.setItem(
-        "potok.sso.v1",
+        "burmalstu.sso.v1",
         JSON.stringify({ access: "test-access", refresh: "test-refresh" }),
       );
     }
@@ -397,12 +397,12 @@ test("sign-out and account switch isolate schedule and AI history and discard la
 
   await page.getByRole("link", { name: "AI" }).click();
   await expect(page).toHaveURL(/\/ai$/);
-  await page.locator("#potok-ai-input").fill("Вопрос Алисы");
+  await page.locator("#burmalstu-ai-input").fill("Вопрос Алисы");
   await page.getByRole("button", { name: "Спросить" }).click();
   await expect(page.getByText("Ответ для Алисы")).toBeVisible();
 
   // Trigger a second AI request that stays in flight across sign-out
-  await page.locator("#potok-ai-input").fill("Поздний вопрос Алисы");
+  await page.locator("#burmalstu-ai-input").fill("Поздний вопрос Алисы");
   await page.getByRole("button", { name: "Спросить" }).click();
 
   await page.getByRole("link", { name: /Календарь/ }).click();
@@ -472,4 +472,43 @@ test("supports keyboard navigation on sign-in and schedule controls", async ({ p
 
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Дата")).toBeFocused();
+});
+
+test("auth screen switches between sign in, register, and forgot password modes in RU and EN", async ({ page }) => {
+  await page.goto("/auth");
+
+  const signInBtn = page.getByRole("button", { name: "Вход", exact: true });
+  const registerBtn = page.getByRole("button", { name: "Регистрация", exact: true });
+  const forgotBtn = page.getByRole("button", { name: "Забыли пароль", exact: true });
+
+  await expect(signInBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(registerBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(forgotBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("heading", { name: "Вход в Burmalstu" })).toBeVisible();
+
+  await registerBtn.click();
+  await expect(registerBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Регистрация в Burmalstu" })).toBeVisible();
+
+  await forgotBtn.click();
+  await expect(forgotBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Восстановление доступа" })).toBeVisible();
+
+  const overflowRu = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 1,
+  );
+  expect(overflowRu).toBe(false);
+
+  await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Register", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Forgot password", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to Burmalstu" })).toBeVisible();
+
+  const overflowEn = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 1,
+  );
+  expect(overflowEn).toBe(false);
 });

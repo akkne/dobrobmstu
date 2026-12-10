@@ -369,7 +369,7 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
               value={qrInput}
               onChange={(e) => setQrInput(e.target.value)}
               maxLength={500}
-              placeholder="POTOK:ROOM:637k"
+              placeholder="BURMALSTU:ROOM:637k"
               className="glass-inset rounded-[9px] px-2.5 py-2"
               required
             />

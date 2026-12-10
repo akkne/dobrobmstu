@@ -19,14 +19,14 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
     <div className="app-canvas">
       <div className="app-canvas-ambient" aria-hidden="true" />
       <a
-        href="#potok-main"
+        href="#burmalstu-main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[60] focus:rounded-[10px] focus:bg-glass-strong focus:px-3 focus:py-2 focus:text-accent-text focus:shadow-glass"
       >
         {tr(lang, "К содержимому", "Skip to content")}
       </a>
       <TopHeader searchView={view} />
       <main
-        id="potok-main"
+        id="burmalstu-main"
         tabIndex={-1}
         className={isAuth
           ? "grid min-h-[calc(100dvh-56px)] place-items-center px-4 py-8 outline-none"

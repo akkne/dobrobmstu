@@ -6,7 +6,7 @@ const portalPages = new Set([
 const detailPage = /^\/(?:lesson|room)\/[^/]+$/;
 const callInvitation = /^\/live\/join\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 
-export function openAuth(mode: "signin" | "register" = "signin"): void {
+export function openAuth(mode: "signin" | "register" | "recovery" = "signin"): void {
   const { pathname, search, hash } = location;
   const state = new URLSearchParams({ returnTo: pathname + search + hash });
   location.assign(new URL(`${location.origin}/auth?mode=${mode}#${state}`));

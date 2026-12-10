@@ -8,8 +8,8 @@ export function word(lang: Language, pair: LocalizedText): string {
   return Array.isArray(pair) ? (lang === "en" ? pair[1] : pair[0]) : pair;
 }
 
-export const BRAND_NAME: [string, string] = ["поток.", "potok."];
-export const BRAND_FULL: [string, string] = ["Поток", "Potok"];
+export const BRAND_NAME: [string, string] = ["Burmalstu", "Burmalstu"];
+export const BRAND_FULL: [string, string] = ["Burmalstu", "Burmalstu"];
 
 export const KIND_LABELS: Record<
   "lecture" | "seminar" | "practice" | "planned" | "personal" | "retake" | "groupEvent",
