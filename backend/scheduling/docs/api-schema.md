@@ -54,3 +54,5 @@ GET /internal/v1/classroom-reservations/rooms/{id}/schedule доступен т�
 | GET /admin/scheduling/requests | Роль admin. `status`, `kind`, `room` (часть имени или ID), `limit`, числовой `cursor` | `{items,nextCursor,updatedAt}`. Строка содержит `request` в формате GET /requests/{id}, `createdAt` и `room`. Известные даты поступления идут первыми от старых к новым |
 | GET /admin/scheduling/overview | Роль admin, `days=1,7,30`, по умолчанию 1 | `{updatedAt,from,previousFrom,pending,oldestAt,unknownAge,current,previous}`. Строки периодов содержат `kind,status,count` |
 | GET /admin/scheduling/requests/{id}/occupancy | Роль admin | Занятые интервалы в аудитории, пересекающие запрошенный интервал. Формат календаря бронирования, максимум 100 записей |
+
+`GET /api/v1/admin/scheduling/data-overview` требует роль admin и возвращает `{updatedAt,lastChange,oldestPendingAt,pending,scheduled}`. Время последнего изменения расписания и возраст ожидающего события берутся из журнала Scheduling.

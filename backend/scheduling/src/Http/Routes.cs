@@ -55,6 +55,11 @@ public static class Routes
             var (skip, limit) = Page(http);
             return await reads.ListAsync(http.Query["status"], http.Query["kind"], http.Query["room"], skip, limit, ct);
         });
+        api.MapGet("/admin/scheduling/data-overview", async (IOwners owners, SchedulingDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            (await owners.IdentifyAsync(ct)).RequireAdmin();
+            return await ScheduleDataOverview.ReadAsync(db, clock, ct);
+        });
         api.MapGet("/admin/scheduling/overview", async (HttpRequest http, IOwners owners, AdminRequestReads reads, CancellationToken ct) =>
         {
             (await owners.IdentifyAsync(ct)).RequireAdmin();

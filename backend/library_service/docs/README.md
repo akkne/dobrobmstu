@@ -74,3 +74,5 @@ gh workflow run verify-ai-context.yml --ref feat/library-service -f library=true
 Изолированный workflow использует PostgreSQL, Kafka, Elasticsearch, SSO и AI Call. Ollama подменяется существующей тестовой фикстурой. Вопросы `Каталог:` и `ISBN:` проходят по штатному пути поиска литературы AI Call. Скрипт проверяет обновление и отзыв, повтор Kafka, сохранение outbox при перезапуске и доступность API после восстановления брокера.
 
 [Сценарий приёмки](../../../tests/library/acceptance.py) · [Ручная проверка GitHub Actions](../../../.github/workflows/verify-library.yml)
+
+Агрегаты импорта и доставки доступны панели администратора через Gateway. [Метрики](metrics.md)

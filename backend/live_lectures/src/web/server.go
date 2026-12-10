@@ -59,6 +59,7 @@ func NewHandler(c Config, store RoomService, media MediaRoutes, now func() time.
 	const roomPath = prefix + "/{roomId}"
 	for pattern, op := range map[string]rooms.Operation{
 		"GET " + prefix:                                       rooms.ListRooms,
+		"GET " + prefix + "/overview":                         rooms.Overview,
 		"GET " + roomPath:                                     rooms.GetRoom,
 		"PUT " + roomPath:                                     rooms.StartRoom,
 		"PUT " + roomPath + "/prepare":                        rooms.PrepareRoom,
@@ -103,6 +104,9 @@ func (h *handler) require(r *http.Request, roomID string) (contracts.Access, err
 
 func scoped(path, scope string) bool { return path == scope || strings.HasPrefix(path, scope+"/") }
 func validIDs(path string) bool {
+	if path == prefix+"/overview" {
+		return true
+	}
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(path, prefix), "/"), "/")
 	if len(parts) == 1 && parts[0] == "" {
 		return true
@@ -242,6 +246,13 @@ func (h *handler) command(w http.ResponseWriter, r *http.Request, op rooms.Opera
 		}
 		err = decode(r, &body)
 		cmd.Token = body.Token
+	case rooms.Overview:
+		if values, ok := r.URL.Query()["days"]; ok {
+			cmd.Days, err = strconv.Atoi(strings.Join(values, ","))
+			if err != nil || cmd.Days != 1 && cmd.Days != 7 && cmd.Days != 30 {
+				err = &contracts.Error{Status: 400, Code: "invalid_input"}
+			}
+		}
 	case rooms.ListRooms:
 		query := r.URL.Query()
 		if values, ok := query["limit"]; ok {

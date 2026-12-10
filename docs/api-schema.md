@@ -20,6 +20,7 @@
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
 | [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
 | [Состояние портала](../backend/api_gateway/docs/api-schema.md#состояние-портала) | Трафик, готовность и агрегаты активности под `/admin/operations`. Навигационные события под `/portal-activity` | Gateway и SSO |
+| [Предметные сводки](admin-workspace.md) | `/admin/users/overview`, `/admin/news/overview`, `/admin/academic/grades/import/overview`, `/admin/scheduling/data-overview`, `/live-rooms/overview`, `/admin/operations/sources/{source}` | Роль admin |
 | [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`, рабочие карточки под `/support/staff/work` и сводка под `/support/staff/overview`. С AI-оверлеем также доступны история, черновики, решения и переписка под `/support/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |

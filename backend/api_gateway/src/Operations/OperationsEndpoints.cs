@@ -11,6 +11,7 @@ internal static class OperationsEndpoints
         builder.Services.AddSingleton<OperationsMetrics>();
         builder.Services.AddSingleton<PortalActivity>();
         builder.Services.AddSingleton<ServiceProbes>();
+        builder.Services.AddSingleton<OwnerReports>();
         builder.Services.AddHttpClient<OperationsIdentity>((services, client) =>
         {
             client.BaseAddress = new Uri(services.GetRequiredService<IOptions<SsoDestination>>().Value.Address!);
@@ -19,6 +20,11 @@ internal static class OperationsEndpoints
         }).ConfigurePrimaryHttpMessageHandler(NewHandler).RemoveAllLoggers();
         builder.Services.AddHttpClient("readiness", client => client.Timeout = TimeSpan.FromSeconds(2))
             .ConfigurePrimaryHttpMessageHandler(NewHandler).RemoveAllLoggers();
+        builder.Services.AddHttpClient("owner-reports", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(3);
+            client.MaxResponseContentBufferSize = 16_384;
+        }).ConfigurePrimaryHttpMessageHandler(NewHandler).RemoveAllLoggers();
     }
 
     internal static void MapOperations(this WebApplication app)
@@ -36,6 +42,7 @@ internal static class OperationsEndpoints
             days is null or 1 or 7 or 30 ? Results.Ok(metrics.Read(days ?? 1)) : Results.BadRequest());
         admin.MapGet("/health", async (ServiceProbes probes, TimeProvider clock, CancellationToken ct) =>
             Results.Ok(new { items = await probes.ReadAsync(ct), updatedAt = clock.GetUtcNow() }));
+        admin.MapGet("/sources/{source}", (string source, OwnerReports reports, CancellationToken ct) => reports.ReadAsync(source, ct));
         admin.MapGet("/activity", (PortalActivity activity) => Results.Ok(activity.Read()));
         app.MapPost("/api/v1/portal-activity", async (ActivityInput input, HttpContext http, OperationsIdentity identity, PortalActivity activity) =>
         {

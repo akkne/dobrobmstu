@@ -84,6 +84,7 @@ public static class Endpoints
 
         var admin = member.MapGroup(ApiRoutes.AdminUsers);
         admin.AddEndpointFilter<AdminFilter>();
+        admin.MapGet("/overview", AccountOverview.ReadAsync);
         admin.MapPost("", (CreateUserInput input, IAccountService service) =>
             Results.Json(service.Register(input.Email, input.DisplayName, input.Password, input.Role, input.LeadGroupId), statusCode: StatusCodes.Status201Created));
         admin.MapDelete(ApiRoutes.ById, async (Guid id, Caller caller, IAccountService service, CancellationToken ct) =>
