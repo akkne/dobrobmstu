@@ -409,7 +409,7 @@ export function WorkloadAnalytics() {
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
               <BarChart3 className="size-3.5 text-accent" aria-hidden="true" />
-              <span id="kpi-weekly-total">{tr(lang, "Нагрузка за неделю", "Weekly workload")}</span>
+              <span id="kpi-weekly-total">{tr(lang, "Суммарно за неделю", "Weekly total")}</span>
             </span>
             <Chip neutral className="!px-2 !py-0.5 !text-[11px]">
               {tr(lang, "7 дней", "7 days")}
