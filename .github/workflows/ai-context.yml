@@ -1,0 +1,59 @@
+name: AI Context acceptance
+
+on:
+  push:
+    branches: [feat/ai-context-integration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SSO_DB_PASSWORD: sso-ci-only
+      AI_DB_PASSWORD: ai-ci-only
+      ACADEMIC_DIRECTORY_DB_PASSWORD: directory-ci-only
+      SCHEDULING_DB_PASSWORD: schedule-ci-only
+      PLANNER_DB_PASSWORD: planner-ci-only
+      AI_CONTEXT_DB_PASSWORD: context-ci-only
+      CONTEXT_SERVICE_KEY: integration-test-only-internal-context-key
+      SSO_ADMIN_EMAIL: academic-smoke-admin@example.test
+      SSO_ADMIN_PASSWORD: academic-smoke-password-ci
+      COMPOSE_PROJECT_NAME: ai002-ci
+      COMPOSE_FILE: compose.yaml:compose.ai.yaml:compose.academic.yaml:compose.ai-context.yaml:tests/academic/compose.yaml:tests/academic/compose.assistant.yaml
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify four deployment layers
+        run: docker compose -f compose.yaml -f compose.ai.yaml -f compose.academic.yaml -f compose.ai-context.yaml config --quiet
+      - name: Check Python service
+        working-directory: backend/ai_call_service
+        run: |
+          pip install -r requirements-dev.txt
+          ruff check src tests
+          ruff format --check src tests
+          mypy src
+          pytest -q
+      - name: Build and start isolated stack
+        run: |
+          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service
+          docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+          docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json
+          docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json | grep 'imported: 0'
+      - name: Verify live Gateway, identity, owners, Kafka and Elasticsearch
+        run: |
+          python tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)" --assistant
+          python tests/academic/kafka_replay.py
+      - name: Show isolated container state
+        if: failure()
+        run: docker compose ps --all
+  portal:
+    uses: ./.github/workflows/lks.yml

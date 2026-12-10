@@ -21,9 +21,9 @@ def run():
     document_id = base64.urlsafe_b64encode(f"scheduling/{key}".encode()).decode().rstrip("=")
     document = f"localhost:9200/ai-context-v1/_doc/{document_id}"
 
-    def message(version, room):
+    def message(version, room, kind="LessonRescheduled"):
         return json.dumps({
-            "eventId": str(uuid4()), "schemaVersion": 1, "type": "LessonRescheduled",
+            "eventId": str(uuid4()), "schemaVersion": 1, "type": kind,
             "source": "scheduling", "entityType": "lesson", "entityId": entity_id,
             "entityVersion": version, "occurredAt": datetime.now(timezone.utc).isoformat(),
             "data": {"roomId": room},
@@ -49,11 +49,29 @@ def run():
                               if line.split()[:2] == ["ai-context-v1", "scheduling.events.v1"]]
                 if partitions and all(row[4] == "0" or row[5] == "0" for row in partitions):
                     print("PASS Kafka replay, late delivery and malformed record; Elasticsearch retained version 3.")
-                    return
+                    break
         except subprocess.CalledProcessError:
             pass
         time.sleep(1)
-    raise RuntimeError(f"Elasticsearch failed to converge on version 3 for {entity_id}")
+    else:
+        raise RuntimeError(f"Elasticsearch failed to converge on version 3 for {entity_id}")
+
+    deleted = message(4, None, "LessonDeleted")
+    compose("kafka", "/opt/kafka/bin/kafka-console-producer.sh",
+            "--bootstrap-server", "kafka:9092", "--topic", "scheduling.events.v1",
+            "--property", "parse.key=true", "--property", "key.separator=|",
+            stdin=f"{key}|{deleted}\n{key}|{latest}\n")
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        try:
+            state = json.loads(compose("context-search", "curl", "--max-time", "3", "-fsS", document))
+            if state["_version"] == 4 and state["_source"]["suppressed"] and state["_source"]["text"] == "":
+                print("PASS Actual Elasticsearch retained the deletion marker after replaying an older event.")
+                return
+        except subprocess.CalledProcessError:
+            pass
+        time.sleep(1)
+    raise RuntimeError(f"No suppression marker reached Elasticsearch for {entity_id}")
 
 
 if __name__ == "__main__":
