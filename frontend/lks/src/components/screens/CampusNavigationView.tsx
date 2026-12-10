@@ -21,6 +21,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { DistrictMap } from "@/components/campus/DistrictMap";
 import { Chip } from "@/components/ui/Badges";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -48,15 +49,6 @@ const GUIDE_URL =
 const CAMPUS_ROOM_INDEX = CAMPUS_BUILDINGS.flatMap((building) =>
   building.floors.flatMap((level) => getCampusRooms(building, level)),
 );
-const MAP_LABELS: Record<string, readonly [string, string]> = {
-  guk: ["ГЗ", "Main"],
-  ulc: ["УЛК", "ULB"],
-  sm: ["СМ", "SM"],
-  energy: ["Э", "PE"],
-  mt: ["МТ", "MT"],
-  ibm: ["ИБМ", "IBM"],
-};
-
 function localizedBuilding(building: CampusBuilding, lang: "ru" | "en"): string {
   return lang === "en" ? building.nameEn : building.nameRu;
 }
@@ -219,70 +211,6 @@ function FloorPlan({
             accessibleName={tr(lang, `Выбрать аудиторию ${room.number}`, `Choose room ${room.number}`)}
             selected={room.id === destinationId}
             onChoose={() => onChooseRoom(room)}
-          />
-        ))}
-      </svg>
-    </div>
-  );
-}
-
-function CampusOverview({
-  selectedBuildingId,
-  onChooseBuilding,
-  lang,
-}: {
-  selectedBuildingId: string;
-  onChooseBuilding: (id: string) => void;
-  lang: "ru" | "en";
-}) {
-  return (
-    <div className="min-w-0 overflow-x-auto rounded-[20px] border border-hairline bg-inset">
-      <svg
-        role="group"
-        aria-label={tr(lang, "Схема учебных корпусов Бауманки", "Map of BMSTU academic buildings")}
-        viewBox="0 130 1000 482"
-        className="block h-auto w-full min-w-[490px]"
-      >
-        <g aria-hidden="true">
-          <path
-            d="M494 85Q625 80 716 139T1000 154V305Q837 314 721 266T494 173Z"
-            className="fill-success-bg"
-          />
-          <path
-            d="M-20 142C137 150 252 185 360 224S565 288 699 296 893 306 1020 342"
-            fill="none"
-            stroke="var(--accent-primary)"
-            strokeOpacity=".27"
-            strokeWidth="34"
-          />
-          <path
-            d="M-20 167C137 175 252 210 360 249S565 313 699 321 893 331 1020 367M32 612L97 547 131 419 275 348 386 283 452 160M353 612L456 456 641 390 1000 462M504 612L541 568 615 501 741 510 995 597"
-            fill="none"
-            stroke="var(--border-glass-outer)"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <text x="591" y="292" fontSize="16" fontWeight="600" fill="var(--text-secondary)">
-            {tr(lang, "Яуза", "Yauza River")}
-          </text>
-          <text x="694" y="402" transform="rotate(11, 694, 402)" fontSize="14" fontWeight="600" fill="var(--text-secondary)">
-            {tr(lang, "2-я Бауманская улица", "2nd Baumanskaya Street")}
-          </text>
-          <text x="62" y="537" fontSize="16" fontWeight="600" fill="var(--text-secondary)">
-            {tr(lang, "К метро «Бауманская»", "To Baumanskaya metro")}
-          </text>
-        </g>
-        {CAMPUS_BUILDINGS.map((building) => (
-          <MapBlock
-            key={building.id}
-            x={building.x}
-            y={building.y}
-            width={58}
-            height={40}
-            label={MAP_LABELS[building.id]?.[lang === "en" ? 1 : 0] ?? building.code}
-            accessibleName={`${building.code} · ${localizedBuilding(building, lang)}`}
-            selected={building.id === selectedBuildingId}
-            onChoose={() => onChooseBuilding(building.id)}
           />
         ))}
       </svg>
@@ -524,9 +452,12 @@ export function CampusNavigationView() {
           )}
 
           {mapView === "campus" ? (
-            <CampusOverview
-              selectedBuildingId={buildingId}
-              onChooseBuilding={chooseBuilding}
+            <DistrictMap
+              selectableCodes={CAMPUS_BUILDINGS.map(item => item.code)}
+              onChoose={code => {
+                const item = CAMPUS_BUILDINGS.find(candidate => candidate.code === code);
+                if (item) chooseBuilding(item.id);
+              }}
               lang={language}
             />
           ) : currentFloorRooms.length > 0 || floorRoute ? (

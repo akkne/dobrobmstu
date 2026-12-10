@@ -32,15 +32,15 @@ const blocks = district.buildings.map(block => ({
   ...volume(block), code: block.code, osm: block.osm, parts: block.parts?.map(volume),
 }));
 
-type Props = { lang: Language; onChoose: (code: string) => void };
+type Props = { lang: Language; onChoose: (code: string) => void; selectableCodes?: string[] };
 
-const District = memo(function District({ lang, onChoose, tilted }: Props & { tilted: boolean }) {
+const District = memo(function District({ lang, onChoose, tilted, selectableCodes }: Props & { tilted: boolean }) {
   return <g className="motion-safe:transition-transform motion-safe:duration-300" transform={tilted ? "scale(1 .76)" : undefined}>
     <path d={greenery} fill="#b9d1ac" />
     <path d={river} fill="#8bc7d7" stroke="#77b4c6" strokeWidth="3" />
     {roads.map(road => <path key={road.width} d={road.d} fill="none" stroke="#fffaf0" strokeWidth={road.width} strokeLinejoin="round" />)}
     {blocks.map((block, index) => {
-      const building = buildings.find(b => b.code === block.code);
+      const building = buildings.find(b => b.code === block.code && (!selectableCodes || selectableCodes.includes(b.code)));
       const name = building && (building.code + " · " + building[lang]);
       return <g key={block.osm + index} role={building ? "button" : undefined} tabIndex={building ? 0 : undefined}
         aria-label={name} onClick={building ? () => onChoose(block.code) : undefined}
@@ -59,7 +59,7 @@ const District = memo(function District({ lang, onChoose, tilted }: Props & { ti
         </g>)}
       </g>;
     })}
-    {blocks.filter(b => b.code).map(b => <text key={b.code} className="cursor-pointer" onClick={() => onChoose(b.code)} aria-hidden="true"
+    {blocks.filter(b => b.code && (!selectableCodes || selectableCodes.includes(b.code))).map(b => <text key={b.code} className="cursor-pointer" onClick={() => onChoose(b.code)} aria-hidden="true"
       x={b.x} y={b.y-(tilted ? b.height : 0)} textAnchor="middle" dominantBaseline="middle" fontSize="17" fontWeight="800"
       fill="#173f50" stroke="#f4faf5" strokeWidth="3" paintOrder="stroke">{b.code}</text>)}
     <g pointerEvents="none" aria-hidden="true" fontSize="18" fontWeight="650" fill="#466068" stroke="#f6f7ed" strokeWidth="3" paintOrder="stroke">
@@ -70,7 +70,7 @@ const District = memo(function District({ lang, onChoose, tilted }: Props & { ti
   </g>;
 });
 
-export function DistrictMap({ lang, onChoose }: Props) {
+export function DistrictMap({ lang, onChoose, selectableCodes }: Props) {
   const [tilted, setTilted] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [center, setCenter] = useState([690, 590]);
@@ -97,7 +97,7 @@ export function DistrictMap({ lang, onChoose }: Props) {
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
       onPointerLeave={() => { if (!moved.current) drag.current = null; }}
       onClickCapture={event => { if (moved.current && event.detail) event.stopPropagation(); }}>
-      <District lang={lang} onChoose={onChoose} tilted={tilted} />
+      <District lang={lang} onChoose={onChoose} tilted={tilted} selectableCodes={selectableCodes} />
     </svg>
     <div className="absolute left-3 top-3 flex gap-1 rounded-xl bg-white p-1 text-sm font-bold text-slate-800 shadow">
       <button type="button" className="rounded-lg px-3 py-2 hover:bg-slate-100" onClick={() => setTilted(!tilted)}>{tilted ? tr(lang,"Вид сверху","Top view") : "3D"}</button>
