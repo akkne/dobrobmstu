@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
+import { motion } from "framer-motion";
 import { Bookmark, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
@@ -36,10 +37,12 @@ export function NotesView() {
         }
       />
 
-      <GlassPanel
+      <InteractiveCard
         padded={false}
-        interactive={false}
-        className="grid grid-cols-1 md:grid-cols-[minmax(240px,30%)_1fr] overflow-hidden min-h-[460px]"
+        rim
+        tilt={false}
+        accent="amber"
+        className="overview-reveal grid grid-cols-1 md:grid-cols-[minmax(240px,30%)_1fr] overflow-hidden min-h-[460px]"
       >
         <aside className="border-b md:border-b-0 md:border-r border-hairline divide-y divide-hairline overflow-y-auto max-h-[300px] md:max-h-[540px]">
           {notes.length === 0 ? (
@@ -58,10 +61,18 @@ export function NotesView() {
                   type="button"
                   aria-current={selected ? "true" : undefined}
                   onClick={() => setSelectedNoteId(note.id)}
-                  className={`w-full px-4 py-3 text-left transition-colors cursor-pointer grid gap-1 ${
+                  className={`relative w-full px-4 py-3 text-left transition-colors cursor-pointer grid gap-1 ${
                     selected ? "bg-selected" : "hover:bg-hover"
                   }`}
                 >
+                  {selected && (
+                    <motion.span
+                      layoutId="notes-active-bar"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      aria-hidden="true"
+                      className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
+                    />
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <strong className="truncate text-[14px] font-semibold text-ink">
                       {note.title}
@@ -137,7 +148,7 @@ export function NotesView() {
             {tr(lang, "Выберите заметку или создайте новую.", "Select a note or create a new one.")}
           </div>
         )}
-      </GlassPanel>
+      </InteractiveCard>
     </div>
   );
 }
