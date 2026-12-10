@@ -33,6 +33,10 @@
 
 `GET /internal/v1/telegram/lessons/{id}/changes/{revision}` возвращает `true`, если адресату доступна актуальная версия занятия, включая отменённое. Ответ содержит только признак доступа.
 
+## Внутренний календарь преподавателя
+
+`GET /internal/v1/teaching/lessons?from=…&to=…` возвращает `{items,nextCursor}` действующих занятий с `id,title,startsAt,endsAt,groupIds,room`. Период до 31 дня, сортировка по startsAt и id, параметры страницы limit и cursor. `GET /internal/v1/teaching/lessons/{id}` возвращает одно занятие с теми же полями или 404. Оба запроса требуют действующую сессию SSO и роль teacher. В выборку входит только занятие с teacherAccountId текущего аккаунта. Маршруты доступны Planner по внутреннему адресу.
+
 ## Внутренний контракт Classroom Reservation
 
 POST /internal/v1/classroom-reservations с roomId, startsAt, endsAt и Idempotency-Key доступен преподавателю и администратору. Возвращает 201 и заявку approved с revision=1. Свободный будущий интервал подтверждается под той же блокировкой, что и запись пары или одобрение обычной заявки. В outbox записывается BookingApproved. Повтор с исходным ключом не создаёт второе событие.

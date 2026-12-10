@@ -30,6 +30,7 @@ import { copy, type Language } from "./copy";
 import {
   exchange,
   invitePath,
+  joinPath,
   openInvitation,
   remember,
   type Entry,
@@ -39,8 +40,12 @@ import styles from "./entry.module.css";
 
 type View = Entry | { kind: "initial" };
 
-export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
-  const [language, setLanguage] = useState<Language>("ru");
+export function EntryScreen({ roomId, fromTeaching, initialLanguage }: {
+  roomId?: string;
+  fromTeaching?: boolean;
+  initialLanguage?: Language;
+}): ReactElement {
+  const [language, setLanguage] = useState<Language>(initialLanguage ?? "ru");
   const [view, setView] = useState<View>({ kind: "initial" });
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +58,6 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const words = dictionary[language];
   const request = useMemo(() => authRequest(language), [language]);
   const [user, setUser] = useState<Person | null>(null);
-  const [hostRoom, setHostRoom] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("");
   const admitted =
     view.kind === "success"
@@ -61,7 +65,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       : view.kind === "receipt"
         ? view.admissionToken
         : undefined;
-  const activeRoom = hostRoom ?? (admitted ? roomId : null);
+  const host = user?.role === "teacher";
 
   const leaveRoom = useCallback(
     (code: string) => {
@@ -69,7 +73,6 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
         remember(roomId, { kind: "invalid" });
         setView({ kind: "invalid" });
       }
-      setHostRoom(null);
       setOutcome(code);
     },
     [roomId],
@@ -80,7 +83,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
     queueMicrotask(() => {
       if (!mounted) return;
       try {
-        if (localStorage.getItem("lecture-language") === "en")
+        if (!initialLanguage && localStorage.getItem("lecture-language") === "en")
           setLanguage("en");
       } catch {
         /* Use the default language when preferences are unavailable. */
@@ -112,7 +115,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       active.current = null;
       window.removeEventListener("hashchange", changed);
     };
-  }, [roomId]);
+  }, [roomId, initialLanguage]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -199,20 +202,22 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
               <RadioIcon className="h-6 w-6" />
             </div>
             <h1>{errorText(words, outcome)}</h1>
-            <Link
-              href="/calls"
-              className="btn-primary-pill no-underline"
-              onClick={() => setOutcome("")}
-            >
-              {words.home}
-            </Link>
+            {fromTeaching && host ? (
+              <a href="/teacher" className="btn-primary-pill no-underline">
+                {language === "ru" ? "К расписанию преподавателя" : "Back to teaching schedule"}
+              </a>
+            ) : (
+              <Link href="/calls" className="btn-primary-pill no-underline">
+                {words.home}
+              </Link>
+            )}
           </section>
         </main>
-      ) : activeRoom && user ? (
+      ) : roomId && user && (host || admitted) ? (
         <RoomView
-          key={activeRoom + user.id}
-          roomId={activeRoom}
-          admission={admitted}
+          key={roomId + user.id}
+          roomId={roomId}
+          admission={host ? undefined : admitted}
           user={user}
           language={language}
           onExit={leaveRoom}
@@ -394,7 +399,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                   key={user.id}
                   request={request}
                   t={words}
-                  onRoom={(room) => setHostRoom(room.id)}
+                  onRoom={(room) => location.assign(joinPath(room.id))}
                 />
               )}
             </div>

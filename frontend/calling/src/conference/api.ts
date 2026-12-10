@@ -168,6 +168,22 @@ export const payload = (method: string, body?: unknown): RequestInit =>
         body: JSON.stringify(body),
       };
 export const roomPath = (roomId: string) => "/api/v1/live-rooms/" + roomId;
+export async function saveRoom(
+  request: Request,
+  roomId: string,
+  title: string,
+  prepare: boolean,
+  signal: AbortSignal,
+): Promise<Room> {
+  const result = room(await json(request, roomPath(roomId) + (prepare ? "/prepare" : ""), {
+    ...payload("PUT", { title }),
+    signal,
+  }));
+  if (result.id !== roomId || result.title !== title)
+    throw new ApiError("bad_response");
+  if (result.state === (prepare ? "prepared" : "live")) return result;
+  throw new ApiError(result.state === "ended" ? "room_closed" : "bad_response");
+}
 export function authRequest(language: Language, admission?: string): Request {
   return async (path, init = {}) => {
     if (

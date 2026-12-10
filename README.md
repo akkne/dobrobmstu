@@ -25,6 +25,8 @@
 
 [Support Service](backend/support_service/docs/README.md) принимает обращения, запрашивает справку у AI Call и регистрирует обращения после подтверждения пользователем.
 
+[Library Service](backend/library_service/README.md) принимает метаданные НТБ и передаёт версии карточек через Kafka для поиска помощником.
+
 ## Локальная работа
 
 Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose --project-directory . -f infra/compose/compose.yaml up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
@@ -32,3 +34,5 @@
 [AI Call Service](backend/ai_call_service/docs/README.md) отвечает о занятиях через Gateway и SSO. Синхронизация университетских данных ожидает согласования; в пустой БД сервис сообщает об этом явно.
 
 [Бронирование аудиторий](backend/classroom_reservation/docs/README.md) подключается оверлеем Compose к вкладке «Университет».
+
+[Навигация по кампусу](frontend/lks/docs/campus-navigation.md) доступна из раздела «Университет» LKS. Она показывает корпуса кампуса, схемы этажей и пошаговый маршрут по зданию.

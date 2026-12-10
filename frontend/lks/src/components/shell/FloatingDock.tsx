@@ -36,6 +36,7 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
     }
     if (
       pathname === "/study" ||
+      pathname === "/curriculum" ||
       (pathname === "/schedule" && searchView !== "calendar") ||
       pathname.startsWith("/lesson")
     ) {

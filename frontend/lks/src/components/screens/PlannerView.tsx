@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { Clock } from "lucide-react";
 import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
 import { PlanPanel } from "@/components/shared/PlanPanel";
 import { PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { tr } from "@/lib/i18n/dictionaries";
 import { validInterval } from "@/lib/i18n/format";
@@ -37,11 +38,16 @@ function DemoPlannerView() {
         backLabel={tr(lang, "Учёба", "Study")}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <GlassPanel className="grid gap-4">
-          <h2 className="text-[19px] font-bold tracking-tight text-ink">
-            {tr(lang, "Удобное время для учёбы", "Preferred study time")}
-          </h2>
+      <div className="overview-reveal grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
+        <InteractiveCard rim dotGrid tilt={false} accent="teal" className="grid gap-4">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
+              <Clock className="size-[18px]" aria-hidden="true" />
+            </span>
+            <h2 className="text-[19px] font-bold tracking-tight text-ink">
+              {tr(lang, "Удобное время для учёбы", "Preferred study time")}
+            </h2>
+          </div>
 
           <form
             className="grid gap-3"
@@ -121,7 +127,7 @@ function DemoPlannerView() {
               "The plan accounts for deadlines, priorities, classes and personal events. Review suggested slots before adding them.",
             )}
           </p>
-        </GlassPanel>
+        </InteractiveCard>
 
         <PlanPanel hidePreferencesLink />
       </div>

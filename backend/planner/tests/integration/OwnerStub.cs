@@ -22,6 +22,7 @@ public sealed class OwnerStub : HttpMessageHandler
     public bool DirectoryDown { get; set; }
     public bool RepeatScheduleCursor { get; set; }
     public JsonObject[] Lessons { get; set; } = [];
+    public JsonObject[] TeachingLessons { get; set; } = [];
     public List<string> Cookies { get; } = [];
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -33,6 +34,16 @@ public sealed class OwnerStub : HttpMessageHandler
         if (!Guid.TryParse(token, out var id)) return Result(HttpStatusCode.Unauthorized);
         var teacher = id == CourseTeacher || id == OtherTeacher;
         if (path == "/api/v1/users/me") return Result(HttpStatusCode.OK, new { id, role = teacher ? "teacher" : "student" });
+        const string teaching = "/internal/v1/teaching/lessons";
+        if (path == teaching || path.StartsWith(teaching + "/", StringComparison.Ordinal))
+        {
+            if (SchedulingDown) return Result(HttpStatusCode.ServiceUnavailable);
+            if (!teacher) return Result(HttpStatusCode.Forbidden);
+            var lessons = id == CourseTeacher ? TeachingLessons : [];
+            if (path == teaching) return Result(HttpStatusCode.OK, new { items = lessons });
+            var lesson = lessons.SingleOrDefault(x => (string?)x["id"] == path[(teaching.Length + 1)..]);
+            return lesson is null ? Result(HttpStatusCode.NotFound) : Result(HttpStatusCode.OK, lesson);
+        }
         if (DirectoryDown && !path.EndsWith("/schedule")) return Result(HttpStatusCode.ServiceUnavailable);
         var member = id == Publisher || (id == Student && !Revoked);
         var courseReader = teacher || (id == CourseStudent && !CourseRevoked);
@@ -51,7 +62,7 @@ public sealed class OwnerStub : HttpMessageHandler
             return Result(HttpStatusCode.OK, new { canRead = courseReader, canPublish = teacher && !CoursePublishRevoked });
         }
         if (path == $"/api/v1/offerings/{Offering}" && (courseReader || member)) return Result(HttpStatusCode.OK, new { offeringId = Offering });
-        if (path == "/api/v1/groups") return Result(HttpStatusCode.OK, new { items = member ? new[] { new { id = Group } } : [] });
+        if (path == "/api/v1/groups") return Result(HttpStatusCode.OK, new { items = member || id == CourseTeacher ? new[] { new { id = Group, name = "ИУ7-31Б" } } : [] });
         if (path == $"/internal/v1/groups/{Group}/access")
             return Result(HttpStatusCode.OK, new { canRead = member, canPublish = id == Publisher, subgroupIds = member ? new[] { "second" } : [] });
         if (path == $"/api/v1/groups/{Group}/schedule")

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AiContext.Library;
 
 namespace AiContext.Events;
 
@@ -8,7 +9,7 @@ public static class EventReader
 {
     private static readonly string[] Fields = ["eventId", "source", "entityType", "entityId", "entityVersion", "type", "occurredAt", "data", "schemaVersion"];
 
-    public static string? Read(Delivery message, out PortalEvent? parsed)
+    public static string? Read(Delivery message, out PortalEvent? parsed, DateTimeOffset? now = null)
     {
         parsed = null;
         if (!Streams.Topics.TryGetValue(message.Topic, out var source)) return "topic";
@@ -32,6 +33,14 @@ public static class EventReader
                 !(iso.EndsWith('Z') || iso.Length >= 6 && iso[^6] is '+' or '-' && iso[^3] == ':')) return "time";
             var data = e.GetProperty("data");
             if (data.ValueKind != JsonValueKind.Object) return "data";
+            var occurredAt = new DateTimeOffset(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero);
+            if (source == LibraryCatalog.Source)
+            {
+                var reason = LibraryEvents.Read(data, kind!, id!, version, type!, now ?? DateTimeOffset.UtcNow, out var metadata);
+                if (reason != null) return reason;
+                parsed = new(eventId, source, kind!, id!, version, type!, occurredAt, metadata);
+                return null;
+            }
             var facts = new JsonObject();
             foreach (var field in data.EnumerateObject())
             {
@@ -49,7 +58,7 @@ public static class EventReader
                 if ((source != "planner" && field.Name == "title" || source == "academic_directory" && kind == "room" && field.Name is "number" or "building")
                     && value is { Length: > 0 and <= 256 } && !value.Any(char.IsControl)) facts[field.Name] = value;
             }
-            parsed = new(eventId, source, kind!, id!, version, type!, new DateTimeOffset(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero), facts.ToJsonString());
+            parsed = new(eventId, source, kind!, id!, version, type!, occurredAt, facts.ToJsonString());
             return null;
         }
         catch (JsonException) { return "json"; }

@@ -17,6 +17,7 @@ public sealed class SchedulingDb(DbContextOptions<SchedulingDb> options) : DbCon
         model.Entity<Gate>().HasData(new Gate { Id = "commands" }, new Gate { Id = "publisher" });
         model.Entity<Lesson>().HasIndex(x => new { x.SeriesId, x.RecurrenceAt }).IsUnique();
         model.Entity<Lesson>().HasIndex(x => x.GroupIds).HasMethod("gin");
+        model.Entity<Lesson>().HasIndex(x => new { x.TeacherAccountId, x.Status, x.StartsAt, x.Id });
         model.Entity<Lesson>().HasIndex(x => new { x.RoomId, x.StartsAt, x.EndsAt });
         model.Entity<RoomRequest>().HasIndex(x => new { x.RoomId, x.Status, x.StartsAt, x.EndsAt });
         model.Entity<CommandReceipt>().HasKey(x => new { x.Actor, x.Key });

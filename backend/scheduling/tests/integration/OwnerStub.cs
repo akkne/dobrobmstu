@@ -7,6 +7,7 @@ namespace Scheduling.Integration.Tests;
 public sealed class OwnerStub : HttpMessageHandler
 {
     internal Guid Teacher { get; } = Guid.NewGuid();
+    private readonly Guid _otherTeacher = Guid.NewGuid();
     private readonly Guid _admin = Guid.NewGuid();
     private readonly Guid _student = Guid.NewGuid();
     internal bool Visible { get; set; } = true;
@@ -20,8 +21,12 @@ public sealed class OwnerStub : HttpMessageHandler
         if (cookie != null) Assert.Equal("__Host-sso=student", cookie);
         var role = request.Headers.Authorization?.Parameter ?? (cookie == null ? null : "student");
         var path = request.RequestUri!.AbsolutePath;
-        if (role is not ("admin" or "teacher" or "student")) return Status(HttpStatusCode.Unauthorized);
-        if (path == "/api/v1/users/me") return Json(new { id = role == "admin" ? _admin : role == "teacher" ? Teacher : _student, role });
+        if (role is not ("admin" or "teacher" or "other-teacher" or "student")) return Status(HttpStatusCode.Unauthorized);
+        if (path == "/api/v1/users/me")
+        {
+            if (role == "other-teacher") return Json(new { id = _otherTeacher, role = "teacher" });
+            return Json(new { id = role == "admin" ? _admin : role == "teacher" ? Teacher : _student, role });
+        }
         if (DirectoryDown) return Status(HttpStatusCode.ServiceUnavailable);
         var id = path.Split('/').Last();
         if (path.StartsWith("/internal/v1/groups/") && id == "access") return Json(new { canRead = Visible, canPublish = false, subgroupIds = Subgroups });

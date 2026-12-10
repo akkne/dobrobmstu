@@ -24,7 +24,9 @@ base=(docker compose --project-directory . -f infra/compose/compose.yaml -f infr
 ai=( "${base[@]}" -f infra/compose/compose.ai-context.yaml )
 "${ai[@]}" config --quiet
 "${ai[@]}" ps --all
-"${ai[@]}" up -d --no-recreate kafka context-search academic-directory scheduling planner ai-context
+"${ai[@]}" up -d --wait --no-recreate kafka
+"${ai[@]}" up --exit-code-from academic-topics --no-deps academic-topics
+"${ai[@]}" up -d --no-recreate context-search academic-directory scheduling planner ai-context
 "${ai[@]}" up -d --no-deps --build academic-directory scheduling ai-context
 "${ai[@]}" ps academic-directory scheduling ai-context context-search
 ```

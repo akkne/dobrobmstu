@@ -36,7 +36,9 @@ flowchart TD
 
 [Общий API](api-schema.md) · [Правила документации микросервиса](microservices/README.md)
 
-[AI Call Service](../backend/ai_call_service/docs/README.md) проверяет SSO и в режиме AI-002 вызывает внутренний API [AI Context](../backend/ai_context/docs/README.md) с реквизитами текущей сессии. Context сверяет расписание и права с владельцами, а библиографические результаты поиска в Elasticsearch проверяет по своему каноническому каталогу. Ollama выбирает типизированную операцию. Ответ и источники строит сервер. Режим PostgreSQL AI Call доступен оператору для отката.
+[AI Call Service](../backend/ai_call_service/docs/README.md) проверяет SSO и в режиме AI-002 вызывает внутренний API [AI Context](../backend/ai_context/docs/README.md) с реквизитами текущей сессии. Context сверяет расписание и права с владельцами, а библиографические результаты поиска в Elasticsearch проверяет по своей проекции PostgreSQL. Ollama выбирает типизированную операцию. Ответ и источники строит сервер. Режим PostgreSQL AI Call доступен оператору для отката.
+
+Library Service владеет метаданными НТБ и передаёт версии карточек AI Context через outbox и Kafka. [Решение LIB-001](decisions/0091-library-service.md)
 
 ## Переписка портала
 

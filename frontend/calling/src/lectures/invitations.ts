@@ -40,6 +40,10 @@ export function readToken(hash: string): string | null {
   return fields.size === 1 && present(token) ? token : null;
 }
 
+export function joinPath(roomId: string): string {
+  return "/live/join/" + roomId;
+}
+
 export function invitePath(input: string): string | null {
   try {
     const url = new URL(input);

@@ -2,9 +2,9 @@
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { Download, KeyRound, Plug, RotateCcw, Upload } from "lucide-react";
+import { Clock, Download, KeyRound, Palette, Plug, RotateCcw, Upload } from "lucide-react";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
@@ -114,9 +114,12 @@ export function SettingsView() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <GlassPanel className="grid gap-4">
-          <h2 className="text-[17px] font-semibold text-ink">
-            {tr(lang, "Внешний вид и язык", "Appearance & language")}
+        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="overview-reveal grid gap-4">
+          <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-ink">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
+              <Palette className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span>{tr(lang, "Внешний вид и язык", "Appearance & language")}</span>
           </h2>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
@@ -146,11 +149,14 @@ export function SettingsView() {
               ]}
             />
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-3">
-          <h2 className="text-[17px] font-semibold text-ink">
-            {tr(lang, "Окно планирования нагрузки", "Workload planning window")}
+        <InteractiveCard rim dotGrid tilt={false} accent="teal" className="overview-reveal grid gap-3">
+          <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-ink">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span>{tr(lang, "Окно планирования нагрузки", "Workload planning window")}</span>
           </h2>
           <form onSubmit={handleSavePlanner} className="grid gap-3">
             <div className="grid grid-cols-2 gap-3">
@@ -188,11 +194,14 @@ export function SettingsView() {
               </PrimaryPill>
             </div>
           </form>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-3">
-          <h2 className="text-[17px] font-semibold text-ink">
-            {tr(lang, "Импорт и экспорт", "Import & export")}
+        <InteractiveCard rim dotGrid tilt={false} accent="violet" className="overview-reveal overview-reveal-secondary grid gap-3">
+          <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-ink">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
+              <Plug className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span>{tr(lang, "Импорт и экспорт", "Import & export")}</span>
           </h2>
           <div className="flex flex-wrap gap-2">
             <GlassPill
@@ -252,11 +261,13 @@ export function SettingsView() {
               <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>
             </DangerPill>
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-3">
-          <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
-            <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
+        <InteractiveCard rim dotGrid tilt={false} accent="amber" className="overview-reveal overview-reveal-secondary grid gap-3">
+          <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-ink">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+            </span>
             <span>{tr(lang, "Безопасность", "Security")}</span>
           </h2>
           {authMode === "live" && ssoUser ? (
@@ -307,7 +318,7 @@ export function SettingsView() {
               )}
             </p>
           )}
-        </GlassPanel>
+        </InteractiveCard>
       </div>
     </div>
   );

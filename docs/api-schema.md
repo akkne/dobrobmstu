@@ -45,7 +45,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 ## Онлайн-лекции
 
-Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Приглашения, состав участников, модерация, общий чат, согласование звука, камеры и демонстрации экрана описаны в [контракте API онлайн-лекций](live-lectures/API.md).
+Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Страница звонка использует `/live/join/{roomId}`, приглашение на этот адрес содержит код во фрагменте. Приглашения, состав участников, модерация, общий чат, согласование звука, камеры и демонстрации экрана описаны в [контракте API онлайн-лекций](live-lectures/API.md).
 
 ## Расписание и помощник
 
@@ -110,4 +110,10 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 
 Помощник поддерживает поиск по подключённой подборке НТБ с действующей сессией без группы. Источники книг добавляют вид `book` и HTTPS-ссылку карточки. [Контракт помощника](../backend/ai_call_service/docs/api-schema.md).
 
+Чтение у Library Service выполняется через внутренний HTTP API каталога. [Контракт Library Service](../backend/library_service/docs/api-schema.md). Поисковая проекция для помощника обновляется через Kafka.
+
 AI Call предоставляет `POST /api/v1/assistant/planner/events` и `POST /api/v1/assistant/planner/proposals` для действующей SSO-сессии. Событие записывается сразу по явной отправке. Предложение подтверждается штатным маршрутом Personal Planner. Календарь LKS в живом режиме читает `/api/v1/me/calendar` у того же владельца. [Контракт AI Call](../backend/ai_call_service/docs/api-schema.md) · [Контракт Personal Planner](../backend/planner/docs/api-schema.md).
+
+## Кабинет преподавателя
+
+Planner обслуживает `GET /api/v1/planner/teaching/calendar` и `PUT /api/v1/planner/teaching/lessons/{id}/materials` для роли `teacher`. Scheduling проверяет привязку каждого занятия к текущему аккаунту. `GET /api/v1/me/calendar` может включать материалы видимых занятий. Создание конференции использует `PUT /api/v1/live-rooms/{roomId}` с `conferenceId` из календаря. [API Planner](../backend/planner/docs/api-schema.md) · [API звонков](../backend/live_lectures/docs/api-schema.md)

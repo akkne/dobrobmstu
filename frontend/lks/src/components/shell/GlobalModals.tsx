@@ -349,6 +349,7 @@ export function GlobalModals() {
         ["/", word(lang, SCREEN_TITLES.overview)],
         ["/calendar", tr(lang, "Календарь", "Calendar")],
         ["/study", tr(lang, "Учёба", "Study")],
+        ["/curriculum", tr(lang, "Учебный план", "Curriculum")],
         ["/ai", "AI"],
         ["/messages", tr(lang, "Мессенджер", "Messages")],
         ["/university", tr(lang, "Университет", "University")],
@@ -1124,7 +1125,11 @@ export function GlobalModals() {
 
     case "university-widget": {
       const widget = UNIVERSITY_WIDGETS.find((w) => w.id === modalId);
-      title = widget ? word(lang, widget.title) : "";
+      title = widget
+        ? word(lang, widget.title)
+        : modalId === "documents"
+          ? tr(lang, "Документы", "Documents")
+          : "";
       body = <UniversityWidgetContent widgetId={modalId} />;
       break;
     }
@@ -1280,7 +1285,7 @@ export function GlobalModals() {
     }
 
     case "curriculum": {
-      title = tr(lang, "Учебная программа", "Curriculum");
+      title = tr(lang, "Учебный план", "Curriculum");
       const disciplines = new Map<string, typeof lessons>();
       for (const lesson of lessons) {
         const list = disciplines.get(lesson.title) ?? [];
@@ -1288,7 +1293,19 @@ export function GlobalModals() {
         disciplines.set(lesson.title, list);
       }
       body = (
-        <div className="grid gap-2">
+        <div className="grid gap-3">
+          <div>
+            <PrimaryPill
+              onClick={() => {
+                resetAndClose();
+                router.push("/curriculum");
+              }}
+            >
+              {tr(lang, "Открыть полный учебный план", "Open full curriculum")}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </PrimaryPill>
+          </div>
+          <div className="grid gap-2">
           {Array.from(disciplines, ([subject, entries]) => {
             const relevant = visibleTasks.filter(
               (task) =>
@@ -1352,6 +1369,7 @@ export function GlobalModals() {
               </details>
             );
           })}
+          </div>
         </div>
       );
       break;

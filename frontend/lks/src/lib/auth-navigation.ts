@@ -1,3 +1,7 @@
+import type { SsoRole } from "@/lib/schemas/portal";
+
+export const teacherHome = "/teacher";
+
 const portalPages = new Set([
   "/", "/admin", "/ai", "/calendar", "/lead", "/messages", "/notes",
   "/planner", "/profile", "/requests", "/rooms", "/schedule", "/search",
@@ -18,24 +22,23 @@ export function openAuthAfterSignOut(lang?: "ru" | "en"): void {
   location.assign(url);
 }
 
-export function authDestination(origin: string, hash: string): string {
+export function authDestination(origin: string, hash: string, role?: SsoRole): string {
+  const home = role === "teacher" ? teacherHome : "/calendar";
+  const fallback = role === "teacher" ? teacherHome : "/";
   const params = new URLSearchParams(hash.slice(1));
   if (!params.has("returnTo")) {
-    return new URL("/calendar", origin).href;
+    return new URL(home, origin).href;
   }
 
   const target = params.get("returnTo");
-  if (!target?.startsWith("/") || !URL.canParse(target, origin)) return "/";
+  if (!target?.startsWith("/") || !URL.canParse(target, origin)) return fallback;
 
   const url = new URL(target, origin);
-  if (url.origin !== origin || url.username || url.password) return "/";
+  if (url.origin !== origin || url.username || url.password) return fallback;
 
   const path = url.pathname.endsWith("/") && url.pathname !== "/" ? url.pathname.slice(0, -1) : url.pathname;
-  if (
-    portalPages.has(path) || detailPage.test(path) ||
-    path === "/calls" || path === "/notifications" || callInvitation.test(path)
-  ) {
-    return url.href;
-  }
-  return "/";
+  if (path === "/calls" || path === "/notifications" || callInvitation.test(path)) return url.href;
+  if (role === "teacher") return path === teacherHome ? url.href : home;
+  if (portalPages.has(path) || detailPage.test(path)) return url.href;
+  return fallback;
 }

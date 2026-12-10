@@ -1,5 +1,6 @@
 using System.Data;
 using System.Security.Cryptography;
+using AiContext.Library;
 using AiContext.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +11,8 @@ public sealed class EventSink(ContextDb db, TimeProvider clock, RejectionArchive
     public async Task StoreAsync(Delivery delivery, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var reason = EventReader.Read(delivery, out var item);
+        var now = clock.GetUtcNow();
+        var reason = EventReader.Read(delivery, out var item, now);
         if (item != null)
         {
             var known = await db.History.FindAsync([item.EventId], ct);
@@ -18,12 +20,22 @@ public sealed class EventSink(ContextDb db, TimeProvider clock, RejectionArchive
             {
                 // Projected fields can evolve across releases. Deduplicate using immutable envelope identity.
                 if (known.Source != item.Source || known.EntityType != item.EntityType || known.EntityId != item.EntityId ||
-                    known.EntityVersion != item.EntityVersion || known.Type != item.Type || known.OccurredAt != item.OccurredAt)
+                    known.EntityVersion != item.EntityVersion || known.Type != item.Type || known.OccurredAt != item.OccurredAt ||
+                    item.Source == LibraryCatalog.Source && !LibraryEvents.SameFacts(known.Facts, item.Facts))
                     reason = "event_id_conflict";
             }
             else if (await db.History.AnyAsync(x => x.Source == item.Source && x.EntityType == item.EntityType &&
                          x.EntityId == item.EntityId && x.EntityVersion == item.EntityVersion, ct)) reason = "version_conflict";
-            else await ApplyAsync(delivery, item, ct);
+            else if (item.Source == LibraryCatalog.Source)
+            {
+                reason = await LibraryEvents.ApplyAsync(db, item, now, ct);
+                if (reason == null) RecordHistory(delivery, item);
+            }
+            else
+            {
+                RecordHistory(delivery, item);
+                await ApplyAsync(item, ct);
+            }
         }
         var rejected = await db.Rejected.FindAsync([delivery.Topic, delivery.Partition, delivery.Offset], ct);
         if (reason != null && rejected == null)
@@ -52,7 +64,7 @@ public sealed class EventSink(ContextDb db, TimeProvider clock, RejectionArchive
         await tx.CommitAsync(ct);
     }
 
-    private async Task ApplyAsync(Delivery delivery, PortalEvent e, CancellationToken ct)
+    private void RecordHistory(Delivery delivery, PortalEvent e)
     {
         db.History.Add(new HistoryEntry
         {
@@ -68,6 +80,10 @@ public sealed class EventSink(ContextDb db, TimeProvider clock, RejectionArchive
             Partition = delivery.Partition,
             Offset = delivery.Offset
         });
+    }
+
+    private async Task ApplyAsync(PortalEvent e, CancellationToken ct)
+    {
         object[] key = [e.Source, e.EntityType, e.EntityId];
         var latest = await db.Projections.FindAsync(key, ct);
         if (latest == null)

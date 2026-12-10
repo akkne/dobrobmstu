@@ -1,0 +1,72 @@
+name: Verify Library Service
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      AI_CONTEXT_TEST_DATABASE: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      SSO_DB_PASSWORD: sso-ci-only
+      AI_DB_PASSWORD: ai-ci-only
+      ACADEMIC_DIRECTORY_DB_PASSWORD: directory-ci-only
+      SCHEDULING_DB_PASSWORD: schedule-ci-only
+      PLANNER_DB_PASSWORD: planner-ci-only
+      AI_CONTEXT_DB_PASSWORD: context-ci-only
+      LIBRARY_DB_PASSWORD: library-ci-only
+      LIBRARY_METADATA_DIR: /tmp/lib001-metadata
+      LIBRARY_SCAN_SECONDS: "1"
+      CONTEXT_SERVICE_KEY: integration-test-only-internal-context-key
+      SSO_ADMIN_EMAIL: library-smoke-admin@example.test
+      SSO_ADMIN_PASSWORD: library-smoke-password-ci
+      COMPOSE_PROJECT_NAME: lib001-ci
+      COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/compose.ai.yaml:infra/compose/compose.academic.yaml:infra/compose/compose.ai-context.yaml:infra/compose/compose.library.yaml:infra/compose/tests/academic/compose.yaml:infra/compose/tests/academic/compose.assistant.yaml:infra/compose/tests/library/compose.yaml
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify solutions
+        run: |
+          for solution in backend/library_service/LibraryService.slnx backend/ai_context/AiContext.slnx; do
+            dotnet restore "$solution"
+            dotnet build "$solution" --no-restore
+            dotnet test "$solution" --no-build
+          done
+          dotnet format backend/library_service/LibraryService.slnx --no-restore --verify-no-changes
+          dotnet format backend/ai_context/AiContext.slnx --no-restore --verify-no-changes --include \
+            backend/ai_context/src/Events/EventReader.cs backend/ai_context/src/Events/EventSink.cs \
+            backend/ai_context/src/Events/Streams.cs backend/ai_context/src/Events/KafkaWorker.cs \
+            backend/ai_context/src/Library/Library*.cs \
+            backend/ai_context/tests/integration/LibraryIngestionTests.cs
+      - name: Start isolated stack
+        run: |
+          install -d -m 755 "$LIBRARY_METADATA_DIR"
+          docker compose --project-directory . config --quiet
+          docker compose --project-directory . up -d --build api-gateway ai-call-service library-service
+          docker compose --project-directory . run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+          docker compose --project-directory . exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json
+      - name: Verify import, Kafka, PostgreSQL, Elasticsearch and assistant
+        run: PYTHONPATH=tests python tests/library/acceptance.py
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose --project-directory . ps --all
+          docker compose --project-directory . logs --tail=80 library-service ai-context ai-call-service kafka
