@@ -4,7 +4,7 @@
 
 | Метод и путь | Доступ и тело | Результат |
 | --- | --- | --- |
-| POST /users | Публичный. `email, password, studentProfile`. Для старых клиентов поддерживается `email, displayName, password` | 201, профиль с ролью student. При включённой почте создаёт письмо подтверждения. Занятый email даёт 409 |
+| POST /users | Публичный. `email, password, role`. Для `student` обязателен `studentProfile`, для `teacher` обязателен `displayName` и учебный профиль отсутствует. Без `role` действует прежний контракт студента | 201, профиль с выбранной ролью. При включённой почте создаёт письмо подтверждения. Занятый email даёт 409 |
 | POST /session | Публичный. `login, password`. Логин — email | 200, пара токенов. Неверные данные или блокировка дают 401. При включённой почте неподтверждённый адрес даёт 403 |
 | POST /session/refresh | Публичный. `refreshToken` | 200, новая пара. Предыдущие access и refresh сразу теряют силу. Повтор даёт 401 |
 | DELETE /session | Владелец сессии | 204, выход на текущем устройстве |
@@ -37,7 +37,7 @@
 
 ### Роли и сессии
 
-Администратор назначает роль «Преподаватель» значением `teacher` при создании пользователя или через `PATCH /admin/users/{id}`. После повторного входа подключённый сервис получает `role: "teacher"` в `GET /users/me`. Публичная регистрация выдаёт `student`.
+Публичная регистрация принимает `student` и `teacher`. Роли `lead` и `admin` отклоняются с `400 invalid_input`. Назначенные учебные полномочия определяются привязками в учебном справочнике. Администратор управляет ролями через `/admin/users`.
 
 Ответ входа и обновления содержит `user` (профиль), строки `accessToken` и `refreshToken`, а также сроки `accessExpiresAt` и `refreshExpiresAt` в UTC. Access действует до 15 минут, refresh — до 30 дней от входа. Защищённые маршруты принимают `Authorization: Bearer <accessToken>` или cookie `__Host-sso` с атрибутами Secure, HttpOnly, SameSite=Strict, Path=/. Приоритет у заголовка. Для браузера используйте HTTPS. При потере ответа на обновление сессии выполните вход заново. Ответы SSO используют `Cache-Control: no-store`.
 
@@ -46,7 +46,7 @@
 Пример регистрации:
 
 ```json
-{"email":"student@example.test","displayName":"Студент","password":"example-passphrase"}
+{"email":"teacher@example.test","displayName":"Иванов Иван Иванович","password":"example-passphrase","role":"teacher"}
 ```
 
 Ошибки приложения содержат `code`, `message`, `requestId`. Заголовок `Accept-Language: en` выбирает английский, по умолчанию язык русский. Основные коды: 400 invalid_input или invalid_token, 401 unauthorized или invalid_credentials, 403 forbidden или email_unconfirmed, 404 not_found, 409 email_in_use или concurrent_update, 429 rate_limited, 503 database_unavailable. Для публичных операций действует общий лимит в 60 запросов в минуту с IP на экземпляр сервиса. При concurrent_update клиент может перечитать результат и повторить запрос.

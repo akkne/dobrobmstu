@@ -5,7 +5,7 @@ namespace Sso.Application;
 public interface IAccountService
 {
     Profile Register(string? address, string? name, string? password, Role role, string? leadGroupId = null);
-    Task<Profile> RegisterStudentAsync(string? address, string? name, string? password, StudentProfileDraft? draft, CancellationToken ct);
+    Task<Profile> RegisterPublicAsync(string? address, string? name, string? password, StudentProfileDraft? draft, Role? role, CancellationToken ct);
     Task<StudentProfile> UpdateStudentProfileAsync(Account account, StudentProfileDraft draft, CancellationToken ct);
     Profile Rename(Account account, string? name);
     void Delete(Account account, string? password);

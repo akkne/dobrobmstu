@@ -37,6 +37,8 @@ export function AuthView() {
   });
   const [email, setEmail] = useState("");
   const [detailsStep, setDetailsStep] = useState(false);
+  const [role, setRole] = useState<"student" | "teacher" | null>(null);
+  const [teacherName, setTeacherName] = useState("");
   const [studentProfile, setStudentProfile] = useState(emptyStudentProfile);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -85,7 +87,9 @@ export function AuthView() {
       setDetailsStep(true);
       return;
     }
-    if (detailsStep && !studentProfileComplete(studentProfile)) {
+    if (mode === "register" && (!role || (role === "student"
+      ? !studentProfileComplete(studentProfile)
+      : !teacherName.trim()))) {
       setError({ code: "invalid_input" });
       return;
     }
@@ -96,7 +100,9 @@ export function AuthView() {
     let navigating = false;
     try {
       if (mode === "register") {
-        await registerSso(email.trim(), password, studentProfile, lang);
+        await registerSso(email.trim(), password, role === "teacher"
+          ? { role, displayName: teacherName.trim() }
+          : { role: "student", studentProfile }, lang);
         // If automatic sign-in fails, the account can already be used to sign in again.
         showMode("signin");
         setStatus("accountCreated");
@@ -146,7 +152,7 @@ export function AuthView() {
   const title = {
     signin: tr(lang, "Вход в Burmalstu", "Sign in to Burmalstu"),
     register: detailsStep
-      ? tr(lang, "Учебные данные", "Study details")
+      ? tr(lang, "Роль и данные профиля", "Role and profile details")
       : tr(lang, "Регистрация в Burmalstu", "Register for Burmalstu"),
     recovery: tr(lang, "Восстановление доступа", "Recover access"),
     confirm: tr(lang, "Подтвердите email", "Verify your email"),
@@ -209,9 +215,31 @@ export function AuthView() {
       ) : (
         <form onSubmit={submit} noValidate={detailsStep} aria-busy={submitting} className="grid gap-3">
           {detailsStep ? (
-            <StudentProfileFields lang={lang} value={studentProfile} disabled={submitting}
-              groupErrorId={error?.code === "study_group_not_found" ? "auth-error" : undefined}
-              onChange={(value) => { setStudentProfile(value); setError(null); }} />
+            <>
+              <fieldset disabled={submitting} className="grid gap-1 text-[13px] text-ink-secondary">
+                <legend className="mb-1">{tr(lang, "Роль", "Role")}</legend>
+                {(["teacher", "student"] as const).map((value) => (
+                  <label key={value} className="glass-inset flex min-h-9 items-center gap-2 rounded-[10px] px-3 py-1.5">
+                    <input type="radio" name="role" required checked={role === value} value={value}
+                      onChange={() => { setRole(value); setError(null); }} className="accent-accent" />
+                    {value === "teacher" ? tr(lang, "Преподаватель", "Teacher") : tr(lang, "Студент", "Student")}
+                  </label>
+                ))}
+              </fieldset>
+              {role === "student" && (
+                <StudentProfileFields lang={lang} value={studentProfile} disabled={submitting}
+                  groupErrorId={error?.code === "study_group_not_found" ? "auth-error" : undefined}
+                  onChange={(value) => { setStudentProfile(value); setError(null); }} />
+              )}
+              {role === "teacher" && (
+                <label className="grid gap-1 text-[13px] text-ink-secondary">
+                  {tr(lang, "ФИО", "Full name")}
+                  <input name="displayName" autoComplete="name" required maxLength={100} disabled={submitting}
+                    value={teacherName} onChange={(event) => { setTeacherName(event.target.value); setError(null); }}
+                    className={fieldClass} />
+                </label>
+              )}
+            </>
           ) : (
             <label className="grid gap-1 text-[13px] text-ink-secondary">
               Email

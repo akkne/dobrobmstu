@@ -7,9 +7,13 @@ public sealed class AccountService(IAccounts store, IPasswords passwords, IAccou
     public Profile Register(string? address, string? name, string? password, Role role, string? leadGroupId = null)
         => AddAccount(Rules.Email(address), Rules.DisplayName(name), Rules.NewPassword(password), role, Rules.LeadGroup(role, leadGroupId), null);
 
-    public async Task<Profile> RegisterStudentAsync(string? address, string? name, string? password,
-        StudentProfileDraft? draft, CancellationToken ct)
+    public async Task<Profile> RegisterPublicAsync(string? address, string? name, string? password,
+        StudentProfileDraft? draft, Role? role, CancellationToken ct)
     {
+        if (role == Role.Teacher && draft is null) return Register(address, name, password, Role.Teacher);
+        if (role is not (null or Role.Student) || (role == Role.Student && draft is null))
+            throw new AccountError(Failure.InvalidInput);
+
         var email = Rules.Email(address);
         var displayName = Rules.DisplayName(name ?? draft?.FullName);
         var validatedPassword = Rules.NewPassword(password);

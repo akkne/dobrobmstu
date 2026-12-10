@@ -125,5 +125,6 @@
 | [Роль старосты и данные профиля](0119-representative-and-profile-details.md) | 2026-12-10 |
 | [Журнал оценок в Academic Directory](0120-academic-lesson-grades.md) | 2026-12-10 |
 | [Операционные показатели в панели администратора](0125-admin-operational-telemetry.md) | 2026-12-10 |
+| [Выбор роли при регистрации](0140-public-registration-roles.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

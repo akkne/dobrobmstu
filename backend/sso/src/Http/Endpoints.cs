@@ -16,7 +16,7 @@ public static class Endpoints
 
         var guest = api.MapGroup("").RequireRateLimiting(HttpConfiguration.PublicPolicy);
         guest.MapPost(ApiRoutes.Users, async (RegisterInput input, IAccountService service, CancellationToken ct) =>
-            Results.Json(await service.RegisterStudentAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), ct),
+            Results.Json(await service.RegisterPublicAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), input.Role, ct),
                 statusCode: StatusCodes.Status201Created));
         guest.MapPost(ApiRoutes.Session, (LoginInput input, ISessionService service, CancellationToken ct) =>
             service.LoginAsync(input.Login, input.Password, ct));

@@ -53,15 +53,19 @@ export async function loginSso(
   return res.user;
 }
 
+type RegistrationProfile =
+  | { role: "student"; studentProfile: StudentProfileDraft }
+  | { role: "teacher"; displayName: string };
+
 export async function registerSso(
   email: string,
   password: string,
-  studentProfile: StudentProfileDraft,
+  profile: RegistrationProfile,
   lang: Language,
 ): Promise<SsoUser> {
   return apiJson("/api/v1/users", SsoUserSchema, {
     method: "POST",
-    body: { email, password, studentProfile },
+    body: { email, password, ...profile },
     lang,
   });
 }

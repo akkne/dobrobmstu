@@ -87,6 +87,30 @@ public sealed class IdentityApiTests
         Assert.Null(await app.ReadMailAsync(Email, MailPurpose.ResetPassword));
     }
 
+    [Theory]
+    [InlineData("teacher", HttpStatusCode.Created)]
+    [InlineData("student", HttpStatusCode.BadRequest)]
+    [InlineData("admin", HttpStatusCode.BadRequest)]
+    [InlineData("lead", HttpStatusCode.BadRequest)]
+    public async Task Registration_WhenRoleIsExplicit_ValidatesRoleAndStudentProfile(string role, HttpStatusCode status)
+    {
+        await using var app = new TestApp(false);
+        using var client = await app.StartAsync();
+        var result = await client.PostAsJsonAsync("users", new
+        {
+            email = Email, displayName = "Петров Пётр", password = Password, role
+        });
+
+        Assert.Equal(status, result.StatusCode);
+        if (status == HttpStatusCode.Created)
+        {
+            var session = await LoginAsync(client, Email);
+            Assert.Equal(Role.Teacher, session.User.Role);
+            UseToken(client, session.AccessToken);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("admin/users")).StatusCode);
+        }
+    }
+
     [Fact]
     public async Task Access_WhenRoleOrStatusChanges_RequiresNewLogin()
     {
