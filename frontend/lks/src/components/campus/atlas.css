@@ -49,6 +49,17 @@
   background: #edf5ffed;
   cursor: pointer;
 }
+.atlas-pin[data-leader]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: var(--atlas-leader, 0);
+  background: #7195bd;
+  pointer-events: none;
+}
+.atlas-pin[data-leader="down"]::before { top: 100%; }
+.atlas-pin[data-leader="up"]::before { bottom: 100%; }
 .atlas-pin:hover,
 .atlas-pin[aria-pressed="true"],
 .atlas-pin:focus-visible {
