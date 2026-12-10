@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import Link from "next/link";
 import { RoomAudio } from "../media/RoomAudio";
 import { RoomVideo } from "../media/RoomVideo";
 import {
@@ -17,6 +18,7 @@ import {
   roster,
   errorCode,
   roomPath,
+  saveRoom,
   type Room,
   type Person,
   type Participant,
@@ -24,12 +26,14 @@ import {
 } from "./api";
 import { dictionary, errorText } from "./strings";
 import { Chat } from "./Chat";
+import { InvitationLink } from "./InvitationLink";
 import { Participants, finish } from "./Participants";
 import type { Language } from "../lectures/copy";
 import {
   AlertIcon,
   ChatIcon,
   CloseIcon,
+  LinkIcon,
   LogOutIcon,
   PhoneOffIcon,
   RadioIcon,
@@ -38,6 +42,8 @@ import {
 } from "../ui/icons";
 import { trackPointerSheen } from "../ui/pointerSheen";
 import s from "./room.module.css";
+
+type Panel = "participants" | "chat" | "invite";
 
 function formatClock(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -73,7 +79,7 @@ export function RoomView({
   const [members, setMembers] = useState<Participant[]>([]);
   const [fault, setFault] = useState("");
   const [presenceError, setPresenceError] = useState(false);
-  const [panel, setPanel] = useState<"participants" | "chat" | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const [videoControls, setVideoControls] = useState<HTMLDivElement | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -105,7 +111,7 @@ export function RoomView({
   }
 
   function togglePanel(
-    next: "chat" | "participants",
+    next: Panel,
     trigger: HTMLButtonElement,
   ) {
     panelTrigger.current = trigger;
@@ -116,6 +122,9 @@ export function RoomView({
   const [unread, setUnread] = useState(0);
   const [confirm, setConfirm] = useState<"leave" | "end" | null>(null);
   const [closing, setClosing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  const [revision, setRevision] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const action = useRef<AbortController | null>(null);
   const host =
@@ -192,7 +201,7 @@ export function RoomView({
       ctrl.abort();
       clearTimeout(timer);
     };
-  }, [path, roomId, request, terminal, onExit, closing]);
+  }, [path, roomId, request, terminal, onExit, closing, revision]);
 
   useEffect(() => {
     if (current?.state !== "live" || closing) return;
@@ -227,6 +236,23 @@ export function RoomView({
     if (confirm) dialog.current?.showModal();
     else dialog.current?.close();
   }, [confirm]);
+
+  async function startPrepared() {
+    if (!current || action.current) return;
+    const ctrl = new AbortController();
+    action.current = ctrl;
+    setStarting(true);
+    setStartError("");
+    try {
+      await saveRoom(request, roomId, current.title, false, ctrl.signal);
+      if (!ctrl.signal.aborted) setRevision((value) => value + 1);
+    } catch (e) {
+      if (!ctrl.signal.aborted) setStartError(errorCode(e));
+    } finally {
+      action.current = null;
+      if (!ctrl.signal.aborted) setStarting(false);
+    }
+  }
 
   async function close() {
     if (!confirm || action.current) return;
@@ -276,6 +302,37 @@ export function RoomView({
     );
   }
 
+  if (current.state === "prepared" && host) {
+    return (
+      <main className={s.outcome}>
+        <section className={`glass-panel ${s.outcomeCard}`}>
+          <h1 ref={titleRef} tabIndex={-1}>{current.title}</h1>
+          <InvitationLink roomId={roomId} request={request} t={t} />
+          {(startError || fault) && (
+            <p role="alert" className={s.bannerAlert}>
+              <AlertIcon className="h-4 w-4 shrink-0" />
+              <span>{errorText(t, startError || fault)}</span>
+            </p>
+          )}
+          <div className={s.tools}>
+            <button
+              type="button"
+              className="btn-primary-pill"
+              disabled={starting}
+              onClick={startPrepared}
+            >
+              {starting ? t.working : t.startLesson}
+            </button>
+            <Link href="/calls" className="btn-glass-pill no-underline">
+              {t.home}
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const panelTitle = panel === "chat" ? t.chat : panel === "invite" ? t.invite : t.participants;
   const live = current.state === "live" && !closing;
   const hostInitials = Array.from(current.host.displayName.trim().split(/\s+/))
     .slice(0, 2)
@@ -353,16 +410,14 @@ export function RoomView({
                 closePanel();
             }}
             className={`glass-panel ${s.aside}`}
-            aria-label={panel === "chat" ? t.chat : t.participants}
+            aria-label={panelTitle}
           >
             <div className={s.sideHead}>
               <div className={s.sideHeadTitle}>
-                {panel === "chat" ? (
-                  <ChatIcon className="h-[18px] w-[18px] text-accent-text" />
-                ) : (
-                  <UsersIcon className="h-[18px] w-[18px] text-accent-text" />
-                )}
-                <h2>{panel === "chat" ? t.chat : t.participants}</h2>
+                {panel === "chat" && <ChatIcon className="h-[18px] w-[18px] text-accent-text" />}
+                {panel === "participants" && <UsersIcon className="h-[18px] w-[18px] text-accent-text" />}
+                {panel === "invite" && <LinkIcon className="h-[18px] w-[18px] text-accent-text" />}
+                <h2>{panelTitle}</h2>
               </div>
               <button
                 type="button"
@@ -386,6 +441,11 @@ export function RoomView({
                 onTerminal={terminal}
               />
             </div>
+            {panel === "invite" && host && (
+              <div className={`${s.rosterScroll} p-4`}>
+                <InvitationLink roomId={roomId} request={request} t={t} />
+              </div>
+            )}
             <Chat
               visible={panel === "chat"}
               request={request}
@@ -416,6 +476,18 @@ export function RoomView({
             </div>
           )}
           <nav className={s.bar} aria-label={t.details}>
+            {host && (
+              <button
+                type="button"
+                disabled={!live}
+                aria-pressed={panel === "invite"}
+                onClick={(e) => togglePanel("invite", e.currentTarget)}
+                className={s.dockBtn}
+              >
+                <LinkIcon />
+                <span>{t.invite}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={!live}

@@ -56,9 +56,10 @@ for (const copy of translations) {
     await page.route("**/api/v1/users/me", (route) =>
       route.fulfill({ json: sessionUser }),
     );
-    await page.route("**/api/v1/live-rooms/" + room, (route) =>
-      route.fulfill({ json: exampleRoom }),
-    );
+    await page.route("**/api/v1/live-rooms/" + room, (route) => {
+      expect(route.request().headers()["x-live-admission"]).toBe("test-admission");
+      return route.fulfill({ json: exampleRoom });
+    });
     await page.route("**/participants", (route) =>
       route.fulfill({ json: { count: 0, items: [] } }),
     );
@@ -138,6 +139,11 @@ for (const copy of translations) {
     await expect(page.getByRole("status").filter({ hasText: copy.waiting })).toBeVisible();
     await expect(page).toHaveURL(`${baseURL}${path}`);
     await page.getByRole("button", { name: copy.check }).click();
+    await expect(
+      page.getByRole("heading", { name: exampleRoom.title, exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page).toHaveURL(`${baseURL}${path}`);
     await expect(
       page.getByRole("heading", { name: exampleRoom.title, exact: true }),
     ).toBeVisible();

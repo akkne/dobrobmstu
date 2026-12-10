@@ -30,6 +30,7 @@ import { copy, type Language } from "./copy";
 import {
   exchange,
   invitePath,
+  joinPath,
   openInvitation,
   remember,
   type Entry,
@@ -53,7 +54,6 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const words = dictionary[language];
   const request = useMemo(() => authRequest(language), [language]);
   const [user, setUser] = useState<Person | null>(null);
-  const [hostRoom, setHostRoom] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("");
   const admitted =
     view.kind === "success"
@@ -61,7 +61,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       : view.kind === "receipt"
         ? view.admissionToken
         : undefined;
-  const activeRoom = hostRoom ?? (admitted ? roomId : null);
+  const host = user?.role === "teacher";
 
   const leaveRoom = useCallback(
     (code: string) => {
@@ -69,7 +69,6 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
         remember(roomId, { kind: "invalid" });
         setView({ kind: "invalid" });
       }
-      setHostRoom(null);
       setOutcome(code);
     },
     [roomId],
@@ -202,17 +201,16 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
             <Link
               href="/calls"
               className="btn-primary-pill no-underline"
-              onClick={() => setOutcome("")}
             >
               {words.home}
             </Link>
           </section>
         </main>
-      ) : activeRoom && user ? (
+      ) : roomId && user && (host || admitted) ? (
         <RoomView
-          key={activeRoom + user.id}
-          roomId={activeRoom}
-          admission={admitted}
+          key={roomId + user.id}
+          roomId={roomId}
+          admission={host ? undefined : admitted}
           user={user}
           language={language}
           onExit={leaveRoom}
@@ -394,7 +392,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                   key={user.id}
                   request={request}
                   t={words}
-                  onRoom={(room) => setHostRoom(room.id)}
+                  onRoom={(room) => location.assign(joinPath(room.id))}
                 />
               )}
             </div>

@@ -18,6 +18,10 @@ const labels = [
     lang: "RU",
     title: "Название лекции",
     start: "Начать лекцию",
+    invite: "Пригласить",
+    field: "Ссылка на урок",
+    copy: "Скопировать ссылку",
+    home: "На главную",
     roster: "Участники (2)",
     chat: "Чат",
     message: "Сообщение",
@@ -33,6 +37,10 @@ const labels = [
     lang: "EN",
     title: "Lecture title",
     start: "Start lecture",
+    invite: "Invite",
+    field: "Lesson link",
+    copy: "Copy invite link",
+    home: "Back to home",
     roster: "Participants (2)",
     chat: "Chat",
     message: "Message",
@@ -49,8 +57,11 @@ for (const l of labels)
   test(
     l.lang +
       " teacher starts a lecture, retries a chat message and ends for everyone",
-    async ({ page }) => {
+    async ({ page, context, baseURL }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       let roomId = "";
+      let starts = 0;
+      let presence = 0;
       await page.addInitScript(() => {
         sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({
           access: "test-access",
@@ -78,6 +89,7 @@ for (const l of labels)
         };
         if (/^\/api\/v1\/live-rooms\/[\da-f-]+$/.test(path)) {
           if (method === "PUT") {
+            starts++;
             roomId = path.split("/").pop()!;
             expect(route.request().postDataJSON()).toEqual({
               title: "Algorithms",
@@ -85,8 +97,15 @@ for (const l of labels)
           }
           return json({ ...data, id: roomId });
         }
-        if (path.endsWith("/presence"))
+        if (path.endsWith("/invitation")) return json({
+          url: `${baseURL}/live/join/${roomId}#invite=token-${roomId}`,
+          version: 1,
+          expiresAt: "2099-01-01T10:00:00Z",
+        });
+        if (path.endsWith("/presence")) {
+          if (method === "PUT") presence++;
           return json({ expiresAt: "2099-01-01T10:00:00Z" });
+        }
         if (path.endsWith("/participants"))
           return json({
             count: 2,
@@ -128,6 +147,19 @@ for (const l of labels)
       await expect(
         page.getByRole("heading", { name: "Algorithms" }),
       ).toBeVisible();
+      const firstCall = `${baseURL}/live/join/${roomId}`;
+      await expect(page).toHaveURL(firstCall);
+      await page.reload();
+      await expect(page).toHaveURL(firstCall);
+      await expect(page.getByRole("heading", { name: "Algorithms" })).toBeVisible();
+      expect(starts).toBe(1);
+      expect(presence).toBeGreaterThanOrEqual(2);
+      await page.getByRole("button", { name: l.invite, exact: true }).click();
+      const invitation = `${firstCall}#invite=token-${roomId}`;
+      await expect(page.getByRole("textbox", { name: l.field })).toHaveValue(invitation);
+      await page.getByRole("button", { name: l.copy }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(invitation);
+      await page.getByRole("button", { name: l.back, exact: true }).click();
       await page.getByRole("button", { name: l.roster }).click();
       await page.getByRole("button", { name: l.remove + " Student" }).click();
       await page
@@ -151,6 +183,13 @@ for (const l of labels)
         .getByRole("button", { name: l.end })
         .click();
       await expect(page.getByRole("heading", { name: l.ended })).toBeVisible();
+      await page.getByRole("link", { name: l.home }).click();
+      await page.getByLabel(l.title).fill("Algorithms");
+      await page.getByRole("button", { name: l.start }).click();
+      await expect(page.getByRole("heading", { name: "Algorithms" })).toBeVisible();
+      await expect(page).toHaveURL(`${baseURL}/live/join/${roomId}`);
+      expect(page.url()).not.toBe(firstCall);
+      expect(starts).toBe(2);
     },
   );
 

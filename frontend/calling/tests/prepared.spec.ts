@@ -17,6 +17,8 @@ const words = [
     rotate: "Заменить ссылку",
     start: "Начать урок",
     resume: "Вернуться в лекцию",
+    prepared: "Подготовленные уроки",
+    active: "У вас уже есть открытый эфир.",
     error: "Сервис временно недоступен.",
   },
   {
@@ -28,6 +30,8 @@ const words = [
     rotate: "Replace invite link",
     start: "Start lesson",
     resume: "Return to lecture",
+    prepared: "Prepared lessons",
+    active: "You already have an open lecture.",
     error: "The service is temporarily unavailable.",
   },
 ];
@@ -69,13 +73,16 @@ for (const w of words) {
           if (!id) return json({ items: [], nextCursor: null });
           if (!parsed.searchParams.has("cursor"))
             return json({
-              items: active
-                ? [{ ...room(), id: activeId, state: "live", title: "Algebra" }]
-                : [],
+              items: [room()],
               nextCursor: "second+page",
             });
           expect(parsed.searchParams.get("cursor")).toBe("second+page");
-          return json({ items: [room()], nextCursor: null });
+          return json({
+            items: active
+              ? [{ ...room(), id: activeId, state: "live", title: "Algebra" }]
+              : [],
+            nextCursor: null,
+          });
         }
         if (path.endsWith("/prepare")) {
           const requestedId = path.split("/").at(-2)!;
@@ -101,6 +108,7 @@ for (const w of words) {
         if (path.endsWith("/" + id)) {
           if (method === "PUT") {
             expect(route.request().postDataJSON()).toEqual({ title });
+            if (active) return json({ code: "active_room_exists" }, 409);
             started = true;
           }
           return json(room());
@@ -113,7 +121,7 @@ for (const w of words) {
           return json({ items: [], hasMore: false });
         return json({ code: "unavailable" }, 503);
       });
-      await page.goto("/");
+      await page.goto("/calls");
       await page.getByRole("button", { name: w.lang, exact: true }).click();
       await page.getByLabel(w.title).fill(title);
       const prepare = page.getByRole("button", { name: w.create });
@@ -122,6 +130,8 @@ for (const w of words) {
       await prepare.click();
       const field = page.getByRole("textbox", { name: w.field, exact: true });
       await expect(field).toHaveValue(url());
+      const roomUrl = `${baseURL}/live/join/${id}`;
+      await expect(page).toHaveURL(roomUrl);
       expect(started).toBe(false);
       await page.getByRole("button", { name: w.copy }).click();
       await expect
@@ -130,10 +140,13 @@ for (const w of words) {
       active = true;
       await page.reload();
       await expect(field).toHaveValue(url());
+      await page.getByRole("button", { name: w.start, exact: true }).click();
+      await expect(page.getByRole("alert").filter({ hasText: w.active })).toBeVisible();
+      await page.goto("/calls");
       await expect(page.getByRole("button", { name: w.resume })).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: w.start, exact: true }),
-      ).toBeDisabled();
+      await expect(page.getByRole("heading", { name: w.prepared })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
+      await page.goto(roomUrl);
       active = false;
       expired = true;
       await page.reload();
@@ -143,6 +156,8 @@ for (const w of words) {
       );
       expect(version).toBe(2);
       await page.getByRole("button", { name: w.start, exact: true }).click();
+      await expect(field).toBeHidden();
+      await expect(page).toHaveURL(roomUrl);
       await expect(
         page.getByRole("heading", { name: title, level: 1 }),
       ).toBeVisible();

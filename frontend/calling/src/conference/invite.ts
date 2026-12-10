@@ -1,5 +1,5 @@
 import { ApiError, record } from "./api";
-import { invitePath } from "../lectures/invitations";
+import { invitePath, joinPath } from "../lectures/invitations";
 
 export type Invite = { url: string; version: number; expiresAt: string };
 export function parseInvite(v: unknown, roomId: string): Invite {
@@ -13,7 +13,7 @@ export function parseInvite(v: unknown, roomId: string): Invite {
     Number.isFinite(Date.parse(v.expiresAt))
   ) {
     const link = new URL(v.url, location.origin);
-    if (link.pathname === "/live/join/" + roomId && invitePath(link.href))
+    if (link.pathname === joinPath(roomId) && invitePath(link.href))
       return { url: link.href, version: v.version, expiresAt: v.expiresAt };
   }
   throw new ApiError("bad_response");
