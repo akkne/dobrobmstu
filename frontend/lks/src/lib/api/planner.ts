@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiJson, apiVoid } from "@/lib/api/client";
+import { PublishedLessonMaterials } from "@/lib/api/teaching";
 import type { Language } from "@/lib/schemas/portal";
 
 export const Interval = z.discriminatedUnion("kind", [
@@ -45,6 +46,7 @@ const Calendar = z.object({
     startsAt: z.string(),
     endsAt: z.string(),
     room: z.string().nullish(),
+    materials: PublishedLessonMaterials.optional(),
     interval: Interval.nullish(),
     conflict: z.boolean().optional(),
   })),

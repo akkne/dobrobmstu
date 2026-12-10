@@ -108,20 +108,61 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
     public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct)
     {
         var prefix = Telegram ? "/internal/v1/telegram" : "/api/v1";
-        const string scheduleFormat = "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz";
-        var from = period.Start.ToString(scheduleFormat, CultureInfo.InvariantCulture);
-        var to = period.End.ToString(scheduleFormat, CultureInfo.InvariantCulture);
-        var path = $"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(from)}&to={Uri.EscapeDataString(to)}";
-        var records = await ReadPagesAsync("Scheduling", path, ct);
+        var records = await ReadPagesAsync("Scheduling", SchedulePath($"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule", period), ct);
         try
         {
             return records.Select(item =>
             {
                 var slot = Input.Range(item.Instant("startsAt"), item.Instant("endsAt"));
-                return Input.Json(new { id = item.Identifier("id"), title = item.Text("title"), startsAt = slot.Start, endsAt = slot.End, room = item["room"] });
+                return Input.Json(new { id = item.Identifier("id"), title = item.Text("title", 240), startsAt = slot.Start, endsAt = slot.End, room = item["room"] });
             }).ToArray();
         }
         catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
+    }
+
+    private static string SchedulePath(string path, Period period)
+    {
+        const string scheduleFormat = "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz";
+        var from = period.Start.ToString(scheduleFormat, CultureInfo.InvariantCulture);
+        var to = period.End.ToString(scheduleFormat, CultureInfo.InvariantCulture);
+        return $"{path}?from={Uri.EscapeDataString(from)}&to={Uri.EscapeDataString(to)}";
+    }
+
+    public async Task<TeachingLesson[]> TeachingLessonsAsync(Period period, CancellationToken ct)
+    {
+        var records = await ReadPagesAsync("Scheduling", SchedulePath("/internal/v1/teaching/lessons", period), ct);
+        try
+        {
+            return records.Select(item =>
+            {
+                var slot = Input.Range(item.Instant("startsAt"), item.Instant("endsAt"));
+                var groups = item.Array("groupIds", 32).Select(value =>
+                    value is JsonValue json && json.TryGetValue<string>(out var id)
+                        ? Input.Identifier(id, "groupIds") : throw PlannerError.Unavailable()).ToArray();
+                return new TeachingLesson(item.Identifier("id"), item.Text("title", 240), slot.Start, slot.End, groups,
+                    item["room"] is null ? null : item.Text("room", 500));
+            }).ToArray();
+        }
+        catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
+    }
+
+    public async Task CheckTeachingLessonAsync(string lessonId, CancellationToken ct)
+    {
+        var data = await ReadAsync("Scheduling", $"/internal/v1/teaching/lessons/{lessonId}", ct);
+        if (data is not JsonObject record || record["id"] is not JsonValue id || !id.TryGetValue<string>(out var value) ||
+            value != lessonId) throw PlannerError.Unavailable();
+    }
+
+    public async Task<Dictionary<string, string>> GroupNamesAsync(CancellationToken ct)
+    {
+        try
+        {
+            var groups = await ReadPagesAsync("Directory", "/api/v1/groups", ct);
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var group in groups) names[group.Identifier("id")] = group.Text("name", 256);
+            return names;
+        }
+        catch (PlannerError e) when (e.Status is 400 or 404 or 503) { return []; }
     }
 
     public async Task<bool> CanReadLessonChangeAsync(string lesson, long revision, CancellationToken ct)

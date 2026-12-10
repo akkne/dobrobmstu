@@ -91,9 +91,10 @@ export function AuthView() {
         showMode("signin");
         setStatus("confirmed");
       }
-      await signInLive(email.trim(), password);
+      const user = await signInLive(email.trim(), password);
+      if (!user) return;
       navigating = true;
-      location.replace(authDestination(location.origin, location.hash));
+      location.replace(authDestination(location.origin, location.hash, user.role));
     } catch (err) {
       if (err instanceof PortalApiError && err.code === "email_unconfirmed") {
         showMode("confirm");

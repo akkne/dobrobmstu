@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PersonalPlanner;
 
-public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
+public sealed class Calendar(PlannerStore store, Access access, IOwners owners, TeachingCalendar teaching)
 {
     public async Task<CalendarData> LoadAsync(Guid user, Period period, bool partial, CancellationToken ct, bool includeAdjacentDay = false)
     {
@@ -43,8 +43,23 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
     {
         var data = await LoadAsync(user, period, true, ct);
         var items = new List<JsonObject>();
+        var materials = await teaching.MaterialsAsync(data.Lessons.Select(l => l.Identifier("id")).ToArray(), ct);
         foreach (var lesson in data.Lessons)
-            items.Add(Input.Json(new { kind = "lesson", sourceId = lesson["id"], title = lesson["title"], startsAt = lesson["startsAt"], endsAt = lesson["endsAt"], room = lesson["room"], actions = Array.Empty<string>() }));
+        {
+            var item = Input.Json(new
+            {
+                kind = "lesson",
+                sourceId = lesson["id"],
+                title = lesson["title"],
+                startsAt = lesson["startsAt"],
+                endsAt = lesson["endsAt"],
+                room = lesson["room"],
+                actions = Array.Empty<string>()
+            });
+            if (materials.TryGetValue(lesson.Identifier("id"), out var row))
+                item["materials"] = Input.Json(new { row.Topic, row.Description, row.Homework });
+            items.Add(item);
+        }
         var targetIds = data.Blocks.Select(b => b.TargetId).ToArray();
         var tasksForBlocks = await store.Active(Types.Task).Where(t => t.OwnerId == user && targetIds.Contains(t.Id)).ToListAsync(ct);
         var titles = tasksForBlocks.Concat(data.Assignments).ToDictionary(t => t.Id, t => t.Fields.Text("title"));
@@ -52,8 +67,17 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
         {
             var fields = entry.Fields;
             var title = entry.TargetId.HasValue ? titles.GetValueOrDefault(entry.TargetId.Value) : (string?)fields["title"];
-            items.Add(Input.Json(new { kind = entry.Kind, sourceId = entry.Id, startsAt = entry.StartsAt, endsAt = entry.EndsAt,
-                title, target = fields["target"], interval = fields["interval"], actions = new[] { "edit", "delete" } }));
+            items.Add(Input.Json(new
+            {
+                kind = entry.Kind,
+                sourceId = entry.Id,
+                startsAt = entry.StartsAt,
+                endsAt = entry.EndsAt,
+                title,
+                target = fields["target"],
+                interval = fields["interval"],
+                actions = new[] { "edit", "delete" }
+            }));
         }
         foreach (var block in items.Where(i => i.Text("kind") == Types.Block))
         {

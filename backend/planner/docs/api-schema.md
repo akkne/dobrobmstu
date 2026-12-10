@@ -46,6 +46,16 @@ curl --fail-with-body -sS -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-T
 curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$base/internal/v1/context/personalTask/$id"
 ```
 
+## Календарь преподавателя
+
+`GET /api/v1/planner/teaching/calendar?from=…&to=…` принимает период до 31 дня с явным смещением времени. Для действующей сессии преподавателя ответ `{items}` содержит `id, title, startsAt, endsAt, room, groups, materials, conferenceId`. Пары `{id,name}` в groups содержат название группы или её ID, если название недоступно. Materials содержит `topic, description, homework, revision`. До первой записи тексты равны null и ревизия равна 0. ConferenceId — стабильный UUID комнаты для преподавателя и экземпляра занятия.
+
+`PUT /api/v1/planner/teaching/lessons/{id}/materials` заменяет три текстовых поля с текущей `revision`. Передайте все поля. Topic допускает до 200 символов UTF-16, description и homework — до 4000 каждое. Null, пустая строка и строка из пробелов очищают поле. Ответ 200 возвращает материалы и новую ревизию. Совпадающие материалы с текущей или предыдущей ревизией возвращают сохранённый результат.
+
+Оба маршрута требуют роль `teacher` (403 для остальных ролей). Запись в чужой, отменённый или отсутствующий экземпляр возвращает 404. При несовпадении ревизии возвращается 409 `revision_conflict`. При недоступности расписания ответ 503.
+
+В `GET /api/v1/me/calendar` элементы `kind: lesson` с сохранёнными материалами дополнительно содержат `materials: {topic, description, homework}`. Доступ определяется текущей видимостью занятия в Scheduling.
+
 ## Контекст Telegram
 
 `GET /internal/v1/telegram/groups` возвращает `{userId, groups}` с ID групп из учебного профиля действующей привязки. Для каждой группы `GET /internal/v1/telegram/groups/{group}/schedule?from=…&to=…` возвращает `{items}` с `id, title, startsAt, endsAt, room` на интервал до 31 дня. Для обоих запросов Planner проверяет полномочия через SSO `/internal/v1/telegram/profile`. Scheduling дополнительно проверяет доступ к группе и подгруппам через Academic Directory.

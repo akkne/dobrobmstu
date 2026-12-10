@@ -67,6 +67,33 @@ namespace PersonalPlanner.Infrastructure.Migrations
                     b.ToTable("EventReceipts");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.LessonMaterials", b =>
+                {
+                    b.Property<string>("LessonId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Homework")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Topic")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("LessonId");
+
+                    b.ToTable("LessonMaterials");
+                });
+
             modelBuilder.Entity("PersonalPlanner.OutboxMessage", b =>
                 {
                     b.Property<long>("Sequence")
