@@ -61,7 +61,7 @@ jobs:
           dotnet test backend/ai_context/AiContext.slnx --no-build
       - name: Build and start isolated stack
         run: |
-          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service
+          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service classroom-reservation
           docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
           docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json
           docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json | grep 'imported: 0'
