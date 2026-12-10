@@ -1,0 +1,15 @@
+# Keep this path registered so GitHub can disable it for existing branches.
+# The manual checks are in verify-project.yml.
+name: Retired Verify
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  retired:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 0
