@@ -11,6 +11,7 @@ import type {
 } from "@/lib/schemas/portal";
 
 export type LoadIntensity = "light" | "balanced" | "elevated" | "high";
+export type WorkloadTaskGroup = TaskCategory | "noSubject";
 
 export type ActivitySliceId =
   | "lecture"
@@ -24,7 +25,7 @@ export type ActivitySliceId =
   | "personal";
 
 export interface TaskCategoryStats {
-  category: TaskCategory;
+  category: WorkloadTaskGroup;
   count: number;
   pendingCount: number;
   doneCount: number;

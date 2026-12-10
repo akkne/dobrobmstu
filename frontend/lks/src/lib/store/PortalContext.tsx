@@ -606,7 +606,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [announce, lang]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId || pathname === "/planner") return;
+    if (authMode !== "live" || !ssoUserId || ["/planner", "/study", "/calendar"].includes(pathname)) return;
     let active = true;
     const refresh = () => {
       void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);

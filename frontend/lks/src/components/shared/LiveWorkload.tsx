@@ -140,11 +140,13 @@ export function LiveWorkload({ lang }: { lang: Language }) {
     {error ? <StateBlock variant="error" message={error} retryLabel={tr(lang, "Повторить", "Retry")} onRetry={retry} />
       : snapshot && ready ? <>
         <WorkloadAnalytics lang={lang} pending={pending}
-          summary={{ ...snapshot, ...snapshot.totals, taskPendingMinutes: snapshot.totals.openTaskMinutes }}
+          summary={{ ...snapshot, ...snapshot.totals, taskCategories: snapshot.taskGroups ?? snapshot.taskCategories,
+            taskPendingMinutes: snapshot.totals.openTaskMinutes }}
           visibleTasks={tasks.map(task => ({
-            id: task.id, title: task.title, group: task.category, date: taskDueDay(task), minutes: task.estimatedMinutes ?? null,
+            id: task.id, title: task.title, date: taskDueDay(task), minutes: task.estimatedMinutes ?? null,
+            group: snapshot.taskGroups && !snapshot.offerings.some(course => course.id === task.offeringId) ? "noSubject" : task.category,
             done: task.status === "done", canEdit: task.kind === "personalTask",
-            subject: snapshot.offerings.find(course => course.id === task.offeringId)?.title ?? task.subjectLabel ?? undefined,
+            subject: snapshot.offerings.find(course => course.id === task.offeringId)?.title,
           }))}
           editTask={id => {
             const task = tasks.find(candidate => candidate.id === id && candidate.kind === "personalTask");
