@@ -50,3 +50,7 @@ curl -sS -X POST http://ai-context:8080/internal/v1/context/query \
 | 503 | owner_unavailable, identity_unavailable, search_unavailable, incomplete_schedule, read_unavailable | Ошибка обязательного чтения, тайм-аут, неполное расписание, несовместимый ответ или недоступный поиск |
 
 Тело ошибки содержит code, строку message и requestId. Заголовок Accept-Language выбирает ru или en с учётом приоритета, по умолчанию используется русский. Заголовок Content-Language указывает язык сообщения. Ответы запросов контекста имеют `Cache-Control: no-store`. [Проверки](../tests/README.md)
+
+## Документы для обращений
+
+`GET /internal/v1/context/support-documents/{service}` принимает `X-Support-Documents-Key` и возвращает `{documents}`. Службы — `academic`, `it`, `facilities`, `library`. В каждом документе есть `id`, `version`, `service`, `titleRu`, `titleEn`, `textRu`, `textEn`. Без действующего ключа ответ `401`, без документов для заданной службы `404`. В Gateway маршрут отсутствует. API включается при установке `SupportDocuments__ApiKey`.

@@ -46,3 +46,7 @@ docker compose -f compose.yaml -f compose.messenger.yaml up -d --build api-gatew
 ## Classroom Reservation
 
 Для уже работающего LKS добавьте compose.classroom.yaml к текущей конфигурации с тем же именем проекта и существующим файлом .env. Этот оверлей добавляет Classroom Reservation, Scheduling и Academic Directory со своими томами. Для установленного академического стека сервис уже включён в compose.academic.yaml. [Настройка, регистрация аудиторий и проверка](../backend/classroom_reservation/docs/README.md)
+
+## Обращения в службы
+
+Добавьте `compose.support.yaml` после учебного и AI-оверлеев. Для работающего экземпляра используйте текущие имя проекта и набор файлов Compose, добавив недостающие оверлеи. Укажите новые настройки в `.env`, затем пересоберите `lks` и зависимости. [Запуск и проверка](../backend/support_service/docs/README.md)

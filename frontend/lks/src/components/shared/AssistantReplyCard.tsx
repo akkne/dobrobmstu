@@ -21,7 +21,7 @@ export function AssistantReplyCard({
   liveAction?: AssistantAction | null;
 }) {
   const router = useRouter();
-  const { lang, openDialog, submitTicket } = usePortal();
+  const { lang, openDialog } = usePortal();
 
   const handleOfflineAction = () => {
     if (!reply) return;
@@ -115,15 +115,9 @@ export function AssistantReplyCard({
             <div>
               <PrimaryPill
                 className="!min-h-[34px] !text-[12px]"
-                onClick={() => {
-                  void submitTicket({
-                    service: activeAction.service,
-                    location: activeAction.location,
-                    description: activeAction.description,
-                  }).then(() => router.push("/tickets"));
-                }}
+                onClick={() => router.push("/tickets")}
               >
-                {tr(lang, "Подтвердить отправку", "Confirm & submit")}
+                {tr(lang, "Открыть обращения", "Open support tickets")}
               </PrimaryPill>
             </div>
           </div>

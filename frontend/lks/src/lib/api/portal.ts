@@ -51,16 +51,6 @@ const BookingApiSchema = z.object({
   decisionReason: z.string().nullable().optional(),
 });
 
-const TicketApiSchema = z.object({
-  id: z.string(),
-  service: z.string(),
-  location: z.string(),
-  description: z.string(),
-  status: z.enum(["pending", "in_progress", "resolved"]),
-  createdAt: z.string(),
-  revision: z.number().int(),
-});
-
 const NewsApiSchema = z.object({
   items: z.array(
     z.object({
@@ -250,24 +240,6 @@ export async function cancelBookingRequestApi(
       lang,
     },
   );
-}
-
-export async function listTicketsApi(lang: Language, signal?: AbortSignal) {
-  return apiJson("/api/v1/tickets", z.object({ items: z.array(TicketApiSchema) }), {
-    lang,
-    signal,
-  });
-}
-
-export async function createTicketApi(
-  body: { service: string; location: string; description: string },
-  lang: Language,
-) {
-  return apiJson("/api/v1/tickets", TicketApiSchema, {
-    method: "POST",
-    body,
-    lang,
-  });
 }
 
 export async function fetchCampusNews(lang: Language) {

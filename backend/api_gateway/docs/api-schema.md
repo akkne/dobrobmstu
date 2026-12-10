@@ -47,3 +47,7 @@
 ## Classroom Reservation
 
 Gateway направляет /api/v1/classroom-reservations и вложенные пути в кластер classroom-reservation. Сервис подключается через compose.classroom.yaml или compose.academic.yaml. [Публичный контракт](../../classroom_reservation/docs/api-schema.md)
+
+## Обращения в службы
+
+Оверлей [compose.support.yaml](../../../compose.support.yaml) направляет `/api/v1/support/*` в Support Service. Сервис проверяет сессию SSO и права на обращения. Служебные методы AI Call и AI Context остаются во внутренней сети. [Контракт Support Service](../../support_service/docs/api-schema.md)
