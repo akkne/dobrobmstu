@@ -92,6 +92,18 @@ jobs:
             dotnet build "$solution" --no-restore
             dotnet test "$solution" --no-build
           done
+      - name: Verify Support Service with PostgreSQL
+        run: |
+          export SUPPORT_TEST_DATABASE="$CI_PG"
+          solution=backend/support_service/SupportService.slnx
+          dotnet restore "$solution"
+          dotnet format "$solution" --no-restore --verify-no-changes
+          dotnet build "$solution" --no-restore
+          dotnet test "$solution" --no-build
+          export AI_DB_PASSWORD=ai-ci-only SUPPORT_DB_PASSWORD=support-ci-only
+          export SUPPORT_AI_KEY=ci-only-support-ai-key-1234567890
+          export SUPPORT_DOCUMENTS_KEY=ci-only-support-documents-key-1234567890
+          docker compose -f compose.yaml -f compose.academic.yaml -f compose.ai.yaml -f compose.support.yaml config --quiet
       - name: Check Classroom Reservation
         run: |
           project=backend/classroom_reservation/src/ClassroomReservation.csproj
@@ -153,8 +165,14 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - name: Build News and its test projects
-        run: dotnet build backend/news/News.slnx
+      - name: Verify News against PostgreSQL
+        env:
+          NEWS_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+        run: |
+          dotnet restore backend/news/News.slnx
+          dotnet format backend/news/News.slnx --no-restore --verify-no-changes
+          dotnet build backend/news/News.slnx --no-restore
+          dotnet test backend/news/News.slnx --no-build
       - run: dotnet restore backend/notifications/Notifications.slnx
       - run: dotnet format backend/notifications/Notifications.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/notifications/Notifications.slnx --no-restore
@@ -247,4 +265,5 @@ jobs:
           COMPOSE_FILE: compose.yaml:tests/notifications/compose.yaml
         run: |
           docker compose up -d --build api-gateway telegram-bot
+          curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
           python3 tests/notifications_flow.py http://localhost:8000

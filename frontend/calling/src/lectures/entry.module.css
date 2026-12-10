@@ -1,311 +1,343 @@
 .shell {
-  flex: 1;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+
+.main,
+.mainOutcome {
+  width: min(1192px, 100%);
+  margin: auto;
+  padding: clamp(18px, 4vw, 48px) clamp(12px, 3vw, 32px);
 }
 
 .main {
-  width: 100%;
-  max-width: 1280px;
-  margin-inline: auto;
-  padding: clamp(20px, 3.5vw, 44px) clamp(16px, 3vw, 28px) clamp(32px, 5vw, 56px);
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(20px, 3.5vw, 40px);
-  flex: 1;
+  gap: 14px;
 }
 
-.mainOutcome {
-  width: 100%;
-  max-width: 560px;
-  margin: auto;
-  padding: 32px 16px;
-}
-
-.stage {
+.lobby {
   position: relative;
   isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(410px, 53vh, 590px);
+  border-radius: clamp(24px, 4vw, 40px);
   overflow: hidden;
-  min-height: 490px;
-  border-radius: 28px;
-  background: var(--stage-bg);
-  border: 1px solid var(--stage-border);
-  box-shadow: var(--shadow-stage), inset 0 1px 0 var(--stage-specular);
-  color: var(--stage-text);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(20px, 2.8vw, 30px);
-}
-
-.stageCompact {
-  min-height: 380px;
-}
-
-.stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(to right, var(--stage-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--stage-grid) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 90%);
-}
-
-.stage::after {
-  content: "";
-  position: absolute;
-  inset: -20% 10% auto;
-  height: 220px;
-  z-index: -1;
-  background: radial-gradient(ellipse at center, rgba(59, 142, 255, 0.28), transparent 72%);
-  pointer-events: none;
-}
-
-.stageBadgeRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.stagePill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  background: var(--stage-pod-bg);
-  border: 1px solid var(--stage-pod-border);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--stage-text);
-  letter-spacing: 0.01em;
-}
-
-.stageDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
-}
-
-.waveWrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding-block: 28px;
-  flex: 1;
-}
-
-.wave {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 156px;
-  gap: 2px;
-}
-
-.wave i {
-  display: block;
-  flex: 1;
-  min-width: 2px;
-  max-width: 5px;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, #93d5ff 0%, #3b8eff 58%, #1d4ed8 100%);
-  box-shadow: 0 0 14px rgba(59, 142, 255, 0.35);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.stageGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.stageCell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--stage-cell-bg);
-  border: 1px solid var(--stage-pod-border);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--stage-text);
-}
-
-.stageCellIcon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: rgba(59, 142, 255, 0.16);
-  color: #8ec0ff;
-  flex-shrink: 0;
+  background: linear-gradient(117deg, var(--surface-glass-strong) 23%, var(--surface-glass) 70%, var(--accent-primary-soft));
+  animation: enter 440ms var(--ease-glass) both;
 }
 
 .panel {
-  padding: clamp(22px, 3vw, 32px);
+  position: relative;
+  z-index: 1;
+  width: min(100%, 660px);
+  padding: clamp(26px, 5vw, 68px);
   display: grid;
-  gap: 18px;
+  gap: 22px;
   min-width: 0;
+  animation: enter 520ms var(--ease-glass) both;
 }
 
-.panel h1 {
-  font-size: clamp(28px, 3.4vw, 42px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.12;
-  color: var(--text-primary);
+.panel h1,
+.outcomeCard h1 {
   margin: 0;
+  color: var(--text-primary);
+  font-size: clamp(38px, 6vw, 86px);
+  font-weight: 720;
+  line-height: 0.99;
+  letter-spacing: -0.07em;
   overflow-wrap: anywhere;
 }
 
-.lead {
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  margin: 0;
+.lobby[data-invitation="true"] h1 {
+  font-size: clamp(32px, 5vw, 64px);
+  line-height: 1.04;
 }
 
-.inviteBox {
+.art {
+  position: absolute;
+  inset: 0 0 0 42%;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 86% 30%, #bfe9ff 0, transparent 53%),
+    radial-gradient(ellipse at 65% 110%, #547ef5 0, #9fbaff 46%, transparent 76%),
+    linear-gradient(130deg, transparent 20%, #cae0ff 80%);
+  mask-image: linear-gradient(90deg, transparent, #000 38%);
+}
+
+:global([data-theme="dark"]) .art {
+  background:
+    radial-gradient(ellipse at 90% 15%, #395b9b 0, transparent 57%),
+    radial-gradient(ellipse at 71% 112%, #2d66c4 0, #172c63 48%, transparent 76%),
+    linear-gradient(130deg, transparent 20%, #111d42 80%);
+}
+
+.aperture {
+  position: absolute;
+  inset: 0;
+  animation: drift 12s ease-in-out infinite alternate;
+}
+
+.lens {
+  position: absolute;
+  inset: -42% -50% -69% 25%;
+  border-radius: 48%;
+  transform: rotate(38deg);
+  border: 1px solid #e8f6ff99;
+  background: linear-gradient(110deg, #72a1fc33 19%, #abd9ff66 31%, #ffffffa6 37%, #4386ee5c 46%, #1236bb48 61%, #bce7ff4a 81%);
+  box-shadow: inset 1px 5px 26px #e2f6ff8c, inset -12px -10px 38px #3150c63d, 0 12px 50px #154caa24;
+}
+
+.lens:nth-child(2) {
+  inset: -26% -42% -50% 37%;
+  transform: rotate(30deg);
+}
+
+.lens:nth-child(3) {
+  inset: -9% -38% -43% 49%;
+  transform: rotate(22deg);
+}
+
+.cameraGlass,
+.brandGlass {
+  position: absolute;
   display: grid;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 20px;
+  place-items: center;
+  aspect-ratio: 1;
+  color: #173a86;
+  border: 1px solid #f4fbffb3;
+  box-shadow: inset 0 2px 2px #ffffffb3, inset 0 -12px 34px #386cef25, 0 28px 60px #123c9b3b;
+  background: linear-gradient(145deg, #f8fdffb8, #c0dcff59 53%, #94b9ff9e);
+  backdrop-filter: blur(12px) saturate(135%);
 }
 
+.cameraGlass {
+  width: clamp(124px, 15vw, 218px);
+  right: 16%;
+  top: 24%;
+  border-radius: 29%;
+  transform: rotate(-12deg);
+}
+
+.cameraGlass svg {
+  width: 49%;
+  height: 49%;
+  stroke-width: 1.3;
+}
+
+.brandGlass {
+  width: clamp(56px, 6.4vw, 96px);
+  right: 13%;
+  top: 60%;
+  border-radius: 31%;
+  transform: rotate(11deg);
+}
+
+.brandGlass svg {
+  width: 57%;
+  height: auto;
+}
+
+.inviteBox,
 .inviteForm {
   display: grid;
-  gap: 12px;
+  gap: 14px;
+}
+
+.lead {
+  max-width: 38ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: clamp(15px, 1.5vw, 18px);
+  line-height: 1.5;
 }
 
 .fieldLabel {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
   margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-secondary);
 }
 
 .inputWrap {
-  position: relative;
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px;
+  padding-inline-start: 14px;
+  border: 1px solid var(--border-input);
+  border-radius: 20px;
+  background: var(--surface-inset);
+  transition: box-shadow var(--dur-fast) var(--ease-glass), border-color var(--dur-fast) var(--ease-glass);
+}
+
+.inputWrap:has(.inputField:focus) {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
 }
 
 .inputIcon {
-  position: absolute;
-  left: 14px;
-  color: var(--text-muted);
-  pointer-events: none;
+  color: var(--accent-primary-text);
 }
 
 .inputField {
-  width: 100%;
-  min-height: 46px;
-  border-radius: 14px;
-  border: 1px solid var(--border-input);
-  background: var(--surface-glass-strong);
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  background: transparent;
   color: var(--text-primary);
-  padding: 10px 14px 10px 42px;
-  font-size: 15px;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.inputField:focus {
-  border-color: var(--focus-ring);
+.inputField:focus-visible {
+  outline-offset: -2px;
+  border-radius: 9px;
+}
+
+.openButton {
+  flex-shrink: 0;
+}
+
+.actionArrow {
+  width: 17px;
+  height: 17px;
+  transition: transform var(--dur-base) var(--ease-glass);
+}
+
+.openButton:hover .actionArrow {
+  transform: translateX(3px);
+}
+
+.statusBox,
+.alertBox {
+  padding: 10px 13px;
+  margin: 0;
+  border-radius: 14px;
+  line-height: 1.45;
+  font-size: 14px;
+}
+
+.statusBox {
+  color: var(--accent-primary-text);
+  background: var(--accent-primary-soft);
 }
 
 .alertBox {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  gap: 8px;
+  color: var(--status-danger);
   background: var(--status-danger-bg);
   border: 1px solid var(--status-danger-border);
-  color: var(--status-danger);
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0;
 }
 
-.statusBox {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--accent-primary-soft);
-  border: 1px solid var(--border-glass-outer);
-  color: var(--accent-primary-text);
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0;
+.workspace {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+  animation: enter 520ms 50ms var(--ease-glass) both;
 }
 
-.actionArrow {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+.workspace:has(> section) {
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
 }
 
-button:hover:not(:disabled) .actionArrow {
-  transform: translateX(3px);
+.account {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.account > div {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.notifications {
+  margin-inline-start: 12px;
+}
+
+.mainOutcome {
+  max-width: 600px;
 }
 
 .outcomeCard {
-  padding: clamp(24px, 4vw, 36px);
   display: grid;
   justify-items: start;
-  gap: 18px;
+  gap: 20px;
+  padding: clamp(24px, 5vw, 44px);
+  animation: enter 440ms var(--ease-glass) both;
 }
 
 .outcomeCard h1 {
-  font-size: clamp(24px, 3vw, 32px);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  color: var(--text-primary);
-  margin: 0;
+  font-size: clamp(27px, 5vw, 48px);
+  letter-spacing: -0.045em;
+  line-height: 1.12;
 }
 
-@media (max-width: 960px) {
-  .main {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-
-  .stage {
-    min-height: 220px;
-    padding: 18px;
-    border-radius: 22px;
-  }
-
-  .waveWrap {
-    padding-block: 6px;
-  }
-
-  .wave {
-    height: 84px;
-    transform: scaleY(0.56);
-    transform-origin: center;
-  }
-
-  .stageGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-@media (max-width: 520px) {
-  .stageGrid {
-    grid-template-columns: minmax(0, 1fr);
+@keyframes drift {
+  from { transform: translateY(3%) rotate(-2deg); }
+  to { transform: translateY(-4%) rotate(2deg); }
+}
+
+@media (max-width: 970px) {
+  .art { left: 53%; }
+  .panel { width: min(69%, 660px); }
+}
+
+@media (max-width: 700px) {
+  .lobby {
+    min-height: 0;
+    align-items: start;
   }
+
+  .art {
+    position: relative;
+    grid-row: 1;
+    inset: auto;
+    height: clamp(122px, 24vw, 190px);
+    mask-image: linear-gradient(#000 66%, transparent);
+  }
+
+  .aperture { inset: -25% 0 -30%; }
+  .lens { left: 15%; }
+  .cameraGlass { width: clamp(76px, 20vw, 124px); right: 25%; }
+  .brandGlass { width: clamp(36px, 11vw, 56px); right: 18%; top: 53%; }
+  .panel { width: 100%; padding: 5px clamp(16px, 5vw, 35px) 25px; gap: 17px; }
+  .workspace:has(> section) { grid-template-columns: minmax(0, 1fr); }
+
+  .inputWrap {
+    flex-wrap: wrap;
+    padding: 7px;
+    gap: 4px 8px;
+  }
+
+  .inputIcon { margin-inline-start: 5px; }
+  .openButton { width: 100%; justify-content: space-between; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby,
+  .panel,
+  .aperture,
+  .workspace,
+  .outcomeCard {
+    animation: none;
+  }
+
+  .openButton:hover .actionArrow { transform: none; }
 }

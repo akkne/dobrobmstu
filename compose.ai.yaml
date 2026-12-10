@@ -19,7 +19,8 @@ x-ai-env: &ai-env
 
 services:
   ai-call-db:
-    image: postgres:17
+    restart: unless-stopped
+    image: ${POSTGRES_IMAGE:-postgres:17}
     networks: [ai-data]
     environment:
       POSTGRES_DB: ai_call
@@ -33,6 +34,7 @@ services:
       timeout: 3s
       retries: 20
   ai-call-migrate:
+    restart: "no"
     image: dobrobmstu-ai-call:local
     build: ./backend/ai_call_service
     environment: *ai-env

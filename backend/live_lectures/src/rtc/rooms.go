@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha1"
 	"encoding/base64"
+	"errors"
 	"net"
 	"net/http"
 	"strconv"
@@ -21,8 +22,21 @@ type Service struct {
 	http   *http.Client
 	now    func() time.Time
 	mu     sync.Mutex
-	rooms  map[string]*room
+	rooms  map[roomKey]*room
 }
+type Source string
+
+const (
+	Audio  Source = "audio"
+	Camera Source = "camera"
+	Screen Source = "screen"
+)
+
+type roomKey struct {
+	id     string
+	source Source
+}
+
 type room struct {
 	gate         chan struct{}
 	refs         int // guarded by Service.mu
@@ -51,11 +65,11 @@ func New(config Config, client *http.Client, now func() time.Time) *Service {
 	if config.TurnTLSHost == "" {
 		config.TurnTLSHost = config.TurnHost
 	}
-	return &Service{config: config, http: client, now: now, rooms: make(map[string]*room)}
+	return &Service{config: config, http: client, now: now, rooms: make(map[roomKey]*room)}
 }
 
 // Retain the room while waiting for its gate so a concurrent sweep cannot replace it.
-func (s *Service) acquire(ctx context.Context, id string, create bool) (*room, func(), error) {
+func (s *Service) acquire(ctx context.Context, id roomKey, create bool) (*room, func(), error) {
 	s.mu.Lock()
 	r := s.rooms[id]
 	if r == nil && create {
@@ -114,10 +128,16 @@ func (s *Service) reservation(id string, c *connection, remote *Description) obj
 	}}
 }
 
-func (s *Service) run(ctx context.Context, op, id string, owner contracts.Access, d *Description, recheck func() error) (int, object, error) {
-	r, release, err := s.acquire(ctx, owner.RoomID, true)
+func (s *Service) run(ctx context.Context, op, id string, source Source, owner contracts.Access, d *Description, recheck func() error) (int, object, error) {
+	r, release, err := s.acquire(ctx, roomKey{owner.RoomID, source}, op == "reserve")
 	if err != nil {
 		return 0, nil, err
+	}
+	if r == nil {
+		if op == "delete" {
+			return 204, nil, nil
+		}
+		return 0, nil, failure(404, "not_found")
 	}
 	defer release()
 	if err = s.sweep(ctx, r); err != nil {
@@ -136,7 +156,7 @@ func (s *Service) run(ctx context.Context, op, id string, owner contracts.Access
 			c.expires = s.deadline(owner)
 			return 200, object{"expiresAt": c.expires.UTC()}, nil
 		case "description":
-			return s.negotiate(ctx, r, id, c, d, recheck)
+			return s.negotiate(ctx, r, id, c, source, d, recheck)
 		}
 	}
 	if op == "delete" {
@@ -148,7 +168,7 @@ func (s *Service) run(ctx context.Context, op, id string, owner contracts.Access
 	if op != "reserve" {
 		return 0, nil, failure(404, "not_found")
 	}
-	return s.reserve(ctx, r, id, owner, recheck)
+	return s.reserve(ctx, r, id, source, owner, recheck)
 }
 
 func remoteDescription(e event, kind string) (*Description, error) {
@@ -157,7 +177,7 @@ func remoteDescription(e event, kind string) (*Description, error) {
 	}
 	return e.JSEP, nil
 }
-func (s *Service) reserve(ctx context.Context, r *room, id string, owner contracts.Access, recheck func() error) (int, object, error) {
+func (s *Service) reserve(ctx context.Context, r *room, id string, source Source, owner contracts.Access, recheck func() error) (int, object, error) {
 	if len(r.closed) >= 2048 {
 		return 0, nil, failure(429, "rate_limited")
 	}
@@ -185,7 +205,15 @@ func (s *Service) reserve(ctx context.Context, r *room, id string, owner contrac
 	}
 	var remote *Description
 	if owner.IsHost {
-		e, err := c.session.message(ctx, object{"request": "create", "description": "lecture-" + strings.ReplaceAll(owner.RoomID, "-", ""), "publishers": 1, "audiocodec": "opus", "is_private": false, "permanent": false}, nil, 0)
+		create := object{
+			"request": "create", "description": "lecture-" + strings.ReplaceAll(owner.RoomID, "-", "") + "-" + string(source),
+			"publishers": 1, "audiocodec": "opus", "is_private": false, "permanent": false,
+		}
+		if source != Audio {
+			create["videocodec"] = "h264,vp8"
+			create["h264_profile"] = "42e01f"
+		}
+		e, err := c.session.message(ctx, create, nil, 0)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -218,8 +246,8 @@ func (s *Service) reserve(ctx context.Context, r *room, id string, owner contrac
 	return 201, c.reservation, nil
 }
 
-func (s *Service) negotiate(ctx context.Context, r *room, id string, c *connection, d *Description, recheck func() error) (int, object, error) {
-	if err := d.Validate(c.owner.IsHost); err != nil {
+func (s *Service) negotiate(ctx context.Context, r *room, id string, c *connection, source Source, d *Description, recheck func() error) (int, object, error) {
+	if err := d.Validate(c.owner.IsHost, source); err != nil {
 		return 0, nil, err
 	}
 	if c.submitted != nil {
@@ -235,7 +263,10 @@ func (s *Service) negotiate(ctx context.Context, r *room, id string, c *connecti
 	}()
 	req := object{"request": "start", "room": r.number}
 	if c.owner.IsHost {
-		req = object{"request": "publish", "audiocodec": "opus", "video": false, "data": false}
+		req = object{"request": "publish"}
+		if source == Audio {
+			req["audiocodec"] = "opus"
+		}
 	}
 	res, err := c.session.message(ctx, req, d, 0)
 	if err != nil {
@@ -322,6 +353,14 @@ func (s *Service) sweep(ctx context.Context, r *room) error {
 	return nil
 }
 func (s *Service) Close(ctx context.Context, id string, admission *string) error {
+	var result error
+	for _, source := range [...]Source{Audio, Camera, Screen} {
+		result = errors.Join(result, s.closeSource(ctx, roomKey{id, source}, admission))
+	}
+	return result
+}
+
+func (s *Service) closeSource(ctx context.Context, id roomKey, admission *string) error {
 	r, release, err := s.acquire(ctx, id, false)
 	if err != nil || r == nil {
 		return err
@@ -338,7 +377,7 @@ func (s *Service) Close(ctx context.Context, id string, admission *string) error
 }
 func (s *Service) ConnectedAdmissions(ctx context.Context, id string) (map[string]bool, error) {
 	connected := make(map[string]bool)
-	r, release, err := s.acquire(ctx, id, false)
+	r, release, err := s.acquire(ctx, roomKey{id, Audio}, false)
 	if err != nil || r == nil {
 		return connected, err
 	}
@@ -350,4 +389,19 @@ func (s *Service) ConnectedAdmissions(ctx context.Context, id string) (map[strin
 		}
 	}
 	return connected, nil
+}
+
+func (s *Service) published(ctx context.Context, id roomKey) (bool, error) {
+	r, release, err := s.acquire(ctx, id, false)
+	if err != nil || r == nil {
+		return false, err
+	}
+	defer release()
+	now := s.now()
+	for _, c := range r.connections {
+		if c.owner.IsHost && c.submitted != nil && c.session.online.Load() && c.expires.After(now) {
+			return true, nil
+		}
+	}
+	return false, nil
 }

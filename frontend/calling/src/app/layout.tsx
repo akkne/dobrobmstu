@@ -3,8 +3,8 @@ import type { ReactElement, ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Лекторий · Burmalstu",
-  description: "Аудиолекции и онлайн-конференции портала Burmalstu",
+  title: "Звонки · Burmalstu",
+  description: "Звонки и онлайн-занятия портала Burmalstu",
   referrer: "no-referrer",
 };
 

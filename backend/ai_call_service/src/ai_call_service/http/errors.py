@@ -7,6 +7,10 @@ MESSAGES = {
         "Поиск по библиотеке временно недоступен.",
         "Library search is temporarily unavailable.",
     ),
+    "support_context_unavailable": (
+        "Документы службы временно недоступны.",
+        "Support documents are temporarily unavailable.",
+    ),
     "invalid_input": ("Некорректный запрос.", "Invalid request."),
     "unauthorized": ("Войдите в систему.", "Sign in."),
     "not_found": ("Группа не найдена или недоступна.", "Group not found or inaccessible."),
