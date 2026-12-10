@@ -26,8 +26,8 @@ export function TaskRow({ task, deadline }: TaskRowProps) {
 
   return (
     <div className={deadline ? "deadline-task grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 rounded-xl border pr-1.5" : "flex min-w-0 items-center gap-1"}>
-      <label className={`flex min-h-[49px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 ${
-        deadline ? "py-2" : "py-2.5 transition-colors hover:bg-inset"
+      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 ${
+        deadline ? "pt-2" : "min-h-[49px] py-2.5 transition-colors hover:bg-inset"
       }`}>
         <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
           <input
@@ -52,22 +52,13 @@ export function TaskRow({ task, deadline }: TaskRowProps) {
                 className="h-2 w-2 shrink-0 rounded-full bg-danger"
               />
             )}
-            <strong className={`block truncate font-semibold ${deadline ? "text-[14px]" : ""} ${task.done ? "line-through text-ink-muted" : "text-ink"}`}>
+            <strong className={`font-semibold ${deadline ? "line-clamp-2 text-[14px]" : "block truncate"} ${task.done ? "line-through text-ink-muted" : "text-ink"}`}>
               {task.title}
             </strong>
           </span>
           {(task.subject || task.description) && (
             <small className={deadline ? "block truncate text-[12px] text-ink-muted" : "block text-[13px] text-ink-muted"}>
               {[task.subject, task.description].filter(Boolean).join(" · ")}
-            </small>
-          )}
-          {deadline && (
-            <small className="tabular-num flex flex-wrap items-baseline gap-x-1 text-[11px] text-accent-text">
-              <time dateTime={task.date} className="font-semibold">{date}</time>
-              <span>· {duration}</span>
-              {task.date < TODAY && <span className="font-semibold text-danger">· {tr(lang, "Просрочено", "Overdue")}</span>}
-              {task.date === TODAY && <span className="font-semibold">· {tr(lang, "Сдать сегодня", "Due today")}</span>}
-              {task.priority === "high" && <span>· {tr(lang, "Высокий приоритет", "High priority")}</span>}
             </small>
           )}
         </span>
@@ -81,6 +72,7 @@ export function TaskRow({ task, deadline }: TaskRowProps) {
       {canEdit && (
         <RoundButton
           ghost
+          className={deadline ? "col-start-2 row-span-2 row-start-1" : ""}
           aria-label={tr(
             lang,
             `Редактировать задачу «${task.title}»`,
@@ -91,8 +83,15 @@ export function TaskRow({ task, deadline }: TaskRowProps) {
           <Pencil className="h-4 w-4 text-ink-muted" aria-hidden="true" />
         </RoundButton>
       )}
-      {(nextSlot || deadline?.hasUnscheduledTime) && (
-        <div className="col-span-2 ml-[2.375rem] grid justify-items-start gap-0.5 pb-2 text-[11px]">
+      {deadline && (
+        <div className="col-start-1 row-start-2 mb-1.5 ml-[2.375rem] flex min-h-6 flex-wrap items-center gap-x-2 gap-y-0.5 pr-1 text-[11px] text-accent-text">
+          <span className="tabular-num">
+            <time dateTime={task.date} className="font-semibold">{date}</time>
+            {" · "}{duration}
+            {task.date < TODAY && <span className="font-semibold text-danger"> · {tr(lang, "Просрочено", "Overdue")}</span>}
+            {task.date === TODAY && <span className="font-semibold"> · {tr(lang, "Сдать сегодня", "Due today")}</span>}
+            {task.priority === "high" && <> · {tr(lang, "Высокий приоритет", "High priority")}</>}
+          </span>
           {nextSlot && (
             <button
               type="button"
@@ -101,12 +100,14 @@ export function TaskRow({ task, deadline }: TaskRowProps) {
             >
               <Clock3 className="size-3 shrink-0" aria-hidden="true" />
               <span>
-                {tr(lang, "В плане", "Planned")} · {dateShort(nextSlot.day, lang)} · {clock(nextSlot.start)}–{clock(nextSlot.end)}
+                {tr(lang, "В плане", "Planned")} ·{" "}
+                {nextSlot.day !== task.date && <>{dateShort(nextSlot.day, lang)} · </>}
+                {clock(nextSlot.start)}–{clock(nextSlot.end)}
               </span>
             </button>
           )}
-          {deadline?.hasUnscheduledTime && (
-            <span className="font-medium text-danger">
+          {deadline.hasUnscheduledTime && (
+            <span className="basis-full font-medium text-danger">
               {tr(lang, "Не хватает времени в плане", "Not enough time in the plan")}
             </span>
           )}
