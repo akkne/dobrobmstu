@@ -119,8 +119,8 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
   const time = (value: string) => new Date(value).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2 items-start">
-      <GlassPanel className="grid gap-3">
+    <div className="grid gap-4 lg:grid-cols-2 items-stretch">
+      <GlassPanel className="flex flex-col gap-3 h-full">
         <h2 className="text-lg font-semibold">{tr(lang, "Спланировать с ИИ", "Plan with AI")}</h2>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void propose(); }}>
           <fieldset disabled={busy !== null} className="grid gap-3">
@@ -181,7 +181,7 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
         {planDay && <Link className="underline" href={`/calendar?date=${planDay}`}>{tr(lang, "Открыть календарь", "Open Calendar")}</Link>}
       </GlassPanel>
 
-      <GlassPanel className="grid gap-3">
+      <GlassPanel className="flex flex-col gap-3 h-full">
         <h2 className="text-lg font-semibold">{tr(lang, "Добавить событие с ИИ", "Add an event with AI")}</h2>
         <form className="grid gap-3" onSubmit={e => { e.preventDefault(); void submitEvent(); }}>
           <label className="grid gap-1">
