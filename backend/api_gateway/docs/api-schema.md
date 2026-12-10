@@ -44,6 +44,10 @@
 
 С overlay `infra/compose/compose.news.yaml` публичный `/api/v1/news/{**rest}` направляется в News Service. News обрабатывает также `/api/v1/admin/news/{**rest}` и `/health/news/ready`. Выдача вложений сохраняет Range и Content-Range. [Контракт News](../../news/docs/api-schema.md).
 
+## Навигация по кампусу
+
+Gateway направляет `/api/v1/routing/{**rest}` в кластер `routing` по адресу `http://routing:8080` в базовом Compose. Сервис проверяет действующую сессию SSO и возвращает опубликованные карты, каталог и маршруты. [Контракт Routing](../../routing/docs/api-schema.md)
+
 ## Запланированные маршруты
 
 Для News назначение и статус внешнего раздела указаны в [реестре API](../../../docs/api-schema.md).

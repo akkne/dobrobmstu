@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "campusId": "0a41e41d-0f3a-53a4-9d5c-c68ff5a89006",
+  "baseRevisionId": null,
+  "importId": "f7a221f7-58ef-5038-bbb3-524ea028150d",
+  "slug": "routing-test",
+  "nameRu": "Тестовый кампус",
+  "nameEn": "Test Campus",
+  "sources": {
+    "upsert": [
+      {
+        "id": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "kind": "field_survey",
+        "reference": "Synthetic automated test fixture",
+        "verifiedAt": "2026-01-01T00:00:00Z"
+      }
+    ]
+  },
+  "buildings": {
+    "upsert": [
+      {
+        "id": "7b7058f5-b36c-56a9-8e55-3a8e741512ea",
+        "code": "T1",
+        "kind": "academic",
+        "nameRu": "Тестовый корпус",
+        "nameEn": "Test Building",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "829c5d44-e36c-5738-9cca-6b4b472bf2e9",
+        "code": "T2",
+        "kind": "academic",
+        "nameRu": "Другой корпус",
+        "nameEn": "Other Building",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      }
+    ]
+  },
+  "floors": {
+    "upsert": [
+      {
+        "id": "8501b50a-90b6-5adf-92eb-9d26d553f804",
+        "buildingId": "7b7058f5-b36c-56a9-8e55-3a8e741512ea",
+        "code": "1",
+        "sortOrder": 1,
+        "labelRu": "Этаж 1",
+        "labelEn": "Floor 1",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "5ba88372-46f6-5d76-b914-c026829f97bb",
+        "buildingId": "7b7058f5-b36c-56a9-8e55-3a8e741512ea",
+        "code": "2",
+        "sortOrder": 2,
+        "labelRu": "Этаж 2",
+        "labelEn": "Floor 2",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "40d538bc-0c26-523b-8c60-38cfc450f9ea",
+        "buildingId": "829c5d44-e36c-5738-9cca-6b4b472bf2e9",
+        "code": "1",
+        "sortOrder": 1,
+        "labelRu": "Этаж 1",
+        "labelEn": "Floor 1",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      }
+    ]
+  },
+  "maps": {
+    "upsert": [
+      {
+        "id": "6fb37159-d9d2-500c-b366-982a7838a091",
+        "kind": "campus",
+        "floorId": null,
+        "width": 100,
+        "height": 100,
+        "quality": "verified",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "490dad3e-f6fd-5016-871d-fe989ca6f018",
+        "kind": "floor",
+        "floorId": "8501b50a-90b6-5adf-92eb-9d26d553f804",
+        "width": 100,
+        "height": 100,
+        "quality": "verified",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "dc1c8c51-e560-5c18-bc14-31f0f9744318",
+        "kind": "floor",
+        "floorId": "5ba88372-46f6-5d76-b914-c026829f97bb",
+        "width": 100,
+        "height": 100,
+        "quality": "verified",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "5cdb7d91-348c-51d2-b433-b9acce2a0c83",
+        "kind": "floor",
+        "floorId": "40d538bc-0c26-523b-8c60-38cfc450f9ea",
+        "width": 100,
+        "height": 100,
+        "quality": "verified",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      }
+    ]
+  },
+  "nodes": {
+    "upsert": [
+      {
+        "id": "cf442dff-5f40-503b-af82-00755646b809",
+        "mapViewId": "490dad3e-f6fd-5016-871d-fe989ca6f018",
+        "kind": "entrance",
+        "x": 10,
+        "y": 20,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": null
+      },
+      {
+        "id": "59dec868-ad59-5d3b-bcca-830c9efeb0e1",
+        "mapViewId": "490dad3e-f6fd-5016-871d-fe989ca6f018",
+        "kind": "elevator",
+        "x": 50,
+        "y": 20,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": "lift"
+      },
+      {
+        "id": "f6989647-93d6-5e30-aa7d-aa114aec131b",
+        "mapViewId": "dc1c8c51-e560-5c18-bc14-31f0f9744318",
+        "kind": "elevator",
+        "x": 50,
+        "y": 20,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": "lift"
+      },
+      {
+        "id": "1ca0fe6c-fe6c-5b67-8028-c940db120ece",
+        "mapViewId": "490dad3e-f6fd-5016-871d-fe989ca6f018",
+        "kind": "stairs",
+        "x": 10,
+        "y": 30,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": "stairs"
+      },
+      {
+        "id": "1cd25969-a7fe-56ac-b5ff-c1010a9b7388",
+        "mapViewId": "dc1c8c51-e560-5c18-bc14-31f0f9744318",
+        "kind": "stairs",
+        "x": 10,
+        "y": 30,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": "stairs"
+      },
+      {
+        "id": "0e1eb130-f964-54e6-865c-fed431501d8d",
+        "mapViewId": "dc1c8c51-e560-5c18-bc14-31f0f9744318",
+        "kind": "door",
+        "x": 10,
+        "y": 40,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": null
+      },
+      {
+        "id": "64aeb7fc-4020-5a5b-8972-00049e9682d9",
+        "mapViewId": "6fb37159-d9d2-500c-b366-982a7838a091",
+        "kind": "waypoint",
+        "x": 10,
+        "y": 20,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": null
+      },
+      {
+        "id": "69a37762-76f0-5795-aa96-5c17a2b7c680",
+        "mapViewId": "6fb37159-d9d2-500c-b366-982a7838a091",
+        "kind": "waypoint",
+        "x": 20,
+        "y": 30,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": null
+      },
+      {
+        "id": "d4be522f-0de9-54ef-88a9-0215fcd6d6d2",
+        "mapViewId": "5cdb7d91-348c-51d2-b433-b9acce2a0c83",
+        "kind": "entrance",
+        "x": 10,
+        "y": 20,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "connectorCode": null
+      }
+    ]
+  },
+  "places": {
+    "upsert": [
+      {
+        "id": "0cdf920a-0236-5ab8-a0bc-33adb6f26a58",
+        "floorId": "8501b50a-90b6-5adf-92eb-9d26d553f804",
+        "kind": "entrance",
+        "code": "main",
+        "nameRu": "Главный вход",
+        "nameEn": "Main entrance",
+        "isDefaultEntrance": true,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "272f8e64-65fd-57a4-b08b-006604bfd4e4",
+        "floorId": "5ba88372-46f6-5d76-b914-c026829f97bb",
+        "kind": "room",
+        "code": "212л",
+        "nameRu": "Аудитория 212л",
+        "nameEn": "Room 212л",
+        "isDefaultEntrance": false,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      },
+      {
+        "id": "49888b7b-7e15-57de-96e5-a0739fec3bc5",
+        "floorId": "40d538bc-0c26-523b-8c60-38cfc450f9ea",
+        "kind": "entrance",
+        "code": "main",
+        "nameRu": "Другой вход",
+        "nameEn": "Other entrance",
+        "isDefaultEntrance": true,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      }
+    ]
+  },
+  "features": {
+    "upsert": [
+      {
+        "id": "94627830-4f7a-5c32-aa06-be29cb138335",
+        "mapViewId": "dc1c8c51-e560-5c18-bc14-31f0f9744318",
+        "kind": "room",
+        "geometry": {
+          "type": "point",
+          "coordinates": [
+            10,
+            40
+          ]
+        },
+        "placeId": "272f8e64-65fd-57a4-b08b-006604bfd4e4",
+        "labelX": 10,
+        "labelY": 40,
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b"
+      }
+    ]
+  },
+  "placeNodes": {
+    "upsert": [
+      {
+        "placeId": "0cdf920a-0236-5ab8-a0bc-33adb6f26a58",
+        "nodeId": "cf442dff-5f40-503b-af82-00755646b809"
+      },
+      {
+        "placeId": "272f8e64-65fd-57a4-b08b-006604bfd4e4",
+        "nodeId": "0e1eb130-f964-54e6-865c-fed431501d8d"
+      },
+      {
+        "placeId": "49888b7b-7e15-57de-96e5-a0739fec3bc5",
+        "nodeId": "d4be522f-0de9-54ef-88a9-0215fcd6d6d2"
+      }
+    ]
+  },
+  "edges": {
+    "upsert": [
+      {
+        "id": "99507dc5-5ca7-5791-b479-a712d03d35cc",
+        "fromNodeId": "cf442dff-5f40-503b-af82-00755646b809",
+        "toNodeId": "59dec868-ad59-5d3b-bcca-830c9efeb0e1",
+        "mode": "walk",
+        "distanceM": 15,
+        "durationS": 15,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": {
+          "type": "line",
+          "coordinates": [
+            [
+              10,
+              20
+            ],
+            [
+              50,
+              20
+            ]
+          ]
+        }
+      },
+      {
+        "id": "256e76a2-434c-59a9-b49d-1641ab879cb2",
+        "fromNodeId": "59dec868-ad59-5d3b-bcca-830c9efeb0e1",
+        "toNodeId": "f6989647-93d6-5e30-aa7d-aa114aec131b",
+        "mode": "elevator",
+        "distanceM": 30,
+        "durationS": 30,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": null
+      },
+      {
+        "id": "5cabb661-7f5e-5ad7-9891-9aa6c36f3bb9",
+        "fromNodeId": "f6989647-93d6-5e30-aa7d-aa114aec131b",
+        "toNodeId": "0e1eb130-f964-54e6-865c-fed431501d8d",
+        "mode": "walk",
+        "distanceM": 10,
+        "durationS": 10,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": {
+          "type": "line",
+          "coordinates": [
+            [
+              50,
+              20
+            ],
+            [
+              10,
+              40
+            ]
+          ]
+        }
+      },
+      {
+        "id": "eac6d9b4-3f56-5470-afb8-fafe69044cf5",
+        "fromNodeId": "cf442dff-5f40-503b-af82-00755646b809",
+        "toNodeId": "1ca0fe6c-fe6c-5b67-8028-c940db120ece",
+        "mode": "walk",
+        "distanceM": 5,
+        "durationS": 5,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": {
+          "type": "line",
+          "coordinates": [
+            [
+              10,
+              20
+            ],
+            [
+              10,
+              30
+            ]
+          ]
+        }
+      },
+      {
+        "id": "34b7e61e-7331-51f6-89ea-e836a7fbc048",
+        "fromNodeId": "1ca0fe6c-fe6c-5b67-8028-c940db120ece",
+        "toNodeId": "1cd25969-a7fe-56ac-b5ff-c1010a9b7388",
+        "mode": "stairs",
+        "distanceM": 5,
+        "durationS": 5,
+        "stepFree": "no",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": null
+      },
+      {
+        "id": "91ad158d-bd67-541a-9ded-77ebfe405bc9",
+        "fromNodeId": "1cd25969-a7fe-56ac-b5ff-c1010a9b7388",
+        "toNodeId": "0e1eb130-f964-54e6-865c-fed431501d8d",
+        "mode": "walk",
+        "distanceM": 5,
+        "durationS": 5,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": {
+          "type": "line",
+          "coordinates": [
+            [
+              10,
+              30
+            ],
+            [
+              10,
+              40
+            ]
+          ]
+        }
+      },
+      {
+        "id": "d29044c1-d366-598c-b304-b295adf8503a",
+        "fromNodeId": "cf442dff-5f40-503b-af82-00755646b809",
+        "toNodeId": "1ca0fe6c-fe6c-5b67-8028-c940db120ece",
+        "mode": "walk",
+        "distanceM": 1,
+        "durationS": 1,
+        "stepFree": "yes",
+        "access": "closed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": {
+          "type": "line",
+          "coordinates": [
+            [
+              10,
+              20
+            ],
+            [
+              10,
+              30
+            ]
+          ]
+        }
+      },
+      {
+        "id": "8929de4b-e558-50c9-9577-1287d4f808dc",
+        "fromNodeId": "cf442dff-5f40-503b-af82-00755646b809",
+        "toNodeId": "64aeb7fc-4020-5a5b-8972-00049e9682d9",
+        "mode": "entrance",
+        "distanceM": 4,
+        "durationS": 4,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": null
+      },
+      {
+        "id": "9cf50e82-b6d7-5247-b07f-0fd7df5a8218",
+        "fromNodeId": "64aeb7fc-4020-5a5b-8972-00049e9682d9",
+        "toNodeId": "69a37762-76f0-5795-aa96-5c17a2b7c680",
+        "mode": "walk",
+        "distanceM": 7,
+        "durationS": 7,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": {
+          "type": "line",
+          "coordinates": [
+            [
+              10,
+              20
+            ],
+            [
+              20,
+              30
+            ]
+          ]
+        }
+      },
+      {
+        "id": "0050c1cd-4adb-511e-a346-17518a7ac54e",
+        "fromNodeId": "69a37762-76f0-5795-aa96-5c17a2b7c680",
+        "toNodeId": "d4be522f-0de9-54ef-88a9-0215fcd6d6d2",
+        "mode": "entrance",
+        "distanceM": 4,
+        "durationS": 4,
+        "stepFree": "yes",
+        "access": "allowed",
+        "sourceId": "40aedd9f-85c6-5edd-9f27-0a58cae3382b",
+        "geometry": null
+      }
+    ]
+  }
+}

@@ -35,4 +35,4 @@
 
 [Бронирование аудиторий](backend/classroom_reservation/docs/README.md) подключается оверлеем Compose к вкладке «Университет».
 
-[Навигация по кампусу](frontend/lks/docs/campus-navigation.md) доступна из раздела «Университет» LKS. Она показывает корпуса кампуса, схемы этажей и пошаговый маршрут по зданию.
+[Routing Service](backend/routing/docs/README.md) выдаёт кампусы, планы и проверенные маршруты для раздела [«Навигация по кампусу»](frontend/lks/docs/campus-navigation.md).

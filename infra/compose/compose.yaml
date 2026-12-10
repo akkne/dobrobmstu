@@ -200,6 +200,41 @@ services:
         condition: service_started
       sso:
         condition: service_started
+  routing-db:
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    networks: [routing-data]
+    environment:
+      POSTGRES_DB: routing
+      POSTGRES_USER: routing
+      POSTGRES_PASSWORD: ${ROUTING_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    volumes:
+      - routing-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "routing", "-d", "routing"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  routing-prepare:
+    image: burmalstu-routing:local
+    build: ./backend/routing
+    command: ["initialize"]
+    networks: [routing-data]
+    environment:
+      ROUTING_DB_PASSWORD: ${ROUTING_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    depends_on:
+      routing-db:
+        condition: service_healthy
+  routing:
+    image: burmalstu-routing:local
+    restart: unless-stopped
+    networks: [sso-api, routing-data]
+    environment:
+      ROUTING_DB_PASSWORD: ${ROUTING_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+      Routing__SsoOrigin: http://sso:8080
+    depends_on:
+      routing-prepare:
+        condition: service_completed_successfully
   api-gateway:
     restart: unless-stopped
     build: ./backend/api_gateway
@@ -213,6 +248,8 @@ services:
       - "${GATEWAY_BIND_IP:-127.0.0.1}:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
     networks: [sso-api]
     depends_on:
+      routing:
+        condition: service_started
       notifications:
         condition: service_started
       sso:
@@ -247,6 +284,8 @@ services:
       portal-service:
         condition: service_started
 networks:
+  routing-data:
+    internal: true
   integrations-data:
     internal: true
   notifications-data:
@@ -255,6 +294,7 @@ networks:
   sso-data:
     internal: true
 volumes:
+  routing-data:
   integrations-data:
   notifications-data:
   kafka-data:

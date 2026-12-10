@@ -40,6 +40,8 @@ flowchart TD
 
 Library Service владеет метаданными НТБ и передаёт версии карточек AI Context через outbox и Kafka. [Решение LIB-001](decisions/0091-library-service.md)
 
+Routing публикует снимки кампусов в собственной PostgreSQL. ЛКС читает каталог, векторные карты и подтверждённые маршруты через Gateway с действующей SSO-сессией. [Паспорт Routing](../backend/routing/docs/README.md)
+
 ## Переписка портала
 
 В конфигурации Messenger команды создания диалога и отправки сообщения проходят через SSO, Gateway и Kafka. Messenger сохраняет результат команды вместе с изменением в собственной MongoDB. Для чтения Gateway обращается к Messenger, который проверяет сессию и членство перед выдачей истории из MongoDB или Redis. [Паспорт](../backend/messenger/docs/README.md) · [Квитанции команд](decisions/0059-messenger-command-receipts.md)
