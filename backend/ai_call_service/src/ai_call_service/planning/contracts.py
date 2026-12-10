@@ -2,10 +2,22 @@ import re
 from datetime import date, time
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    WithJsonSchema,
+    field_validator,
+)
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+LocalClock = Annotated[
+    time,
+    WithJsonSchema({"type": "string", "pattern": r"^[0-2][0-9]:[0-5][0-9]:00$"}),
+]
 
 
 class Contract(BaseModel):
@@ -62,8 +74,8 @@ Day = Annotated[RelativeDay | Weekday | CalendarDay | MonthDay, Field(discrimina
 class ClockInterval(Contract):
     kind: Literal["range", "after", "before", "allDay"]
     date: Day
-    start: time | None
-    end: time | None
+    start: LocalClock | None
+    end: LocalClock | None
 
 
 class EventDraft(Contract):
@@ -73,8 +85,8 @@ class EventDraft(Contract):
     busy: bool | None
     kind: Literal["timed", "allDay"] | None
     date: Day | None
-    start: time | None
-    end: time | None
+    start: LocalClock | None
+    end: LocalClock | None
     durationMinutes: int | None = Field(ge=1, le=1440)
     timeZone: str | None = Field(max_length=100)
     dateEvidence: str | None = Field(max_length=160)
@@ -85,7 +97,7 @@ class EventDraft(Contract):
 
 class Due(Contract):
     date: Day
-    time: time | None
+    time: LocalClock | None
 
 
 class TaskDraft(Contract):

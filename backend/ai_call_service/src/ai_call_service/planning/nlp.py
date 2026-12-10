@@ -21,7 +21,12 @@ EVENT_PROMPT = (
     "for explicit whole-day wording. Missing time does not imply allDay. Do not infer duration, "
     "end time or date from defaults. Use HH:mm:ss for explicit clock times. Set durationMinutes "
     "only for a stated duration, and busy null unless explicitly stated. Use timeZone null unless "
-    "an IANA time zone was explicitly stated. For multiple events or unrelated text leave title null."
+    "an IANA time zone was explicitly stated. For multiple events or unrelated text leave title null. "
+    'Example: "Тур по кампусу завтра с 10:30 до 11:15" -> {"title":"Тур по кампусу",'
+    '"kind":"timed","date":{"kind":"days","offset":1},"start":"10:30:00","end":"11:15:00",'
+    '"dateEvidence":"завтра","startEvidence":"10:30","endEvidence":"11:15"}. '
+    "Set omitted example fields to null unless stated. Keep clock times local and do not add "
+    "a UTC suffix or offset."
 )
 PLAN_PROMPT = (
     "Extract workload wishes, never schedule work. newTasks are genuinely new tasks with no IDs. "
