@@ -122,8 +122,8 @@ export function OperationsDesk({ lang, days, refresh, changed, newsEditorUrl }: 
         <h2 className={headingClass}>{ru ? "Готовность сервисов" : "Service readiness"}</h2>
         <Source result={health} lang={lang} retry={changed}>{(data) => <>
           <Freshness lang={lang} value={data.updatedAt} />
-          <ul className="grid grid-cols-2 gap-2">
-            {data.items.map((row) => <li key={row.service} className="glass-inset grid gap-1 rounded-xl p-3 text-xs">
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {data.items.map((row) => <li key={row.service} className="glass-inset grid min-w-0 gap-1 rounded-xl p-3 text-xs">
               <strong className="text-sm">{label(lang, serviceLabels, row.service)}</strong>
               <span className={row.state === "unavailable" || row.state === "degraded" ? "text-danger" : "text-ink-secondary"}>
                 {label(lang, readiness, row.state)}

@@ -417,8 +417,8 @@ export function CampusNavigationView() {
         {tr(lang, "Демонстрационная карта. Планы и маршруты схематичны.", "Demo map. Floor plans and routes are schematic.")}
       </p>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[226px_minmax(0,1fr)_276px]">
-        <GlassPanel as="aside" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 xl:h-[min(760px,calc(100dvh-120px))] xl:grid-rows-[auto_minmax(0,1fr)_auto]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[226px_minmax(0,1fr)_276px]">
+        <GlassPanel as="aside" className="order-2 lg:order-1 grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 xl:h-[min(760px,calc(100dvh-120px))] xl:grid-rows-[auto_minmax(0,1fr)_auto]">
           <div className="grid min-w-0 gap-2">
             <label htmlFor="campus-search" className="text-[13px] font-semibold text-ink-secondary">
               {tr(lang, "Корпус или аудитория", "Building or room")}
@@ -493,7 +493,7 @@ export function CampusNavigationView() {
           </div>
         </GlassPanel>
 
-        <GlassPanel as="section" className="grid min-w-0 content-start gap-3" aria-label={tr(lang, "Карта кампуса и планы этажей", "Campus map and floor plans")}>
+        <GlassPanel as="section" className="order-1 lg:order-2 grid min-w-0 content-start gap-3" aria-label={tr(lang, "Карта кампуса и планы этажей", "Campus map and floor plans")}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="grid min-w-0 gap-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -556,7 +556,7 @@ export function CampusNavigationView() {
           </div>
         </GlassPanel>
 
-        <GlassPanel as="aside" className="grid content-start gap-4" aria-label={tr(lang, "Настройка маршрута", "Route planner")}>
+        <GlassPanel as="aside" className="order-3 lg:col-span-2 xl:col-span-1 grid min-w-0 content-start gap-4" aria-label={tr(lang, "Настройка маршрута", "Route planner")}>
           <div className="grid gap-1">
             <h2 className="text-[17px] font-bold text-ink">{tr(lang, "Маршрут по корпусу", "Route inside the building")}</h2>
             {hasRooms && (
@@ -620,7 +620,7 @@ export function CampusNavigationView() {
                 <ol className="grid gap-2 border-t border-hairline pt-3" aria-label={tr(lang, "Все шаги маршрута", "All route steps")}>
                   {route.steps.map((step, index) => (
                     <li key={`${step.kind}-${step.floor}-${index}`} className={`flex gap-2.5 rounded-[12px] px-2.5 py-2 ${navigationStarted && index === stepIndex ? "bg-selected" : ""}`}>
-                      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${index === route.steps.length - 1 ? "bg-status-success-bg text-status-success" : "bg-inset text-accent-text"}`}>
+                      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${index === route.steps.length - 1 ? "bg-success-bg text-success" : "bg-inset text-accent-text"}`}>
                         {step.kind === "elevator" ? <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /> : step.kind === "stairs" ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : step.kind === "arrival" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Footprints className="h-3.5 w-3.5" aria-hidden="true" />}
                       </span>
                       <span className="grid gap-0.5"><span className="text-[11px] font-semibold leading-snug text-ink">{language === "en" ? step.titleEn : step.titleRu}</span><span className="text-[10px] leading-snug text-ink-muted">{language === "en" ? step.detailEn : step.detailRu}</span></span>
@@ -629,7 +629,7 @@ export function CampusNavigationView() {
                 </ol>
               )}
 
-              <div className="rounded-[13px] border border-status-warning-border/50 bg-status-warning-bg/30 p-3 text-[10px] leading-relaxed text-ink-muted">
+              <div className="rounded-[13px] border border-warning-border/50 bg-warning-bg/30 p-3 text-[10px] leading-relaxed text-ink-muted">
                 {tr(lang, "Маршрут и расстояния приблизительные. В корпусе сверяйтесь с указателями.", "The route and distances are approximate. Follow the signs inside the building.")}
               </div>
             </>

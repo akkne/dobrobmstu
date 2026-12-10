@@ -169,10 +169,10 @@ export function SearchView() {
                 <Link
                   key={room.id}
                   href={`/room/${encodeURIComponent(room.id)}`}
-                  className="flex items-center justify-between gap-2 py-2 hover:text-accent-text"
+                  className="flex min-w-0 items-center justify-between gap-2 py-2 hover:text-accent-text"
                 >
-                  <strong className="text-[14px] text-ink">{room.name}</strong>
-                  <span className="text-[12px] text-ink-muted">{word(lang, room.location)}</span>
+                  <strong className="shrink-0 text-[14px] text-ink">{room.name}</strong>
+                  <span className="min-w-0 truncate text-right text-[12px] text-ink-muted">{word(lang, room.location)}</span>
                 </Link>
               ))
             ) : (
@@ -191,7 +191,7 @@ export function SearchView() {
               <Link
                 key={lesson.id}
                 href={`/lesson/${encodeURIComponent(lesson.id)}`}
-                className="flex items-center justify-between gap-2 py-2 hover:text-accent-text"
+                className="flex min-w-0 items-center justify-between gap-2 py-2 hover:text-accent-text"
               >
                 <div className="min-w-0">
                   <strong className="block truncate text-[14px] text-ink">{lesson.title}</strong>
@@ -200,7 +200,7 @@ export function SearchView() {
                     {lesson.room ? ` · ${lesson.room}` : ""}
                   </span>
                 </div>
-                <Chip neutral>{lesson.start}</Chip>
+                <Chip neutral className="shrink-0">{lesson.start}</Chip>
               </Link>
             ))}
             {matchedLessons.length === 0 && (
@@ -219,9 +219,9 @@ export function SearchView() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text"
+                className="flex min-w-0 items-center justify-between gap-2 py-2 text-left hover:text-accent-text"
               >
-                <span className="flex items-center gap-1.5 text-[14px] text-ink truncate">
+                <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-ink">
                   {item.kind === "grades" ? (
                     <GraduationCap className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
                   ) : (
@@ -229,7 +229,7 @@ export function SearchView() {
                   )}
                   <span className="truncate">{item.label}</span>
                 </span>
-                <Chip>{tr(lang, "Раздел", "Section")}</Chip>
+                <Chip className="shrink-0">{tr(lang, "Раздел", "Section")}</Chip>
               </Link>
             ))}
             {matchedFaculty.map(([name, lessonId]) => (
@@ -237,10 +237,10 @@ export function SearchView() {
                 key={name}
                 type="button"
                 onClick={() => openDialog("faculty-profile", lessonId)}
-                className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
+                className="flex min-w-0 items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
               >
-                <span className="text-[14px] font-medium text-ink">{name}</span>
-                <Chip>{tr(lang, "Профиль", "Profile")}</Chip>
+                <span className="min-w-0 truncate text-[14px] font-medium text-ink">{name}</span>
+                <Chip className="shrink-0">{tr(lang, "Профиль", "Profile")}</Chip>
               </button>
             ))}
             {matchedWidgets.slice(0, 3).map((w) => (
@@ -254,13 +254,13 @@ export function SearchView() {
                     openDialog("university-widget", w.id);
                   }
                 }}
-                className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
+                className="flex min-w-0 items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
               >
-                <span className="flex items-center gap-1.5 text-[14px] text-ink truncate">
+                <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-ink">
                   <Sparkles className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
-                  <span>{word(lang, w.title)}</span>
+                  <span className="truncate">{word(lang, w.title)}</span>
                 </span>
-                <Chip neutral>{tr(lang, "Сервис", "Service")}</Chip>
+                <Chip neutral className="shrink-0">{tr(lang, "Сервис", "Service")}</Chip>
               </button>
             ))}
           </div>

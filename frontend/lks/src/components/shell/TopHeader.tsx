@@ -59,13 +59,13 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
             <BurmalstuLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
           </Link>
-          <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
+          <span className="hidden lg:inline-block min-w-0 truncate border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
             {sectionName}
           </span>
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {showStudentControls && (
           <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
         )}
@@ -80,7 +80,7 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
             className="hidden sm:inline-flex btn-glass-pill !min-h-[34px] !px-2.5 !text-[12px] cursor-pointer"
           >
             <Users className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span className="tabular-num">{selectedGroupName}</span>
+            <span className="max-w-[110px] truncate tabular-num">{selectedGroupName}</span>
           </button>
         )}
 

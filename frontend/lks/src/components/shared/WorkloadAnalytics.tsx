@@ -664,8 +664,8 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
 
           {chartMode === "stacked" ? (
             <div className="flex-1 flex flex-col gap-3 min-h-[220px]">
-              <div className="relative flex-1 flex flex-col rounded-2xl bg-inset/75 border border-hairline p-3 sm:p-4">
-                <div className="grid flex-1 grid-cols-7 gap-1.5 sm:gap-3 items-end min-h-[190px] pt-5">
+              <div className="relative flex-1 flex flex-col rounded-2xl bg-inset/75 border border-hairline p-2 sm:p-4">
+                <div className="grid flex-1 grid-cols-7 gap-1 sm:gap-3 items-end min-h-[190px] pt-5">
                   {summary.dailySeries.map((d) => {
                     const isActive = activeDayPoint?.day === d.day;
                     const segments = [
@@ -700,11 +700,11 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
                           d.totalMin,
                           lang,
                         )}`}
-                        className={`group flex h-full flex-col items-center justify-end gap-1.5 rounded-xl px-1 py-1 transition-colors cursor-pointer ${
+                        className={`group flex h-full flex-col items-center justify-end gap-1.5 rounded-xl px-0.5 sm:px-1 py-1 transition-colors cursor-pointer ${
                           isActive ? "bg-selected/80 ring-1 ring-accent/40" : "hover:bg-hover"
                         }`}
                       >
-                        <span className="tabular-num text-[10.5px] font-semibold text-ink-muted">
+                        <span className="tabular-num text-[10px] sm:text-[10.5px] font-semibold text-ink-muted">
                           {hoursLabel}
                         </span>
                         <div className="flex w-full max-w-[34px] flex-1 items-end">
@@ -727,7 +727,7 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
                           </motion.div>
                         </div>
                         <span
-                          className={`text-[11.5px] font-semibold ${
+                          className={`text-[10.5px] sm:text-[11.5px] font-semibold ${
                             isActive ? "text-accent-text" : "text-ink-secondary"
                           }`}
                         >
@@ -791,13 +791,42 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
                   />
                 )}
 
-                {trendPoints.map(({ x, y, point }) => {
+                {trendPoints.map(({ x, y, point }, idx) => {
                   const isActive = activeDayPoint?.day === point.day;
                   const shortWeekday = capitalize(
                     formatDay(point.day, lang, { weekday: "short" }).replace(/\.$/, ""),
                   );
+                  const colStep =
+                    trendPoints.length > 1 ? trendPlotW / (trendPoints.length - 1) : trendPlotW;
+                  const hitX = idx === 0 ? 0 : x - colStep / 2;
+                  const hitW =
+                    idx === 0 || idx === trendPoints.length - 1 ? colStep / 2 + trendPadX : colStep;
                   return (
-                    <g key={point.day}>
+                    <g
+                      key={point.day}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isActive}
+                      aria-label={`${shortWeekday} ${dateShort(point.day, lang)}: ${formatDuration(
+                        point.totalMin,
+                        lang,
+                      )}`}
+                      className="cursor-pointer focus:outline-none"
+                      onClick={() => setSelectedDay(point.day)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedDay(point.day);
+                        }
+                      }}
+                    >
+                      <rect
+                        x={hitX}
+                        y={0}
+                        width={hitW}
+                        height={trendH}
+                        fill="transparent"
+                      />
                       <circle
                         cx={x}
                         cy={y}
@@ -805,17 +834,14 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
                         fill={isActive ? "var(--accent-cta)" : "var(--bg-canvas)"}
                         stroke={intensityColor(point.intensity)}
                         strokeWidth="2.5"
-                        className="cursor-pointer"
-                        onClick={() => setSelectedDay(point.day)}
                       />
                       <text
                         x={x}
                         y={trendH - 6}
                         textAnchor="middle"
-                        className={`text-[10.5px] font-semibold cursor-pointer ${
+                        className={`text-[10.5px] font-semibold ${
                           isActive ? "fill-[var(--accent-primary-text)]" : "fill-[var(--text-muted)]"
                         }`}
-                        onClick={() => setSelectedDay(point.day)}
                       >
                         {shortWeekday}
                       </text>
@@ -1337,8 +1363,8 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
             <ul role="list" className="grid gap-2.5">
               {summary.deadlineLoads.map((dl) => (
                 <li key={dl.day} className="grid gap-1">
-                  <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                    <span className="flex items-center gap-2 font-medium text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                    <span className="flex flex-wrap items-center gap-2 font-medium text-ink">
                       <time dateTime={dl.day}>{dateShort(dl.day, lang)}</time>
                       <span className="text-[11.5px] text-ink-muted tabular-num">
                         {tr(lang, `задач: ${dl.count}`, `tasks: ${dl.count}`)}

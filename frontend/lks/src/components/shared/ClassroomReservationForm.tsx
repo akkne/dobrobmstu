@@ -7,7 +7,7 @@ import { EQUIPMENT_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { formatTimeRange } from "@/lib/i18n/format";
 import type { Language } from "@/lib/schemas/portal";
 
-const fieldClass = "glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink";
+const fieldClass = "glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink";
 const labelClass = "grid min-w-0 gap-1 text-[13px] text-ink-secondary";
 const errors: Record<ReservationError, [string, string]> = {
   invalid: ["Проверьте дату, будущий интервал и вместимость.", "Check the date, future time slot and capacity."],
@@ -38,7 +38,7 @@ export function ClassroomReservationForm({ lang }: { lang: Language }) {
         event.preventDefault();
         void find();
       }}>
-        <fieldset disabled={isPending} className="grid grid-cols-2 gap-3">
+        <fieldset disabled={isPending} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-3">
           <legend className="mb-2 text-[13px] text-ink-muted">
             {tr(lang, "Время по Москве", "Moscow time")}
           </legend>
@@ -58,7 +58,7 @@ export function ClassroomReservationForm({ lang }: { lang: Language }) {
             {tr(lang, "Конец", "End time")}
             <input required type="time" className={fieldClass} value={draft.end} onChange={(event) => update("end", event.target.value)} />
           </label>
-          <label className={`${labelClass} col-span-2`}>
+          <label className={`${labelClass} sm:col-span-2`}>
             {tr(lang, "Оснащение", "Equipment")}
             <select className={fieldClass} value={draft.equipment} onChange={(event) => update("equipment", event.target.value)}>
               <option value="">{tr(lang, "Любое", "Any")}</option>

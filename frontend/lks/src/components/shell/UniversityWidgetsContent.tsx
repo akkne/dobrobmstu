@@ -401,11 +401,12 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
         </form>
 
         {barcodeSupported && (
-          <label className="grid gap-1 text-[13px] text-ink-muted">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-muted">
             {tr(lang, "Распознать QR из фотографии", "Read QR from an image")}
             <input
               type="file"
               accept="image/*"
+              className="w-full max-w-full min-w-0 text-[13px]"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
@@ -443,19 +444,19 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
           </label>
         )}
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {ROOM_CATALOG.map((room) => (
-            <div key={room.id} className="grid gap-1.5">
+            <div key={room.id} className="grid min-w-0 gap-1.5">
               <QrCodeSvg roomId={room.id} />
               <GlassPill
-                className="!min-h-[32px] !px-2.5 !text-[12px]"
+                className="!min-h-[32px] !px-2.5 !text-[12px] min-w-0"
                 onClick={() => {
                   closeDialog();
                   router.push(`/room/${encodeURIComponent(room.id)}`);
                 }}
               >
-                <MapPin className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
-                {room.name}
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+                <span className="truncate">{room.name}</span>
               </GlassPill>
             </div>
           ))}

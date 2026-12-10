@@ -77,6 +77,12 @@ export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdi
               {description}
             </small>
           )}
+          {!task.done && !groupedByDate && !deadline && (
+            <small className="sm:hidden tabular-num block text-[12px] text-ink-muted">
+              {date} · {duration}
+              {task.priority === "high" ? ` · ${tr(lang, "Высокий приоритет", "High priority")}` : ""}
+            </small>
+          )}
         </span>
         {!task.done && groupedByDate && (
           <span className="tabular-num shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-xs font-medium text-ink-secondary">
@@ -84,7 +90,7 @@ export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdi
           </span>
         )}
         {!task.done && !groupedByDate && !deadline && (
-          <span className="tabular-num shrink-0 text-right text-[12px] text-ink-muted">
+          <span className="hidden sm:inline tabular-num shrink-0 text-right text-[12px] text-ink-muted">
             {date} · {duration}
             {task.priority === "high" ? ` · ${tr(lang, "Высокий приоритет", "High priority")}` : ""}
           </span>
