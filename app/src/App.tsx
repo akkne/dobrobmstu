@@ -20,6 +20,7 @@ import { Auth } from "./screens/Auth";
 import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type AssistantTurn } from "./screens/Communications";
 import { Exchange } from "./screens/Exchange";
 import { ClassroomReservation } from "./screens/ClassroomReservation";
+import { CampusNavigation } from "./screens/CampusNavigation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
 import { Calendar, EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
@@ -311,6 +312,7 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
     case "notifications": return <NoticeList feed={feed} />;
     case "noticeSettings": return <NoticeSettings pushError={pushError} />;
     case "university": return <University />;
+    case "campusNavigation": return <CampusNavigation />;
     case "rooms": return <Rooms transfer={route.transfer} />;
     case "classroomReservation": return <ClassroomReservation />;
     case "room": return <RoomDetail id={route.id} />;
