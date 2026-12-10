@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SupportService.Application;
 using SupportService.Infrastructure;
 
@@ -9,6 +10,8 @@ namespace SupportService.Http;
 
 internal static class SupportEndpoints
 {
+    internal const string AccessRequestsPolicy = "access-requests";
+
     internal static void MapSupport(this WebApplication app)
     {
         var routes = app.MapGroup("/api/v1/support");
@@ -17,15 +20,22 @@ internal static class SupportEndpoints
         routes.MapGet("/staff/tickets", (HttpContext http, SsoSession session, TicketService tickets) =>
             HandleAsync(http, session, caller => caller.Role == "admin"
                 ? ListAsync(http, tickets, null) : throw new SupportFailure(403, "forbidden")));
-        routes.MapPost("/tickets", (HttpContext http, SsoSession session, TicketService tickets) =>
+        routes.MapPost("/tickets", (HttpContext http, SsoSession session, TicketService tickets, IOptions<SupportOptions> options) =>
             HandleAsync(http, session, async caller =>
             {
-                if (http.Request.Headers["Idempotency-Key"].Count != 1 ||
-                    !Guid.TryParse(http.Request.Headers["Idempotency-Key"][0], out var key) || key == Guid.Empty)
-                    throw new SupportFailure(400, "invalid_idempotency_key");
+                if (!options.Value.AiEnabled) throw new SupportFailure(503, "support_unavailable");
+                var key = CommandId(http);
                 var body = await ReadAsync<CreateTicket>(http);
                 return Results.Json(await tickets.CreateAsync(caller.Id, key, body, http.RequestAborted), statusCode: 202);
             }));
+        routes.MapPost("/access-requests", (HttpContext http, TicketService tickets) =>
+            HandleAsync(http, async () =>
+            {
+                var key = CommandId(http);
+                var body = await ReadAsync<CreateAccessRequest>(http);
+                return Results.Json(new AccessRequestReceipt(await tickets.CreateAccessRequestAsync(key, body, http.RequestAborted)),
+                    statusCode: 201);
+            })).RequireRateLimiting(AccessRequestsPolicy);
         routes.MapPost("/tickets/{id:guid}/decision", (Guid id, HttpContext http, SsoSession session, TicketService tickets) =>
             HandleAsync(http, session, async caller =>
             {
@@ -35,6 +45,11 @@ internal static class SupportEndpoints
         app.MapGet("/health/ready", async (SupportDb db, CancellationToken ct) =>
             await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
     }
+
+    private static Guid CommandId(HttpContext http) =>
+        http.Request.Headers["Idempotency-Key"].Count == 1 &&
+        Guid.TryParse(http.Request.Headers["Idempotency-Key"][0], out var key) && key != Guid.Empty
+            ? key : throw new SupportFailure(400, "invalid_idempotency_key");
 
     private static async Task<IResult> ListAsync(HttpContext http, TicketService tickets, Guid? owner)
     {
@@ -58,12 +73,15 @@ internal static class SupportEndpoints
             throw new SupportFailure(400, "invalid_input");
     }
 
-    private static async Task<IResult> HandleAsync(HttpContext http, SsoSession session, Func<Caller, Task<IResult>> action)
+    private static Task<IResult> HandleAsync(HttpContext http, SsoSession session, Func<Caller, Task<IResult>> action) =>
+        HandleAsync(http, async () => await action(await session.IdentifyAsync(http)));
+
+    private static async Task<IResult> HandleAsync(HttpContext http, Func<Task<IResult>> action)
     {
         http.Response.Headers.CacheControl = "no-store";
         try
         {
-            return await action(await session.IdentifyAsync(http));
+            return await action();
         }
         catch (SupportFailure error)
         {
@@ -83,7 +101,7 @@ internal static class SupportEndpoints
         }
     }
 
-    private static IResult Error(HttpContext http, int status, string code)
+    internal static IResult Error(HttpContext http, int status, string code)
     {
         var (ru, en) = status switch
         {
@@ -92,6 +110,7 @@ internal static class SupportEndpoints
             404 => ("Обращение не найдено.", "Support request not found."),
             409 when code == "decision_conflict" => ("Состояние обращения изменилось. Обновите список.", "The request status changed. Refresh the list."),
             409 => ("Этот ключ уже использован для другого обращения.", "This key already belongs to a different request."),
+            429 => ("Повторите отправку через минуту.", "Try again in one minute."),
             503 => ("Сервис обращений временно недоступен.", "Support is temporarily unavailable."),
             _ => ("Проверьте данные обращения.", "Check the request details.")
         };

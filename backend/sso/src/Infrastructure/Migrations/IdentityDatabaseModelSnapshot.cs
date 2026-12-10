@@ -164,6 +164,13 @@ namespace Sso.Infrastructure.Migrations
                     b.Property<Guid>("LinkId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("PasswordResetExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("AccountId");
 
                     b.HasIndex("ChallengeHash")
@@ -172,6 +179,9 @@ namespace Sso.Infrastructure.Migrations
                     b.HasIndex("ChatId")
                         .IsUnique()
                         .HasDatabaseName("IX_TelegramLinks_ChatId");
+
+                    b.HasIndex("PasswordResetHash")
+                        .IsUnique();
 
                     b.ToTable("TelegramLinks");
                 });

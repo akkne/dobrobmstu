@@ -19,7 +19,7 @@ Compose сохраняет БД в томе sso-data и выполняет ми�
 
 ## Тестовая почта
 
-`SSO_EMAIL_ENABLED=false` разрешает локальный вход без почты. Эндпоинты запроса писем отвечают 202 без выпуска кода. Смена известного пароля доступна. Для проверки полного восстановления установите `true` и пересоздайте SSO командой `docker compose --project-directory . -f infra/compose/compose.yaml up -d sso`. Мок платёжного сервиса сохраняет письма в локальном ящике PostgreSQL. Внешние вызовы отсутствуют. Для просмотра письма синтетического пользователя откройте psql:
+`SSO_EMAIL_ENABLED=false` разрешает локальный вход без почты. Запрос письма подтверждения отвечает 202 без выпуска кода. Для проверки подтверждения почты установите `true` и пересоздайте SSO командой `docker compose --project-directory . -f infra/compose/compose.yaml up -d sso`. Мок платёжного сервиса сохраняет письма в локальном ящике PostgreSQL. Для просмотра письма синтетического пользователя откройте psql:
 
 ```bash
 docker compose --project-directory . -f infra/compose/compose.yaml exec sso-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -31,7 +31,7 @@ FROM "MockPaymentMailbox" m JOIN "EmailActions" a ON a."Id" = m."EmailActionId"
 WHERE m."Recipient" = 'student@example.test';
 ```
 
-Передайте код VerifyEmail в /email/confirm или код ResetPassword в /password/reset. Тела и сроки приведены в [контракте](api-schema.md).
+Передайте код VerifyEmail в `/email/confirm`. [Тела и сроки](api-schema.md)
 
 ## Проверки из корня
 
@@ -47,10 +47,8 @@ docker compose --project-directory . -f infra/compose/compose.yaml config --quie
 
 Для диагностики серверной ошибки сопоставьте requestId ответа с журналом SSO.
 
-## Привязка Telegram по схеме
-
-Вошедший пользователь выбирает «Привязать Telegram». SSO выдаёт короткоживущий диплинк с зашифрованным внутренним ID. Telegram Service принимает /start и предъявляет привязку SSO. Формат зашифрованного параметра, ключи для двух сервисов и их ротацию нужно согласовать до реализации. Access- и refresh-токены остаются в штатном потоке SSO. Unit — срок и назначение ссылки; integration — два конкурентных погашения с разными Telegram ID.
-
-[API](api-schema.md) · [Данные](database-schema.md) · [Карта бэкенда](../../../docs/backend-plan.md)
+## Привязка и восстановление через Telegram
 
 Привязку личного чата и отдельные полномочия чтения Telegram включает пара `Telegram__BotName` и `Telegram__ServiceKey`. В Compose это `TELEGRAM_BOT_NAME` и `TELEGRAM_SERVICE_KEY`. [HTTP и состояние привязки](api-schema.md#привязка-telegram)
+
+Для проверки восстановления привяжите тестовый аккаунт к боту, выйдите из портала, выберите «Забыли пароль» и откройте бота. Запросите ссылку, задайте новый пароль на HTTPS-странице и войдите повторно. Проверьте отказ при повторном использовании ссылки, истечение через 10 минут и завершение старых сеансов. В чате без привязки бот предложит форму ИТ-поддержки. [Контракт восстановления](api-schema.md#восстановление-пароля) · [Настройка бота](../../telegram_bot/docs/README.md)

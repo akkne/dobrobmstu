@@ -10,14 +10,47 @@ namespace SupportService.Tests;
 public sealed class TicketTests
 {
     [Fact]
+    public async Task AccessRequest_WhenReplayed_ReachesOnlyStaffWithoutRequestingAi()
+    {
+        var options = TestDatabase();
+        await using var db = new SupportDb(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            var input = new CreateAccessRequest(" student@example.test ", " I lost access to my account. ");
+            var command = Guid.NewGuid();
+            var ids = await Task.WhenAll(CreateAsync(), CreateAsync());
+            Assert.Equal(ids[0], ids[1]);
+            var service = Use(db);
+            Assert.Equal("invalid_ticket", (await Assert.ThrowsAsync<SupportFailure>(() =>
+                service.CreateAccessRequestAsync(Guid.NewGuid(), input with { ContactEmail = "bad-email" }, default))).Code);
+            Assert.Equal("idempotency_conflict", (await Assert.ThrowsAsync<SupportFailure>(() =>
+                service.CreateAccessRequestAsync(command, input with { Description = "Changed" }, default))).Code);
+            var ticket = Assert.Single((await service.ListAsync(null, long.MaxValue, 50, default)).Items);
+            Assert.Equal(ids[0], ticket.Id);
+            Assert.Equal("it", ticket.Service);
+            Assert.Equal("kept", ticket.Status);
+            Assert.Equal("student@example.test", ticket.ContactEmail);
+            Assert.Equal("I lost access to my account.", ticket.Description);
+            Assert.Empty((await service.ListAsync(Guid.NewGuid(), long.MaxValue, 50, default)).Items);
+            Assert.Equal("support.ticket-kept.v1", (await db.Outbox.SingleAsync()).Topic);
+
+            async Task<Guid> CreateAsync()
+            {
+                await using var session = new SupportDb(options);
+                return await Use(session).CreateAccessRequestAsync(command, input, default);
+            }
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [Fact]
     public async Task Ticket_WhenReplayedAndKept_PublishesOneConfirmationAndRestrictsAccess()
     {
-        var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SUPPORT_TEST_DATABASE")
-            ?? throw new InvalidOperationException("Set SUPPORT_TEST_DATABASE to a test server with CREATEDB privileges."))
-        {
-            Database = $"support_test_{Guid.NewGuid():N}"
-        };
-        var options = new DbContextOptionsBuilder<SupportDb>().UseNpgsql(connection.ConnectionString).Options;
+        var options = TestDatabase();
         await using var db = new SupportDb(options);
         try
         {
@@ -89,4 +122,14 @@ public sealed class TicketTests
     }
 
     private static TicketService Use(SupportDb db) => new(new TicketStore(db), TimeProvider.System);
+
+    private static DbContextOptions<SupportDb> TestDatabase()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SUPPORT_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Set SUPPORT_TEST_DATABASE to a test server with CREATEDB privileges."))
+        {
+            Database = $"support_test_{Guid.NewGuid():N}"
+        };
+        return new DbContextOptionsBuilder<SupportDb>().UseNpgsql(connection.ConnectionString).Options;
+    }
 }

@@ -51,6 +51,10 @@ class Answer(BaseModel):
     text: str = Field(min_length=1)
 
 
+class PasswordReset(BaseModel):
+    token: str = Field(pattern=r"^[a-f0-9]{64}$", repr=False)
+
+
 class Portal:
     def __init__(
         self, session: aiohttp.ClientSession, sso: str, planner: str, ai: str, key: str
@@ -126,6 +130,20 @@ class Portal:
         if destination not in {identity.chatId, identity.id}:
             raise PortalError(503)
         return identity
+
+    async def issue_password_reset(self, chat_id: int) -> PasswordReset | None:
+        try:
+            return await self.request(
+                "POST",
+                self.sso + "/password-reset",
+                TypeAdapter(PasswordReset),
+                self.service_headers,
+                body={"chatId": chat_id},
+            )
+        except PortalError as error:
+            if error.status == 404:
+                return None
+            raise
 
     async def recipients(self) -> AsyncIterator[UUID]:
         params: dict[str, str] = {}
