@@ -15,7 +15,7 @@ try {
     var portal = JSON.parse(localStorage.getItem("burmalstu.offline.v1") || localStorage.getItem("potok.offline.v1") || "null");
     theme = (portal && (portal.theme === "dark" || portal.theme === "light"))
       ? portal.theme
-      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      : "light";
   }
   document.documentElement.dataset.theme = theme;
 } catch (e) {}

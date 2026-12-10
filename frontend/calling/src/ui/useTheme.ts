@@ -16,9 +16,7 @@ function readTheme(): ThemeMode {
   } catch {
     /* Ignore unavailable storage. */
   }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  return "light";
 }
 
 export function useTheme(): { theme: ThemeMode; toggleTheme: () => void } {
@@ -27,16 +25,6 @@ export function useTheme(): { theme: ThemeMode; toggleTheme: () => void } {
   useEffect(() => {
     const sync = () => setTheme(readTheme());
     queueMicrotask(sync);
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onMediaChange = () => {
-      try {
-        if (!localStorage.getItem(STORAGE_KEY)) sync();
-      } catch {
-        sync();
-      }
-    };
-    media.addEventListener("change", onMediaChange);
-    return () => media.removeEventListener("change", onMediaChange);
   }, []);
 
   const toggleTheme = useCallback(() => {
