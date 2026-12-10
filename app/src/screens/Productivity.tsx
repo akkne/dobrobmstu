@@ -21,6 +21,9 @@ export function Tasks() {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
   }, []);
+  const action = useAction();
+  const ordered = resource.data?.filter(item => item.done === done).sort((a, b) =>
+    (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || Number(b.priority === "high") - Number(a.priority === "high"));
   return <Page>
     <Row>
       <Button primary label={t("Добавить задачу", "Add task")} onPress={() => navigate({ name: "task" })} />
@@ -31,13 +34,20 @@ export function Tasks() {
         <Button label={t("Предстоит", "Upcoming")} selected={!done} onPress={() => setDone(false)} />
         <Button label={t("Готово", "Completed")} selected={done} onPress={() => setDone(true)} />
       </Row>
-      <Data resource={{ ...resource, data: resource.data?.filter((item) => item.done === done) }}>
-        {(tasks) => tasks.map((item) => <Entry key={item.id} title={item.title}
-          detail={[item.subject, item.dueDate ? dateShort(item.dueDate.slice(0, 10), lang) : undefined,
-            item.dueDate ? formatRemainingTime(deadlineRemainingMinutes(item.dueDate, now) ?? 0, lang) : undefined,
-            formatDuration(item.minutes, lang)].filter(Boolean).join(" · ")}
-          onPress={() => navigate({ name: "task", task: item })} />)}
+      <Data resource={{ ...resource, data: ordered }} empty={done ? t("Выполненных задач пока нет", "No completed tasks yet") : t("Нет открытых задач", "No open tasks")}>
+        {tasks => tasks.map(item => <View key={item.id}>
+          <Entry title={item.title} right={item.priority === "high" ? t("Высокий приоритет", "High priority") : undefined}
+            detail={[item.subject, item.dueDate ? dateShort(item.dueDate.slice(0, 10), lang) : t("Без срока", "No deadline"),
+              item.dueDate && !item.done ? formatRemainingTime(deadlineRemainingMinutes(item.dueDate, now) ?? 0, lang) : undefined,
+              item.minutes ? formatDuration(item.minutes, lang) : undefined, item.status === "inProgress" && t("В работе", "In progress")].filter(Boolean).join(" · ")}
+            onPress={() => navigate({ name: "task", task: item })} />
+          <Button variant="plain" label={done ? t("Вернуть в работу", "Reopen") : t("Отметить выполненной", "Mark complete")}
+            disabled={action.busy || resource.loading} onPress={() => void action.run(async () => {
+              await setWorkTaskStatus(api, item, done ? "todo" : "done"); resource.retry();
+            })} />
+        </View>)}
       </Data>
+      <ActionState action={action} />
     </Card>
   </Page>;
 }
