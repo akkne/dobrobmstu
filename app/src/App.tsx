@@ -133,7 +133,7 @@ export function App() {
                 void api.clear().then(restore.retry).catch(setSessionMessage);
               }} />}
               {sessionMessage != null && <ErrorState error={sessionMessage} />}
-            </Card></Page> : user && user.role !== "admin"
+            </Card></Page> : user
               ? <Portal key={user.id} user={user} setUser={setUser} signOut={signOut} />
               : <View style={{ flex: 1 }}>
                 {sessionMessage != null && <View style={{ padding: 16 }}>
