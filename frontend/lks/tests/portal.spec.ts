@@ -52,13 +52,13 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.getByRole("button", { name: /Переключить тему/i }).click();
     await expect(html).toHaveAttribute("data-theme", "dark");
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 14, 21)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(4, 7, 12)");
 
     await page.getByRole("button", { name: "Поиск по порталу", exact: true }).click();
     const search = page.getByRole("dialog", { name: "Поиск по порталу" });
     await search.getByRole("searchbox", { name: "Название занятия или раздела" }).fill("Главная");
     await expect(search.getByRole("button", { name: "Главная", exact: true })).toBeVisible();
-    await expect(page.locator(".bg-scrim")).toHaveCSS("background-color", "rgba(10, 14, 21, 0.72)");
+    await expect(page.locator(".bg-scrim")).toHaveCSS("background-color", "rgba(3, 7, 13, 0.72)");
     await page.keyboard.press("Escape");
 
     await page.getByRole("button", { name: /Переключить язык/i }).click();
@@ -70,8 +70,8 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await nav.getByRole("link", { name: "Study", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
     const addTask = page.getByRole("button", { name: "Add task" });
-    await expect(addTask).toHaveCSS("background-color", "rgb(240, 241, 245)");
-    await expect(addTask).toHaveCSS("color", "rgb(10, 14, 21)");
+    await expect(addTask).toHaveCSS("background-color", "rgb(180, 215, 233)");
+    await expect(addTask).toHaveCSS("color", "rgb(16, 29, 40)");
 
     await page.getByRole("button", { name: "Search portal", exact: true }).click();
     const englishSearch = page.getByRole("dialog", { name: "Search portal" });
