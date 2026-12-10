@@ -115,3 +115,25 @@ test("administrator opens a delivery drill-down and approves a booking", async (
   await page.getByRole("button", { name: "Approve request" }).click();
   await expect(page.getByText("Decision saved.")).toBeVisible();
 });
+
+test("administrator can promote a user from the accounts tab", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({
+    access: "admin-test-access", refresh: "admin-test-refresh",
+  })));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: admin }));
+  const member = { id, email: "member@example.test", displayName: "Member", role: "student", disabled: false };
+  await page.route("**/api/v1/admin/users?limit=100", (route) => route.fulfill({ json: { items: [member], nextCursor: null } }));
+  await page.route(`**/api/v1/admin/users/${id}`, (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    expect(route.request().postDataJSON()).toEqual({ role: "teacher" });
+    return route.fulfill({ json: { ...member, role: "teacher" } });
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Аккаунты", exact: true }).click();
+  const role = page.getByLabel("Роль для member@example.test");
+  await expect(role).toHaveValue("student");
+  await role.selectOption({ label: "Преподаватель" });
+  await expect(role).toHaveValue("teacher");
+  await switchLanguage(page, "en");
+  await expect(page.getByLabel("Role for member@example.test")).toBeVisible();
+});

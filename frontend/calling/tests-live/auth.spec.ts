@@ -47,7 +47,9 @@ test("unified SSO returns both sign-in and registration to the same invitation",
     await adminPage.getByLabel("Пароль", { exact: true }).fill(adminPassword);
     await adminPage.locator("form").getByRole("button", { name: "Войти", exact: true }).click();
     await expect(adminPage).toHaveURL(baseURL + "/admin");
+    await adminPage.getByRole("button", { name: "Аккаунты", exact: true }).click();
     const role = adminPage.getByLabel(`Роль для ${teacherEmail}`);
+    await expect(role).toBeVisible();
     const changed = adminPage.waitForResponse((response) =>
       response.request().method() === "PATCH" &&
       new URL(response.url()).pathname === api + "/admin/users/" + createdIds[0],
