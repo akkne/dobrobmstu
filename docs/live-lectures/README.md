@@ -22,7 +22,7 @@
 | Проверено в платформе | Следствие для разработки |
 | --- | --- |
 | SSO хранит пользователей в PostgreSQL, в таблице `Accounts`. Профиль содержит UUID и роль `student`, `teacher` или `admin`. Access-токены непрозрачные. [База SSO](../../backend/sso/docs/database-schema.md) · [API SSO](../../backend/sso/docs/api-schema.md) | Сервис эфиров получает личность и актуальную роль через внутренний `GET /api/v1/users/me` с реквизитами текущего запроса. Для связи достаточно UUID. |
-| Шлюз на .NET/YARP обслуживает маршруты SSO. В Compose клиент приходит по HTTP на порт 8000. [Маршруты](../../backend/api_gateway/src/appsettings.json) · [Compose](../../compose.yaml) | Раздел live-rooms объявлен на шлюзе. При запуске конфигурации лекций Caddy добавляет HTTPS и HTTP/3, а Janus и TURN принимают медиа. |
+| Шлюз на .NET/YARP обслуживает маршруты SSO. В Compose клиент приходит по HTTP на порт 8000. [Маршруты](../../backend/api_gateway/src/appsettings.json) · [Compose](../../infra/compose/compose.yaml) | Раздел live-rooms объявлен на шлюзе. При запуске конфигурации лекций Caddy добавляет HTTPS и HTTP/3, а Janus и TURN принимают медиа. |
 | У сервисов собственные БД. В репозитории есть SSO и шлюз, для конференций выделен клиент frontend/calling. Расписание описано как проект. [Архитектура](../architecture.md) · [Общий API](../api-schema.md) | Эфир получает собственный ID и заголовок. Вход по приглашению работает без расписания, каталога курсов, таблицы лекций и публичного интернета. |
 
 ## Компоненты и протоколы

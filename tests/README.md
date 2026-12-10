@@ -17,12 +17,25 @@
 
 ## Уведомления и Telegram
 
-На отдельном Compose-проекте с тестовой БД задайте `COMPOSE_FILE=compose.yaml:tests/notifications/compose.yaml`, поднимите `docker compose up -d --build api-gateway telegram-bot` и выполните `python3 tests/notifications_flow.py http://localhost:8000`. Проверка использует реальные SSO, Gateway, Kafka и базы SSO и Notifications. Вместо внешнего Telegram запускается локальный Bot API с синтетическим токеном и тестовым личным чатом.
-
-На отдельном тестовом стенде задайте `COMPOSE_FILE=compose.yaml:compose.academic.yaml:tests/academic/compose.yaml`, поднимите учебный контур по [инструкции](../infra/README.md) и создайте тестового администратора по [паспорту SSO](../backend/sso/docs/README.md). Экспортируйте CONTEXT_SERVICE_KEY, SSO_ADMIN_EMAIL и SSO_ADMIN_PASSWORD. Следующие проверки создают синтетические записи и используют реальные PostgreSQL, Kafka и Elasticsearch.
+На отдельном Compose-проекте с тестовой БД выполните из корня репозитория.
 
 ```bash
-python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)"
+export COMPOSE_FILE=infra/compose/compose.yaml:infra/compose/tests/notifications/compose.yaml
+docker compose --project-directory . up -d --build api-gateway telegram-bot
+python3 tests/notifications_flow.py http://localhost:8000
+```
+
+Проверка использует реальные SSO, Gateway, Kafka и базы SSO и Notifications. Вместо внешнего Telegram запускается локальный Bot API с синтетическим токеном и тестовым личным чатом.
+
+## Учебные события
+
+Подготовьте отдельный стенд по [инструкции учебного контура](../infra/README.md#учебные-сервисы-и-доставка-в-ai-context). Экспортируйте CONTEXT_SERVICE_KEY, SSO_ADMIN_EMAIL и SSO_ADMIN_PASSWORD. Проверки создают синтетические записи и используют реальные PostgreSQL, Kafka и Elasticsearch. Выполните из корня репозитория.
+
+```bash
+export COMPOSE_FILE=infra/compose/compose.yaml:infra/compose/compose.academic.yaml:infra/compose/tests/academic/compose.yaml
+docker compose --project-directory . up -d --build api-gateway academic-directory scheduling planner ai-context
+docker compose --project-directory . run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose --project-directory . port ai-context 8080)"
 python3 tests/academic/kafka_replay.py
 ```
 
@@ -30,4 +43,4 @@ python3 tests/academic/kafka_replay.py
 
 ## Messenger
 
-`python3 tests/messenger_flow.py http://localhost:8000` создаёт три временные учётные записи, отправляет команды через Kafka, проверяет квитанции, пагинацию, повтор отправки, конфликт текста и границы доступа. Используйте тестовый экземпляр с отключённой почтой SSO. Аккаунты удаляются при завершении, история тестового диалога сохраняется. На отдельном стенде с `tests/messenger/compose.yaml` добавьте `--service "http://$(docker compose port messenger 8080)"` для проверки метрики сохранений. [Запуск и тесты хранилища](../backend/messenger/tests/README.md)
+`python3 tests/messenger_flow.py http://localhost:8000` создаёт три временные учётные записи, отправляет команды через Kafka, проверяет квитанции, пагинацию, повтор отправки, конфликт текста и границы доступа. Используйте тестовый экземпляр с отключённой почтой SSO. Аккаунты удаляются при завершении, история тестового диалога сохраняется. На отдельном стенде с `infra/compose/tests/messenger/compose.yaml` добавьте `--service "http://$(docker compose --project-directory . port messenger 8080)"` для проверки метрики сохранений. [Запуск и тесты хранилища](../backend/messenger/tests/README.md)

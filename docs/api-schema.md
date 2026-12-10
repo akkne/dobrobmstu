@@ -1,6 +1,6 @@
 # Общий API портала
 
-Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. При базовом запуске локальный фасад [Portal Service](../backend/portal_service/docs/api-schema.md) обслуживает маршруты портала через шлюз ([решение 0056](decisions/0056-lks-portal-frontend-and-backend.md)). При подключении compose.academic.yaml учебные разделы обслуживают три предметных сервиса. [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
+Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. При базовом запуске локальный фасад [Portal Service](../backend/portal_service/docs/api-schema.md) обслуживает маршруты портала через шлюз ([решение 0056](decisions/0056-lks-portal-frontend-and-backend.md)). При подключении infra/compose/compose.academic.yaml учебные разделы обслуживают три предметных сервиса. [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
 
 ## Реестр HTTP и событий
 
@@ -8,7 +8,7 @@
 
 | Владелец и подробный контракт | Действует | Проект |
 | --- | --- | --- |
-| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч. `GET /health/ready` проверяет SSO. С `compose.messenger.yaml` шлюз публикует команды Messenger в Kafka и проксирует чтение | Маршруты к новым владельцам |
+| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч. `GET /health/ready` проверяет SSO. С `infra/compose/compose.messenger.yaml` шлюз публикует команды Messenger в Kafka и проксирует чтение | Маршруты к новым владельцам |
 | [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
 | [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |

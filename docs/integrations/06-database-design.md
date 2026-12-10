@@ -283,6 +283,6 @@ erDiagram
 
 По стандарту `backend/sso` ([database-schema.md](../../backend/sso/docs/database-schema.md)):
 1. **Миграция `0001_InitialIntegrationsSchema`:** создаёт все 12 таблиц, частичные уникальные индексы (`UX_Connections_Owner_Provider_ExtAccount`, `UX_Jobs_ActiveDeduplication`) и индексы выборки.
-2. **Применение:** отдельный init-контейнер `integrations-migrate` (команда `["migrate"]`) в `compose.yaml`, запускающийся после `healthcheck` `integrations-db` и до старта `integrations`.
+2. **Применение:** отдельный init-контейнер `integrations-migrate` (команда `["migrate"]`) в `infra/compose/compose.yaml`, запускающийся после `healthcheck` `integrations-db` и до старта `integrations`.
 3. **Проверка в CI:** интеграционные тесты на изолированной тестовой БД применяют миграции на пустую БД, проверяют идемпотентность повторного запуска (`migrate` × 2), сверяют модель с `IntegrationsDbContextModelSnapshot` и удаляют временную БД.
 4. **Откат:** поддерживается снятием согласованного дампа PostgreSQL перед обновлением версии образа; миграции проектируются исключительно аддитивно (expand-and-contract).

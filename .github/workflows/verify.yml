@@ -10,7 +10,7 @@ jobs:
   messenger:
     runs-on: ubuntu-latest
     env:
-      COMPOSE_FILE: compose.yaml:compose.messenger.yaml:tests/messenger/compose.yaml
+      COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/compose.messenger.yaml:infra/compose/tests/messenger/compose.yaml
       SSO_DB_PASSWORD: sso-ci-only
       MESSENGER_MONGO_ADMIN_PASSWORD: mongo-ci-only
       MESSENGER_DB_PASSWORD: messenger-ci-only
@@ -21,21 +21,21 @@ jobs:
           dotnet-version: 10.0.x
       - name: Start Messenger and its dependencies
         run: |
-          docker compose config --quiet
-          docker compose up -d --build api-gateway
+          docker compose --project-directory . config --quiet
+          docker compose --project-directory . up -d --build api-gateway
       - name: Verify the service and its storage adapters
         run: |
-          export MESSENGER_TEST_MONGO="mongodb://messenger_admin:${MESSENGER_MONGO_ADMIN_PASSWORD}@$(docker compose port messenger-mongo 27017)/?authSource=admin&directConnection=true&replicaSet=messenger"
-          export MESSENGER_TEST_REDIS="$(docker compose port messenger-redis 6379)"
+          export MESSENGER_TEST_MONGO="mongodb://messenger_admin:${MESSENGER_MONGO_ADMIN_PASSWORD}@$(docker compose --project-directory . port messenger-mongo 27017)/?authSource=admin&directConnection=true&replicaSet=messenger"
+          export MESSENGER_TEST_REDIS="$(docker compose --project-directory . port messenger-redis 6379)"
           dotnet restore backend/messenger/Messenger.slnx
           dotnet format backend/messenger/Messenger.slnx --no-restore --verify-no-changes
           dotnet build backend/messenger/Messenger.slnx --no-restore
           dotnet test backend/messenger/Messenger.slnx --no-build
       - name: Verify Messenger through the gateway
-        run: python3 tests/messenger_flow.py http://localhost:8000 --service "http://$(docker compose port messenger 8080)"
+        run: python3 tests/messenger_flow.py http://localhost:8000 --service "http://$(docker compose --project-directory . port messenger 8080)"
       - name: Show container state on failure
         if: failure()
-        run: docker compose ps --all
+        run: docker compose --project-directory . ps --all
   academic:
     runs-on: ubuntu-latest
     services:
@@ -65,7 +65,7 @@ jobs:
       CONTEXT_SERVICE_KEY: integration-test-only-internal-context-key
       SSO_ADMIN_EMAIL: academic-smoke-admin@example.test
       SSO_ADMIN_PASSWORD: academic-smoke-password-ci
-      COMPOSE_FILE: compose.yaml:compose.academic.yaml:tests/academic/compose.yaml
+      COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/compose.academic.yaml:infra/compose/tests/academic/compose.yaml
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -73,8 +73,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Start infrastructure for service integration tests
         run: |
-          docker compose up -d --wait kafka
-          docker compose up --exit-code-from academic-topics --no-deps academic-topics
+          docker compose --project-directory . up -d --wait kafka
+          docker compose --project-directory . up --exit-code-from academic-topics --no-deps academic-topics
           PGPASSWORD=ci-only createdb -h localhost -U postgres scheduling_tests
           PGPASSWORD=ci-only createdb -h localhost -U postgres planner_tests
       - name: Check four service solutions with PostgreSQL
@@ -103,7 +103,7 @@ jobs:
           export AI_DB_PASSWORD=ai-ci-only SUPPORT_DB_PASSWORD=support-ci-only
           export SUPPORT_AI_KEY=ci-only-support-ai-key-1234567890
           export SUPPORT_DOCUMENTS_KEY=ci-only-support-documents-key-1234567890
-          docker compose -f compose.yaml -f compose.academic.yaml -f compose.ai.yaml -f compose.support.yaml config --quiet
+          docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.support.yaml config --quiet
       - name: Check Classroom Reservation
         run: |
           project=backend/classroom_reservation/src/ClassroomReservation.csproj
@@ -112,14 +112,14 @@ jobs:
           dotnet build "$project" --no-restore
       - name: Verify academic delivery and classroom reservation end to end
         run: |
-          docker compose config --quiet
-          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context classroom-reservation
-          docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
-          python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)"
+          docker compose --project-directory . config --quiet
+          docker compose --project-directory . up -d --build api-gateway academic-directory scheduling planner ai-context classroom-reservation
+          docker compose --project-directory . run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+          python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose --project-directory . port ai-context 8080)"
           python3 tests/academic/kafka_replay.py
       - name: Show container state on failure
         if: failure()
-        run: docker compose ps --all
+        run: docker compose --project-directory . ps --all
   calling:
     uses: ./.github/workflows/calling.yml
   conference:
@@ -141,6 +141,7 @@ jobs:
           --health-cmd pg_isready --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
+      COMPOSE_FILE: infra/compose/compose.yaml
       LIVE_TEST_CONNECTION: postgres://postgres:ci-only@localhost:5432/postgres?sslmode=disable
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       INTEGRATIONS_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
@@ -179,7 +180,7 @@ jobs:
       - run: dotnet test backend/notifications/Notifications.slnx --no-build
       - name: Check notifications consumer with Kafka
         run: |
-          docker compose up --build -d notifications
+          docker compose --project-directory . up --build -d notifications
           backend/notifications/tests/integration/consume-probe.sh
       - uses: actions/setup-go@v6
         with:
@@ -215,7 +216,7 @@ jobs:
           dotnet format backend/integrations/Integrations.slnx --no-restore --verify-no-changes
           dotnet build backend/integrations/Integrations.slnx --no-restore
           dotnet test backend/integrations/Integrations.slnx --no-build
-          docker compose --profile integrations config --quiet
+          docker compose --project-directory . --profile integrations config --quiet
       - run: dotnet restore backend/api_gateway/ApiGateway.slnx
       - run: dotnet format backend/api_gateway/ApiGateway.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/api_gateway/ApiGateway.slnx --no-restore
@@ -252,18 +253,18 @@ jobs:
           ruff format --check src tests
           mypy src
           pytest
-      - run: docker compose -f compose.yaml -f compose.ai.yaml config --quiet
+      - run: docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml config --quiet
       - run: docker build -t dobrobmstu-ai-call:ci backend/ai_call_service
-      - run: docker compose --profile telegram config --quiet
+      - run: docker compose --project-directory . --profile telegram config --quiet
       - name: Check gateway with SSO and PostgreSQL
         run: |
-          docker compose up --build -d api-gateway
+          docker compose --project-directory . up --build -d api-gateway
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
           python3 tests/gateway_sso.py http://localhost:8000
       - name: Check idempotent notification delivery and Telegram account linking
         env:
-          COMPOSE_FILE: compose.yaml:tests/notifications/compose.yaml
+          COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/tests/notifications/compose.yaml
         run: |
-          docker compose up -d --build api-gateway telegram-bot
+          docker compose --project-directory . up -d --build api-gateway telegram-bot
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
           python3 tests/notifications_flow.py http://localhost:8000

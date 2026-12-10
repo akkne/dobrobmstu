@@ -6,7 +6,7 @@
 
 В соответствии с принципом отказа от преждевременного усложнения ([03-system-architecture.md](03-system-architecture.md)) для очереди синхронизации **не вводится Redis/RabbitMQ**:
 - **Очередь задач** реализована в PostgreSQL 17 поверх таблицы `IntegrationSyncJobs` с выборкой батчей через `FOR UPDATE SKIP LOCKED` (позволяет запускать несколько реплик `--mode=worker` без дублирующего захвата).
-- **Apache Kafka** (уже присутствующий в `compose.yaml`) используется для шины доменных событий (`integrations.events.v1` через Transactional Outbox) и приёма событий изменений от внутреннего расписания.
+- **Apache Kafka** (уже присутствующий в `infra/compose/compose.yaml`) используется для шины доменных событий (`integrations.events.v1` через Transactional Outbox) и приёма событий изменений от внутреннего расписания.
 
 ---
 

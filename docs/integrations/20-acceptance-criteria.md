@@ -32,6 +32,6 @@
 
 ## 4. API, Frontend (RU/EN) и эксплуатация
 - [ ] Реализованы все 17 endpoint'ов `/api/v1/integrations/*` за YARP `api_gateway` с `Idempotency-Key` и ошибками в формате `{code, message, requestId}`.
-- [ ] UI `Settings -> Integrations` соответствует дизайн-системе Burmalstu ([DESIGN.md](../../DESIGN.md)), поддерживает Light/Dark темы, все 9 состояний, онбординг Apple, управление с клавиатуры и полностью переведён на RU и EN.
+- [ ] UI `Settings -> Integrations` соответствует дизайн-системе Burmalstu ([DESIGN.md](../DESIGN.md)), поддерживает Light/Dark темы, все 9 состояний, онбординг Apple, управление с клавиатуры и полностью переведён на RU и EN.
 - [ ] Фоновые очереди используют `SKIP LOCKED`, `DeduplicationKey`, exponential backoff with jitter, DLQ, автопродление webhooks за 24 ч и резервный polling раз в 6 ч.
 - [ ] Настроены `/health/live`, `/health/ready`, Prometheus/OTel метрики, алерты и проверены все 14 тестовых сценариев из [15-testing-strategy.md](15-testing-strategy.md).

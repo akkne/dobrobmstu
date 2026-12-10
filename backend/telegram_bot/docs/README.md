@@ -11,7 +11,7 @@ Notifications хранит веб-настройки, ленту, сроки и 
 В корневом `.env` задайте `TELEGRAM_BOT_NAME` без `@`, токен BotFather в `TELEGRAM_BOT_TOKEN`, случайный `TELEGRAM_SERVICE_KEY` и доступный пользователям HTTPS-origin в `TELEGRAM_WEB_URL`. Для учебных БД и модели используйте [инструкции Compose](../../../infra/README.md#учебные-сервисы-и-доставка-в-ai-context) и [настройку AI Call](../../ai_call_service/docs/README.md). Группы и занятия должны быть заведены в Academic Directory и Scheduling.
 
 ```sh
-docker compose -f compose.yaml -f compose.academic.yaml -f compose.ai.yaml \
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai.yaml \
   up -d --build api-gateway planner ai-call-service telegram-bot
 ```
 
