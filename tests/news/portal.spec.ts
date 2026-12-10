@@ -27,6 +27,33 @@ test("landing, archive and theme are responsive in both languages", async ({ pag
   await expect(page.locator("nextjs-portal")).toHaveCount(0);
 });
 
+test("404 uses a standalone screen in both languages", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Перейти к содержимому" })).toBeFocused();
+
+  for (const [locale, title] of [
+    ["ru", "404 · Страница не найдена"],
+    ["en", "404 · Page not found"],
+  ]) {
+    if (locale === "en") {
+      await page.goto("/");
+      await page.getByRole("button", { name: /Switch to English/ }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await page.setViewportSize({ width: 390, height: 860 });
+    }
+
+    for (const path of ["/missing-portal-route", "/news/missing-publication"]) {
+      expect((await page.goto(path))?.status()).toBe(404);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await expect(page.getByRole("main").getByRole("heading", { name: title, level: 1 })).toBeVisible();
+      await expect(page.locator("header, footer, nav")).toHaveCount(0);
+      await expect(page.getByRole("link")).toHaveCount(0);
+      await expect(page.getByRole("button")).toHaveCount(0);
+    }
+  }
+});
+
 test("real SSO admin edits, uploads, resolves a conflict, publishes and unpublishes", async ({ browser, page }) => {
   test.skip(!email || !password, "Set test credentials for an isolated SSO instance.");
   await page.goto("/admin/news");

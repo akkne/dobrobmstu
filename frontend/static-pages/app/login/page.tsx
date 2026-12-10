@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Waves } from "../../components/brand";
 import { Preferences } from "../../components/preferences";
+import { SkipLink } from "../../components/skip-link";
 import { accountUrl } from "../../lib/config";
 import { preferences } from "../../lib/preferences";
 import { LoginForm } from "./login-form";
@@ -11,6 +12,7 @@ export default async function LoginPage() {
   const { locale, theme } = await preferences();
   const ru = locale === "ru";
   return <>
+    <SkipLink locale={locale} />
     <header className="site-header"><div className="shell header-inner">
       <Link href="/" className="brand"><Waves />{ru ? "поток." : "potok."}</Link>
       <Preferences locale={locale} theme={theme} />
