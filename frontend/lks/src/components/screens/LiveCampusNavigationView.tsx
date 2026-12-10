@@ -147,7 +147,7 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
         <RoutingSearch campus={campus} buildingId={buildingId} lang={lang} onBuilding={showBuilding}
           onPlace={showPlace} onRefresh={onRefresh} />
       </div>
-      <GlassPanel className="order-1 lg:order-2 grid min-w-0 content-start gap-3">
+      <GlassPanel interactive={false} className="order-1 lg:order-2 grid min-w-0 content-start gap-3">
         <h2 className="text-lg font-semibold text-ink">{building?.name[lang] ?? campus.name[lang]}</h2>
         {building?.address && <p className="text-sm text-ink-secondary">{building.address[lang]}</p>}
         {building && !building.hasRoutes && <p className="text-sm text-ink-muted">

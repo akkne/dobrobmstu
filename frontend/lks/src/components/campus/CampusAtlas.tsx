@@ -65,7 +65,7 @@ export function CampusAtlas({ lang }: { lang: Language }) {
   return (
     <section className="grid min-w-0 gap-4">
       <PageHeader title={tr(lang, "Навигация по кампусу", "Campus navigation")} />
-      <GlassPanel className="grid min-w-0 gap-4">
+      <GlassPanel interactive={false} className="grid min-w-0 gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">
             {tr(lang, "Корпус", "Building")}
