@@ -16,6 +16,25 @@ public sealed class LessonGradebook(DirectoryDb db, Actor actor, DirectoryAccess
         return lesson;
     }
 
+    public async Task<object> HomeworkAudienceAsync(string lessonId, CancellationToken ct)
+    {
+        if (actor.Role != "teacher") throw new DirectoryError(403, "forbidden");
+        // Scheduling restricts this read to the teacher assigned to the lesson.
+        var lesson = await schedule.ReadAsync(lessonId, ct);
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(lesson.StartsAt, "Europe/Moscow").DateTime);
+        var accounts = from membership in db.Memberships
+                       join student in db.Students on membership.StudentProfileId equals student.Id
+                       join person in db.People on student.PersonId equals person.Id
+                       where lesson.GroupIds.Contains(membership.GroupId) && person.AccountId != null &&
+                           membership.ValidFrom <= day && (membership.ValidToExclusive == null || day < membership.ValidToExclusive) &&
+                           (lesson.SubgroupIds.Length == 0 || db.SubgroupMemberships.Any(sm =>
+                               sm.StudentProfileId == student.Id && lesson.SubgroupIds.Contains(sm.SubgroupId) &&
+                               sm.ValidFrom <= day && (sm.ValidToExclusive == null || day < sm.ValidToExclusive) &&
+                               db.Subgroups.Any(s => s.Id == sm.SubgroupId && s.GroupId == membership.GroupId)))
+                       select person.AccountId!.Value;
+        return new { lesson.Id, lesson.Title, lesson.OfferingId, accountIds = await accounts.Distinct().ToArrayAsync(ct) };
+    }
+
     private IQueryable<Student> Roster(GradebookLesson lesson)
     {
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(lesson.StartsAt, "Europe/Moscow").DateTime);
