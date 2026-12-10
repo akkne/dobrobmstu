@@ -60,7 +60,7 @@ cp .env.example .env
 
 После привязки Expo проекта и настройки окружения эти команды можно выполнить на любом компьютере или в CI. Настройки сборки лежат в [eas.json](eas.json), динамическая конфигурация сохраняет ID проекта из `app.json`.
 
-Для push также настройте APNs credentials в Expo project и Firebase Cloud Messaging credentials для Android, включите отправку на развёрнутом Notifications сервере и установите серверный `NOTIFICATIONS_EXPO_ACCESS_TOKEN`. Push в Expo Go не заменяет проверку установленной сборки. Инструкции: [EAS internal distribution](https://docs.expo.dev/tutorial/eas/internal-distribution-builds/) и [настройка Expo push](https://docs.expo.dev/push-notifications/push-notifications-setup/).
+Для Android push зарегистрируйте в Firebase приложение с package ID `ru.burmalstu.mobile`, скачайте `google-services.json` и добавьте его в Expo как переменную окружения типа **File** с именем `GOOGLE_SERVICES_JSON` в окружении `preview`. Для iOS настройте APNs credentials в Expo project. На сервере включите отправку в Notifications и задайте `NOTIFICATIONS_EXPO_ACCESS_TOKEN`; не помещайте этот секрет в EAS-переменные `EXPO_PUBLIC_*`. Push в Expo Go не заменяет проверку установленной сборки. Инструкции: [EAS internal distribution](https://docs.expo.dev/tutorial/eas/internal-distribution-builds/) и [настройка Expo push](https://docs.expo.dev/push-notifications/push-notifications-setup/).
 
 ## Адрес Gateway
 
