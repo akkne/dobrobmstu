@@ -94,6 +94,45 @@ export function formatDuration(minutes: number, lang: Language): string {
   return [hours, remainder].filter(Boolean).join(" ");
 }
 
+export type DeadlineUrgency = "overdue" | "today" | "soon" | "upcoming";
+
+export function deadlineRemainingMinutes(day: string | null | undefined, now = new Date()): number | null {
+  if (!day || !validDate(day.slice(0, 10))) return null;
+  const [year, month, date] = day.slice(0, 10).split("-").map(Number);
+  const currentDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadlineDay = Date.UTC(year, month - 1, date);
+  const dayDiff = Math.round((deadlineDay - currentDay) / 86_400_000);
+  return (dayDiff + 1) * 1440 - now.getHours() * 60 - now.getMinutes();
+}
+
+export function formatRemainingTime(remainingMinutes: number, lang: Language): string {
+  const overdue = remainingMinutes < 0;
+  const absolute = Math.abs(Math.round(remainingMinutes));
+  const days = Math.floor(absolute / 1440);
+  const hours = Math.floor((absolute % 1440) / 60);
+  const span = days >= 7
+    ? lang === "en" ? `${days}d` : `${days} д`
+    : days >= 1
+      ? hours > 0
+        ? lang === "en" ? `${days}d ${hours}h` : `${days} д ${hours} ч`
+        : lang === "en" ? `${days}d` : `${days} д`
+      : formatDuration(absolute, lang);
+  if (overdue) return lang === "en" ? `${span} overdue` : `просрочено ${span}`;
+  return lang === "en" ? `${span} left` : `осталось ${span}`;
+}
+
+export function deadlineUrgency(remainingMinutes: number): DeadlineUrgency {
+  if (remainingMinutes < 0) return "overdue";
+  if (remainingMinutes < 1440) return "today";
+  if (remainingMinutes < 2880) return "soon";
+  return "upcoming";
+}
+
+export function deadlineUrgencyPercent(remainingMinutes: number): number {
+  if (remainingMinutes <= 0) return 100;
+  return Math.max(10, Math.min(100, Math.round((1 - Math.min(remainingMinutes, 7 * 1440) / (7 * 1440)) * 100)));
+}
+
 export function localClock(value: string): boolean {
   return /^(0[8-9]|1\d|20):[0-5]\d$/.test(value) && mins(value) <= 1200;
 }

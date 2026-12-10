@@ -126,6 +126,10 @@
 | [Журнал оценок в Academic Directory](0120-academic-lesson-grades.md) | 2026-12-10 |
 | [Операционные показатели в панели администратора](0125-admin-operational-telemetry.md) | 2026-12-10 |
 | [Карточка аудитории на карте кампуса](0126-lks-room-details-on-map.md) | 2026-12-10 |
-| [Справочник пользователей по ФИО, студийный мессенджер и навигация по датам](0127-people-directory-and-messenger-redesign.md) | 2026-12-10 |
+| [Завершение задач из раздела «Учёба»](0127-lks-deadline-completion.md) | 2026-12-10 |
+| [Выбор роли при регистрации](0140-public-registration-roles.md) | 2026-12-10 |
+| [Поиск собеседника по ФИО](0141-messenger-recipient-directory.md) | 2026-12-10 |
+| [Личные диалоги в ЛКС](0142-lks-direct-conversations.md) | 2026-12-10 |
+| [Справочник, мессенджер и навигация по датам](0143-people-directory-and-messenger-redesign.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -167,56 +167,56 @@ export function NewsView() {
       <div className="overview-reveal grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <InteractiveCard accent="blue" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "Публикаций", "Total stories")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
               <Newspaper className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {articles.length}
           </strong>
         </InteractiveCard>
 
         <InteractiveCard accent="teal" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "Закреплённые", "Pinned updates")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
               <Pin className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {pinnedArticles.length}
           </strong>
         </InteractiveCard>
 
         <InteractiveCard accent="amber" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "События кампуса", "Campus events")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {eventsCount}
           </strong>
         </InteractiveCard>
 
         <InteractiveCard accent="violet" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "В закладках", "Bookmarked")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
               <Bookmark className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {savedIds.length}
           </strong>
         </InteractiveCard>

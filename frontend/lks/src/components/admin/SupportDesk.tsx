@@ -61,22 +61,22 @@ export function SupportDesk({ lang, actor, filter, setFilter, refresh, changed, 
       </div>
       <form className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,2fr)_1fr_1fr_1fr_auto]"
         key={[filter.search, filter.service, filter.status, filter.priority].join("|")} onSubmit={apply}>
-        <label className="grid gap-1 text-sm">{ru ? "Номер, место, тема или почта" : "ID, location, topic or email"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Номер, место, тема или почта" : "ID, location, topic or email"}
           <input className={fieldClass} name="search" defaultValue={filter.search} maxLength={254} />
         </label>
-        <label className="grid gap-1 text-sm">{ru ? "Служба" : "Service"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Служба" : "Service"}
           <select className={fieldClass} name="service" defaultValue={filter.service ?? ""}>
             <option value="">{ru ? "Все службы" : "All services"}</option>
             {supportServices.map((key) => <option key={key} value={key}>{serviceName(key, lang)}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm">{ru ? "Статус" : "Status"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Статус" : "Status"}
           <select className={fieldClass} name="status" defaultValue={filter.status ?? ""}>
             <option value="">{ru ? "Все статусы" : "All statuses"}</option>
             {supportStatuses.map((key) => <option key={key} value={key}>{label(lang, workStatusLabels, key)}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm">{ru ? "Приоритет" : "Priority"}
+        <label className="grid min-w-0 gap-1 text-sm">{ru ? "Приоритет" : "Priority"}
           <select className={fieldClass} name="priority" defaultValue={filter.priority ?? ""}>
             <option value="">{ru ? "Все приоритеты" : "All priorities"}</option>
             {supportPriorities.map((key) => <option key={key} value={key}>{label(lang, priorityLabels, key)}</option>)}

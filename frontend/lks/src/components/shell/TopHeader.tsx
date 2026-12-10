@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, Moon, Search, Sun, Users } from "lucide-react";
+import { ChevronDown, LogOut, MessageCircle, Moon, Search, Sun, Users } from "lucide-react";
 import { openAuthAfterSignOut, teacherHome } from "@/lib/auth-navigation";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
@@ -44,7 +44,8 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
   const brand = word(lang, BRAND_NAME);
   const isAuth = pathname === "/auth";
   const showStudentControls = !isAuth && !teacher;
-  const sectionName = teacher ? tr(lang, "Кабинет преподавателя", "Teacher workspace") : crumb;
+  const teacherLabel = tr(lang, "Кабинет преподавателя", "Teacher workspace");
+  const sectionName = teacher && pathname === teacherHome ? teacherLabel : crumb;
 
   return (
     <header className={`sticky top-0 z-30 min-h-[56px] px-[clamp(14px,2.4vw,26px)] py-2 flex items-center gap-3 ${isAuth ? "justify-end" : "glass-topbar justify-between"}`}>
@@ -52,19 +53,19 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href={teacher ? teacherHome : "/"}
-            aria-label={`${brand}, ${teacher ? sectionName : word(lang, SCREEN_TITLES.overview)}`}
+            aria-label={`${brand}, ${teacher ? teacherLabel : word(lang, SCREEN_TITLES.overview)}`}
             className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
           >
             <BurmalstuLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
           </Link>
-          <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
+          <span className="hidden lg:inline-block min-w-0 truncate border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
             {sectionName}
           </span>
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {showStudentControls && (
           <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
         )}
@@ -79,8 +80,16 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
             className="hidden sm:inline-flex btn-glass-pill !min-h-[34px] !px-2.5 !text-[12px] cursor-pointer"
           >
             <Users className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span className="tabular-num">{selectedGroupName}</span>
+            <span className="max-w-[110px] truncate tabular-num">{selectedGroupName}</span>
           </button>
+        )}
+
+        {teacher && pathname === teacherHome && (
+          <Link href="/messages" aria-label={word(lang, SCREEN_TITLES.messages)}
+            className="btn-glass-pill !min-h-[34px] !px-2.5">
+            <MessageCircle className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{word(lang, SCREEN_TITLES.messages)}</span>
+          </Link>
         )}
 
         {(isAuth || teacher) && (

@@ -39,7 +39,7 @@ export function TopBar({
             <BurmalstuLogo className="h-[21px] w-[25px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
           </BrandLink>
-          <span className="border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted truncate">
+          <span className="hidden sm:inline border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted truncate">
             {section}
           </span>
         </div>

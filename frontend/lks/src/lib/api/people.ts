@@ -31,7 +31,7 @@ export async function searchDirectoryUsers(params: {
   signal?: AbortSignal;
 }): Promise<DirectoryPerson[]> {
   const qs = new URLSearchParams();
-  if (params.query?.trim()) qs.set("q", params.query.trim());
+  if (params.query?.trim()) qs.set("query", params.query.trim());
   if (params.role) qs.set("role", params.role);
   if (params.limit) qs.set("limit", String(params.limit));
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
@@ -84,6 +84,8 @@ export async function searchCombinedPeople(params: {
     const items = DEMO_PEOPLE.filter((person) => matchesPerson(person, needle, params.role));
     return { status: "ready", items };
   }
+
+  if (needle.length === 1) return { status: "ready", items: [] };
 
   const directoryCalls: Array<Promise<DirectoryPerson[]>> = [];
   if (params.role === "student") {
@@ -180,7 +182,6 @@ export async function searchCombinedPeople(params: {
 
   const merged = new Map<string, DirectoryPerson>();
   for (const person of ssoItems) {
-    if (!matchesPerson(person, needle, params.role)) continue;
     merged.set(person.id, person);
   }
 

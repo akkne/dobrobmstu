@@ -173,6 +173,7 @@ export const ContactThreadSchema = z.object({
   initials: LocalizedTextSchema,
   preview: LocalizedTextSchema,
   time: LocalizedTextSchema,
+  memberIds: z.array(z.string()).optional(),
   unread: z.boolean(),
   peer: DirectoryPersonSchema.nullish(),
   messages: z.array(ChatMessageSchema),

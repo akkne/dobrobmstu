@@ -104,6 +104,7 @@ export function MessagesView() {
   const searchParams = useSearchParams();
   const urlContactId = searchParams.get("id");
   const [pickedForUrl, setPickedForUrl] = useState<{ base: string | null; id: string } | null>(null);
+  const [isCompact, setIsCompact] = useState(false);
   const [mobileView, setMobileView] = useState<"thread" | "list">("thread");
   const [sidebarMode, setSidebarMode] = useState<"chats" | "people">("chats");
   const [query, setQuery] = useState("");
@@ -181,6 +182,16 @@ export function MessagesView() {
     filteredContacts[0] ??
     contacts[0];
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const showList = !isCompact || !activeContact || mobileView === "list";
+  const showThread = !isCompact || (Boolean(activeContact) && mobileView === "thread");
   const activePeer = activeContact?.peer ?? null;
   const cardPerson = inspectedPerson ?? activePeer;
 
@@ -273,10 +284,11 @@ export function MessagesView() {
     e.preventDefault();
     if (!activeContact || sending) return;
     const text = draft.trim();
-    if (!text && !attachment) return;
+    const file = activeContact.memberIds ? undefined : attachment ?? undefined;
+    if (!text && !file) return;
     setSending(true);
     try {
-      if (!(await sendMessage(activeContact.id, text, attachment ?? undefined))) return;
+      if (!(await sendMessage(activeContact.id, text, file))) return;
       setDraft("");
       setAttachment(null);
       setFileError("");
@@ -350,7 +362,7 @@ export function MessagesView() {
           }`}
         >
           {/* Left Sidebar Column (Dialogs + People Directory) */}
-          <div
+          {showList && <div
             className={`${
               !activeContact || mobileView === "list" ? "flex" : "hidden md:flex"
             } flex-col min-w-0 min-h-0 border-b md:border-b-0 md:border-r border-hairline bg-glass/35`}
@@ -445,7 +457,7 @@ export function MessagesView() {
                       type="search"
                       value={peopleQuery}
                       onChange={(e) => setPeopleQuery(e.target.value)}
-                      placeholder={tr(lang, "Введите ФИО, группу или кафедру…", "Search by full name, group, or dept…")}
+                      placeholder={tr(lang, "Введите ФИО…", "Enter a full name…")}
                       className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink placeholder:text-placeholder outline-none"
                     />
                   </div>
@@ -601,10 +613,10 @@ export function MessagesView() {
                 )}
               </div>
             </aside>
-          </div>
+          </div>}
 
           {/* Center Chat Studio Pane */}
-          {activeContact ? (
+          {showThread && (activeContact ? (
             <div
               className={`${
                 mobileView === "thread" ? "flex" : "hidden md:flex"
@@ -655,6 +667,7 @@ export function MessagesView() {
                   {activePeer && (
                     <button
                       type="button"
+                      aria-label={tr(lang, "Карточка", "Profile")}
                       aria-pressed={drawerOpen && (!inspectedPerson || inspectedPerson.id === activePeer.id)}
                       onClick={handleToggleHeaderCard}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
@@ -806,7 +819,7 @@ export function MessagesView() {
 
               <footer className="shrink-0 border-t border-hairline bg-glass/50 px-3.5 sm:px-6 py-3">
                 <div className="mx-auto w-full max-w-[820px] grid gap-2">
-                  {attachment && (
+                  {attachment && !activeContact.memberIds && (
                     <div className="glass-inset inline-flex items-center gap-2 justify-self-start rounded-full px-3 py-1 text-[12px] text-ink">
                       <Paperclip className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                       <span className="truncate max-w-[200px]">{attachment.name}</span>
@@ -830,6 +843,7 @@ export function MessagesView() {
                     onSubmit={handleSend}
                     className="glass-inset flex items-center gap-2 rounded-[22px] p-1.5 pl-2 shadow-glass"
                   >
+                    {!activeContact.memberIds && <>
                     <input
                       ref={fileRef}
                       type="file"
@@ -844,6 +858,7 @@ export function MessagesView() {
                     >
                       <Paperclip className="h-4 w-4" aria-hidden="true" />
                     </RoundButton>
+                    </>}
                     <label className="sr-only" htmlFor="burmalstu-chat-input">
                       {tr(lang, "Сообщение", "Message")}
                     </label>
@@ -860,7 +875,7 @@ export function MessagesView() {
                     <PrimaryPill
                       type="submit"
                       loading={sending}
-                      disabled={sending || (!draft.trim() && !attachment)}
+                      disabled={sending || (!draft.trim() && (!attachment || Boolean(activeContact.memberIds)))}
                       aria-label={tr(lang, "Отправить", "Send")}
                       className="!min-h-[38px] !px-3 sm:!px-4 shrink-0"
                     >
@@ -890,7 +905,7 @@ export function MessagesView() {
                 </p>
               </div>
             </div>
-          )}
+          ))}
 
           {/* Desktop Right Person Card Drawer (xl+) */}
           {drawerOpen && cardPerson && (
@@ -903,7 +918,7 @@ export function MessagesView() {
                   Boolean(activeContact) &&
                   (activeContact?.peer?.id === cardPerson.id || activeContact?.id === cardPerson.id)
                 }
-                onStartChat={(p) => void handleStartDirectChat(p)}
+                onStartChat={live && cardPerson.id.startsWith("catalog:") ? undefined : (p) => void handleStartDirectChat(p)}
                 onOpenSchedule={handleOpenSchedule}
                 onClose={() => {
                   setDrawerOpen(false);
@@ -931,7 +946,7 @@ export function MessagesView() {
               Boolean(activeContact) &&
               (activeContact?.peer?.id === cardPerson.id || activeContact?.id === cardPerson.id)
             }
-            onStartChat={(p) => void handleStartDirectChat(p)}
+            onStartChat={live && cardPerson.id.startsWith("catalog:") ? undefined : (p) => void handleStartDirectChat(p)}
             onOpenSchedule={handleOpenSchedule}
           />
         )}

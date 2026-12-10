@@ -53,10 +53,10 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
   };
 
   return (
-    <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3.5 pt-2 pb-[max(18px,env(safe-area-inset-bottom))]">
+    <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2.5 sm:px-3.5 pt-2 pb-[max(18px,env(safe-area-inset-bottom))]">
       <nav
         aria-label={tr(lang, "Основная навигация", "Main navigation")}
-        className="glass-dock pointer-events-auto flex w-full sm:w-auto min-h-[54px] items-center justify-center gap-0.5 sm:gap-1 p-[5px]"
+        className="glass-dock pointer-events-auto flex w-full md:w-auto max-w-full min-h-[54px] items-center justify-center gap-0.5 md:gap-1 p-[5px]"
       >
         {DOCK_ITEMS.map(({ id, href, Icon }) => {
           const current = isActive(id);
@@ -75,7 +75,7 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
                   : fullLabel
               }
               aria-current={current ? "page" : undefined}
-              className={`group relative z-0 flex flex-1 sm:flex-initial min-w-0 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-full py-1.5 sm:py-2 px-1 sm:px-[clamp(10px,1.7vw,20px)] text-[10px] sm:text-[13px] font-semibold transition-colors ${
+              className={`group relative z-0 flex flex-1 md:flex-initial min-w-0 flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 rounded-full py-1.5 md:py-2 px-1 md:px-[clamp(10px,1.7vw,20px)] text-[10px] md:text-[13px] font-semibold transition-colors ${
                 current ? "text-accent-text" : "text-ink-secondary hover:text-ink"
               }`}
             >
@@ -94,22 +94,22 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
                 {badge > 0 && (
                   <span
                     aria-hidden="true"
-                    className="sm:hidden absolute -top-1.5 -right-2 grid min-w-[14px] h-[14px] place-items-center rounded-full bg-accent-cta px-0.5 text-[9px] font-bold text-accent-cta-ink tabular-num"
+                    className="md:hidden absolute -top-1.5 -right-2 grid min-w-[14px] h-[14px] place-items-center rounded-full bg-accent-cta px-0.5 text-[9px] font-bold text-accent-cta-ink tabular-num"
                   >
                     {badge}
                   </span>
                 )}
               </span>
-              <span className="hidden sm:inline whitespace-nowrap">{fullLabel}</span>
+              <span className="hidden md:inline whitespace-nowrap">{fullLabel}</span>
               {badge > 0 && (
                 <span
                   aria-hidden="true"
-                  className="hidden sm:inline-grid min-w-[18px] h-[18px] place-items-center rounded-full bg-accent-cta px-1 text-[10px] font-bold text-accent-cta-ink tabular-num"
+                  className="hidden md:inline-grid min-w-[18px] h-[18px] place-items-center rounded-full bg-accent-cta px-1 text-[10px] font-bold text-accent-cta-ink tabular-num"
                 >
                   {badge}
                 </span>
               )}
-              <span className="sm:hidden truncate max-w-full leading-tight">{compactLabel}</span>
+              <span className="md:hidden truncate max-w-full leading-tight">{compactLabel}</span>
             </Link>
           );
         })}

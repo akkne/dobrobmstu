@@ -287,9 +287,9 @@ export function CalendarView() {
           className="p-[15px] pb-3"
           aria-label={tr(lang, "Календарь", "Calendar")}
         >
-          <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
+          <div className="mb-3 grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
             {(!live || calendarMode === "group") && (
-            <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
+            <div className="grid min-w-0 gap-1">
               <label
                 htmlFor="schedule-group-select"
                 className="text-[12px] font-medium text-ink-secondary"
@@ -303,7 +303,7 @@ export function CalendarView() {
                 onChange={(e) => {
                   void selectGroup(e.target.value);
                 }}
-                className="glass-inset min-h-[38px] w-full sm:min-w-[180px] rounded-[12px] px-3 py-1.5 text-[14px] text-ink"
+                className="glass-inset min-h-[38px] w-full min-w-0 md:min-w-[180px] rounded-[12px] px-3 py-1.5 text-[14px] text-ink"
               >
                 {groupOptions.length === 0 ? (
                   <option value="">
@@ -322,7 +322,7 @@ export function CalendarView() {
             </div>
             )}
 
-            <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
+            <div className="grid min-w-0 gap-1">
               <label
                 htmlFor="schedule-date-input"
                 className="text-[12px] font-medium text-ink-secondary"
@@ -339,7 +339,7 @@ export function CalendarView() {
                     handleSelectDay(next, view !== "day" ? "day" : undefined);
                   }
                 }}
-                className="glass-inset min-h-[38px] w-full sm:w-auto rounded-[12px] px-3 py-1.5 text-[14px] text-ink tabular-num"
+                className="glass-inset min-h-[38px] w-full min-w-0 md:w-auto rounded-[12px] px-3 py-1.5 text-[14px] text-ink tabular-num"
               />
             </div>
           </div>
@@ -520,7 +520,7 @@ export function CalendarView() {
             />
           ) : (
             <>
-              <div className={`mt-3.5 ${isWeek ? "hidden sm:block overflow-x-auto" : ""}`}>
+              <div className={`mt-3.5 ${isWeek ? "hidden md:block overflow-x-auto" : ""}`}>
                 <div
                   style={
                     {
@@ -528,7 +528,7 @@ export function CalendarView() {
                       "--columns": columns.length,
                     } as React.CSSProperties
                   }
-                  className={isWeek ? "min-w-[600px]" : ""}
+                  className={isWeek ? "min-w-[660px]" : ""}
                 >
                 <div
                   style={{
@@ -632,7 +632,7 @@ export function CalendarView() {
               </div>
 
               {isWeek && (
-                <div className="mt-2 sm:hidden grid divide-y divide-hairline">
+                <div className="mt-2 md:hidden grid divide-y divide-hairline">
                   {columns.map((colDay) => {
                     const dayItems = computeCalendarEventsForDay({
                       day: colDay,

@@ -36,7 +36,7 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
 
     // Reload and verify the new direct chat and message persist in demo storage
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Морозова Екатерина Сергеевна" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Морозова Екатерина Сергеевна", level: 2 })).toBeVisible();
     await expect(page.getByText("Привет, подскажи по расписанию!").last()).toBeVisible();
 
     // Filter by Students (includes both regular students and headmen) and Faculty
@@ -66,7 +66,7 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
     await expect(cardEn.getByText("Student", { exact: true })).toBeVisible();
     await expect(cardEn.getByText("Headman", { exact: true })).toBeVisible();
     await expect(cardEn.getByText("Full-time")).toBeVisible();
-    await expect(cardEn.getByText("Group representative for ИУ5-12/4")).toBeVisible();
+    await expect(cardEn.getByText("Group representative for ИУ5-12/4", { exact: true })).toBeVisible();
   });
 
   test("Messenger mobile viewport supports people search modal and zero horizontal overflow", async ({
@@ -104,8 +104,8 @@ test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
     const picker = page.getByRole("region", { name: "Выбрать дату" });
     await expect(picker).toBeVisible();
 
-    const dec9 = picker.getByRole("button", { name: /9 декабря 2026/ });
-    const dec10 = picker.getByRole("button", { name: /10 декабря 2026/ });
+    const dec9 = picker.getByRole("button", { name: /, 9 декабря 2026/ });
+    const dec10 = picker.getByRole("button", { name: /, 10 декабря 2026/ });
     await expect(dec9).toHaveAttribute("aria-pressed", "true");
     await expect(dec9).toHaveAttribute("aria-current", "date");
 

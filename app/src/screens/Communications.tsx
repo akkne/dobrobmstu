@@ -5,8 +5,9 @@ import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
 import { ApiError } from "../api/client";
+import { asPortalTask, readWorkTasks } from "../api/workload";
 import { z } from "zod";
-import { assistant, conversation, items, message, note, query, search as searchContract, segment, sendMessage, task, teacher, ticket } from "../api/contracts";
+import { assistant, conversation, items, message, note, query, search as searchContract, segment, sendMessage, teacher, ticket } from "../api/contracts";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm, usePalette } from "../ui";
 import { resolveLesson, LessonRow } from "./Study";
@@ -267,7 +268,7 @@ function PersonalSearch({ phrase, group }: { phrase: string; group: string | nul
   const matches = (...text: (string | null | undefined)[]) => text.some((value) => value?.toLowerCase().includes(phrase.toLowerCase()));
   const start = weekStart(today());
   const lessons = useSchedule(api, group, start, addDays(start, 14));
-  const tasks = useResource(() => api.request("/planner/tasks", items(task)).then((r) => r.items), lang);
+  const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask)), lang);
   const notes = useResource(() => api.request("/notes", items(note)).then((r) => r.items), lang);
   const links = [
     ["tasks", t("Задачи", "Tasks")], ["rooms", t("Аудитории", "Rooms")],

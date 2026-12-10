@@ -31,17 +31,17 @@ function GradeList({ lang, items, selected }: { lang: Language; items: PersonalG
 
   return <>
     <div className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl p-4">
-      <label className="glass-inset flex min-h-10 items-center gap-2 rounded-xl px-3">
-        <Search className="size-4 text-ink-muted" aria-hidden="true" />
+      <label className="glass-inset flex min-h-10 w-full sm:w-auto sm:flex-1 min-w-0 items-center gap-2 rounded-xl px-3">
+        <Search className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
         <input type="search" value={subject} onChange={event => setSubject(event.target.value)}
           aria-label={tr(lang, "Поиск по предметам", "Search subjects")}
           placeholder={tr(lang, "Название предмета", "Subject name")}
-          className="w-full bg-transparent py-2 text-sm text-ink" />
+          className="w-full min-w-0 bg-transparent py-2 text-sm text-ink" />
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className="grid w-full sm:w-auto min-w-0 gap-1 text-sm">
         {tr(lang, "Учебный период", "Academic term")}
         <select value={term} onChange={event => setTerm(event.target.value)}
-          className="glass-inset min-h-10 rounded-xl px-3 text-ink">
+          className="glass-inset min-h-10 w-full min-w-0 rounded-xl px-3 text-ink">
           <option value="">{tr(lang, "Все периоды", "All terms")}</option>
           {terms.map(value => <option key={value} value={value}>{value}</option>)}
         </select>

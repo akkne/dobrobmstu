@@ -51,8 +51,8 @@ export function RoutingSearch({ campus, buildingId, lang, onBuilding, onPlace, o
       {normalized && buildings.length > 0 && (
         <ul className="grid gap-1">
           {buildings.map((building) => (
-            <li key={building.id}><button className="btn-glass-pill w-full text-left" type="button" onClick={() => chooseBuilding(building.id)}>
-              {building.code} · {building.name[lang]}
+            <li key={building.id} className="min-w-0"><button className="btn-glass-pill w-full min-w-0 max-w-full justify-start text-left" type="button" onClick={() => chooseBuilding(building.id)}>
+              <span className="truncate">{building.code} · {building.name[lang]}</span>
             </button></li>
           ))}
         </ul>
@@ -70,8 +70,8 @@ export function RoutingSearch({ campus, buildingId, lang, onBuilding, onPlace, o
           <ul className="grid max-h-60 gap-1 overflow-y-auto">
             {places.value.items.map((place) => {
               const building = campus.buildings.find((item) => item.id === place.buildingId);
-              return <li key={place.id}><button type="button" className="btn-glass-pill w-full justify-start text-left"
-                onClick={() => onPlace(place)}>{building?.code} · {place.name[lang]}</button></li>;
+              return <li key={place.id} className="min-w-0"><button type="button" className="btn-glass-pill w-full min-w-0 max-w-full justify-start text-left"
+                onClick={() => onPlace(place)}><span className="truncate">{building?.code} · {place.name[lang]}</span></button></li>;
             })}
           </ul>
           {(cursors.length > 0 || places.value.nextCursor) && (

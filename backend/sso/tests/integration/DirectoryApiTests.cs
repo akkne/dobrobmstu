@@ -29,6 +29,7 @@ public sealed class DirectoryApiTests
         {
             email = studentEmail,
             password = Password,
+            role = "student",
             studentProfile = new
             {
                 fullName = "Соколов Артём Дмитриевич",
@@ -41,6 +42,7 @@ public sealed class DirectoryApiTests
         {
             email = leadEmail,
             password = Password,
+            role = "student",
             studentProfile = new
             {
                 fullName = "Морозова Екатерина Сергеевна",
@@ -76,13 +78,12 @@ public sealed class DirectoryApiTests
             role = "teacher"
         })).StatusCode);
 
-        var studentSession = await LoginAsync(client, studentEmail);
-        UseToken(client, studentSession.AccessToken);
+        UseToken(client, adminSession.AccessToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("users/directory?role=unknown")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("users/directory?limit=99")).StatusCode);
 
-        var byName = await client.GetFromJsonAsync<JsonElement>("users/directory?q=%D0%BC%D0%BE%D1%80%D0%BE%D0%B7%D0%BE%D0%B2%D0%B0");
+        var byName = await client.GetFromJsonAsync<JsonElement>("users/directory?query=%D0%BC%D0%BE%D1%80%D0%BE%D0%B7%D0%BE%D0%B2%D0%B0");
         var leadItem = Assert.Single(byName.GetProperty("items").EnumerateArray());
         Assert.Equal("Морозова Екатерина Сергеевна", leadItem.GetProperty("fullName").GetString());
         Assert.Equal("lead", leadItem.GetProperty("role").GetString());
@@ -90,6 +91,7 @@ public sealed class DirectoryApiTests
         Assert.Equal("ИУ5-12/4", leadItem.GetProperty("leadGroupId").GetString());
         Assert.Equal("fullTime", leadItem.GetProperty("studyMode").GetString());
         Assert.False(leadItem.TryGetProperty("email", out _));
+        Assert.False(leadItem.TryGetProperty("contactEmail", out _));
         Assert.False(leadItem.TryGetProperty("studentIdNumber", out _));
 
         var allStudents = await client.GetFromJsonAsync<JsonElement>("users/directory?role=student");

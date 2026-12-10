@@ -37,7 +37,7 @@ const labels = {
   ],
 };
 
-const panel = "glass-panel glass-panel-interactive grid gap-4 p-5 sm:p-6";
+const panel = "glass-panel glass-panel-interactive grid min-w-0 gap-4 p-5 sm:p-6";
 
 type Load<T> =
   | { state: "loading" }
@@ -165,7 +165,7 @@ export function Settings({
               {categories.map((key, index) => (
                 <fieldset
                   key={key}
-                  className="grid items-center gap-3 px-4 py-3.5 sm:grid-cols-[1fr_auto]"
+                  className="grid items-center gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
                   <legend className="sr-only">{labels[language][index]}</legend>
                   <label className="flex min-h-[36px] cursor-pointer items-center gap-3 text-[14px] font-medium text-ink">
@@ -353,7 +353,7 @@ export function Settings({
               {items.value.map((item) => (
                 <li
                   key={item.id}
-                  className="grid justify-items-start gap-2 px-4 py-3.5"
+                  className="grid min-w-0 justify-items-start gap-2 px-4 py-3.5"
                 >
                   <time
                     className="tabular-num text-[12px] font-medium text-ink-muted"
@@ -361,7 +361,7 @@ export function Settings({
                   >
                     {new Date(item.dueAt).toLocaleString(language)}
                   </time>
-                  <p className="whitespace-pre-line text-[14px] text-ink">
+                  <p className="max-w-full whitespace-pre-line [overflow-wrap:anywhere] text-[14px] text-ink">
                     {item.text}
                   </p>
                   {!item.readAt && (
