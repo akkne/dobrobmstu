@@ -8,9 +8,11 @@ import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
 import { Chip } from "@/components/ui/Badges";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { DangerPill, GlassPill, RoundButton } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
 import { COMPACT_TITLES, DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
@@ -174,7 +176,7 @@ export function CalendarView() {
           item.status === "moved" ? "is-moved" : ""
         } ${
           item.status === "cancelled" ? "is-cancelled" : ""
-        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[7px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] transition-shadow`}
+        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] hover:shadow-glass hover:-translate-y-px transition-all duration-150`}
       >
         <strong
           className={`line-clamp-2 text-[11px] xl:text-[12px] font-semibold leading-tight ${
@@ -227,36 +229,33 @@ export function CalendarView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {title}
-          </h1>
-          {subtitle && <p className="mt-1 text-[13px] text-ink-muted">{subtitle}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {authMode === "live" && ssoUser && (
-            <>
-              <Chip neutral>{ssoUser.displayName}</Chip>
-              <DangerPill
-                onClick={() => {
-                  void signOut().then(() => openAuthAfterSignOut(lang));
-                }}
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>{tr(lang, "Выйти", "Sign out")}</span>
-              </DangerPill>
-            </>
-          )}
-          <GlassPill onClick={() => openDialog("personal-event")}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {tr(lang, "Добавить событие", "Add event")}
-          </GlassPill>
-        </div>
-      </div>
+      <PageHeader
+        title={title}
+        subtitle={subtitle || undefined}
+        actions={
+          <>
+            {authMode === "live" && ssoUser && (
+              <>
+                <Chip neutral>{ssoUser.displayName}</Chip>
+                <DangerPill
+                  onClick={() => {
+                    void signOut().then(() => openAuthAfterSignOut(lang));
+                  }}
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>{tr(lang, "Выйти", "Sign out")}</span>
+                </DangerPill>
+              </>
+            )}
+            <GlassPill onClick={() => openDialog("personal-event")}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {tr(lang, "Добавить событие", "Add event")}
+            </GlassPill>
+          </>
+        }
+      />
 
       <MeetingNoticeBanner />
-
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(245px,28.5%)] gap-4 items-start">
         <GlassPanel padded={false} className="p-[15px] pb-3" aria-label={tr(lang, "Календарь", "Calendar")}>
           <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
@@ -555,11 +554,16 @@ export function CalendarView() {
               )}
 
               {!hasVisibleItems && (
-                <p role="status" className="mt-3 text-[13px] text-ink-muted">
-                  {isWeek
-                    ? tr(lang, "На выбранную неделю занятий нет", "No classes scheduled for this week")
-                    : tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
-                </p>
+                <div role="status" className="mt-3">
+                  <StateBlock
+                    variant="empty"
+                    message={
+                      isWeek
+                        ? tr(lang, "На выбранную неделю занятий нет", "No classes scheduled for this week")
+                        : tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")
+                    }
+                  />
+                </div>
               )}
 
               <div className="flex flex-wrap items-center gap-3.5 px-0.5 pt-2.5 text-[12px] text-ink-muted">

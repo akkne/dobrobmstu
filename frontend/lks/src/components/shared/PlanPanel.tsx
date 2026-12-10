@@ -68,7 +68,7 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
               key={`${slot.task.id}-${slot.day}-${slot.start}-${index}`}
               type="button"
               onClick={() => openDialog("plan-task", slot.task.id)}
-              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-0.5 py-2.5 text-left transition-colors hover:bg-inset cursor-pointer"
+              className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-1.5 py-2.5 text-left transition-colors hover:bg-inset rounded-[10px] cursor-pointer"
             >
               <span>
                 <span className="tabular-num mb-0.5 block text-[11px] text-ink-muted">
@@ -78,7 +78,10 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
                   {slot.task.title}
                 </strong>
               </span>
-              <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              <ChevronRight
+                className="h-3.5 w-3.5 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </button>
           ))}
         </div>
