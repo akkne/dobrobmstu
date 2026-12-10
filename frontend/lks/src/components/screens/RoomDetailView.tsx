@@ -7,7 +7,7 @@ import { Accessibility, CalendarPlus, ChevronLeft, ChevronRight, MapPin } from "
 import { QrCodeSvg } from "@/components/shared/QrCodeSvg";
 import { Chip, WorkflowStatusChip } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { getRoom, roomEntriesForDay } from "@/lib/domain/calendar";
@@ -78,7 +78,7 @@ export function RoomDetailView() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 items-start">
-        <GlassPanel className="grid gap-4">
+        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
             <h2 className="text-[17px] font-semibold text-ink">
               {tr(lang, "Занятость на день", "Daily room schedule")}
@@ -144,10 +144,10 @@ export function RoomDetailView() {
               ))}
             </div>
           )}
-        </GlassPanel>
+        </InteractiveCard>
 
         <div className="grid gap-4">
-          <GlassPanel className="grid gap-3">
+          <InteractiveCard rim dotGrid tilt={false} accent="teal" className="grid gap-3">
             <h2 className="text-[16px] font-semibold text-ink">
               {tr(lang, "Характеристики", "Room specs")}
             </h2>
@@ -167,16 +167,16 @@ export function RoomDetailView() {
                 </Chip>
               ))}
             </div>
-          </GlassPanel>
+          </InteractiveCard>
 
           {hasQr && (
-            <GlassPanel className="grid gap-3 justify-items-start">
+            <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid gap-3 justify-items-start">
               <h2 className="text-[16px] font-semibold text-ink">
                 {tr(lang, "QR-навигация", "Campus QR pass")}
               </h2>
               <QrCodeSvg roomId={room.id} />
               <p className="text-[12px] text-ink-muted font-mono">BURMALSTU:ROOM:{room.id}</p>
-            </GlassPanel>
+            </InteractiveCard>
           )}
         </div>
       </div>

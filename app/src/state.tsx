@@ -44,6 +44,7 @@ export function errorText(error: unknown, t: Settings["t"]) {
     network: ["Нет связи с порталом. Проверьте сеть и повторите.", "Can't reach the portal. Check your connection and retry."],
     invalid_credentials: ["Неверная почта или пароль.", "Incorrect email or password."],
     email_unconfirmed: ["Подтвердите адрес электронной почты.", "Verify your email address."],
+    telegram_reset_unavailable: ["Восстановление через Telegram сейчас недоступно.", "Password reset via Telegram is currently unavailable."],
     unsupported_role: ["Эта роль недоступна в мобильном приложении.", "This role cannot use the mobile app."],
     bad_response: ["Портал вернул данные в неизвестном формате.", "The portal returned an unsupported response."],
     import_file: ["Проверьте формат и размер файла. Поддерживаются JSON задач и ICS без повторений.", "Check the file format and size. Task JSON and non-recurring ICS events are supported."],
@@ -54,6 +55,8 @@ export function errorText(error: unknown, t: Settings["t"]) {
     idempotency_conflict: ["Параметры брони изменились. Выполните поиск ещё раз.", "The reservation changed. Search again to start a new booking."],
     attachment_invalid: ["Выберите файл с допустимым именем размером до 256 КБ.", "Choose a file up to 256 KB with a valid name."],
     invalid_input: ["Проверьте заполненные поля.", "Check the form fields."],
+    study_group_not_found: ["Группа не найдена. Проверьте её название.", "Study group not found. Check the group name."],
+    study_group_catalog_unavailable: ["Справочник групп недоступен. Попробуйте позже.", "The study group catalog is unavailable. Try again later."],
     invalid_preferences: ["Интервал напоминания должен быть от 0 до 1440 минут.", "Reminder lead time must be between 0 and 1440 minutes."],
     unavailable: ["Раздел временно недоступен.", "This section is temporarily unavailable."],
   };
@@ -120,7 +123,7 @@ export function useAction() {
       if (mounted.current) setBusy(false);
     }
   };
-  return { run, busy, error };
+  return { run, busy, error, clearError: () => setError(undefined) };
 }
 
 export type Action = ReturnType<typeof useAction>;

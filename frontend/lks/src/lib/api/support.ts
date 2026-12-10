@@ -42,6 +42,19 @@ export type SupportDraft = { service: SupportService; location: string; descript
 export type SupportDecision = "keep" | "withdraw";
 
 const path = "/api/v1/support/tickets";
+const accessRequestReceipt = z.object({ id: z.string().uuid() });
+
+export async function createAccessRequest(
+  body: { contactEmail: string; description: string },
+  lang: Language,
+  idempotencyKey: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const { id } = await apiJson("/api/v1/support/access-requests", accessRequestReceipt, {
+    method: "POST", body, lang, idempotencyKey, signal,
+  });
+  return id;
+}
 
 export async function listSupportTickets(lang: Language, cursor: string | null, signal?: AbortSignal): Promise<SupportPage> {
   const url = cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path;
@@ -63,5 +76,6 @@ export function supportError(error: unknown, lang: Language): string {
   if (status === 401) return tr(lang, "Войдите в личный кабинет.", "Sign in to the portal.");
   if (status === 400) return tr(lang, "Проверьте данные обращения.", "Check the request details.");
   if (status === 409) return tr(lang, "Состояние обращения изменилось. Повторите действие.", "The request status changed. Try again.");
+  if (status === 429) return tr(lang, "Повторите отправку через минуту.", "Try again in one minute.");
   return tr(lang, "Сервис обращений временно недоступен. Попробуйте ещё раз.", "Support is temporarily unavailable. Try again.");
 }

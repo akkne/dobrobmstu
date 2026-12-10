@@ -63,6 +63,10 @@ namespace SupportService.Infrastructure.Migrations
                     b.Property<Guid>("CommandId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -77,7 +81,7 @@ namespace SupportService.Infrastructure.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<Guid>("OwnerId")
+                    b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("RequestHash")
@@ -112,6 +116,8 @@ namespace SupportService.Infrastructure.Migrations
 
                     b.HasIndex("OwnerId", "CommandId")
                         .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "CommandId"), false);
 
                     b.HasIndex("OwnerId", "Sequence");
 

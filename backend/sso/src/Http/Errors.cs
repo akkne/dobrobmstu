@@ -18,6 +18,10 @@ internal sealed class Errors(RequestDelegate next, ILogger<Errors> logger)
             {
                 AccountError { Reason: Failure.InvalidInput } or BadHttpRequestException { StatusCode: StatusCodes.Status400BadRequest } =>
                     (StatusCodes.Status400BadRequest, ErrorCodes.InvalidInput, "Проверьте поля запроса.", "Check the request fields."),
+                AccountError { Reason: Failure.StudyGroupNotFound } =>
+                    (StatusCodes.Status400BadRequest, ErrorCodes.StudyGroupNotFound, "Группа не найдена. Проверьте её название.", "Study group not found. Check the group name."),
+                AccountError { Reason: Failure.StudyGroupCatalogUnavailable } =>
+                    (StatusCodes.Status503ServiceUnavailable, ErrorCodes.StudyGroupCatalogUnavailable, "Справочник групп недоступен. Попробуйте позже.", "The study group catalog is unavailable. Try again later."),
                 AccountError { Reason: Failure.InvalidToken } => (StatusCodes.Status400BadRequest, ErrorCodes.InvalidToken, "Токен недействителен.", "Invalid or expired token."),
                 AccountError { Reason: Failure.InvalidCredentials } => (StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, "Неверные учётные данные.", "Invalid credentials."),
                 AccountError { Reason: Failure.Unauthorized } => (StatusCodes.Status401Unauthorized, ErrorCodes.Unauthorized, "Требуется вход.", "Sign in again."),
@@ -38,11 +42,13 @@ internal sealed class Errors(RequestDelegate next, ILogger<Errors> logger)
     }
 
     public static Task WriteAsync(HttpContext http, int status, string code, string ru, string en)
+        => Response(http, status, code, ru, en).ExecuteAsync(http);
+
+    internal static IResult Response(HttpContext http, int status, string code, string ru, string en)
     {
         var language = http.Request.GetTypedHeaders().AcceptLanguage?.OrderByDescending(l => l.Quality ?? 1)
-            .Select(l => l.Value.Value?.Split('-')[0].ToLowerInvariant()).FirstOrDefault(l => l is "en" or "ru");
-        http.Response.StatusCode = status;
-        http.Response.Headers.ContentLanguage = language ?? "ru";
-        return http.Response.WriteAsJsonAsync(new { code, message = language == "en" ? en : ru, requestId = http.TraceIdentifier });
+            .Select(l => l.Value.Value?.Split('-')[0].ToLowerInvariant()).FirstOrDefault(l => l is "en" or "ru") ?? "ru";
+        http.Response.Headers.ContentLanguage = language;
+        return Results.Json(new { code, message = language == "en" ? en : ru, requestId = http.TraceIdentifier }, statusCode: status);
     }
 }

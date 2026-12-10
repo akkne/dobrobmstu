@@ -5,13 +5,19 @@
 | Группа | Маршруты | Особенности контракта |
 | --- | --- | --- |
 | Готовность | `GET /health/ready` | Проверяет доступность SQLite и возвращает `{"status":"ready"}` |
-| Справочник | `GET /academic/me`, `PUT /academic/me/group`, `GET /academic/me/grades`, `GET /groups`, `GET /groups/{id}`, `GET /teachers`, `GET /directory/rooms/{id}` | Выдача 1 098 групп МГТУ + эталонные группы и оценки |
+| Справочник | `GET /academic/me`, `PUT /academic/me/group`, `GET /academic/me/grades`, `GET /groups`, `GET /groups/{id}`, `GET /teachers`, `GET /directory/rooms/{id}` | Группы из настроенной выгрузки, эталонные группы и оценки |
 | Расписание и брони | `GET /groups/{id}/schedule`, `GET /rooms`, `GET/POST /requests`, `GET /requests/{id}`, `POST /requests/{id}/decision`, `POST /requests/{id}/cancel` | `Idempotency-Key`, `revision`, `409 room_unavailable` и `409 concurrent_update` |
 | Планировщик | `GET/POST /planner/tasks`, `PATCH/DELETE /planner/tasks/{id}`, `PUT /planner/tasks/{id}/reminder`, `GET/POST /planner/events`, `DELETE /planner/events/{id}`, `GET/PUT /planner/preferences`, `GET/DELETE /planner/study-blocks`, `POST /planner/proposals`, `POST /planner/proposals/{id}/confirm` | Оптимистичная блокировка `revision` и `Idempotency-Key` при подтверждении плана |
 | Мессенджер | `GET /messenger/conversations`, `GET /messenger/conversations/{id}/messages`, `PUT /messenger/conversations/{id}/messages/{clientMessageId}`, `POST /messenger/conversations/{id}/read` | Идемпотентная отправка по `clientMessageId`, `409 message_conflict` при изменении текста |
 | Новости и помощник | `GET /news`, `POST /assistant/questions` | Публичные новости и ответы помощника `{text, sources, action}` |
 | Рабочее пространство | `GET/POST /notes`, `PATCH/DELETE /notes/{id}`, `GET/POST /tickets`, `GET /retakes`, `POST /retakes/requests`, `POST /retakes/requests/{id}/decision`, `GET/POST /group-posts`, `GET /meetings`, `PUT /meetings/{id}`, `POST /meetings/{id}/state`, `GET /teams`, `GET /search` | Заметки, обращения в службы, пересдачи, объявления старосты, ссылки на конференции и поиск |
 
+
+## Проверка названия группы
+
+SSO вызывает `POST /internal/v1/study-groups/resolve` в сети сервисов до создания аккаунта и при сохранении его учебных данных. Тело `{"group":"иу5 – 12/4"}` содержит название длиной до 128 символов. Точное совпадение имеет приоритет. При сопоставлении введённого названия справочник применяет Unicode NFKC, убирает пробелы, игнорирует регистр и приводит варианты дефиса к `-`. Успех возвращает `200 {"id":"ИУ5-12/4","name":"ИУ5-12/4"}`. Без однозначного совпадения ответ — `204`.
+
+Для проверки используются имена из загруженного расписания. При отсутствии выгрузки используется резервный список названий. Маршрут доступен внутри сети сервисов и обрабатывает только название группы. [Источник данных](README.md)
 
 ## Вложения Portal Service
 

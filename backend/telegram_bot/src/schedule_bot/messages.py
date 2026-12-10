@@ -8,10 +8,18 @@ from .portal import Language, Lesson
 MOSCOW = ZoneInfo("Europe/Moscow")
 MESSAGE_LIMIT = 3800
 
-COMMANDS = {"start": ("Открыть меню", "Open menu"), "help": ("Помощь", "Help")}
+COMMANDS = {
+    "start": ("Открыть меню", "Open menu"),
+    "help": ("Помощь", "Help"),
+    "reset_password": ("Восстановить пароль", "Reset password"),
+}
 QUESTION_PROMPT = (
     "Ответьте на это сообщение вопросом о занятиях вашей группы.",
     "Reply to this message with a question about your group's classes.",
+)
+GROUP_PROMPT = (
+    "Ответьте на это сообщение полным номером или названием группы.",
+    "Reply to this message with the full group code or name.",
 )
 
 

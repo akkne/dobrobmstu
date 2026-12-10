@@ -2,6 +2,8 @@ namespace Sso.Http;
 
 internal static class ErrorCodes
 {
+    internal const string StudyGroupNotFound = "study_group_not_found";
+    internal const string StudyGroupCatalogUnavailable = "study_group_catalog_unavailable";
     internal const string InvalidInput = "invalid_input";
     internal const string InvalidToken = "invalid_token";
     internal const string InvalidCredentials = "invalid_credentials";
@@ -13,6 +15,7 @@ internal static class ErrorCodes
     internal const string ConcurrentUpdate = "concurrent_update";
     internal const string InvalidRequest = "invalid_request";
     internal const string DatabaseUnavailable = "database_unavailable";
+    internal const string TelegramUnavailable = "telegram_unavailable";
     internal const string InternalError = "internal_error";
     internal const string RateLimited = "rate_limited";
 }

@@ -11,7 +11,7 @@ import type { Language } from "@/lib/schemas/portal";
 
 export function TelegramLinkButton({ lang }: { lang: Language }) {
   const pending = useRef<AbortController | null>(null);
-  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "unavailable" | "error">("idle");
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -35,7 +35,7 @@ export function TelegramLinkButton({ lang }: { lang: Language }) {
         openAuth();
         return;
       }
-      setState("error");
+      setState(error instanceof PortalApiError && error.code === "telegram_unavailable" ? "unavailable" : "error");
     } finally {
       pending.current = null;
     }
@@ -47,11 +47,13 @@ export function TelegramLinkButton({ lang }: { lang: Language }) {
         <Send className="h-4 w-4" aria-hidden="true" />
         {state === "loading"
           ? tr(lang, "Открываем Telegram…", "Opening Telegram…")
-          : tr(lang, "Привязать Telegram", "Link Telegram")}
+          : tr(lang, "Подключить Telegram", "Connect Telegram")}
       </GlassPill>
-      {state === "error" && (
+      {(state === "unavailable" || state === "error") && (
         <p className="max-w-[200px] text-[12px] text-danger" role="alert">
-          {tr(lang, "Не удалось открыть Telegram. Повторите попытку.", "Couldn’t open Telegram. Try again.")}
+          {state === "unavailable"
+            ? tr(lang, "Подключение Telegram пока недоступно.", "Telegram linking is currently unavailable.")
+            : tr(lang, "Не удалось открыть Telegram. Повторите попытку.", "Couldn’t open Telegram. Try again.")}
         </p>
       )}
     </div>

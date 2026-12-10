@@ -15,6 +15,9 @@ internal sealed class TelegramLinkStore(IdentityDatabase db, MailSettings email)
     public Task<TelegramLink?> FindChallengeAsync(string digest, CancellationToken ct) =>
         db.TelegramLinks.SingleOrDefaultAsync(x => x.ChallengeHash == digest, ct);
 
+    public Task<TelegramLink?> FindPasswordResetAsync(string digest, CancellationToken ct) =>
+        db.TelegramLinks.SingleOrDefaultAsync(x => x.PasswordResetHash == digest, ct);
+
     public Task<Guid[]> RecipientsAsync(Guid after, CancellationToken ct) =>
         (from link in db.TelegramLinks
          join account in db.Accounts on link.AccountId equals account.Id

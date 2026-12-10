@@ -17,6 +17,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
+import { StudentProfileCard } from "@/components/shared/StudentProfileCard";
 import { TelegramLinkButton } from "@/components/shared/TelegramLinkButton";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
@@ -228,6 +229,9 @@ export function ProfileView() {
             </PrimaryPill>
           </InteractiveCard>
         </div>
+        {authMode === "live" && ssoUser && (ssoUser.role === "student" || ssoUser.role === "lead") && (
+          <StudentProfileCard key={ssoUser.id} lang={lang} />
+        )}
       </div>
     </div>
   );

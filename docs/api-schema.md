@@ -18,11 +18,11 @@
 | [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания и календарь под /planner и /me/calendar | Интеграции внешних календарей |
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
 | [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
-| [Support Service](../backend/support_service/docs/api-schema.md) | В оверлее Support — история и создание под `/support/tickets`, решение под `/support/tickets/{id}/decision`, очередь под `/support/staff/tickets` | — |
+| [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`. С AI-оверлеем также доступны история, черновики и решения под `/support/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
-| [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link в SSO, личные /start и /help, inline-меню, Kafka-задания | Чтение расписания через Planner и обращение к Copilot |
+| [Telegram](../backend/telegram_bot/docs/api-schema.md) | [GET/POST/DELETE /users/me/telegram-link в SSO](../backend/sso/docs/api-schema.md#привязка-telegram), личные /start, /help и /reset_password, выбор языка и группы, расписание, Copilot, Kafka-задания | — |
 
 В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом. [Контракт вложений](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
 
@@ -42,7 +42,7 @@
 
 ## Учётные записи и сессии
 
-SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm, /password/forgot и /password/reset. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. Контракт задаёт тела запросов и ответов, сроки токенов, cookie и поведение отключённой почты. [HTTP API SSO](../backend/sso/docs/api-schema.md)
+SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm и /password/reset. GET /password/telegram возвращает диплинк бота для сброса пароля. POST /password/reset принимает одноразовый токен, выданный в привязанном личном чате. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. Регистрация с учебными данными принимает ФИО, название группы, номер студенческого билета и форму обучения. `GET/PATCH /users/me/student-profile` читает и сохраняет учебные данные владельца. [HTTP API SSO](../backend/sso/docs/api-schema.md)
 
 ## Онлайн-лекции
 

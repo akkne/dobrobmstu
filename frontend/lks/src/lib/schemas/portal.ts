@@ -110,17 +110,6 @@ export const TaskSchema = z.object({
 });
 export type PortalTask = z.infer<typeof TaskSchema>;
 
-export const NoteSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  subtitle: z.string(),
-  text: z.string(),
-  date: z.string(),
-  saved: z.boolean().optional(),
-  revision: z.number().int().optional(),
-});
-export type PortalNote = z.infer<typeof NoteSchema>;
-
 export const LocalizedTextSchema = z.union([z.string(), z.tuple([z.string(), z.string()])]);
 export type LocalizedText = z.infer<typeof LocalizedTextSchema>;
 
@@ -272,12 +261,10 @@ export const OfflineStorageSchema = z.object({
   lang: LanguageSchema.optional(),
   theme: ThemeSchema.optional(),
   group: z.string().optional(),
-  note: z.string().optional(),
   contact: z.string().optional(),
   AI: z.array(AssistantHistoryEntrySchema).optional(),
   placed: z.array(PlacedSlotSchema).optional(),
   tasks: z.array(TaskSchema).optional(),
-  notes: z.array(NoteSchema).optional(),
   conversations: z
     .array(
       z.object({
@@ -342,15 +329,6 @@ export interface RetakeSlotEntry {
   room: string;
 }
 
-export interface TeamCatalogEntry {
-  id: string;
-  title: [string, string];
-  skill: [string, string];
-  interest: [string, string];
-  field: [string, string];
-  project: [string, string];
-}
-
 export interface UniversityWidgetMeta {
   id:
     | "campus-map"
@@ -359,7 +337,6 @@ export interface UniversityWidgetMeta {
     | "qr-codes"
     | "documents"
     | "requests"
-    | "teams"
     | "campus-question";
   icon: string;
   title: [string, string];

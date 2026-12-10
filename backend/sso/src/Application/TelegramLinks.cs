@@ -42,11 +42,16 @@ internal sealed class TelegramLinks(ITelegramLinks links, IAccounts accounts, IT
         if (link.ChatId is long existing && existing != chatId ||
             await links.FindByChatAsync(chatId, ct) is { } occupied && occupied.AccountId != link.AccountId)
             return false;
+        if (link.ChatId is null)
+        {
+            link.Language = language == "en" ? "en" : "ru";
+            link.SetupStep = "language";
+        }
         link.ChatId = chatId;
-        link.Language = language == "en" ? "en" : "ru";
         link.LinkId = Guid.NewGuid();
         link.ChallengeHash = null;
         link.ChallengeExpiresAt = null;
+        link.ClearPasswordReset();
         return true;
     }
 
@@ -76,9 +81,46 @@ internal sealed class TelegramLinks(ITelegramLinks links, IAccounts accounts, IT
             chatId is long chat && chat > 0 ? await links.FindByChatAsync(chat, ct) : null;
         if (link?.ChatId is not long destination || await ActiveAsync(link.AccountId, ct) is not { } account)
             return null;
+        return Identity(link, account, destination);
+    }
+
+    public async Task<TelegramIdentity?> UpdatePreferenceAsync(long chatId, Guid linkId, string action, string value,
+        CancellationToken ct)
+    {
+        var link = await links.FindByChatAsync(chatId, ct);
+        if (link is null || link.LinkId != linkId || await ActiveAsync(link.AccountId, ct) is not { } account)
+            return null;
+
+        switch (action)
+        {
+            case "language" when value is "ru" or "en":
+                link.Language = value;
+                if (link.SetupStep == "language") link.SetupStep = "group";
+                break;
+            case "group" when link.SetupStep != "language" && IsGroupId(value):
+                link.ScheduleGroupId = value;
+                break;
+            case "continue" when link.SetupStep == "group" && IsGroupId(value):
+                link.ScheduleGroupId ??= value;
+                link.SetupStep = null;
+                break;
+            case "continue" when link.SetupStep is null:
+                break;
+            default:
+                return null;
+        }
+
+        return Identity(link, account, chatId);
+    }
+
+    private static bool IsGroupId(string? value) =>
+        value is { Length: > 0 and <= 128 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
+
+    private TelegramIdentity Identity(TelegramLink link, Account account, long destination)
+    {
         var expires = clock.GetUtcNow().AddMinutes(10).ToUnixTimeSeconds();
         var token = _access.Protect(FormattableString.Invariant($"{account.Id:D}|{link.LinkId:D}|{expires}"));
-        return new(account.Id, account.Role, destination, link.Language, token);
+        return new(account.Id, account.Role, destination, link.LinkId, link.Language, link.SetupStep, link.ScheduleGroupId, token);
     }
 
     public async Task<Profile?> AuthenticateAsync(string? token, CancellationToken ct)

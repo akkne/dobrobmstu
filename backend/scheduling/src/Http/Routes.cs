@@ -22,6 +22,11 @@ public static class Routes
         app.MapGet("/internal/v1/teaching/lessons/{id}", async (string id, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
             await reads.TeachingLessonAsync(await owners.IdentifyAsync(ct), Ids.Check(id), ct));
         app.MapGet("/internal/v1/telegram/groups/{id}/schedule", ReadGroupAsync);
+        app.MapGet("/internal/v1/telegram/schedule-groups/{id}/schedule", async (string id, HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+        {
+            await owners.IdentifyAsync(ct);
+            return await reads.WholeGroupScheduleAsync(id, Time(http, 1), ct);
+        });
         app.MapGet("/internal/v1/telegram/lessons/{id}/changes/{revision:long}", async (string id, long revision, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
             await reads.IsVisibleChangeAsync(await owners.IdentifyAsync(ct), Ids.Check(id), revision, ct));
         api.MapGet("/rooms", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>

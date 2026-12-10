@@ -72,12 +72,13 @@ export const SCREEN_TITLES: Record<string, [string, string]> = {
   calendar: ["Календарь", "Calendar"],
   study: ["Учёба", "Study"],
   curriculum: ["Учебный план", "Curriculum"],
+  grades: ["Успеваемость", "Academic progress"],
   lesson: ["Учёба", "Study"],
   ai: ["AI", "AI"],
   messages: ["Мессенджер", "Messages"],
   university: ["Университет", "University"],
+  news: ["Новости кампуса", "Campus news"],
   navigation: ["Навигация по кампусу", "Campus navigation"],
-  notes: ["Заметки", "Notes"],
   profile: ["Личный кабинет", "My account"],
   settings: ["Настройки", "Settings"],
   planner: ["Распределение нагрузки", "Workload planning"],
@@ -100,6 +101,11 @@ export const SHORT_DOCK_LABELS: Record<string, [string, string]> = {
 export function mapApiErrorMessage(code: string, lang: Language, fallback?: string): string {
   const table: Record<string, [string, string]> = {
     invalid_input: ["Проверьте введённые данные.", "Check the information you entered."],
+    study_group_not_found: ["Группа не найдена. Проверьте её название.", "Study group not found. Check the group name."],
+    study_group_catalog_unavailable: [
+      "Справочник групп недоступен. Попробуйте позже.",
+      "The study group catalog is unavailable. Try again later.",
+    ],
     invalid_credentials: ["Неверный email или пароль.", "Invalid email or password."],
     email_unconfirmed: [
       "Электронная почта не подтверждена. Отправьте письмо повторно.",

@@ -27,6 +27,8 @@ public sealed class OwnerStub : HttpMessageHandler
             if (role == "other-teacher") return Json(new { id = _otherTeacher, role = "teacher" });
             return Json(new { id = role == "admin" ? _admin : role == "teacher" ? Teacher : _student, role });
         }
+        if (path == "/internal/v1/telegram/profile") return request.Headers.Authorization?.Scheme == "Telegram"
+            ? Json(new { id = _student, role = "student" }) : Status(HttpStatusCode.Unauthorized);
         if (DirectoryDown) return Status(HttpStatusCode.ServiceUnavailable);
         var id = path.Split('/').Last();
         if (path.StartsWith("/internal/v1/groups/") && id == "access") return Json(new { canRead = Visible, canPublish = false, subgroupIds = Subgroups });

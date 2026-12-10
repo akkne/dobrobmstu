@@ -7,6 +7,16 @@ export const items = <S extends z.ZodTypeAny>(item: S) => z.object({
   items: z.array(item), nextCursor: text.nullish(),
 });
 export const group = z.object({ id, name: text, faculty: text.optional(), program: text.optional() });
+export const studyModes = ["fullTime", "partTime", "correspondence"] as const;
+export const studentProfile = z.object({
+  fullName: text, groupId: text, groupName: text, studentIdNumber: text, studyMode: z.enum(studyModes),
+});
+export const studentProfileEnvelope = z.object({ studentProfile: studentProfile.nullable() });
+export type StudentProfile = z.infer<typeof studentProfile>;
+export type StudentProfileDraft = Pick<StudentProfile, "fullName" | "studentIdNumber"> & {
+  group: string;
+  studyMode: StudentProfile["studyMode"] | "";
+};
 export const academic = z.object({ selectedGroupId: text.nullish() });
 export const lesson = z.object({
   id, groupId: id, title: text, startsAt: text, endsAt: text,

@@ -12,7 +12,7 @@ import {
   CheckSquare,
   ChevronRight,
   Compass,
-  Notebook,
+  GraduationCap,
   Plus,
   RotateCcw,
 } from "lucide-react";
@@ -24,6 +24,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
+import { computeGradesSummary, DEMO_SUBJECT_GRADES } from "@/lib/domain/grades-data";
 import { tr } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay, formatDuration } from "@/lib/i18n/format";
 import type { Language, PortalTask } from "@/lib/schemas/portal";
@@ -48,7 +49,7 @@ function tasksByDeadline(tasks: PortalTask[]) {
 }
 
 export function StudyView() {
-  const { lang, visibleTasks, pendingTasks, lessons, notes, openDialog } = usePortal();
+  const { lang, visibleTasks, pendingTasks, lessons, openDialog } = usePortal();
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
   const selectedFilter = useRef<HTMLButtonElement>(null);
 
@@ -57,6 +58,8 @@ export function StudyView() {
   const upcomingByDeadline = tasksByDeadline(pendingTasks);
   const groups = showCompleted ? tasksByDeadline(completed) : upcomingByDeadline;
   const courseCount = new Set(lessons.map((l) => l.title)).size;
+  const fallGrades = DEMO_SUBJECT_GRADES.filter((g) => g.semester === "fall-2026");
+  const gradesSummary = computeGradesSummary(fallGrades);
 
   return (
     <div className="grid gap-5">
@@ -218,16 +221,20 @@ export function StudyView() {
                 />
               </button>
 
-              <Link href="/notes" className={TOOL_TILE}>
+              <Link href="/grades" className={TOOL_TILE}>
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)] transition-transform duration-200 group-hover:scale-105">
-                  <Notebook className="size-4" aria-hidden="true" />
+                  <GraduationCap className="size-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-ink group-hover:text-accent-text transition-colors">
-                    {tr(lang, "Заметки", "Notes")}
+                    {tr(lang, "Успеваемость", "Academic progress")}
                   </span>
                   <span className="block text-[12px] text-ink-muted tabular-num">
-                    {tr(lang, `Записей: ${notes.length}`, `Notes: ${notes.length}`)}
+                    {tr(
+                      lang,
+                      `Средний балл: ${gradesSummary.gpa.toFixed(2)} · ${gradesSummary.avgScore}/100`,
+                      `GPA: ${gradesSummary.gpa.toFixed(2)} · ${gradesSummary.avgScore}/100`,
+                    )}
                   </span>
                 </span>
                 <ChevronRight

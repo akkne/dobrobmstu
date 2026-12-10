@@ -13,12 +13,17 @@ public static class Rules
         return email.ToLowerInvariant();
     }
 
-    public static string DisplayName(string? value)
+    public static string DisplayName(string? value) => RequiredText(value, AccountLimits.DisplayNameLength);
+
+    public static string RequiredText(string? value, int maxLength)
     {
-        var name = value?.Trim();
-        return name is { Length: > 0 and <= AccountLimits.DisplayNameLength } && !name.Any(char.IsControl)
-            ? name : throw new AccountError(Failure.InvalidInput);
+        var text = value?.Trim();
+        return text != null && text.Length > 0 && text.Length <= maxLength && !text.Any(char.IsControl)
+            ? text : throw new AccountError(Failure.InvalidInput);
     }
+
+    public static string StudyMode(string? value) =>
+        value is "fullTime" or "partTime" or "correspondence" ? value : throw new AccountError(Failure.InvalidInput);
 
     public static string NewPassword(string? value) =>
         value is { Length: >= AccountLimits.MinimumPasswordLength and <= AccountLimits.MaximumPasswordLength } ? value : throw new AccountError(Failure.InvalidInput);

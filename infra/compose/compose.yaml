@@ -70,6 +70,8 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_SERVICE_KEY: ${TELEGRAM_SERVICE_KEY:-}
       TELEGRAM_WEB_URL: ${TELEGRAM_WEB_URL:-https://localhost:8443}
+      TELEGRAM_DIRECTORY_ORIGIN: ${TELEGRAM_DIRECTORY_ORIGIN:-http://academic-directory:8080}
+      TELEGRAM_SCHEDULING_ORIGIN: ${TELEGRAM_SCHEDULING_ORIGIN:-http://scheduling:8080}
       TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
       TELEGRAM_DIGEST_TIME: ${TELEGRAM_DIGEST_TIME:-20:00}
       TELEGRAM_KAFKA_BOOTSTRAP_SERVERS: ${TELEGRAM_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
@@ -121,6 +123,7 @@ services:
       SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
       SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      StudyGroupCatalog__BaseUrl: http://portal-service:8080
       Telegram__BotName: ${TELEGRAM_BOT_NAME:-}
       Telegram__ServiceKey: ${TELEGRAM_SERVICE_KEY:-}
     networks: [sso-api, sso-data]
