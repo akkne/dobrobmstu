@@ -42,6 +42,7 @@ export function SearchView() {
     selectGroup,
     openDialog,
     startDirectChat,
+    canStartConversation,
   } = usePortal();
 
   const live = ssoUser !== null;
@@ -356,13 +357,15 @@ export function SearchView() {
             person={selectedPerson}
             lang={lang}
             chatBusy={startingChat}
-            onStartChat={live && selectedPerson.id.startsWith("catalog:") ? undefined : (person) => {
+            canStartConversation={canStartConversation}
+            onStartChat={(person) => {
               if (startingChat) return;
               setStartingChat(true);
               void startDirectChat(person)
                 .then((threadId) => {
+                  if (!threadId) return;
                   setSelectedPerson(null);
-                  router.push(threadId ? `/messages?id=${encodeURIComponent(threadId)}` : "/messages");
+                  router.push(`/messages?id=${encodeURIComponent(threadId)}`);
                 })
                 .finally(() => setStartingChat(false));
             }}
