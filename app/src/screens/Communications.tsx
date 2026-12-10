@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, View } from "react-native";
+import { AppState, Linking, type ScrollView, View } from "react-native";
+import { Paperclip, Plus, Send } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
+import { createConversation, postMessage, readConversations, readHistory, searchRecipients } from "../api/messenger";
 import { ApiError } from "../api/client";
 import { asPortalTask, readWorkTasks } from "../api/workload";
 import { z } from "zod";
-import { assistant, conversation, items, message, note, query, search as searchContract, segment, sendMessage, teacher, ticket } from "../api/contracts";
+import { assistant, items, note, query, search as searchContract, segment, teacher, ticket } from "../api/contracts";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm, usePalette } from "../ui";
 import { resolveLesson, LessonRow } from "./Study";
@@ -16,33 +18,61 @@ import { useSchedule } from "../schedule";
 
 export function Messages() {
   const { api, t, lang } = useSettings();
-  const { navigate } = usePortal();
+  const { navigate, user } = usePortal();
   const [filter, setFilter] = useState("");
-  const resource = useResource(() => api.request("/messenger/conversations", items(conversation)).then((r) => r.items), lang);
-  const records = resource.data?.filter((item) => [t(item.titleRu, item.titleEn), t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")]
+  const [starting, setStarting] = useState(false);
+  const [name, setName] = useState("");
+  const [phrase, setPhrase] = useState("");
+  const action = useAction();
+  const resource = useResource(() => readConversations(api, user.id), `${user.id}:${lang}`);
+  const recipients = useResource(() => searchRecipients(api, phrase), `${lang}:${phrase}`, starting && phrase.length >= 2);
+  const records = resource.data?.threads.filter((item) => [t(item.titleRu, item.titleEn), t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")]
     .some((value) => value.toLowerCase().includes(filter.trim().toLowerCase())));
-  return <Page><Card>
-    <Field label={t("Поиск по диалогам", "Search conversations")} value={filter} onChangeText={setFilter} />
-    <Data resource={{ ...resource, data: records }}>{(list) => list.map((item) => <Entry key={item.id}
-      title={t(item.titleRu, item.titleEn)} detail={t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")}
-      right={item.unread ? t("Новое", "New") : undefined}
-      onPress={() => navigate({ name: "chat", id: item.id, title: t(item.titleRu, item.titleEn) })} />)}</Data>
-  </Card></Page>;
+  const find = () => phrase === name.trim() ? recipients.retry() : setPhrase(name.trim());
+  return <Page>
+    {resource.data?.canStartConversation && <Row><Button primary icon={Plus} label={t("Новый диалог", "New conversation")}
+      disabled={action.busy} onPress={() => setStarting((value) => !value)} /></Row>}
+    {starting && <Card>
+      <Field label={t("ФИО собеседника", "Recipient name")} value={name} onChangeText={setName}
+        maxLength={100} returnKeyType="search" onSubmitEditing={find} />
+      <Row><Button label={t("Найти", "Search")} disabled={name.trim().length < 2} onPress={find} /></Row>
+      {phrase.length >= 2 && <Data resource={recipients} empty={t("Никого не нашли", "No users found")}>
+        {(people) => people.filter((person) => person.id !== user.id).map((person) => <Entry key={person.id}
+          title={person.fullName} detail={person.groupName} onPress={() => void action.run(async () => {
+            const existing = resource.data?.threads.find((thread) =>
+              thread.memberIds.length === 2 && thread.memberIds.includes(user.id) && thread.memberIds.includes(person.id));
+            const id = existing?.id ?? await createConversation(api, person.id);
+            navigate({ name: "chat", id, title: person.fullName, legacy: false });
+          })} />)}
+      </Data>}
+      <ActionState action={action} />
+    </Card>}
+    <Card>
+      <Field label={t("Поиск по диалогам", "Search conversations")} value={filter} onChangeText={setFilter} />
+      <Data resource={{ ...resource, data: records }} empty={t("Диалогов пока нет", "No conversations yet")}>
+        {(list) => list.map((item) => <Entry key={item.id}
+          title={t(item.titleRu, item.titleEn)} detail={t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")}
+          right={item.unread ? t("Новое", "New") : undefined}
+          onPress={() => navigate({ name: "chat", id: item.id, title: t(item.titleRu, item.titleEn), legacy: item.legacy })} />)}
+      </Data>
+    </Card>
+  </Page>;
 }
 
-export function Chat({ id, title }: { id: string; title: string }) {
+export function Chat({ id, title, legacy }: { id: string; title: string; legacy?: boolean }) {
   const { api, t, lang } = useSettings();
   const p = usePalette();
+  const { user } = usePortal();
   const path = `/messenger/conversations/${segment(id)}`;
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const [file, setFile] = useState<{ attachmentName: string; attachmentBase64: string }>();
   const draft = useRef<{ id: string; body: string } | null>(null);
-  const result = useResource(async () => {
-    const reply = await api.request(`${path}/messages`, items(message));
-    await api.command(`${path}/read`, { method: "POST" });
-    return reply.items;
-  }, `${id}:${lang}`);
+  const [earlier, setEarlier] = useState<Awaited<ReturnType<typeof readHistory>>>([]);
+  const result = useResource(() => readHistory(api, id, legacy ?? false), `${id}:${lang}`);
+  const earliest = earlier[0]?.seq ?? result.data?.[0]?.seq;
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollOnLayout = useRef(true);
   const retry = result.retry;
   const action = useAction();
   useEffect(() => {
@@ -65,10 +95,11 @@ export function Chat({ id, title }: { id: string; title: string }) {
     const body = { text: text.trim(), ...file };
     const fingerprint = JSON.stringify(body);
     if (draft.current?.body !== fingerprint) draft.current = { id: randomUUID(), body: fingerprint };
-    await api.request(`${path}/messages/${draft.current.id}`, sendMessage, { method: "PUT", body });
+    await postMessage(api, id, draft.current.id, body);
     draft.current = null;
     setText("");
     setFile(undefined);
+    scrollOnLayout.current = true;
     retry();
   });
   const openFile = (messageId: string) => action.run(async () => {
@@ -85,35 +116,53 @@ export function Chat({ id, title }: { id: string; title: string }) {
       if (directory.exists) directory.delete();
     }
   });
-  return <Page>
-    <Label kind="title">{title}</Label>
-    <Card>
-      <Field label={t("Поиск сообщений", "Search messages")} value={search} onChangeText={setSearch} />
-      <Field label={t("Написать сообщение", "Write a message")} value={text} onChangeText={setText} multiline
-        editable={!action.busy} maxLength={2000} />
-      <Row>
-        <Button label={t("Прикрепить файл", "Attach file")} disabled={action.busy} onPress={() => void pick()} />
-        {file && <Button label={`${t("Удалить", "Remove")} · ${file.attachmentName}`}
-          disabled={action.busy} onPress={() => setFile(undefined)} />}
-      </Row>
-      <Button primary label={t("Отправить", "Send")} disabled={(!text.trim() && !file) || action.busy}
-        onPress={() => void send()} />
-      <ActionState action={action} />
-    </Card>
-    <Data resource={{ ...result, data: result.data?.filter((item) => item.text.toLowerCase().includes(search.trim().toLowerCase())) }}
+  return <View style={{ flex: 1 }}>
+    <Page scrollRef={scroll} onContentSizeChange={() => {
+      if (scrollOnLayout.current && result.data?.length) {
+        scrollOnLayout.current = false;
+        scroll.current?.scrollToEnd({ animated: false });
+      }
+    }}>
+    <Label kind="heading">{title}</Label>
+    <Field label={t("Поиск сообщений", "Search messages")} value={search} onChangeText={setSearch} />
+    {earliest !== undefined && earliest > 1 && <Row><Button label={t("Более ранние сообщения", "Earlier messages")}
+      disabled={action.busy} onPress={() => void action.run(async () => {
+        const previous = await readHistory(api, id, false, earliest);
+        setEarlier((current) => [...previous, ...current]);
+      })} /></Row>}
+    <Data resource={{ ...result, loading: result.loading && !result.data,
+      data: result.data && [...new Map([...earlier, ...result.data].map((item) => [item.id, item])).values()]
+        .filter((item) => item.text.toLowerCase().includes(search.trim().toLowerCase())) }}
       empty={search.trim() ? t("Совпадений нет", "No matches") : t("Сообщений пока нет", "No messages yet")}>
-      {(records) => records.slice().reverse().map((item) => <View key={item.id} style={{
-        maxWidth: "92%", minWidth: "45%", alignSelf: item.own ? "flex-end" : "flex-start",
+      {(records) => records.slice().sort((a, b) => legacy ? a.sentAt.localeCompare(b.sentAt) : (a.seq ?? 0) - (b.seq ?? 0)).map((item) => <View key={item.id} style={{
+        maxWidth: "92%", minWidth: "45%", alignSelf: (item.own ?? item.authorId === user.id) ? "flex-end" : "flex-start",
         borderRadius: 18, borderWidth: 1, borderColor: p.edge, padding: 12, gap: 5,
-        backgroundColor: item.own ? p.selected : p.glass,
+        backgroundColor: (item.own ?? item.authorId === user.id) ? p.selected : p.glass,
       }}>
-        <Label kind="muted">{item.authorName} · {item.sentAt.slice(11, 16)}</Label>
+        <Label kind="muted">{item.authorName ? `${item.authorName} · ` : ""}{item.sentAt.slice(11, 16)}</Label>
         <Label>{item.text}</Label>
         {!!item.attachmentName && <Button label={item.attachmentName} disabled={action.busy}
           onPress={() => void openFile(item.id)} />}
       </View>)}
     </Data>
-  </Page>;
+    </Page>
+    <View style={{ paddingHorizontal: 16, paddingBottom: 8, maxWidth: 760, width: "100%", alignSelf: "center" }}>
+      <Card>
+        {file && <Row><Button variant="plain" label={`${t("Удалить", "Remove")} · ${file.attachmentName}`}
+          disabled={action.busy} onPress={() => setFile(undefined)} /></Row>}
+        <Row style={{ flexWrap: "nowrap", alignItems: "flex-end" }}>
+          {legacy && <Button icon={Paperclip} iconOnly label={t("Прикрепить файл", "Attach file")}
+            disabled={action.busy} onPress={() => void pick()} />}
+          <View style={{ flex: 1 }}><Field label={t("Сообщение", "Message")} value={text} onChangeText={setText}
+            editable={!action.busy} maxLength={legacy ? 2000 : 4000} returnKeyType="send"
+            onSubmitEditing={() => { if (text.trim() || file) void send(); }} /></View>
+          <Button primary icon={Send} iconOnly label={t("Отправить", "Send")}
+            disabled={(!text.trim() && !file) || action.busy} onPress={() => void send()} />
+        </Row>
+        <ActionState action={action} />
+      </Card>
+    </View>
+  </View>;
 }
 
 function safeAttachmentName(name: string) {
@@ -134,6 +183,7 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
     t("Что в расписании на завтра?", "What is on my schedule tomorrow?"),
     t("Какие задачи предстоят?", "What tasks are coming up?"),
     t("Помоги составить обращение", "Help me draft a support ticket"),
+    t("Каталог: линейная алгебра", "Library: linear algebra"),
   ];
   const ask = (question: string) => action.run(async () => {
     const answer = await api.request("/assistant/questions", assistant, {
@@ -143,7 +193,11 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
     setInput("");
   });
   function source(src: z.infer<typeof assistant>["sources"][number]) {
-    if (src.kind === "room") navigate({ name: "room", id: src.id });
+    if (src.kind === "book") {
+      const url = src.href;
+      if (url && /^https:\/\/library\.bmstu\.ru\/Catalog\/Details\/(?:[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_-]+$/i.test(url))
+        void sourceAction.run(() => Linking.openURL(url));
+    } else if (src.kind === "room") navigate({ name: "room", id: src.id });
     else if (src.kind === "teacher") {
       void sourceAction.run(async () => {
         const { items: instructors } = await api.request(query("/teachers", { query: src.label ?? undefined }), items(teacher));
@@ -175,7 +229,7 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
     <ActionState action={sourceAction} />
     {history.slice().reverse().map(({ id, question, answer }) => <Card title={question} key={id}>
       <View accessibilityLiveRegion="polite"><Label>{answer.text}</Label></View>
-      {!!answer.sources.length && <Row>{answer.sources.map((src) => <Button key={`${src.kind}:${src.id}`}
+      {!!answer.sources.length && <Row>{answer.sources.filter((src) => src.kind !== "book" || Boolean(src.href)).map((src) => <Button key={`${src.kind}:${src.id}`}
         label={src.label ?? t("Открыть источник", "Open source")} onPress={() => source(src)} />)}</Row>}
       {!!answer.action && <Button label={t("Проверить черновик обращения", "Review ticket draft")}
         onPress={() => navigate({ name: "tickets", draft: answer.action! })} />}
