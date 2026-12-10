@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupPicker } from "@/components/shared/GroupPicker";
 import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import { CalendarPlus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
@@ -15,7 +16,7 @@ import { SsoRoleSchema, type SsoRole, type SsoUser } from "@/lib/schemas/portal"
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function AdminView({ embedded = false }: { embedded?: boolean }) {
-  const { lang, ssoUser, effectiveRole, bookings, announce } = usePortal();
+  const { lang, ssoUser, effectiveRole, bookings, announce, groupOptions } = usePortal();
 
   const [users, setUsers] = useState<SsoUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -190,7 +191,7 @@ export function AdminView({ embedded = false }: { embedded?: boolean }) {
                       onChange={(e) => {
                         const role = SsoRoleSchema.parse(e.target.value);
                         if (role === "lead" && !leadGroups[u.id]?.trim()) {
-                          setLoadError(tr(lang, "Сначала укажите группу старосты.", "Enter the representative’s group first."));
+                          setLoadError(tr(lang, "Сначала выберите группу старосты.", "Select the representative’s group first."));
                           return;
                         }
                         void handlePatch(u.id, { role, leadGroupId: role === "lead" ? leadGroups[u.id].trim() : undefined });
@@ -199,15 +200,10 @@ export function AdminView({ embedded = false }: { embedded?: boolean }) {
                     >
                       {roleOptions}
                     </select>
-                    <input
-                      aria-label={tr(lang, "Группа старосты", "Representative group")}
-                      placeholder={tr(lang, "Группа старосты", "Representative group")}
-                      className="glass-inset rounded-[8px] px-2.5 py-1 text-[13px]"
+                    <GroupPicker lang={lang} groups={groupOptions} groupLabel={tr(lang, "Группа старосты", "Representative group")}
                       value={leadGroups[u.id] ?? u.leadGroupId ?? ""}
-                      maxLength={128}
-                      onChange={(e) => setLeadGroups((prev) => ({ ...prev, [u.id]: e.target.value }))}
-                    />
-                    {u.role === "lead" && <GlassPill
+                      onChange={(id) => setLeadGroups((prev) => ({ ...prev, [u.id]: id }))} />
+                    {u.role === "lead" && <GlassPill disabled={!leadGroups[u.id]}
                       onClick={() => void handlePatch(u.id, { leadGroupId: leadGroups[u.id]?.trim() || u.leadGroupId || undefined })}
                     >{tr(lang, "Сохранить группу", "Save group")}</GlassPill>}
                     <DangerPill
@@ -269,13 +265,10 @@ export function AdminView({ embedded = false }: { embedded?: boolean }) {
                   {roleOptions}
                 </select>
               </label>
-              {newRole === "lead" && <label className="grid gap-1 text-[13px] text-ink-secondary">
-                {tr(lang, "Группа старосты", "Representative group")}
-                <input required value={leadGroupId} maxLength={128} onChange={(e) => setLeadGroupId(e.target.value)}
-                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px]" />
-              </label>}
+              {newRole === "lead" && <GroupPicker lang={lang} groups={groupOptions} required
+                groupLabel={tr(lang, "Группа старосты", "Representative group")} value={leadGroupId} onChange={setLeadGroupId} />}
               <div>
-                <PrimaryPill type="submit" loading={creating}>
+                <PrimaryPill type="submit" loading={creating} disabled={newRole === "lead" && !leadGroupId}>
                   {tr(lang, "Добавить пользователя", "Add user")}
                 </PrimaryPill>
               </div>
