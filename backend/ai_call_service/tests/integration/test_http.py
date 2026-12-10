@@ -35,14 +35,18 @@ def upstream():
             )
         payload = json.loads(request.content)
         assert "user_id" not in str(payload) and str(USER) not in str(payload)
-        assert "valid" not in str(payload)
+        assert '"valid"' not in json.dumps(payload)
         question = payload["messages"][-1]["content"]
         operation = {
+            "Кто ведёт мою следующую пару?": "next_lesson_teacher",
+            "Who teaches my next class?": "next_lesson_teacher",
+            "Next?": "next_lesson_teacher",
+            "Как планировщик распределяет задачи по свободному времени?": "feature_help",
             "Распредели мою учебную нагрузку на эту неделю.": "workload_plan",
             "Add a personal event to my calendar.": "create_event",
             "Как распределять задачи с помощью планировщика?": "feature_help",
             "Какая у меня оценка по физике?": "unsupported",
-        }.get(question, "next_lesson_teacher")
+        }.get(question, "unsupported")
         return httpx.Response(
             200,
             json={
