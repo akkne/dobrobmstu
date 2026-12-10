@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, LayoutDashboard, Ticket, UsersRound } from "lucide-react";
+import { Activity, CalendarDays, LayoutDashboard, Send, Ticket, UsersRound } from "lucide-react";
 import { GlassPill } from "@/components/ui/Buttons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { readBookingOverview, readWorkOverview, readWorkPage, type WorkOverview } from "@/lib/api/admin";
+import { readAccounts, readDeliveryOverview } from "@/lib/api/admin-observability";
 import { serviceName, supportServices } from "@/lib/api/support";
 import type { Language } from "@/lib/schemas/portal";
 import { AdminView } from "@/components/screens/AdminView";
 import { BookingDesk } from "./BookingDesk";
+import { DeliveryDesk } from "./DeliveryDesk";
+import { AccountSummary, OperationsDesk } from "./OperationsDesk";
 import { QueueRow, SupportDesk, type SupportFilter } from "./SupportDesk";
 import { bookingKindLabels, bookingStatusLabels, CountCard, dateAt, fieldClass, Freshness, headingClass, label,
   panelClass, queueLabels, Source, useAdminSource } from "./shared";
@@ -17,11 +20,13 @@ const sections = [
   { id: "overview", title: ["Обзор", "Overview"], icon: LayoutDashboard },
   { id: "support", title: ["Обращения", "Support"], icon: Ticket },
   { id: "bookings", title: ["Брони и переносы", "Bookings and transfers"], icon: CalendarDays },
+  { id: "delivery", title: ["Доставка", "Delivery"], icon: Send },
+  { id: "operations", title: ["Сервисы и аналитика", "Services and analytics"], icon: Activity },
   { id: "accounts", title: ["Аккаунты", "Accounts"], icon: UsersRound },
 ] as const;
 type Section = typeof sections[number]["id"];
 
-export function AdminWorkspace({ lang, actor }: { lang: Language; actor: string }) {
+export function AdminWorkspace({ lang, actor, newsEditorUrl }: { lang: Language; actor: string; newsEditorUrl?: string }) {
   const ru = lang === "ru";
   const [section, setSection] = useState<Section>("overview");
   const [days, setDays] = useState("1");
@@ -31,6 +36,10 @@ export function AdminWorkspace({ lang, actor }: { lang: Language; actor: string 
   const attention = useAdminSource("view=attention&limit=4", lang, version, readWorkPage);
   const workResult = useAdminSource(days, lang, version, readWorkOverview);
   const bookingResult = useAdminSource(days, lang, version, readBookingOverview);
+  const deliveryResult = useAdminSource(days, lang, version, readDeliveryOverview);
+  const accountsResult = useAdminSource("", lang, version, readAccounts);
+  const account = accountsResult.state === "ready" ? accountsResult.data : null;
+  const delivery = deliveryResult.state === "ready" ? deliveryResult.data : null;
   const work = workResult.state === "ready" ? workResult.data : null;
   const booking = bookingResult.state === "ready" ? bookingResult.data : null;
   const reload = () => setVersion((value) => value + 1);
@@ -50,8 +59,19 @@ export function AdminWorkspace({ lang, actor }: { lang: Language; actor: string 
         <Icon className="h-4 w-4" aria-hidden="true" />{title[ru ? 0 : 1]}
       </GlassPill>)}
     </nav>
+    {(section === "overview" || section === "delivery" || section === "operations") && <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className={headingClass}>{section === "overview" ? (ru ? "Сводка работы" : "Operations summary") :
+        section === "delivery" ? (ru ? "Каналы доставки" : "Delivery channels") : (ru ? "Диагностика портала" : "Portal diagnostics")}</h2>
+      <label className="flex flex-wrap items-center gap-2 text-sm">{ru ? "Период" : "Period"}
+        <select className={fieldClass} value={days} onChange={(event) => setDays(event.target.value)}>
+          <option value="1">{ru ? "24 часа" : "24 hours"}</option>
+          <option value="7">{ru ? "7 дней" : "7 days"}</option>
+          <option value="30">{ru ? "30 дней" : "30 days"}</option>
+        </select>
+      </label>
+    </div>}
     {section === "overview" && <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <CountCard title={label(lang, queueLabels, "overdue")} value={work?.overdue ?? null} attention
           open={() => openSupport({ view: "overdue" })} />
         <CountCard title={label(lang, queueLabels, "unassigned")} value={work?.unassigned ?? null}
@@ -60,16 +80,8 @@ export function AdminWorkspace({ lang, actor }: { lang: Language; actor: string 
           open={() => openSupport({ view: "access" })} />
         <CountCard title={ru ? "Брони и переносы к решению" : "Bookings and transfers to review"} value={booking?.pending ?? null}
           open={() => setSection("bookings")} />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className={headingClass}>{ru ? "Сводка работы" : "Operations summary"}</h2>
-        <label className="flex flex-wrap items-center gap-2 text-sm">{ru ? "Период" : "Period"}
-          <select className={fieldClass} value={days} onChange={(event) => setDays(event.target.value)}>
-            <option value="1">{ru ? "24 часа" : "24 hours"}</option>
-            <option value="7">{ru ? "7 дней" : "7 days"}</option>
-            <option value="30">{ru ? "30 дней" : "30 days"}</option>
-          </select>
-        </label>
+        <CountCard title={ru ? "Сбои доставки Telegram" : "Telegram delivery issues"} value={delivery?.failures ?? null} attention
+          open={() => setSection("delivery")} />
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className={panelClass}>
@@ -113,7 +125,14 @@ export function AdminWorkspace({ lang, actor }: { lang: Language; actor: string 
     </>}
     {section === "support" && <SupportDesk lang={lang} actor={actor} filter={filter} setFilter={setFilter} refresh={version} changed={reload} initialSelected={selected} />}
     {section === "bookings" && <BookingDesk lang={lang} refresh={version} changed={reload} />}
-    {section === "accounts" && <AdminView embedded />}
+    {section === "delivery" && <DeliveryDesk key={days} lang={lang} days={days} refresh={version} changed={reload}
+      links={account?.telegramLinks ?? null} />}
+    {section === "operations" && <OperationsDesk lang={lang} days={days} refresh={version} changed={reload}
+      newsEditorUrl={newsEditorUrl} />}
+    {section === "accounts" && <>
+      <Source result={accountsResult} lang={lang} retry={reload}>{(data) => <AccountSummary lang={lang} data={data} />}</Source>
+      <AdminView embedded />
+    </>}
   </div>;
 }
 

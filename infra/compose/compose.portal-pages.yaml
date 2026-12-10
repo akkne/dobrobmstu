@@ -1,4 +1,7 @@
 services:
+  lks:
+    environment:
+      PORTAL_NEWS_EDITOR_URL: ${NEWS_PORTAL_ORIGIN:-http://localhost:8008}/admin/news
   portal-pages:
     build:
       context: ./frontend

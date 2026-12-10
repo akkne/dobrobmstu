@@ -9,6 +9,7 @@ import { GlobalModals } from "@/components/shell/GlobalModals";
 import { ToastRegion } from "@/components/ui/ToastRegion";
 import { tr } from "@/lib/i18n/dictionaries";
 import { openAuth, teacherHome } from "@/lib/auth-navigation";
+import { usePortalActivity } from "./usePortalActivity";
 import { usePortal } from "@/lib/store/PortalContext";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   const isTeacher = ssoUser?.role === "teacher";
   const pending = !isAuth && (!hydrated || authChecking);
   const blocked = !isAuth && isTeacher !== isTeacherPage;
+  usePortalActivity(pending || blocked ? undefined : ssoUser?.id, pathname, lang);
 
   useEffect(() => {
     if (pending || !blocked) return;

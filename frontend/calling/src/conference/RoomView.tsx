@@ -106,6 +106,19 @@ export function RoomView({
     return () => width.removeEventListener("change", update);
   }, []);
 
+  const live = current?.state === "live";
+  useEffect(() => {
+    if (!live) return;
+    const controller = new AbortController();
+    void authRequest(lang.current)("/api/v1/portal-activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ section: "calls" }),
+      signal: controller.signal,
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [live, roomId, user.id]);
+
   const loaded = current !== null;
   useEffect(() => {
     if (loaded) titleRef.current?.focus();

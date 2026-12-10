@@ -64,3 +64,54 @@ test("administrator filters a queue, assigns a ticket and replies in RU and EN",
   await expect(page.getByText("Facilities has scheduled an inspection.")).toBeVisible();
   await expect(page.getByText("Change saved.")).toBeVisible();
 });
+
+test("administrator opens a delivery drill-down and approves a booking", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({
+    access: "admin-test-access", refresh: "admin-test-refresh",
+  })));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: admin }));
+  await page.route("**/api/v1/support/staff/**", (route) => route.fulfill({ status: 503 }));
+  const booking = {
+    id, kind: "booking", roomId: "room-312", lessonId: null, startsAt: "2026-12-11T12:00:00Z",
+    endsAt: "2026-12-11T13:00:00Z", status: "pending", revision: 1, reason: null, decidedAt: null,
+  };
+  await page.route("**/api/v1/admin/scheduling/overview?*", (route) => route.fulfill({ json: {
+    pending: booking.status === "pending" ? 1 : 0, oldestAt: from, unknownAge: 0, updatedAt, current: [], previous: [],
+  } }));
+  await page.route("**/api/v1/admin/scheduling/requests?*", (route) => route.fulfill({ json: {
+    items: [{ request: booking, room: "312", createdAt: from }], nextCursor: null, updatedAt,
+  } }));
+  await page.route(`**/api/v1/admin/scheduling/requests/${id}/occupancy`, (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route(`**/api/v1/requests/${id}`, (route) => route.fulfill({ json: booking }));
+  await page.route(`**/api/v1/requests/${id}/decision`, (route) => {
+    expect(route.request().postDataJSON()).toEqual({ decision: "approve", revision: 1, reason: "" });
+    booking.status = "approved";
+    booking.revision++;
+    return route.fulfill({ json: booking });
+  });
+  await page.route("**/api/v1/admin/delivery/overview?*", (route) => route.fulfill({ json: {
+    updatedAt, from, previousFrom, pending: 0, oldestDueAt: null, failures: 1, telegram: [], push: [], timing: [],
+  } }));
+  const seen: string[] = [];
+  await page.route("**/api/v1/admin/delivery/issues?*", (route) => {
+    const state = new URL(route.request().url()).searchParams.get("state");
+    if (state) seen.push(state);
+    return route.fulfill({ json: { items: [{ noticeId: id, type: "classStart", state: "expired",
+      createdAt: from, dueAt: from, expiresAt: updatedAt, deliveredAt: null, attempts: 2 }],
+    nextOffset: null, updatedAt } });
+  });
+
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Сбои доставки Telegram 1" }).click();
+  await page.getByLabel("Причина").selectOption("expired");
+  await expect.poll(() => seen).toContain("expired");
+  await expect(page.getByText("Начало занятия · Истёк срок")).toBeVisible();
+
+  await switchLanguage(page, "en");
+  await page.getByRole("button", { name: "Bookings and transfers", exact: true }).click();
+  await page.getByRole("button", { name: /312 · Booking/ }).click();
+  await expect(page.getByText("No overlapping slots.")).toBeVisible();
+  await page.getByRole("button", { name: "Approve request" }).click();
+  await expect(page.getByText("Decision saved.")).toBeVisible();
+});
