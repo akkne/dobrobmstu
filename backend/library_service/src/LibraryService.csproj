@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" PrivateAssets="all" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../ai_context/src/Library/LibraryRecord.cs" Link="Contracts/LibraryRecord.cs" />
+    <Compile Include="../../ai_context/src/Library/LibraryRecordRules.cs" Link="Contracts/LibraryRecordRules.cs" />
+    <EmbeddedResource Include="../../ai_context/catalog/bmstu-demo.json" LogicalName="BmstuDemo.json" />
+  </ItemGroup>
+</Project>

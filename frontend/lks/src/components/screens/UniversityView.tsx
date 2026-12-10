@@ -1,0 +1,280 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowUpRight,
+  Building2,
+  CalendarPlus,
+  ChevronRight,
+  GraduationCap,
+  Map as MapIcon,
+  Newspaper,
+  QrCode,
+  Search,
+  Sparkles,
+  User,
+} from "lucide-react";
+import { Chip } from "@/components/ui/Badges";
+import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { fetchCampusNews } from "@/lib/api/portal";
+import { usePersonalGrades } from "@/lib/api/usePersonalGrades";
+import { UNIVERSITY_WIDGETS } from "@/lib/domain/university-widgets";
+import { academicDate, assessmentLabel, gradeValueLabel } from "@/lib/domain/grades";
+import { newsSummary, newsTitle } from "@/lib/domain/news-data";
+import { useRoutingQuery } from "@/lib/api/useRoutingQuery";
+import { StateBlock } from "@/components/ui/StateBlock";
+import { tr, word } from "@/lib/i18n/dictionaries";
+import { formatDay } from "@/lib/i18n/format";
+import { usePortal } from "@/lib/store/PortalContext";
+
+const WIDGET_ACCENTS: Record<string, CardAccent> = {
+  booking: "teal",
+  faculty: "violet",
+};
+
+function WidgetIcon({ icon, large = false }: { icon: string; large?: boolean }) {
+  const cls = large ? "h-6 w-6" : "h-5 w-5";
+  switch (icon) {
+    case "map":
+      return <MapIcon className={cls} aria-hidden="true" />;
+    case "calendar-plus":
+      return <CalendarPlus className={cls} aria-hidden="true" />;
+    case "user":
+      return <User className={cls} aria-hidden="true" />;
+    case "qr-code":
+      return <QrCode className={cls} aria-hidden="true" />;
+    default:
+      return <Sparkles className={cls} aria-hidden="true" />;
+  }
+}
+
+export function UniversityView() {
+  const router = useRouter();
+  const { lang, ssoUser, openDialog } = usePortal();
+  const grades = usePersonalGrades();
+  const newsState = useRoutingQuery(ssoUser ? ssoUser.id + ":" + lang : null,
+    signal => fetchCampusNews(lang, signal));
+  const news = newsState.status === "ready" ? newsState.value.items.slice(0, 3) : [];
+  const campusMapWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "campus-map");
+  const secondaryWidgets = UNIVERSITY_WIDGETS.filter((w) => w.id !== "campus-map");
+
+  return (
+    <div className="grid gap-5">
+      <PageHeader
+        title={tr(lang, "Университет", "University")}
+        subtitle={tr(
+          lang,
+          "Сервисы кампуса, аудитории, навигация и новости",
+          "Campus services, classrooms, navigation and news",
+        )}
+        actions={
+          <>
+            <Link href="/rooms" className="btn-glass-pill">
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Аудитории", "Rooms")}</span>
+            </Link>
+            <Link href="/requests" className="btn-glass-pill">
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Заявки", "Requests")}</span>
+            </Link>
+            <Link href="/search" className="btn-glass-pill">
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Поиск", "Search")}</span>
+            </Link>
+          </>
+        }
+      />
+
+      {campusMapWidget && (
+        <InteractiveCard
+          as="button"
+          rim
+          dotGrid
+          accent="blue"
+          tilt={false}
+          padded={false}
+          onClick={() => router.push("/navigation")}
+          aria-label={tr(
+            lang,
+            `${campusMapWidget.title[0]}: ${campusMapWidget.description[0]}`,
+            `${campusMapWidget.title[1]}: ${campusMapWidget.description[1]}`,
+          )}
+          className="group overview-reveal grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 bg-linear-to-br from-glass-strong to-accent-soft/55 p-[clamp(18px,2.4vw,30px)] sm:min-h-36 lg:gap-x-6"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 sm:size-16">
+            <WidgetIcon icon={campusMapWidget.icon} large />
+          </span>
+          <span className="grid gap-0.5">
+            <span className="text-[clamp(20px,2.5vw,28px)] font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
+              {word(lang, campusMapWidget.title)}
+            </span>
+            <span className="text-sm leading-relaxed text-ink-muted">
+              {word(lang, campusMapWidget.description)}
+            </span>
+          </span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text transition-colors group-hover:bg-accent-cta group-hover:text-accent-cta-ink sm:size-10">
+            <ArrowUpRight className="size-[18px]" aria-hidden="true" />
+          </span>
+        </InteractiveCard>
+      )}
+
+      <div className="overview-reveal grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {secondaryWidgets.map((widget) => {
+          const accent = WIDGET_ACCENTS[widget.id] ?? "blue";
+          return (
+            <InteractiveCard
+              key={widget.id}
+              as="button"
+              rim
+              dotGrid
+              accent={accent}
+              padded={false}
+              onClick={() => openDialog("university-widget", widget.id)}
+              aria-label={tr(
+                lang,
+                `${widget.title[0]}: ${widget.description[0]}`,
+                `${widget.title[1]}: ${widget.description[1]}`,
+              )}
+              className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-[clamp(16px,2vw,22px)]"
+            >
+              <span className="grid size-11 place-items-center rounded-[14px] bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25">
+                <WidgetIcon icon={widget.icon} />
+              </span>
+              <span className="grid gap-1">
+                <span className="font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
+                  {word(lang, widget.title)}
+                </span>
+                <span className="text-[13px] leading-snug text-ink-muted">
+                  {word(lang, widget.description)}
+                </span>
+              </span>
+              <span className="grid size-8 place-items-center rounded-full bg-inset text-ink-muted transition-colors group-hover:bg-accent-cta group-hover:text-accent-cta-ink">
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </span>
+            </InteractiveCard>
+          );
+        })}
+      </div>
+
+      <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+        <InteractiveCard
+          as="section"
+          aria-labelledby="university-news-heading"
+          rim
+          dotGrid
+          tilt={false}
+          accent="blue"
+          className="flex flex-col justify-between gap-3.5"
+        >
+          <div className="grid gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
+                  <Newspaper className="size-[18px]" aria-hidden="true" />
+                </span>
+                <h2 id="university-news-heading" className="text-[18px] font-bold tracking-tight text-ink">
+                  {tr(lang, "Новости кампуса", "Campus news")}
+                </h2>
+              </div>
+            </div>
+
+            {newsState.status === "loading" && <StateBlock variant="loading" message={tr(lang, "Загрузка новостей…", "Loading news…")} />}
+            {newsState.status === "error" && <StateBlock variant="error" message={tr(lang, "Не удалось загрузить новости.", "Could not load news.")} />}
+            {newsState.status === "ready" && !news.length && <StateBlock variant="empty" message={tr(lang, "Публикаций пока нет.", "No publications yet.")} />}
+
+            <div className="grid divide-y divide-hairline">
+              {news.map((item) => {
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/news?id=${encodeURIComponent(item.id)}`}
+                    className="group rounded-xl px-2.5 py-2.5 grid gap-1 transition-colors hover:bg-hover"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-[14px] font-semibold text-ink group-hover:text-accent-text transition-colors">
+                        {newsTitle(item, lang)}
+                      </h3>
+                      <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums shrink-0">
+                        {formatDay(item.publishedAt.slice(0, 10), lang, {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </span>
+                    </div>
+                    <p className="line-clamp-1 text-[12px] text-ink-muted">
+                      {newsSummary(item, lang)}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <Link
+            href="/news"
+            className="group mt-auto inline-flex min-h-[36px] items-center gap-1.5 self-start rounded-md text-[13px] font-semibold text-accent-text"
+          >
+            <span>{tr(lang, "Все новости кампуса", "All campus news")}</span>
+            <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+        </InteractiveCard>
+
+        <InteractiveCard
+          as="section"
+          aria-labelledby="university-grades-heading"
+          rim
+          dotGrid
+          tilt={false}
+          accent="emerald"
+          className="flex flex-col justify-between gap-3.5"
+        >
+          <div className="grid gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
+                  <GraduationCap className="size-[18px]" aria-hidden="true" />
+                </span>
+                <h2 id="university-grades-heading" className="text-[18px] font-bold tracking-tight text-ink">
+                  {tr(lang, "Успеваемость", "Academic progress")}
+                </h2>
+              </div>
+            </div>
+
+            {grades.state === "ready" && grades.items.length > 0 && (
+              <div className="grid divide-y divide-hairline">
+                {grades.items.slice(0, 3).map(grade => (
+                  <Link key={grade.gradeId} href={`/grades?subject=${encodeURIComponent(grade.offeringId)}`}
+                    className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-hover">
+                    <div className="min-w-0">
+                      <strong className="block truncate text-sm">{grade.subject}</strong>
+                      <span className="text-xs text-ink-muted">
+                        {grade.assessmentKind ? assessmentLabel(lang, grade.assessmentKind) : grade.assessmentId}
+                        {" · "}{academicDate(lang, grade.assessedAt)}
+                      </span>
+                    </div>
+                    <Chip className="shrink-0 tabular-nums">{gradeValueLabel(lang, grade)}</Chip>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {grades.state === "ready" && grades.items.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Оценок пока нет.", "No grades yet.")}</p>}
+            {grades.state === "loading" && <p role="status" className="text-sm text-ink-muted">{tr(lang, "Загрузка оценок…", "Loading grades…")}</p>}
+            {grades.state === "error" && <p role="alert" className="text-sm text-ink-muted">{tr(lang, "Не удалось загрузить оценки.", "Could not load grades.")}</p>}
+            {grades.state === "signed-out" && <p className="text-sm text-ink-muted">{tr(lang, "Войдите, чтобы посмотреть свои оценки.", "Sign in to see your grades.")}</p>}
+          </div>
+
+          <Link
+            href="/grades"
+            className="group mt-auto inline-flex min-h-[36px] items-center gap-1.5 self-start rounded-md text-[13px] font-semibold text-accent-text"
+          >
+            <span>{tr(lang, "Вся успеваемость", "Full academic progress")}</span>
+            <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+        </InteractiveCard>
+      </div>
+    </div>
+  );
+}

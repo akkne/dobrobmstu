@@ -1,0 +1,306 @@
+services:
+  kafka:
+    restart: unless-stopped
+    image: apache/kafka:latest
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+  notifications-topic:
+    restart: "no"
+    image: apache/kafka:latest
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for topic in notifications.probe notifications.events.v1 notifications.telegram.v1 notifications.telegram-results.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+    depends_on:
+      kafka:
+        condition: service_healthy
+  notifications-db:
+    image: postgres:17
+    networks: [notifications-data]
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    volumes:
+      - notifications-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "notifications"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  notifications:
+    build: ./backend/notifications
+    restart: unless-stopped
+    networks: [default, sso-api, notifications-data]
+    environment:
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+      Push__Enabled: ${NOTIFICATIONS_PUSH_ENABLED:-false}
+      Push__AccessToken: ${NOTIFICATIONS_EXPO_ACCESS_TOKEN:-}
+      Push__Origin: ${NOTIFICATIONS_EXPO_ORIGIN:-https://exp.host/}
+      Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+      notifications-topic:
+        condition: service_completed_successfully
+  telegram-bot:
+    networks: [default, sso-api]
+    build: ./backend/telegram_bot
+    profiles: [telegram]
+    restart: unless-stopped
+    environment:
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-true}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_SERVICE_KEY: ${TELEGRAM_SERVICE_KEY:-}
+      TELEGRAM_WEB_URL: ${TELEGRAM_WEB_URL:-https://localhost:8443}
+      TELEGRAM_DIRECTORY_ORIGIN: ${TELEGRAM_DIRECTORY_ORIGIN:-http://academic-directory:8080}
+      TELEGRAM_SCHEDULING_ORIGIN: ${TELEGRAM_SCHEDULING_ORIGIN:-http://scheduling:8080}
+      TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
+      TELEGRAM_DIGEST_TIME: ${TELEGRAM_DIGEST_TIME:-20:00}
+      TELEGRAM_KAFKA_BOOTSTRAP_SERVERS: ${TELEGRAM_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+    depends_on:
+      notifications:
+        condition: service_started
+      sso:
+        condition: service_started
+  sso-db:
+    restart: unless-stopped
+    networks: [sso-data]
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    environment:
+      POSTGRES_DB: ${SSO_DB_NAME:-sso}
+      POSTGRES_USER: ${SSO_DB_USER:-sso}
+      POSTGRES_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+    volumes:
+      - sso-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  sso-migrate:
+    restart: "no"
+    networks: [sso-data]
+    image: burmalstu-sso:local
+    environment:
+      SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
+      SSO_DB_PORT: ${SSO_DB_PORT:-5432}
+      SSO_DB_NAME: ${SSO_DB_NAME:-sso}
+      SSO_DB_USER: ${SSO_DB_USER:-sso}
+      SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+      SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
+    pull_policy: never
+    command: ["migrate"]
+    depends_on:
+      sso-db:
+        condition: service_healthy
+  sso:
+    restart: unless-stopped
+    image: burmalstu-sso:local
+    build: ./backend/sso
+    environment:
+      SSO_DB_HOST: ${SSO_DB_HOST:-sso-db}
+      SSO_DB_PORT: ${SSO_DB_PORT:-5432}
+      SSO_DB_NAME: ${SSO_DB_NAME:-sso}
+      SSO_DB_USER: ${SSO_DB_USER:-sso}
+      SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
+      SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      StudyGroupCatalog__BaseUrl: http://portal-service:8080
+      Telegram__IntegrationEnabled: ${TELEGRAM_ENABLED:-true}
+      Telegram__BotName: ${TELEGRAM_BOT_NAME:-}
+      Telegram__ServiceKey: ${TELEGRAM_SERVICE_KEY:-}
+    networks: [sso-api, sso-data]
+    depends_on:
+      sso-migrate:
+        condition: service_completed_successfully
+  integrations-topic:
+    profiles: [integrations]
+    image: apache/kafka:latest
+    entrypoint:
+      - /opt/kafka/bin/kafka-topics.sh
+      - --bootstrap-server
+      - kafka:9092
+      - --create
+      - --if-not-exists
+      - --topic
+      - integrations.events.v1
+      - --partitions
+      - "1"
+      - --replication-factor
+      - "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+  integrations-db:
+    profiles: [integrations]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${INTEGRATIONS_DB_NAME:-integrations}
+      POSTGRES_USER: ${INTEGRATIONS_DB_USER:-integrations}
+      POSTGRES_PASSWORD: ${INTEGRATIONS_DB_PASSWORD:-}
+    volumes:
+      - integrations-data:/var/lib/postgresql/data
+    networks: [integrations-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  integrations-migrate:
+    profiles: [integrations]
+    build: ./backend/integrations
+    command: ["migrate"]
+    environment: &integrations_database
+      INTEGRATIONS_DB_HOST: integrations-db
+      INTEGRATIONS_DB_NAME: ${INTEGRATIONS_DB_NAME:-integrations}
+      INTEGRATIONS_DB_USER: ${INTEGRATIONS_DB_USER:-integrations}
+      INTEGRATIONS_DB_PASSWORD: ${INTEGRATIONS_DB_PASSWORD:-}
+    networks: [integrations-data]
+    depends_on:
+      integrations-db:
+        condition: service_healthy
+  integrations:
+    profiles: [integrations]
+    build: ./backend/integrations
+    environment:
+      <<: *integrations_database
+      INTEGRATIONS_RUN_MODE: all
+      INTEGRATIONS_SSO_BASE_URL: http://sso:8080
+      INTEGRATIONS_MASTER_KEYS: ${INTEGRATIONS_MASTER_KEYS:-}
+      INTEGRATIONS_ACTIVE_MASTER_KEY_ID: ${INTEGRATIONS_ACTIVE_MASTER_KEY_ID:-}
+      INTEGRATIONS_PUBLIC_BASE_URL: ${INTEGRATIONS_PUBLIC_BASE_URL:-}
+      GOOGLE_CALENDAR_ENABLED: ${GOOGLE_CALENDAR_ENABLED:-false}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      APPLE_CALDAV_ENABLED: ${APPLE_CALDAV_ENABLED:-false}
+      Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    networks: [default, integrations-data, sso-api]
+    depends_on:
+      integrations-migrate:
+        condition: service_completed_successfully
+      integrations-topic:
+        condition: service_completed_successfully
+      sso:
+        condition: service_started
+  routing-db:
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    networks: [routing-data]
+    environment:
+      POSTGRES_DB: routing
+      POSTGRES_USER: routing
+      POSTGRES_PASSWORD: ${ROUTING_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    volumes:
+      - routing-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "routing", "-d", "routing"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  routing-prepare:
+    image: burmalstu-routing:local
+    build: ./backend/routing
+    command: ["initialize"]
+    networks: [routing-data]
+    environment:
+      ROUTING_DB_PASSWORD: ${ROUTING_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+    depends_on:
+      routing-db:
+        condition: service_healthy
+  routing:
+    image: burmalstu-routing:local
+    restart: unless-stopped
+    networks: [sso-api, routing-data]
+    environment:
+      ROUTING_DB_PASSWORD: ${ROUTING_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+      Routing__SsoOrigin: http://sso:8080
+    depends_on:
+      routing-prepare:
+        condition: service_completed_successfully
+  api-gateway:
+    restart: unless-stopped
+    build: ./backend/api_gateway
+    environment:
+      ReverseProxy__Clusters__notifications__Destinations__notifications__Address: http://notifications:8080
+      ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
+      ReverseProxy__Clusters__portal__Destinations__portal__Address: ${GATEWAY_PORTAL_URL:-http://portal-service:8080}
+      ReverseProxy__Clusters__integrations__Destinations__integrations__Address: ${GATEWAY_INTEGRATIONS_URL:-http://integrations:8080}
+      Operations__Sources__Integrations: ${GATEWAY_INTEGRATIONS_URL:-http://integrations:8080}
+      ReverseProxy__Clusters__assistant__Destinations__assistant__Address: ${GATEWAY_AI_URL:-http://ai-call-service:8080}
+    ports:
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
+    networks: [sso-api]
+    depends_on:
+      routing:
+        condition: service_started
+      notifications:
+        condition: service_started
+      sso:
+        condition: service_started
+  portal-service:
+    build: ./backend/portal_service
+    environment:
+      PORTAL_SSO_ORIGIN: http://sso:8080
+      PORTAL_DB_PATH: /data/portal.sqlite3
+      PORTAL_SCHEDULE_FILE: /schedule/bmstu-schedule.json
+      PORTAL_TIMEZONE: Europe/Moscow
+      PORTAL_BIND_HOST: 0.0.0.0
+      PORTAL_PORT: 8080
+    volumes:
+      - telegram-schedule:/schedule:ro
+      - portal-data:/data
+    networks: [sso-api]
+    depends_on:
+      sso:
+        condition: service_started
+  lks:
+    build:
+      context: ./frontend/lks
+      args:
+        PORTAL_API_ORIGIN: http://api-gateway:8080
+    ports:
+      - "127.0.0.1:${LKS_PORT:-3000}:3000"
+    networks: [sso-api]
+    depends_on:
+      api-gateway:
+        condition: service_started
+      portal-service:
+        condition: service_started
+networks:
+  routing-data:
+    internal: true
+  integrations-data:
+    internal: true
+  notifications-data:
+    internal: true
+  sso-api:
+  sso-data:
+    internal: true
+volumes:
+  routing-data:
+  integrations-data:
+  notifications-data:
+  kafka-data:
+  sso-data:
+  portal-data:
+  telegram-schedule:

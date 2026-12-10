@@ -1,0 +1,108 @@
+services:
+  api-gateway:
+    environment:
+      ReverseProxy__Routes__portal-news__ClusterId: news
+      ReverseProxy__Clusters__news__Destinations__news__Address: http://news-service:8080
+  news-db:
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    networks: [news-data]
+    environment:
+      POSTGRES_DB: news
+      POSTGRES_USER: news
+      POSTGRES_PASSWORD: ${NEWS_DB_PASSWORD:?Set NEWS_DB_PASSWORD}
+    volumes:
+      - news-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "news", "-d", "news"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  news-migrate:
+    image: dobrobmstu-news:local
+    build: ./backend/news
+    restart: "no"
+    command: ["migrate"]
+    networks: [news-data]
+    environment:
+      NEWS_DB_CONNECTION: Host=news-db;Database=news;Username=news;Password=${NEWS_DB_PASSWORD}
+    depends_on:
+      news-db:
+        condition: service_healthy
+  news-redis:
+    image: ${NEWS_REDIS_IMAGE:-redis:8-alpine}
+    restart: unless-stopped
+    networks: [news-data]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  news-minio:
+    image: dobrobmstu-minio:local
+    build: ./backend/chat_service/infra/minio
+    restart: unless-stopped
+    networks: [news-media]
+    environment:
+      MINIO_ROOT_USER: ${NEWS_MINIO_ROOT_USER:?Set NEWS_MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${NEWS_MINIO_ROOT_PASSWORD:?Set NEWS_MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: "off"
+    volumes:
+      - news-objects:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  news-minio-init:
+    build: ./backend/news/infra/minio-init
+    restart: "no"
+    networks: [news-media]
+    environment:
+      MINIO_ROOT_USER: ${NEWS_MINIO_ROOT_USER:?Set NEWS_MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${NEWS_MINIO_ROOT_PASSWORD:?Set NEWS_MINIO_ROOT_PASSWORD}
+      NEWS_S3_BUCKET: ${NEWS_S3_BUCKET:-news}
+      NEWS_S3_ACCESS_KEY: ${NEWS_S3_ACCESS_KEY:?Set NEWS_S3_ACCESS_KEY}
+      NEWS_S3_SECRET_KEY: ${NEWS_S3_SECRET_KEY:?Set NEWS_S3_SECRET_KEY}
+    depends_on:
+      news-minio:
+        condition: service_healthy
+  news-service:
+    image: dobrobmstu-news:local
+    build: ./backend/news
+    restart: unless-stopped
+    networks: [sso-api, news-data, news-media]
+    environment:
+      NEWS_DB_CONNECTION: Host=news-db;Database=news;Username=news;Password=${NEWS_DB_PASSWORD}
+      NEWS_SSO_ORIGIN: ${NEWS_COMPOSE_SSO_ORIGIN:-http://sso:8080}
+      NEWS_PORTAL_ORIGIN: ${NEWS_PORTAL_ORIGIN:-http://127.0.0.1:8000}
+      NEWS_REDIS_CONNECTION: news-redis:6379,abortConnect=false,connectTimeout=1000,asyncTimeout=1000
+      NEWS_S3_ENDPOINT: http://news-minio:9000
+      NEWS_S3_BUCKET: ${NEWS_S3_BUCKET:-news}
+      NEWS_S3_ACCESS_KEY: ${NEWS_S3_ACCESS_KEY:?Set NEWS_S3_ACCESS_KEY}
+      NEWS_S3_SECRET_KEY: ${NEWS_S3_SECRET_KEY:?Set NEWS_S3_SECRET_KEY}
+      NEWS_MEDIA_SIGN_TTL_SECONDS: ${NEWS_MEDIA_SIGN_TTL_SECONDS:-300}
+      NEWS_MEDIA_CACHE_TTL_SECONDS: ${NEWS_MEDIA_CACHE_TTL_SECONDS:-240}
+      NEWS_IMAGE_MAX_MIB: ${NEWS_IMAGE_MAX_MIB:-20}
+      NEWS_PDF_MAX_MIB: ${NEWS_PDF_MAX_MIB:-50}
+      NEWS_VIDEO_MAX_MIB: ${NEWS_VIDEO_MAX_MIB:-500}
+      NEWS_ARTICLE_MEDIA_MAX_MIB: ${NEWS_ARTICLE_MEDIA_MAX_MIB:-1024}
+      NEWS_MAX_ATTACHMENTS: ${NEWS_MAX_ATTACHMENTS:-20}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    depends_on:
+      news-migrate:
+        condition: service_completed_successfully
+      news-minio-init:
+        condition: service_completed_successfully
+      news-redis:
+        condition: service_started
+      sso:
+        condition: service_started
+networks:
+  news-data:
+    internal: true
+  news-media:
+    internal: true
+volumes:
+  news-data:
+  news-objects:

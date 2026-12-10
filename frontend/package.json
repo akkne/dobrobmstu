@@ -1,0 +1,5 @@
+{
+  "name": "@potok/portal-workspace",
+  "private": true,
+  "workspaces": ["static-pages", "admin"]
+}

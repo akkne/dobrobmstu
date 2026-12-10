@@ -1,0 +1,50 @@
+[
+  {
+    "id": "facilities-classroom-equipment", "version": "1", "service": "facilities",
+    "titleRu": "Оборудование аудитории", "titleEn": "Classroom equipment",
+    "textRu": "Установленное оборудование аудитории, например проектор или экран, должно быть пригодно для занятий. Служба эксплуатации уточнит, какое устройство не работает, проверит его в указанной аудитории и определит, нужен ли ремонт, замена или передача заявки специалисту по оборудованию.",
+    "textEn": "Installed classroom equipment, such as a projector or screen, should be usable for teaching. Facilities will identify the device, inspect it in the room you named and determine whether it needs repair, replacement or referral to an equipment specialist."
+  },
+  {
+    "id": "facilities-building", "version": "1", "service": "facilities",
+    "titleRu": "Помещения и инженерные системы", "titleEn": "Rooms and building systems",
+    "textRu": "Помещения должны быть пригодны для учебных занятий. По проблемам с освещением, отоплением, мебелью или дверями служба эксплуатации проверит указанное место, уточнит неисправность и направит работу профильному специалисту.",
+    "textEn": "Rooms should be suitable for teaching. For lighting, heating, furniture or door issues, Facilities will inspect the location, identify the fault and refer the work to the appropriate specialist."
+  },
+  {
+    "id": "it-account", "version": "1", "service": "it",
+    "titleRu": "Доступ к университетским системам", "titleEn": "Access to university systems",
+    "textRu": "Университетская учётная запись должна открывать системы, к которым у пользователя есть доступ. ИТ-поддержка проверит состояние учётной записи, права и ошибку входа, затем подскажет способ восстановления или передаст обращение администратору системы.",
+    "textEn": "Your university account should open the systems you are entitled to use. IT support will check your account, permissions and sign-in error, then explain how to restore access or refer the request to the system administrator."
+  },
+  {
+    "id": "it-network", "version": "1", "service": "it",
+    "titleRu": "Университетская сеть", "titleEn": "University network",
+    "textRu": "В зоне покрытия университетской сети подключение должно работать на совместимом устройстве. ИТ-поддержка проверит настройки подключения и состояние сети в указанном месте, затем уточнит, что нужно настроить или устранить.",
+    "textEn": "Compatible devices should be able to connect within the university network coverage area. IT support will check the connection settings and network at the location you gave, then identify the configuration change or repair needed."
+  },
+  {
+    "id": "academic-records", "version": "1", "service": "academic",
+    "titleRu": "Расписание и учебные записи", "titleEn": "Timetable and academic records",
+    "textRu": "В учебных записях и расписании должны отображаться подтверждённые данные. Учебный офис сверит запись с подразделением, которое ведёт расписание или ведомость, и сообщит, кто может внести исправление и какие сведения для этого нужны.",
+    "textEn": "Academic records and timetables should reflect confirmed information. The academic office will verify the entry with the team that maintains it and explain who can correct it and what information they need."
+  },
+  {
+    "id": "academic-procedure", "version": "1", "service": "academic",
+    "titleRu": "Учебные процедуры и документы", "titleEn": "Academic procedures and documents",
+    "textRu": "Порядок подачи заявления, пересдачи или оформления справки зависит от действующих правил университета. Учебный офис уточнит применимый регламент, нужные документы и подразделение, уполномоченное принять решение.",
+    "textEn": "Applications, retakes and certificates are governed by current university rules. The academic office will identify the applicable procedure, the documents you need and the department authorized to decide."
+  },
+  {
+    "id": "library-loans", "version": "1", "service": "library",
+    "titleRu": "Выдача и возврат изданий", "titleEn": "Borrowing and returning materials",
+    "textRu": "В библиотечной записи должны отображаться фактические выдача и возврат. Библиотека сверит запись с данными абонемента и сообщит, требуется ли исправление или уточнение по конкретному изданию.",
+    "textEn": "Your library record should reflect actual checkouts and returns. The library will compare the record with its circulation data and tell you whether it needs a correction or more information about the item."
+  },
+  {
+    "id": "library-digital", "version": "1", "service": "library",
+    "titleRu": "Электронные ресурсы библиотеки", "titleEn": "Digital library resources",
+    "textRu": "Доступность электронного издания зависит от условий подписки и правил входа. Библиотека проверит, доступен ли ресурс, и подскажет, как войти или где найти альтернативный экземпляр.",
+    "textEn": "Access to a digital publication depends on the subscription and sign-in rules. The library will check availability and explain how to sign in or find an alternative copy."
+  }
+]

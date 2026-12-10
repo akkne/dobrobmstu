@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+
+storage:
+  tsdb:
+    retention:
+      time: 7d
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: messenger
+    dns_sd_configs:
+      - names: [messenger]
+        type: A
+        port: 8080
+        refresh_interval: 30s

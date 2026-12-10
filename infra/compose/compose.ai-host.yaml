@@ -1,0 +1,13 @@
+# Layer after compose.ai-context.yaml. The Ollama process runs on the Docker host.
+services:
+  ai-call-service:
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:?Set LLM_BASE_URL to the host Ollama origin}
+    depends_on: !override
+      sso:
+        condition: service_started
+      ai-context:
+        condition: service_started
+  ollama: !reset null
+volumes:
+  ollama-models: !reset null

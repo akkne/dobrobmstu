@@ -1,0 +1,52 @@
+services:
+  support-topics:
+    extends:
+      file: infra/compose/compose.support-access.yaml
+      service: support-topics
+
+  support-db:
+    extends:
+      file: infra/compose/compose.support-access.yaml
+      service: support-db
+
+  support-service:
+    extends:
+      file: infra/compose/compose.support-access.yaml
+      service: support-service
+    build: ./backend/support_service
+    environment:
+      Support__AiEnabled: "true"
+      Support__AiOrigin: http://ai-call-service:8080
+      Support__AiKey: ${SUPPORT_AI_KEY:?Set SUPPORT_AI_KEY in .env}
+    depends_on:
+      ai-call-service:
+        condition: service_started
+
+  api-gateway:
+    environment:
+      ReverseProxy__Routes__support__ClusterId: support
+      ReverseProxy__Routes__support__Match__Path: /api/v1/support/{**rest}
+      ReverseProxy__Clusters__support__Destinations__support__Address: http://support-service:8080
+    depends_on:
+      support-service:
+        condition: service_started
+
+  ai-call-service:
+    environment:
+      AI_SUPPORT_API_KEY: ${SUPPORT_AI_KEY:?Set SUPPORT_AI_KEY in .env}
+      AI_SUPPORT_CONTEXT_KEY: ${SUPPORT_DOCUMENTS_KEY:?Set SUPPORT_DOCUMENTS_KEY in .env}
+      AI_SUPPORT_CONTEXT_URL: http://ai-context:8080
+    depends_on:
+      ai-context:
+        condition: service_started
+
+  ai-context:
+    environment:
+      SupportDocuments__ApiKey: ${SUPPORT_DOCUMENTS_KEY:?Set SUPPORT_DOCUMENTS_KEY in .env}
+
+networks:
+  support-data:
+    internal: true
+
+volumes:
+  support-pg:

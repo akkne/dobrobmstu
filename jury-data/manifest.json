@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "server_commit": "e874605a7101c6c8e11d34e5bf87f2a0ad700f8e",
+  "captured_utc": "2026-12-10T19:46:57.840275+00:00",
+  "postgres": {
+    "academic-directory-db": [
+      "portal",
+      "postgres"
+    ],
+    "ai-call-db": [
+      "ai_call",
+      "postgres"
+    ],
+    "integrations-db": [
+      "integrations",
+      "postgres"
+    ],
+    "ai-context-db": [
+      "portal",
+      "postgres"
+    ],
+    "live-db": [
+      "live_lectures",
+      "postgres"
+    ],
+    "library-db": [
+      "library",
+      "postgres"
+    ],
+    "news-db": [
+      "news",
+      "postgres"
+    ],
+    "planner-db": [
+      "portal",
+      "postgres"
+    ],
+    "notifications-db": [
+      "notifications",
+      "postgres"
+    ],
+    "routing-db": [
+      "postgres",
+      "routing"
+    ],
+    "scheduling-db": [
+      "portal",
+      "postgres"
+    ],
+    "sso-db": [
+      "postgres",
+      "sso"
+    ],
+    "support-db": [
+      "postgres",
+      "support"
+    ]
+  },
+  "mongo": {
+    "live-mongo": [
+      "live_lecture_chat"
+    ],
+    "messenger-mongo": [
+      "messenger"
+    ]
+  },
+  "redis": [
+    "academic-directory-redis",
+    "messenger-redis",
+    "news-redis",
+    "planner-redis",
+    "scheduling-redis"
+  ],
+  "volumes": [
+    "kafka",
+    "prometheus",
+    "loki",
+    "grafana"
+  ],
+  "indices": [
+    "ai-context-v1",
+    "ai-library-v1"
+  ],
+  "sha256": {
+    "academic-directory-db.portal.pgdump": "e2876283b0133de9f7dd619960e198f6c6a376d5f5349ac3ff6e41b6c11389a6",
+    "academic-directory-db.postgres.pgdump": "899499638b6178ec7238aa6364fd0c833c5bd20e793550c807246924297d0371",
+    "academic-directory-redis.rdb": "78b7dcc685c5581b8f93c360aa56ade5cc7067055deebdc8d0497fd5f6923f1e",
+    "ai-call-db.ai_call.pgdump": "939073cf32023c563f02efdcf92208653a6f058c310ad23f9b529020eed5d722",
+    "ai-call-db.postgres.pgdump": "3c0d27169acb9cdfc6e12c47599c38551e2e2669dd2fe74f2d56692e372e8728",
+    "ai-context-db.portal.pgdump": "9a921dc1141aef81e047c2403e87de7abd35722b5c59e3e3ab0b8172c88efacb",
+    "ai-context-db.postgres.pgdump": "899499638b6178ec7238aa6364fd0c833c5bd20e793550c807246924297d0371",
+    "ai-context-v1.bulk.gz": "b8a9695769aa53b7d834b2ae4226f4b1e97864905e96186639845c2e8764d496",
+    "ai-context-v1.index.json": "da32a308ce6dc86eeaa9d3375a5ee2233bfcebfb026f9e6b0134d2eb26a8ac86",
+    "ai-library-v1.bulk.gz": "99790d95ea3877d668f56935be1ad77f83c09275df8eb1b171f8d0c9f08ea3cd",
+    "ai-library-v1.index.json": "e83b81b3a2864c58901f72478f81f6d4371b1f1bd3231b38848e374b9bfe011c",
+    "grafana.tar.gz": "e1a9ef0d0092811907425c0bbe12ce076e9b5f954d0999a72702203bf39ea145",
+    "integrations-db.integrations.pgdump": "7ef5d0ccc40755ec820c6721aedafecadcd6b5c9f6dcd4bbf67fba1420273a1c",
+    "integrations-db.postgres.pgdump": "c922f6180572c1c8eb4a3ff5defe9ceb5d51f895ba4f1bd7d5a8d58d2e1b3b28",
+    "kafka.tar.gz": "1b0d93efc2e08935d3a2a7875b7fa1ee1a0ec12e1e773ffefc4cacda74d7ea0a",
+    "library-db.library.pgdump": "c2ea7de16ed3829ad3750f352236360675c52d312a6e59cf51b620af5f83f3ce",
+    "library-db.postgres.pgdump": "5dbdb1af9f709303f7d3c30580e949431921e2b01f3e9a6f4f1cba7d249c7d6b",
+    "library.tar.gz": "ebebd340c10698d314a53181a1dd1ae0b1c4f97c92ba3a701debfb8875b1985a",
+    "live-db.live_lectures.pgdump": "fdd66ca4f6da23591353a1d084d62737718859bad9768fd2f240db63b37fff31",
+    "live-db.postgres.pgdump": "431cb919dd7426f7aa5bf11822ccf283a746e885741f0a845191d01720b0e06e",
+    "live-mongo.live_lecture_chat.archive.gz": "a486e05ca2c8e396e892b13459ba416dbc0e6e58513bd6e3959005770d4094eb",
+    "loki.tar.gz": "e2ae218f6ada9e5d5ffec5aea8d1ee0fd48a5534fb3e9976978e97c56928cced",
+    "messenger-mongo.messenger.archive.gz": "1b099d4ef64b70fbced824ea19bc14a2e2e564c5eca810f246497042889b9b9a",
+    "messenger-redis.rdb": "ac4ea7b816e58f6a3db67718d77f8d9a35adcadae96b5911b94d3dbaa8688bf7",
+    "minio.s3.json": "bb57e483326e3ec1ca4a14db58e74db855439424d33d3cdfb99b5f5fcfb7453c",
+    "news-db.news.pgdump": "e0a4b4100ad73d2f1eece1fafb9792f750c2e130e50f4d2d498a007688928b9e",
+    "news-db.postgres.pgdump": "93f0aad0528c237dd96595683e206fa4c52c6f5931dde57e210bbcf21387ee98",
+    "news-minio.s3.json": "3c27c1e304029f331498d36299952f142b694a454a3374628c2a64a03d0c70c2",
+    "news-redis.rdb": "73a8f92719d88d9b7c4420695268f665cccb2daf0cc580029a497ec8eef02d60",
+    "notifications-db.notifications.pgdump": "2e6bab68fdb2167addf565feb42ff3d051d8139564a578843135d9ee45040dbe",
+    "notifications-db.postgres.pgdump": "2ab67b9589e5996789e9050fc2ae41a3893bd7b96716bc9bec62b4e78dcd0fbd",
+    "planner-db.portal.pgdump": "f38af7493360773a5304e46bb462a9134cec7e23479106de0d29903ae16b6ac9",
+    "planner-db.postgres.pgdump": "3733a93133a62484bc2070da397188e3b15d800947e681f5bf7b456f70356048",
+    "planner-redis.rdb": "069391dbcd4eb9017e55e49deeba928f9cdcab8d589fdbcd53c4bc471e05c7b7",
+    "portal.sqlite3": "0c833c5af150669afea1338e5f1f34fec83d2c95456394388394d0adb7d79075",
+    "prometheus.tar.gz": "722a72133cfaf9bce48a641e9fade1c0f546ddce9955728cc4af591b581353ae",
+    "routing-db.postgres.pgdump": "8ba119cf2ce13edf783d719ba1079d44703a3399cd4badee68603927df74a64f",
+    "routing-db.routing.pgdump": "5569396f1d3f6b8b51a812fd621f450b9c95dc9a548b432d09bd8206e6aec821",
+    "schedule.tar.gz": "323bd93e98a604e1d99b578e85348afe8426013e630c78bad71576fc15e39a98",
+    "scheduling-db.portal.pgdump": "e1187c6bf8bdb4bff75690f8342f212b49aae76a760682e4c587881fa0626ee5",
+    "scheduling-db.postgres.pgdump": "389e16366a683ada00123f243461f55887b2c6ab2eb69ff80fc1c7b660caaee9",
+    "scheduling-redis.rdb": "7088c2c13c91618a879277e326935e37d23ec4a243d52c3e300d3c00a9e22133",
+    "sso-db.postgres.pgdump": "0caa40197c8370845ad5bbf35d5cbd70b0a7b13b878d3943744cca00272edee7",
+    "sso-db.sso.pgdump": "440f99a0e36d1afb8f6b76cfad159c72f19fcba2c49bd16a2b70ac5de98e64cc",
+    "support-db.postgres.pgdump": "9b9a4fcc39ec576820de1ab73d2b8576c5bfe8a567521979259784b0e1f5c2f3",
+    "support-db.support.pgdump": "7d2cdeae01d9b2f03f1d2c7988a1e4770b19bbe920da6806cbf56adc2f628855"
+  }
+}

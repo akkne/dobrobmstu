@@ -1,0 +1,35 @@
+# Layer after compose.yaml, compose.ai.yaml and compose.academic.yaml.
+services:
+  ai-context:
+    networks: [ai-context-api]
+    environment:
+      Elasticsearch__Index: ${AI_CONTEXT_ACADEMIC_INDEX:-ai-context-v1}
+      Elasticsearch__LibraryIndex: ${AI_CONTEXT_LIBRARY_INDEX:-ai-library-v1}
+  ai-call-service:
+    networks: !override [sso-api, ai-model, ai-context-api]
+    environment:
+      AI_DATABASE_URL: ""
+      AI_CONTEXT_PROVIDER: context
+      AI_CONTEXT_URL: ${AI_CONTEXT_URL:-http://ai-context:8080}
+      CONTEXT_SERVICE_KEY: ${CONTEXT_SERVICE_KEY:?Set CONTEXT_SERVICE_KEY in .env}
+      AI_CONTEXT_TIMEOUT_SECONDS: ${AI_CONTEXT_TIMEOUT_SECONDS:-32}
+    depends_on: !override
+      sso:
+        condition: service_started
+      ollama:
+        condition: service_started
+      ai-context:
+        condition: service_started
+  context-search:
+    mem_limit: 4g
+    environment:
+      ES_JAVA_OPTS: -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0 -Xms1g -Xmx1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+networks:
+  ai-context-api:
+    internal: true

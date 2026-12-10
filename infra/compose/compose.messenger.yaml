@@ -1,0 +1,87 @@
+services:
+  api-gateway:
+    networks: [default, sso-api]
+    environment:
+      Messenger__Enabled: "true"
+      Messenger__BootstrapServers: kafka:9092
+      ReverseProxy__Clusters__messenger__Destinations__messenger__Address: http://messenger:8080
+    depends_on:
+      messenger:
+        condition: service_started
+  messenger-topic:
+    image: apache/kafka:latest
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "messenger.commands.v1", "--partitions", "3", "--replication-factor", "1"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+  messenger-mongo-key:
+    image: mongo:8.0
+    networks: [messenger-data]
+    volumes: [messenger-mongo-key:/keys]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -s /keys/replica.key ]; then
+          umask 077
+          openssl rand -base64 512 > /keys/new.key
+          chown mongodb:mongodb /keys/new.key
+          mv /keys/new.key /keys/replica.key
+        fi
+  messenger-mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    networks: [messenger-data]
+    volumes: [messenger-db:/data/db, messenger-mongo-key:/keys:ro]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: messenger_admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MESSENGER_MONGO_ADMIN_PASSWORD:?Set MESSENGER_MONGO_ADMIN_PASSWORD}
+    command: ["--replSet", "messenger", "--keyFile", "/keys/replica.key", "--bind_ip_all"]
+    depends_on:
+      messenger-mongo-key:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--host", "messenger-mongo", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  messenger-mongo-init:
+    build: ./backend/messenger/infra
+    networks: [messenger-data]
+    environment:
+      MESSENGER_MONGO_ADMIN_PASSWORD: ${MESSENGER_MONGO_ADMIN_PASSWORD:?Set MESSENGER_MONGO_ADMIN_PASSWORD}
+      MESSENGER_DB_PASSWORD: ${MESSENGER_DB_PASSWORD:?Set MESSENGER_DB_PASSWORD}
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ['exec mongosh --quiet --host messenger-mongo --username messenger_admin --password "$$MESSENGER_MONGO_ADMIN_PASSWORD" --authenticationDatabase admin /init.js']
+    depends_on:
+      messenger-mongo:
+        condition: service_healthy
+  messenger-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [messenger-data]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  messenger:
+    build: ./backend/messenger
+    restart: unless-stopped
+    networks: [default, sso-api, messenger-data]
+    environment:
+      Messenger__MongoUrl: mongodb://messenger:${MESSENGER_DB_PASSWORD:?Set MESSENGER_DB_PASSWORD}@messenger-mongo:27017/messenger?replicaSet=messenger
+      Messenger__Redis: messenger-redis:6379
+      Messenger__BootstrapServers: kafka:9092
+      Messenger__SsoUrl: http://sso:8080
+    depends_on:
+      messenger-topic:
+        condition: service_completed_successfully
+      messenger-mongo-init:
+        condition: service_completed_successfully
+      messenger-redis:
+        condition: service_started
+      sso:
+        condition: service_started
+networks:
+  messenger-data:
+    internal: true
+volumes:
+  messenger-db:
+  messenger-mongo-key:

@@ -1,0 +1,12 @@
+### Вопрос без сессии
+POST {{baseUrl}}/api/v1/assistant/questions
+Accept: application/json
+Content-Type: application/json
+
+{"question":"Когда следующая пара?"}
+
+> {%
+    client.test("HTTP 401", function () {
+        client.assert(response.status === 401, "Unexpected status: " + response.status);
+    });
+%}

@@ -1,0 +1,13 @@
+**
+!backend
+!backend/library_service
+!backend/library_service/src
+!backend/library_service/src/**
+backend/library_service/src/bin
+backend/library_service/src/obj
+!backend/ai_context
+!backend/ai_context/src
+!backend/ai_context/src/Library
+!backend/ai_context/src/Library/LibraryRecord*.cs
+!backend/ai_context/catalog
+!backend/ai_context/catalog/bmstu-demo.json

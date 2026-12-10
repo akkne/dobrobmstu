@@ -1,0 +1,12 @@
+# Only for disposable acceptance environments.
+services:
+  ai-context:
+    volumes:
+      - ./backend/ai_context/catalog/bmstu-demo.json:/tmp/bmstu-demo.json:ro
+  ollama:
+    image: python:3.12-slim
+    deploy: !reset {}
+    ports: !reset []
+    volumes: !override
+      - ./tests/academic/ollama_fixture.py:/fixture.py:ro
+    entrypoint: ["python", "/fixture.py"]

@@ -1,0 +1,9 @@
+# Google Calendar
+
+Адаптер использует Calendar API v3. OAuth запрашивает `openid email` для устойчивого идентификатора `sub` и подписи подключения. Для списка календарей нужен `calendar.calendarlist.readonly`. Импорт запрашивает `calendar.events.readonly`, запись запрашивает `calendar.events`. Разрешения проверяются по ответу Google.
+
+В Google Cloud Console включите Calendar API, создайте OAuth-клиент типа Web application и добавьте `${INTEGRATIONS_PUBLIC_BASE_URL}/api/v1/integrations/oauth/google_calendar/callback` как точный URI. Задайте `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, настройки шифрования и `GOOGLE_CALENDAR_ENABLED=true`. На тестовом проекте добавьте выделенный Google Account в Test users. Для webhook укажите публичный HTTPS origin. Сохраните настройку тестового проекта до прохождения пользовательской приёмки.
+
+При чтении используются `nextPageToken` и `nextSyncToken`. Полная выборка сохраняет серии и исключения. При `410 Gone` движок повторно читает каталог внешних событий. Для записи применяется детерминированный внешний ID, `If-Match` и `sendUpdates=none`. Изменения встреч с участниками, с чужим организатором или со специальным типом события блокируются. Раздельные операции создания внешнего экземпляра повторяющейся серии помечены как неподдерживаемые до проверки на выделенном аккаунте.
+
+Проверки HTTP-контракта используют синтетические ответы. Отдельно проверяются сквозной OAuth, отзыв доступа, создание и удаление тестового события, доставка webhook и отсутствие приглашений на выделенном аккаунте. [Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server) · [Инкрементальная синхронизация](https://developers.google.com/workspace/calendar/api/guides/sync) · [Push-уведомления](https://developers.google.com/workspace/calendar/api/guides/push)
