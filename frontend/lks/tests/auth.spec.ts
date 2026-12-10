@@ -168,7 +168,7 @@ test("study details can be edited in the account and remain saved after reloadin
   await section.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(section.getByRole("alert")).toHaveText("Группа не найдена. Проверьте её название.");
 
-  await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+  await switchLanguage(page, "en");
   await expect(section.getByRole("alert")).toHaveText("Study group not found. Check the group name.");
   await section.getByLabel("Study group").fill("иу5 − 12/5");
   await section.getByRole("button", { name: "Save", exact: true }).click();
