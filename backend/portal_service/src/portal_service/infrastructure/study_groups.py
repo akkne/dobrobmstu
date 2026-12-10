@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 from unicodedata import category
@@ -32,8 +33,16 @@ def valid_group_name(value: object) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="Schedule JSON or one group name per line")
+    parser.add_argument(
+        "source",
+        type=Path,
+        nargs="?",
+        default=os.getenv("PORTAL_SCHEDULE_FILE"),
+        help="Schedule JSON or one group name per line (defaults to PORTAL_SCHEDULE_FILE)",
+    )
     args = parser.parse_args()
+    if not args.source:
+        parser.error("Pass a source file or set PORTAL_SCHEDULE_FILE")
     try:
         raw = args.source.read_text(encoding="utf-8-sig")
         if args.source.suffix.lower() == ".json":

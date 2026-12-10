@@ -46,6 +46,16 @@ def test_public_options_match_converter_and_resolver(tmp_path: Path) -> None:
     )
     export = tmp_path / "schedule.json"
     export.write_bytes(converted)
+    assert json.loads(
+        subprocess.check_output(
+            [sys.executable, "-m", "portal_service.infrastructure.study_groups"],
+            env={
+                **os.environ,
+                "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+                "PORTAL_SCHEDULE_FILE": str(export),
+            },
+        )
+    ) == json.loads(converted)
     with _client(tmp_path, export) as client:
         options = client.get("/api/v1/study-groups").json()
         assert options == json.loads(converted)

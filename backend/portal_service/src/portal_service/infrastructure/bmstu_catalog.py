@@ -82,7 +82,7 @@ class BmstuScheduleCatalog:
     def _load_bmstu_file(self, path: Path) -> None:
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             logger.warning("Failed to read BMSTU schedule file %s: %s", path, exc)
             return
 
