@@ -28,11 +28,14 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import {
   CAMPUS_BUILDINGS,
+  CAMPUS_CORRIDOR_Y,
+  CAMPUS_ROOM_HEIGHT,
+  CAMPUS_ROOM_WIDTH,
   findIndoorRoute,
   getCampusBuilding,
+  getCampusFloorLayout,
   getCampusRooms,
   INITIAL_BUILDING_ID,
-  NAVIGABLE_BUILDINGS,
   type CampusBuilding,
   type CampusRoom,
   type IndoorRoute,
@@ -42,9 +45,17 @@ import { usePortal } from "@/lib/store/PortalContext";
 
 const GUIDE_URL =
   "https://s3-oris.bmstu.ru/cms-form-uploads/rk5/%D0%B4%D0%BB%D1%8F_%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2/gid-sotrudnika.pdf#page=9";
-const CAMPUS_ROOM_INDEX = NAVIGABLE_BUILDINGS.flatMap((building) =>
+const CAMPUS_ROOM_INDEX = CAMPUS_BUILDINGS.flatMap((building) =>
   building.floors.flatMap((level) => getCampusRooms(building, level)),
 );
+const MAP_LABELS: Record<string, readonly [string, string]> = {
+  guk: ["ГЗ", "Main"],
+  ulc: ["УЛК", "ULB"],
+  sm: ["СМ", "SM"],
+  energy: ["Э", "PE"],
+  mt: ["МТ", "MT"],
+  ibm: ["ИБМ", "IBM"],
+};
 
 function localizedBuilding(building: CampusBuilding, lang: "ru" | "en"): string {
   return lang === "en" ? building.nameEn : building.nameRu;
@@ -99,7 +110,7 @@ function MapBlock({
         y={y}
         textAnchor="middle"
         dominantBaseline="central"
-        fontSize="19"
+        fontSize={label.length > 5 ? 16 : 19}
         fontWeight="700"
         className={selected ? "pointer-events-none fill-accent-cta-ink" : "pointer-events-none fill-ink"}
         aria-hidden="true"
@@ -127,15 +138,17 @@ function FloorPlan({
   onChooseRoom: (room: CampusRoom) => void;
   lang: "ru" | "en";
 }) {
+  const layout = getCampusFloorLayout(building, floor);
   const routePoints = route?.pointsByFloor[floor] ?? [];
   // Lead from each room into the gap between columns, then along the central hall.
   const path = routePoints.flatMap(({ x, y }, index) => {
     if (rooms.some((room) => room.x === x && room.y === y)) {
-      const roomExit = [{ x, y }, { x: x + 43, y }, { x: x + 43, y: 320 }];
+      const gapX = x + CAMPUS_ROOM_WIDTH / 2 + 6;
+      const roomExit = [{ x, y }, { x: gapX, y }, { x: gapX, y: CAMPUS_CORRIDOR_Y }];
       return index === 0 ? roomExit : roomExit.reverse();
     }
-    if (y === 570) {
-      return [{ x: 500, y }, { x: 500, y: 320 }];
+    if (x === layout.entranceX && y === layout.entranceY) {
+      return [{ x, y }, { x, y: CAMPUS_CORRIDOR_Y }];
     }
     return [{ x, y }];
   });
@@ -154,23 +167,32 @@ function FloorPlan({
       >
         <g aria-hidden="true">
           <path
-            d={building.id === "guk"
-              ? "M55 108H336V88H664V108H945V546H664V563H336V546H55Z"
-              : "M68 100H932V540H68Z"}
+            d={layout.outline}
             fill="var(--surface-glass)"
             stroke="var(--border-glass-outer)"
             strokeWidth="2"
           />
           <path
-            d="M92 283H908V357H92ZM476 522H524V582H476Z"
+            d={`M${layout.corridorLeft} 283H${layout.corridorRight}V357H${layout.corridorLeft}Z`}
             fill="var(--surface-glass-strong)"
             stroke="var(--border-hairline)"
             strokeWidth="2"
           />
-          <rect x="134" y="299" width="36" height="42" rx="6" fill="var(--surface-inset)" />
-          <path d="M141 309h22m-22 7h22m-22 7h22m-22 7h22" stroke="var(--text-muted)" strokeWidth="2" />
-          <rect x="835" y="299" width="40" height="42" rx="6" fill="var(--surface-inset)" />
-          <path d="M846 312h18v16h-18Zm9 0v16" fill="none" stroke="var(--text-muted)" strokeWidth="2" />
+          {floor === building.floors[0] && (
+            <path
+              d={`M${layout.entranceX - 18} ${layout.entranceY - 24}v28h36v-28Z`}
+              fill="var(--surface-glass-strong)"
+              stroke="var(--border-hairline)"
+            />
+          )}
+          <g transform={`translate(${layout.stairsX} ${CAMPUS_CORRIDOR_Y})`}>
+            <rect x="-18" y="-21" width="36" height="42" rx="6" fill="var(--surface-inset)" />
+            <path d="M-11 -11h22m-22 7h22m-22 7h22m-22 7h22" stroke="var(--text-muted)" strokeWidth="2" />
+          </g>
+          <g transform={`translate(${layout.elevatorX} ${CAMPUS_CORRIDOR_Y})`}>
+            <rect x="-20" y="-21" width="40" height="42" rx="6" fill="var(--surface-inset)" />
+            <path d="M-9 -8h18v16h-18Zm9 0v16" fill="none" stroke="var(--text-muted)" strokeWidth="2" />
+          </g>
         </g>
 
         {path.length > 1 && (
@@ -191,8 +213,8 @@ function FloorPlan({
             key={room.id}
             x={room.x}
             y={room.y}
-            width={72}
-            height={54}
+            width={CAMPUS_ROOM_WIDTH}
+            height={CAMPUS_ROOM_HEIGHT}
             label={room.number}
             accessibleName={tr(lang, `Выбрать аудиторию ${room.number}`, `Choose room ${room.number}`)}
             selected={room.id === destinationId}
@@ -217,31 +239,34 @@ function CampusOverview({
     <div className="min-w-0 overflow-x-auto rounded-[20px] border border-hairline bg-inset">
       <svg
         role="group"
-        aria-label={tr(lang, "Схема корпусов Бауманского кампуса", "Bauman campus building map")}
-        viewBox="0 0 1000 612"
+        aria-label={tr(lang, "Схема учебных корпусов Бауманки", "Map of BMSTU academic buildings")}
+        viewBox="0 130 1000 482"
         className="block h-auto w-full min-w-[490px]"
       >
         <g aria-hidden="true">
           <path
-            d="M494 85Q625 80 716 139T1000 154V310Q837 314 721 266T494 173Z"
+            d="M494 85Q625 80 716 139T1000 154V305Q837 314 721 266T494 173Z"
             className="fill-success-bg"
           />
           <path
-            d="M-20 142C137 150 252 185 360 224S565 300 699 306 893 322 1020 358"
+            d="M-20 142C137 150 252 185 360 224S565 288 699 296 893 306 1020 342"
             fill="none"
             stroke="var(--accent-primary)"
-            strokeOpacity=".2"
+            strokeOpacity=".27"
             strokeWidth="34"
           />
           <path
-            d="M-20 175C137 183 252 218 360 257S565 333 699 339 893 355 1020 391M32 612L97 547 131 419 275 348 386 283 452 160M358 612L497 439 660 391 1000 461"
+            d="M-20 167C137 175 252 210 360 249S565 313 699 321 893 331 1020 367M32 612L97 547 131 419 275 348 386 283 452 160M353 612L456 456 641 390 1000 462M504 612L541 568 615 501 741 510 995 597"
             fill="none"
             stroke="var(--border-glass-outer)"
             strokeWidth="7"
             strokeLinecap="round"
           />
-          <text x="605" y="311" fontSize="15" fontWeight="600" fill="var(--text-secondary)">
+          <text x="591" y="292" fontSize="16" fontWeight="600" fill="var(--text-secondary)">
             {tr(lang, "Яуза", "Yauza River")}
+          </text>
+          <text x="694" y="402" transform="rotate(11, 694, 402)" fontSize="14" fontWeight="600" fill="var(--text-secondary)">
+            {tr(lang, "2-я Бауманская улица", "2nd Baumanskaya Street")}
           </text>
           <text x="62" y="537" fontSize="16" fontWeight="600" fill="var(--text-secondary)">
             {tr(lang, "К метро «Бауманская»", "To Baumanskaya metro")}
@@ -254,7 +279,7 @@ function CampusOverview({
             y={building.y}
             width={58}
             height={40}
-            label={building.code}
+            label={MAP_LABELS[building.id]?.[lang === "en" ? 1 : 0] ?? building.code}
             accessibleName={`${building.code} · ${localizedBuilding(building, lang)}`}
             selected={building.id === selectedBuildingId}
             onChoose={() => onChooseBuilding(building.id)}
@@ -268,8 +293,8 @@ function CampusOverview({
 export function CampusNavigationView() {
   const { lang } = usePortal();
   const language = lang === "en" ? "en" : "ru";
-  const [buildingId, setBuildingId] = useState(INITIAL_BUILDING_ID);
-  const [floor, setFloor] = useState(2);
+  const [selectedBuildingId, setBuildingId] = useState(INITIAL_BUILDING_ID);
+  const [selectedFloor, setFloor] = useState(2);
   const [destinationId, setDestinationId] = useState("guk-225");
   const [originId, setOriginId] = useState("");
   const [query, setQuery] = useState("");
@@ -278,8 +303,10 @@ export function CampusNavigationView() {
   const [navigationStarted, setNavigationStarted] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
 
-  const selectedBuilding = getCampusBuilding(buildingId);
+  const selectedBuilding = getCampusBuilding(selectedBuildingId);
+  const buildingId = selectedBuilding.id;
   const floors = selectedBuilding.floors;
+  const floor = floors.includes(selectedFloor) ? selectedFloor : floors[0];
   const allRooms = CAMPUS_ROOM_INDEX.filter((room) => room.buildingId === buildingId);
   const hasRooms = allRooms.length > 0;
   const currentFloorRooms = allRooms.filter((room) => room.floor === floor);
@@ -303,7 +330,7 @@ export function CampusNavigationView() {
   const floorRoute = navigationStarted && (route?.pointsByFloor[floor]?.length ?? 0) > 1 ? route : null;
 
   const searchTerm = query.trim().toLowerCase();
-  const filteredBuildings = NAVIGABLE_BUILDINGS.filter((building) => {
+  const filteredBuildings = CAMPUS_BUILDINGS.filter((building) => {
     const haystack = `${building.code} ${building.nameRu} ${building.nameEn} ${building.addressRu}`.toLowerCase();
     return haystack.includes(searchTerm);
   });
@@ -387,8 +414,8 @@ export function CampusNavigationView() {
       />
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[226px_minmax(0,1fr)_276px]">
-        <GlassPanel as="aside" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 xl:max-h-[760px] xl:overflow-y-auto">
-          <div className="grid gap-2">
+        <GlassPanel as="aside" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 xl:h-[min(760px,calc(100dvh-120px))] xl:grid-rows-[auto_minmax(0,1fr)_auto]">
+          <div className="grid min-w-0 gap-2">
             <label htmlFor="campus-search" className="text-[13px] font-semibold text-ink-secondary">
               {tr(lang, "Корпус или аудитория", "Building or room")}
             </label>
@@ -400,7 +427,7 @@ export function CampusNavigationView() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={tr(lang, "Например, 212л", "For example, 212l")}
-                className="glass-inset min-h-[42px] w-full rounded-[13px] pl-9 pr-9 text-[13px] text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus"
+                className="glass-inset min-h-[42px] w-full min-w-0 rounded-[13px] pl-9 pr-9 text-[13px] text-ink placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus"
               />
               {query && (
                 <button type="button" onClick={() => setQuery("")} aria-label={tr(lang, "Очистить поиск", "Clear search")} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-ink-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
@@ -420,12 +447,12 @@ export function CampusNavigationView() {
             )}
           </div>
 
-          <div className="grid gap-2">
+          <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[12px] font-bold uppercase tracking-[.12em] text-ink-muted">{tr(lang, "Основные корпуса", "Main buildings")}</h2>
               <span className="text-[11px] tabular-nums text-ink-muted">{filteredBuildings.length}</span>
             </div>
-            <div className="grid max-h-44 gap-1.5 overflow-y-auto overscroll-contain xl:max-h-none xl:overflow-visible" role="list" aria-label={tr(lang, "Список корпусов кампуса", "Campus buildings")}>
+            <div className="grid max-h-48 min-h-0 min-w-0 auto-rows-max grid-cols-[minmax(0,1fr)] gap-1 overflow-x-hidden overflow-y-auto overscroll-contain p-0.5 [scrollbar-gutter:stable] xl:max-h-none" aria-label={tr(lang, "Список корпусов кампуса", "Campus buildings")}>
               {filteredBuildings.map((building) => {
                 const selected = building.id === buildingId;
                 return (
@@ -434,14 +461,13 @@ export function CampusNavigationView() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => chooseBuilding(building.id)}
-                    className={`group flex min-h-[52px] w-full items-center gap-2.5 rounded-[14px] border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${selected ? "border-accent bg-selected shadow-glass" : "border-transparent hover:border-glass-border hover:bg-hover"}`}
+                    className={`grid min-h-10 w-full min-w-0 grid-cols-[28px_minmax(0,1fr)] items-center gap-2 rounded-[10px] border px-1.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${selected ? "border-accent bg-selected" : "border-transparent hover:border-glass-border hover:bg-hover"}`}
                   >
-                    <span className={`grid h-8 w-10 shrink-0 place-items-center rounded-[10px] text-[11px] font-extrabold ${selected ? "bg-accent-cta text-accent-cta-ink" : "bg-inset text-ink-muted"}`}>{building.code}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 block text-[12px] font-semibold leading-snug text-ink">{localizedBuilding(building, language)}</span>
-                      <span className="line-clamp-1 block text-[10px] text-ink-muted">{language === "en" ? building.addressEn : building.addressRu}</span>
+                    <span className={`grid size-7 place-items-center rounded-[8px] text-[10px] font-bold ${selected ? "bg-accent-cta text-accent-cta-ink" : "bg-inset text-ink-muted"}`}>{building.code}</span>
+                    <span className="grid min-w-0 [overflow-wrap:anywhere]">
+                      <span className="text-[11px] font-semibold leading-snug text-ink">{localizedBuilding(building, language)}</span>
+                      <span className="text-[10px] leading-snug text-ink-muted">{language === "en" ? building.addressEn : building.addressRu}</span>
                     </span>
-                    <ChevronDown className={`h-3.5 w-3.5 shrink-0 -rotate-90 text-ink-muted transition-transform ${selected ? "text-accent" : "group-hover:translate-x-0.5"}`} aria-hidden="true" />
                   </button>
                 );
               })}
