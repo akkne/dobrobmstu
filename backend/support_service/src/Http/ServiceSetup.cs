@@ -1,3 +1,5 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SupportService.Application;
@@ -14,22 +16,39 @@ internal static class ServiceSetup
         services.AddDbContext<SupportDb>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Database")
             ?? throw new InvalidOperationException("Set ConnectionStrings__Database")));
         services.AddOptions<SupportOptions>().BindConfiguration("Support")
-            .Validate(x => !string.IsNullOrWhiteSpace(x.Kafka) && SupportOptions.IsOrigin(x.SsoOrigin) &&
-                SupportOptions.IsOrigin(x.AiOrigin) && x.AiKey.Length >= 32 &&
-                x.AiKey.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'), "Check Support configuration.")
+            .Validate(options => options.IsValid(), "Check Support configuration.")
             .ValidateOnStart();
 
         services.AddSingleton(TimeProvider.System);
+        services.AddRateLimiter(options =>
+        {
+            options.AddFixedWindowLimiter(SupportEndpoints.AccessRequestsPolicy, limiter =>
+            {
+                limiter.PermitLimit = 30;
+                limiter.Window = TimeSpan.FromMinutes(1);
+            });
+            options.OnRejected = async (rejection, _) =>
+            {
+                var http = rejection.HttpContext;
+                http.Response.Headers.CacheControl = "no-store";
+                if (rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay))
+                    http.Response.Headers.RetryAfter = Math.Ceiling(delay.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                await SupportEndpoints.Error(http, 429, "rate_limited").ExecuteAsync(http);
+            };
+        });
         services.AddScoped<TicketService>();
         services.AddScoped<ITicketStore, TicketStore>();
         services.AddHttpClient<SsoSession>((provider, client) =>
             Configure(client, provider.GetRequiredService<IOptions<SupportOptions>>().Value.SsoOrigin, 5))
             .ConfigurePrimaryHttpMessageHandler(NewHandler).RemoveAllLoggers();
-        services.AddHttpClient<IAdviceClient, AdviceClient>((provider, client) =>
-            Configure(client, provider.GetRequiredService<IOptions<SupportOptions>>().Value.AiOrigin, 330))
-            .ConfigurePrimaryHttpMessageHandler(NewHandler).RemoveAllLoggers();
         services.AddHostedService<OutboxWorker>();
-        services.AddHostedService<AdviceWorker>();
+        if (builder.Configuration.GetValue("Support:AiEnabled", true))
+        {
+            services.AddHttpClient<IAdviceClient, AdviceClient>((provider, client) =>
+                Configure(client, provider.GetRequiredService<IOptions<SupportOptions>>().Value.AiOrigin, 330))
+                .ConfigurePrimaryHttpMessageHandler(NewHandler).RemoveAllLoggers();
+            services.AddHostedService<AdviceWorker>();
+        }
     }
 
     private static void Configure(HttpClient client, string origin, int seconds)

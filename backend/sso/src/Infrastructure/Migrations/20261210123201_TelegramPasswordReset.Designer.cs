@@ -12,8 +12,8 @@ using Sso.Infrastructure;
 namespace Sso.Infrastructure.Migrations
 {
     [DbContext(typeof(IdentityDatabase))]
-    [Migration("20261210122945_StudentProfile")]
-    partial class StudentProfile
+    [Migration("20261210123201_TelegramPasswordReset")]
+    partial class TelegramPasswordReset
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -66,26 +66,6 @@ namespace Sso.Infrastructure.Migrations
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<string>("StudentFullName")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("StudentGroupId")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<string>("StudentGroupName")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<string>("StudentIdNumber")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("StudyMode")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
 
                     b.HasKey("Id");
 
@@ -187,6 +167,13 @@ namespace Sso.Infrastructure.Migrations
                     b.Property<Guid>("LinkId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("PasswordResetExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("ScheduleGroupId")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -203,6 +190,9 @@ namespace Sso.Infrastructure.Migrations
                     b.HasIndex("ChatId")
                         .IsUnique()
                         .HasDatabaseName("IX_TelegramLinks_ChatId");
+
+                    b.HasIndex("PasswordResetHash")
+                        .IsUnique();
 
                     b.ToTable("TelegramLinks");
                 });

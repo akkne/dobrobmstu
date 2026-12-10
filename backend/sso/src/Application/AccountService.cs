@@ -98,7 +98,7 @@ public sealed class AccountService(IAccounts store, IPasswords passwords, IAccou
         target.LeadGroupId = Rules.LeadGroup(target.Role, leadGroupId ?? (target.Role == Role.Lead ? target.LeadGroupId : null));
         target.Disabled = disabled ?? target.Disabled;
         await store.ClearSessionsAsync(id, ct);
-        await store.ClearActionsAsync(id, MailPurpose.ResetPassword, ct);
+        await recovery.RevokePasswordResetAsync(id, ct);
         await store.ClearActionsAsync(id, MailPurpose.VerifyEmail, ct);
         return Profile.From(target);
     }

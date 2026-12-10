@@ -1,6 +1,6 @@
 # Микросервис Portal Service (временный локальный фасад)
 
-Реализует согласованные внешние контракты `/api/v1/*` для личного кабинета [`frontend/lks`](../../../frontend/lks/) на время разработки целевых сервисов [`academic_directory`](../../academic_directory/docs/README.md), [`scheduling`](../../scheduling/docs/README.md), [`planner`](../../planner/docs/README.md), [`messenger`](../../messenger/docs/README.md), [`news`](../../news/docs/README.md) и [`ai_call_service`](../../ai_call_service/docs/README.md). [Решение 0039](../../../docs/decisions/0039-lks-portal-frontend-and-backend.md)
+Реализует согласованные внешние контракты `/api/v1/*` для личного кабинета [`frontend/lks`](../../../frontend/lks/) на время разработки целевых сервисов [`academic_directory`](../../academic_directory/docs/README.md), [`scheduling`](../../scheduling/docs/README.md), [`planner`](../../planner/docs/README.md), [`messenger`](../../messenger/docs/README.md), [`news`](../../news/docs/README.md) и [`ai_call_service`](../../ai_call_service/docs/README.md). [Общие данные веб- и мобильного кабинета](../../../docs/decisions/0073-shared-mobile-web-workspace.md)
 
 ## Код и среда
 

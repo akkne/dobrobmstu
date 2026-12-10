@@ -11,7 +11,7 @@ internal sealed class TicketStore(SupportDb db) : ITicketStore
     public Task<Ticket?> FindAsync(Guid id, Guid ownerId, CancellationToken ct) =>
         db.Tickets.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == ownerId, ct);
 
-    public Task<Ticket?> FindCommandAsync(Guid ownerId, Guid commandId, CancellationToken ct) =>
+    public Task<Ticket?> FindCommandAsync(Guid? ownerId, Guid commandId, CancellationToken ct) =>
         db.Tickets.AsNoTracking().SingleOrDefaultAsync(x => x.OwnerId == ownerId && x.CommandId == commandId, ct);
 
     public async Task<TicketPage> ListAsync(Guid? ownerId, long cursor, int limit, CancellationToken ct)

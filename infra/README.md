@@ -84,6 +84,8 @@ docker compose --project-directory . -f infra/compose/compose.yaml -f infra/comp
 
 Добавьте `infra/compose/compose.support.yaml` после учебного и AI-оверлеев. Для работающего экземпляра используйте текущие имя проекта и набор файлов Compose, добавив недостающие оверлеи. Укажите новые настройки в `.env`, затем пересоберите `lks` и зависимости. [Запуск и проверка](../backend/support_service/docs/README.md)
 
+Для заявок о доступе с экрана входа достаточно `infra/compose/compose.support-access.yaml` и `SUPPORT_DB_PASSWORD`. Этот вариант публикует форму подачи и очередь администратора без AI Call и его зависимостей. [Порядок запуска](../backend/support_service/docs/README.md#запуск)
+
 ## News
 
 Новостной стек подключается через `infra/compose/compose.news.yaml`. В нём собственные сети и тома PostgreSQL и MinIO. Redis хранит временные подписи. Команды запуска, диагностики и согласованной резервной копии в [паспорте News](../backend/news/docs/README.md).

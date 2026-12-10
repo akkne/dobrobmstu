@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { emptyStudentProfile, StudentProfileFields, studentProfileComplete } from "@/components/shared/StudentProfileFields";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
@@ -11,7 +12,6 @@ import { PortalApiError } from "@/lib/api/client";
 import {
   confirmEmailSso,
   registerSso,
-  requestPasswordResetSso,
   resendVerificationSso,
 } from "@/lib/api/sso";
 import { authDestination } from "@/lib/auth-navigation";
@@ -19,6 +19,8 @@ import { BRAND_NAME, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionarie
 import { usePortal } from "@/lib/store/PortalContext";
 
 type AuthMode = "signin" | "register" | "recovery" | "confirm";
+
+const PasswordRecovery = dynamic(() => import("./PasswordRecovery").then((module) => module.PasswordRecovery), { ssr: false });
 
 const fieldClass = "glass-inset rounded-[10px] px-3 py-2.5 text-[14px] text-ink";
 
@@ -38,19 +40,21 @@ export function AuthView() {
   const [studentProfile, setStudentProfile] = useState(emptyStudentProfile);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    if (detailsStep) titleRef.current?.focus();
-  }, [detailsStep]);
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [error, setError] = useState<{ code: string; fallback?: string } | null>(null);
-  const [status, setStatus] = useState<"mail" | "resent" | "confirmed" | "accountCreated" | null>(null);
+  const [status, setStatus] = useState<"passwordReset" | "resent" | "confirmed" | "accountCreated" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+
+  useEffect(() => {
+    if (detailsStep) titleRef.current?.focus();
+  }, [detailsStep]);
 
   function showMode(next: AuthMode) {
     const url = new URL(location.href);
     url.searchParams.set("mode", next);
+    if (next !== "recovery") url.searchParams.delete("support");
     history.replaceState(history.state, "", url);
     setMode(next);
     setDetailsStep(false);
@@ -91,11 +95,6 @@ export function AuthView() {
     setSubmitting(true);
     let navigating = false;
     try {
-      if (mode === "recovery") {
-        await requestPasswordResetSso(email.trim(), lang);
-        setStatus("mail");
-        return;
-      }
       if (mode === "register") {
         await registerSso(email.trim(), password, studentProfile, lang);
         // If automatic sign-in fails, the account can already be used to sign in again.
@@ -157,15 +156,13 @@ export function AuthView() {
     register: submitting
       ? tr(lang, "Создание…", "Creating…")
       : detailsStep ? tr(lang, "Создать аккаунт", "Create account") : tr(lang, "Продолжить", "Continue"),
-    recovery: submitting
-      ? tr(lang, "Отправка…", "Sending…")
-      : tr(lang, "Запросить письмо", "Request a reset email"),
+    recovery: "",
     confirm: submitting
       ? tr(lang, "Проверка…", "Verifying…")
       : tr(lang, "Подтвердить и войти", "Verify and sign in"),
   }[mode];
   const messages = {
-    mail: tr(lang, "Если аккаунт существует, письмо для сброса пароля отправлено.", "If your account exists, we sent a password reset email."),
+    passwordReset: tr(lang, "Пароль обновлён. Войдите с новым паролем.", "Password updated. Sign in with your new password."),
     resent: tr(lang, "Запрошен новый код подтверждения.", "A new verification code was requested."),
     confirmed: tr(lang, "Email подтверждён. Войдите в аккаунт.", "Email verified. You can now sign in."),
     accountCreated: tr(lang, "Аккаунт создан. Войдите, чтобы продолжить.", "Account created. Sign in to continue."),
@@ -220,88 +217,95 @@ export function AuthView() {
         </div>
       )}
 
-      <form onSubmit={submit} noValidate={detailsStep} aria-busy={submitting} className="grid gap-3">
-        {detailsStep ? (
-          <StudentProfileFields lang={lang} value={studentProfile} disabled={submitting}
-            groupErrorId={error?.code === "study_group_not_found" ? "auth-error" : undefined}
-            onChange={(value) => { setStudentProfile(value); setError(null); }} />
-        ) : (
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            Email
-            <input
-              type="email"
-              name="email"
-              autoComplete="username"
-              required
-              maxLength={254}
-              disabled={submitting}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "auth-error" : undefined}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-        )}
-        {mode === "confirm" && (
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Код подтверждения", "Verification code")}
-            <input
-              name="code"
-              autoComplete="one-time-code"
-              required
-              disabled={submitting}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "auth-error" : undefined}
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              className={fieldClass}
-            />
-          </label>
-        )}
-        {mode !== "recovery" && !detailsStep && (
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Пароль", "Password")}
-            <input
-              type="password"
-              name="password"
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-              required
-              minLength={mode === "register" ? 12 : undefined}
-              maxLength={128}
-              disabled={submitting}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "auth-error" : undefined}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className={fieldClass}
-            />
-            {mode === "register" && (
-              <span className="text-ink-muted">{tr(lang, "От 12 символов", "At least 12 characters")}</span>
-            )}
-          </label>
-        )}
-        {status && <p role="status" className="text-[13px] text-success">{messages[status]}</p>}
-        {error && (
-          <p id="auth-error" role="alert" aria-live="assertive" className="text-[13px] text-danger">
-            {errorMessage}
-          </p>
-        )}
-        <PrimaryPill type="submit" loading={submitting} className="w-full justify-center">
-          {action}
-        </PrimaryPill>
-        {detailsStep && (
-          <GlassPill disabled={submitting} className="justify-center"
-            onClick={() => { setDetailsStep(false); setError(null); }}>
-            {tr(lang, "Назад", "Back")}
-          </GlassPill>
-        )}
-        {mode === "confirm" && (
-          <GlassPill onClick={() => void resend()} disabled={!email.trim() || submitting} className="justify-center">
-            {tr(lang, "Отправить код повторно", "Resend verification code")}
-          </GlassPill>
-        )}
-      </form>
+      {mode === "recovery" ? (
+        <PasswordRecovery lang={lang} fieldClass={fieldClass} onReset={() => {
+          switchMode("signin");
+          setStatus("passwordReset");
+        }} />
+      ) : (
+        <form onSubmit={submit} noValidate={detailsStep} aria-busy={submitting} className="grid gap-3">
+          {detailsStep ? (
+            <StudentProfileFields lang={lang} value={studentProfile} disabled={submitting}
+              groupErrorId={error?.code === "study_group_not_found" ? "auth-error" : undefined}
+              onChange={(value) => { setStudentProfile(value); setError(null); }} />
+          ) : (
+            <label className="grid gap-1 text-[13px] text-ink-secondary">
+              Email
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                disabled={submitting}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "auth-error" : undefined}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className={fieldClass}
+              />
+            </label>
+          )}
+          {mode === "confirm" && (
+            <label className="grid gap-1 text-[13px] text-ink-secondary">
+              {tr(lang, "Код подтверждения", "Verification code")}
+              <input
+                name="code"
+                autoComplete="one-time-code"
+                required
+                disabled={submitting}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "auth-error" : undefined}
+                value={token}
+                onChange={(event) => setToken(event.target.value)}
+                className={fieldClass}
+              />
+            </label>
+          )}
+          {!detailsStep && (
+            <label className="grid gap-1 text-[13px] text-ink-secondary">
+              {tr(lang, "Пароль", "Password")}
+              <input
+                type="password"
+                name="password"
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+                required
+                minLength={mode === "register" ? 12 : undefined}
+                maxLength={128}
+                disabled={submitting}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "auth-error" : undefined}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className={fieldClass}
+              />
+              {mode === "register" && (
+                <span className="text-ink-muted">{tr(lang, "От 12 символов", "At least 12 characters")}</span>
+              )}
+            </label>
+          )}
+          {status && <p role="status" className="text-[13px] text-success">{messages[status]}</p>}
+          {error && (
+            <p id="auth-error" role="alert" aria-live="assertive" className="text-[13px] text-danger">
+              {errorMessage}
+            </p>
+          )}
+          <PrimaryPill type="submit" loading={submitting} className="w-full justify-center">
+            {action}
+          </PrimaryPill>
+          {detailsStep && (
+            <GlassPill disabled={submitting} className="justify-center"
+              onClick={() => { setDetailsStep(false); setError(null); }}>
+              {tr(lang, "Назад", "Back")}
+            </GlassPill>
+          )}
+          {mode === "confirm" && (
+            <GlassPill onClick={() => void resend()} disabled={!email.trim() || submitting} className="justify-center">
+              {tr(lang, "Отправить код повторно", "Resend verification code")}
+            </GlassPill>
+          )}
+        </form>
+      )}
 
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-hairline pt-3">
         {mode === "confirm" && (

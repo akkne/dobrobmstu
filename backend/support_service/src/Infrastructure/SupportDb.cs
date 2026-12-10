@@ -14,7 +14,7 @@ public sealed class SupportDb(DbContextOptions<SupportDb> options) : DbContext(o
         ticket.ToTable("tickets");
         ticket.Property(x => x.Sequence).UseIdentityAlwaysColumn();
         ticket.HasIndex(x => x.Sequence).IsUnique();
-        ticket.HasIndex(x => new { x.OwnerId, x.CommandId }).IsUnique();
+        ticket.HasIndex(x => new { x.OwnerId, x.CommandId }).IsUnique().AreNullsDistinct(false);
         ticket.HasIndex(x => new { x.OwnerId, x.Sequence });
         ticket.HasIndex(x => new { x.Status, x.Sequence });
         ticket.Property(x => x.RequestHash).HasMaxLength(64);
@@ -22,6 +22,7 @@ public sealed class SupportDb(DbContextOptions<SupportDb> options) : DbContext(o
         ticket.Property(x => x.Status).HasMaxLength(16);
         ticket.Property(x => x.Location).HasMaxLength(120);
         ticket.Property(x => x.Description).HasMaxLength(400);
+        ticket.Property(x => x.ContactEmail).HasMaxLength(254);
         ticket.Property(x => x.Revision).IsConcurrencyToken();
         ticket.OwnsOne(x => x.Advice);
 

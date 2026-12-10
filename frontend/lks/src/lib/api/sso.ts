@@ -94,12 +94,23 @@ export async function changePasswordSso(
   clearStoredTokens();
 }
 
-export async function requestPasswordResetSso(email: string, lang: Language): Promise<void> {
-  await apiVoid("/api/v1/password/forgot", {
+const TelegramPasswordResetSchema = z.object({
+  url: z.string().regex(/^https:\/\/t\.me\/[A-Za-z0-9_]{3,32}\?start=reset_password$/).nullable(),
+});
+
+export async function fetchTelegramPasswordResetUrl(lang: Language, signal: AbortSignal): Promise<string | null> {
+  const { url } = await apiJson("/api/v1/password/telegram", TelegramPasswordResetSchema, { lang, signal });
+  return url;
+}
+
+export async function resetPasswordSso(token: string, newPassword: string, lang: Language, signal: AbortSignal): Promise<void> {
+  await apiVoid("/api/v1/password/reset", {
     method: "POST",
-    body: { email },
+    body: { token, newPassword },
     lang,
+    signal,
   });
+  if (!signal.aborted) clearStoredTokens();
 }
 
 export async function confirmEmailSso(token: string, lang: Language): Promise<void> {

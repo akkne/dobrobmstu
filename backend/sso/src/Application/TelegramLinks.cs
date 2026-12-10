@@ -51,6 +51,7 @@ internal sealed class TelegramLinks(ITelegramLinks links, IAccounts accounts, IT
         link.LinkId = Guid.NewGuid();
         link.ChallengeHash = null;
         link.ChallengeExpiresAt = null;
+        link.ClearPasswordReset();
         return true;
     }
 

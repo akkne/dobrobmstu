@@ -14,6 +14,66 @@ public sealed class TelegramLinkTests
     private const string Internal = "/internal/v1/telegram";
 
     [Fact]
+    public async Task PasswordReset_WhenLinked_ConsumesOnlyLatestCodeAndRevokesSessions()
+    {
+        await using var app = new TestApp(false);
+        using var member = await app.StartAsync(cookies: true);
+        using var bot = app.CreateClient();
+        using var visitor = app.CreateClient();
+        const string email = "reset@example.test";
+        const long chatId = 987654;
+
+        Assert.Equal("https://t.me/FixtureBot?start=reset_password",
+            (await JsonAsync(await member.GetAsync("password/telegram"))).GetProperty("url").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(member, email)).StatusCode);
+        var session = await LoginAsync(member, email);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await bot.PostAsJsonAsync(Internal + "/password-reset", new { chatId })).StatusCode);
+        UseToken(bot, TelegramServiceKey);
+        Assert.Equal(HttpStatusCode.NotFound, (await bot.PostAsJsonAsync(Internal + "/password-reset", new { chatId })).StatusCode);
+
+        await LinkAsync();
+        var expired = await IssueAsync();
+        app.Clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(expired)).StatusCode);
+
+        var old = await IssueAsync();
+        var valid = await IssueAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await member.PostAsJsonAsync("email/confirm", new { token = valid })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(old)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(valid, "too short")).StatusCode);
+        var results = await Task.WhenAll(ResetAsync(valid), ResetAsync(valid));
+        Assert.Single(results, response => response.StatusCode == HttpStatusCode.NoContent);
+        Assert.Single(results, response => response.StatusCode == HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await member.GetAsync("users/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await member.PostAsJsonAsync("session/refresh", new { session.RefreshToken })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await member.PostAsJsonAsync("session", new { login = email, password = Password })).StatusCode);
+        await LoginAsync(member, email, NewPassword);
+
+        var beforeUnlink = await IssueAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync(Link)).StatusCode);
+        await LinkAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(beforeUnlink)).StatusCode);
+        var beforeChange = await IssueAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await member.PostAsJsonAsync("password/change",
+            new { currentPassword = NewPassword, newPassword = Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(beforeChange)).StatusCode);
+
+        async Task LinkAsync()
+        {
+            var url = new Uri((await JsonAsync(await member.PostAsync(Link, null))).GetProperty("url").GetString()!);
+            var token = QueryHelpers.ParseQuery(url.Query)["start"].ToString();
+            Assert.Equal(HttpStatusCode.NoContent,
+                (await bot.PostAsJsonAsync(Internal + "/redeem", new { token, chatId, language = "en" })).StatusCode);
+        }
+
+        async Task<string> IssueAsync() =>
+            (await JsonAsync(await bot.PostAsJsonAsync(Internal + "/password-reset", new { chatId }))).GetProperty("token").GetString()!;
+
+        Task<HttpResponseMessage> ResetAsync(string token, string newPassword = NewPassword) =>
+            visitor.PostAsJsonAsync("/api/v1/password/reset", new { token, newPassword });
+    }
+
+    [Fact]
     public async Task Link_WhenRedeemed_GrantsOnlyRevocableTelegramReadIdentity()
     {
         await using var app = new TestApp(false);

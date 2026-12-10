@@ -44,6 +44,7 @@ export function errorText(error: unknown, t: Settings["t"]) {
     network: ["Нет связи с порталом. Проверьте сеть и повторите.", "Can't reach the portal. Check your connection and retry."],
     invalid_credentials: ["Неверная почта или пароль.", "Incorrect email or password."],
     email_unconfirmed: ["Подтвердите адрес электронной почты.", "Verify your email address."],
+    telegram_reset_unavailable: ["Восстановление через Telegram сейчас недоступно.", "Password reset via Telegram is currently unavailable."],
     unsupported_role: ["Эта роль недоступна в мобильном приложении.", "This role cannot use the mobile app."],
     bad_response: ["Портал вернул данные в неизвестном формате.", "The portal returned an unsupported response."],
     import_file: ["Проверьте формат и размер файла. Поддерживаются JSON задач и ICS без повторений.", "Check the file format and size. Task JSON and non-recurring ICS events are supported."],
@@ -122,7 +123,7 @@ export function useAction() {
       if (mounted.current) setBusy(false);
     }
   };
-  return { run, busy, error };
+  return { run, busy, error, clearError: () => setError(undefined) };
 }
 
 export type Action = ReturnType<typeof useAction>;

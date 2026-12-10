@@ -16,5 +16,7 @@ internal sealed class TelegramLinkConfiguration : IEntityTypeConfiguration<Teleg
         link.Property(x => x.ChallengeHash).HasMaxLength(64);
         link.HasIndex(x => x.ChatId).IsUnique().HasDatabaseName(DatabaseIndexes.TelegramChat);
         link.HasIndex(x => x.ChallengeHash).IsUnique();
+        link.Property(x => x.PasswordResetHash).HasMaxLength(64);
+        link.HasIndex(x => x.PasswordResetHash).IsUnique();
     }
 }

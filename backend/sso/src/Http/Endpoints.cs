@@ -1,6 +1,8 @@
 using Sso.Application;
 using Sso.Domain;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Sso.Configuration;
 using Sso.Http.Requests;
 
 namespace Sso.Http;
@@ -20,18 +22,23 @@ public static class Endpoints
             service.LoginAsync(input.Login, input.Password, ct));
         guest.MapPost(ApiRoutes.Refresh, (RefreshInput input, ISessionService service, CancellationToken ct) =>
             service.RefreshAsync(input.RefreshToken, ct));
-        guest.MapPost(ApiRoutes.ForgotPassword, (EmailInput input, IAccountRecovery service, CancellationToken ct) =>
-            RequestMailAsync(input, service, MailPurpose.ResetPassword, ct));
-        guest.MapPost(ApiRoutes.ResendEmail, (EmailInput input, IAccountRecovery service, CancellationToken ct) =>
-            RequestMailAsync(input, service, MailPurpose.VerifyEmail, ct));
-        guest.MapPost(ApiRoutes.ResetPassword, async (ResetInput input, IAccountRecovery service, CancellationToken ct) =>
+        guest.MapPost(ApiRoutes.ResendEmail, async (EmailInput input, IAccountRecovery service, CancellationToken ct) =>
         {
-            await service.CompleteMailAsync(input.Token, MailPurpose.ResetPassword, input.NewPassword, ct);
-            return Results.NoContent();
+            await service.RequestVerificationAsync(input.Email, ct);
+            return Results.Accepted();
         });
+        app.MapGet(ApiRoutes.Api + ApiRoutes.TelegramPasswordReset, (IOptions<TelegramOptions> options) =>
+            Results.Ok(new { url = options.Value.Enabled ? $"https://t.me/{options.Value.BotName}?start=reset_password" : null }))
+            .RequireRateLimiting(HttpConfiguration.PublicPolicy);
+        guest.MapPost(ApiRoutes.ResetPassword, async (ResetInput input, IAccountRecovery service, IOptions<TelegramOptions> options, CancellationToken ct) =>
+        {
+            if (!options.Value.Enabled) throw new AccountError(Failure.InvalidToken);
+            await service.ResetPasswordAsync(input.Token, input.NewPassword, ct);
+            return Results.NoContent();
+        }).WithMetadata(new ClearCookie());
         guest.MapPost(ApiRoutes.ConfirmEmail, async (ConfirmInput input, IAccountRecovery service, CancellationToken ct) =>
         {
-            await service.CompleteMailAsync(input.Token, MailPurpose.VerifyEmail, null, ct);
+            await service.ConfirmEmailAsync(input.Token, ct);
             return Results.NoContent();
         });
 
@@ -90,11 +97,5 @@ public static class Endpoints
             Profile.From(await service.GetUserAsync(id, ct)));
         admin.MapPatch(ApiRoutes.ById, (Guid id, AccessInput input, Caller caller, IAccountService service, CancellationToken ct) =>
             service.SetAccessAsync(caller.Account, id, input.Role, input.Disabled, ct, input.LeadGroupId));
-    }
-
-    private static async Task<IResult> RequestMailAsync(EmailInput input, IAccountRecovery service, MailPurpose purpose, CancellationToken ct)
-    {
-        await service.RequestMailAsync(input.Email, purpose, ct);
-        return Results.Accepted();
     }
 }

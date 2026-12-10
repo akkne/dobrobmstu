@@ -2,7 +2,9 @@
 
 Привязку личного чата обслуживает SSO. Веб использует `GET`, `POST` и `DELETE /api/v1/users/me/telegram-link`; личный `/start <код>` передаёт одноразовый код в SSO. [Привязка и проверка полномочий](../../sso/docs/api-schema.md#привязка-telegram)
 
-Бот регистрирует `/start` и `/help` в Bot API и принимает обновления `message` и `callback_query` из личного чата. Inline-меню передаёт действие и язык. Ссылка настроек открывает `/notifications?lang=ru|en`. Copilot принимает до 2000 символов ответом на подсказку этого бота. Отправитель обновления должен совпадать с владельцем личного чата. [Telegram Bot API](https://core.telegram.org/bots/api)
+Бот регистрирует `/start`, `/help` и `/reset_password` в Bot API и принимает обновления `message` и `callback_query` из личного чата. Inline-меню передаёт действие и язык. Ссылка настроек открывает `/notifications?lang=ru|en`. Copilot принимает до 2000 символов ответом на подсказку этого бота. Отправитель обновления должен совпадать с владельцем личного чата. [Telegram Bot API](https://core.telegram.org/bots/api)
+
+`/reset_password`, `/start reset_password` и кнопка восстановления в меню создают запрос к SSO с ID личного чата. При успехе бот отправляет защищённое сообщение с кнопкой портала на `TELEGRAM_WEB_URL`. Маршрут `/auth?mode=recovery&lang=ru|en` получает одноразовый токен во фрагменте `#reset=…`. Если SSO возвращает 404, бот открывает форму заявки по `/auth?mode=recovery&lang=ru|en&support=1`. [Контракт восстановления](../../sso/docs/api-schema.md#восстановление-пароля)
 
 После погашения ссылки бот читает шаг настройки и выбранную группу через `GET /internal/v1/telegram/resolve` в SSO. `PUT /internal/v1/telegram/preferences` сохраняет выбор языка, выбранную группу и завершение настройки. Бот принимает номер или название группы ответом на свой запрос.
 
