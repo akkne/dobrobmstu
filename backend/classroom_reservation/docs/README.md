@@ -12,7 +12,7 @@ docker compose --project-directory . -f infra/compose/compose.yaml -f infra/comp
 
 Если портал уже работает с `infra/compose/compose.academic.yaml`, используйте его вместо `infra/compose/compose.classroom.yaml`.
 
-Создайте аудиторию через POST /api/v1/admin/academic/rooms, зарегистрируйте её через PUT /api/v1/admin/scheduling/rooms/{id} и загрузите актуальные занятия. Используйте [команды Scheduling](../../scheduling/docs/commands.md). До загрузки занятий календарь отражает зарегистрированные в Scheduling интервалы. Войдите в личный кабинет под преподавателем или администратором и выберите «Университет → Бронирование аудиторий».
+Создайте аудиторию через POST /api/v1/admin/academic/rooms, зарегистрируйте её через PUT /api/v1/admin/scheduling/rooms/{id} и загрузите актуальные занятия. Используйте [команды Scheduling](../../scheduling/docs/commands.md). До загрузки занятий календарь отражает зарегистрированные в Scheduling интервалы. В кабинете преподавателя откройте «Мои занятия → Забронировать аудиторию». В панели администратора кнопка находится в разделе «Брони и переносы», а в ЛКС администратора — также на странице «Подбор аудиторий». Укажите дату и время по Москве, найдите свободную аудиторию и подтвердите бронь. После подтверждения форма покажет расписание помещения.
 
 Сервис слушает 8080 в сети Compose. Переменная `Scheduling__BaseUrl` задаёт доверенный HTTP(S) origin Scheduling. GET /health/ready проверяет готовность владельца расписания. Локально можно запустить `dotnet run --project src/ClassroomReservation.csproj` из каталога сервиса с заданным Scheduling__BaseUrl.
 
