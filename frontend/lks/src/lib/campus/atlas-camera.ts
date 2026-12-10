@@ -72,8 +72,10 @@ export class AtlasCamera {
     surface.setAttribute("aria-hidden", "true");
     host.appendChild(surface);
     this.scene.background = new T.Color("#e7e9ed");
-    this.scene.add(new T.HemisphereLight(0xffffff, 0xb6bbc7, 1.8));
-    const key = new T.DirectionalLight(0xffffff, 1.65);
+    const webgl = renderer instanceof T.WebGLRenderer;
+    this.scene.add(webgl ? new T.HemisphereLight(0xffffff, 0xb6bbc7, 1.8) : new T.AmbientLight(0x9299a2));
+
+    const key = new T.DirectionalLight(0xffffff, webgl ? 1.65 : 0.95);
     key.position.set(-500, 850, 410);
     this.scene.add(key);
     this.city = cityModel(allowed);
@@ -381,7 +383,10 @@ export class AtlasCamera {
     this.host.removeEventListener("pointercancel", this.cancel, true);
     cancelAnimationFrame(this.frame);
     disposeModel(this.scene);
-    if (this.renderer instanceof T.WebGLRenderer) this.renderer.dispose();
+    if (this.renderer instanceof T.WebGLRenderer) {
+      this.renderer.dispose();
+      this.renderer.forceContextLoss();
+    }
     this.renderer.domElement.remove();
     this.layer.replaceChildren();
   }

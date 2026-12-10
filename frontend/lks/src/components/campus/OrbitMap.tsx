@@ -25,7 +25,9 @@ export function OrbitMap({ lang, view, levels, allowed, onSelect, onFloor, onBac
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const filter = allowed?.join("/");
-  const select = useEffectEvent((id: string) => onSelect(id));
+  const select = useEffectEvent((id: string) => {
+    if (!view.code || view.model) onSelect(id);
+  });
   const syncView = useEffectEvent(() => camera.current?.setView(view, lang));
   useEffect(() => {
     let disposed = false;
