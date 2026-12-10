@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiJson, apiVoid } from "@/lib/api/client";
+import { TaskDue } from "@/lib/api/planner";
 import type { Language } from "@/lib/schemas/portal";
 
 const base = "/api/v1/planner";
@@ -30,6 +31,10 @@ const workload = z.object({
   }),
   dailySeries: daily.array().length(7),
   taskCategories: pending.extend({ category, pendingCount: minutes, doneCount: minutes, totalMinutes: minutes }).array(),
+  taskGroups: pending.extend({
+    category: z.enum(["homework", "prep", "other", "noSubject"]),
+    pendingCount: minutes, doneCount: minutes, totalMinutes: minutes,
+  }).array().optional(),
   priorities: pending.extend({ priority }).array(),
   activityMix: z.object({
     id: z.enum(["lecture", "seminar", "practice", "online", "unknown", "homework", "prep", "other", "personal"]),
@@ -48,14 +53,10 @@ const workload = z.object({
 });
 export type WorkloadSnapshot = z.infer<typeof workload>;
 
-const due = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("date"), date: day, timeZone: z.string() }),
-  z.object({ kind: z.literal("dateTime"), at: z.string().datetime({ offset: true }), timeZone: z.string() }),
-]);
 const work = z.object({
   id: z.string().uuid(), title: z.string(), description: z.string().nullish(),
   category, subjectLabel: z.string().nullish(), offeringId: z.string().nullish(),
-  due: due.nullish(), revision: minutes,
+  due: TaskDue.nullish(), revision: minutes,
 });
 const personal = work.extend({ estimatedMinutes: minutes.nullish(), priority, status });
 const progress = z.object({ revision: minutes, status, estimatedMinutes: minutes.nullish(), personalPriority: priority.nullish() });

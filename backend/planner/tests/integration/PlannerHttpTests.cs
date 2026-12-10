@@ -61,6 +61,41 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
     }
 
     [Fact]
+    public async Task AssistedTasks_UseOnlyNamedVisibleCourses_AndAppearWithoutDeadlines()
+    {
+        var user = Owners.CourseStudent;
+        var proposal = await SendAsync(HttpMethod.Post, Api + "/proposals", user, new
+        {
+            from = "2050-06-01T09:00:00Z",
+            to = "2050-06-01T18:00:00Z",
+            newTasks = new[]
+            {
+                new { title = "Physics review", subjectHint = "  physics  ", estimatedMinutes = 30, category = "prep", priority = "normal" },
+                new { title = "General review", subjectHint = "Unknown course", estimatedMinutes = 30, category = "prep", priority = "normal" }
+            }
+        }, HttpStatusCode.Created);
+        var draftItems = proposal.Array("draftTasks", 2).OfType<JsonObject>().ToDictionary(item => item.Object("task").Text("title"));
+        Assert.Equal(Owners.Offering, draftItems["Physics review"].Object("task").Text("offeringId"));
+        Assert.Null(draftItems["General review"].Object("task")["offeringId"]);
+        Assert.Null(draftItems["General review"].Object("task")["subjectHint"]);
+        var items = proposal.Array("items", 256).OfType<JsonObject>()
+            .Where(item => item.Object("target").Text("kind") == "draftTask").Select(item => item.Uuid("itemId")).ToArray();
+        await SendAsync(HttpMethod.Post, Api + $"/proposals/{proposal.Uuid("id")}/confirm", user,
+            new { revision = 1, itemIds = items }, key: Guid.NewGuid().ToString());
+        var workload = await SendAsync(HttpMethod.Get, Api + "/workload?date=2050-06-01", user);
+        var groups = workload.Array("taskGroups", 4).OfType<JsonObject>().ToDictionary(row => row.Text("category"));
+        Assert.True((int?)groups["prep"]["count"] >= 1);
+        Assert.True((int?)groups["noSubject"]["count"] >= 1);
+        const string calendar = "/api/v1/me/calendar?from=2050-06-01T00:00:00Z&to=2050-06-02T00:00:00Z&includeUndated=true";
+        var pending = (await SendAsync(HttpMethod.Get, calendar, user)).Array("undatedTasks", 100)
+            .OfType<JsonObject>().Where(item => item.Text("title") is "Physics review" or "General review")
+            .ToDictionary(item => item.Text("title"));
+        Assert.Equal("Physics", pending["Physics review"].Text("taskSubject"));
+        Assert.Null(pending["General review"]["taskSubject"]);
+        Assert.Empty((await SendAsync(HttpMethod.Get, calendar, Guid.NewGuid())).Array("undatedTasks", 2));
+    }
+
+    [Fact]
     public async Task TeachingCalendar_PublishesMaterialsOnlyForCurrentTeacherAndVisibleClass()
     {
         var id = Guid.NewGuid().ToString();

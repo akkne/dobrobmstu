@@ -27,6 +27,7 @@ import {
   type DeadlineUrgency,
   type LoadIntensity,
   type WorkloadSummary,
+  type WorkloadTaskGroup,
 } from "@/lib/domain/workload-analytics";
 import { tr } from "@/lib/i18n/dictionaries";
 import {
@@ -37,11 +38,11 @@ import {
   formatRemainingTime,
   mins,
 } from "@/lib/i18n/format";
-import type { Language, TaskCategory, TaskPriority } from "@/lib/schemas/portal";
+import type { Language, TaskPriority } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
 type ChartMode = "stacked" | "trend";
-type CategoryFilter = "all" | TaskCategory;
+type CategoryFilter = "all" | WorkloadTaskGroup;
 type BreakdownMode = "subjects" | "deadlines";
 
 const ACTIVITY_COLOR: Record<ActivitySliceId, string> = {
@@ -56,10 +57,11 @@ const ACTIVITY_COLOR: Record<ActivitySliceId, string> = {
   personal: "var(--kind-personal-line)",
 };
 
-const CATEGORY_COLOR: Record<TaskCategory, string> = {
+export const CATEGORY_COLOR: Record<WorkloadTaskGroup, string> = {
   homework: "var(--kind-lecture-line)",
   prep: "var(--kind-online-line)",
   other: "var(--kind-seminar-line)",
+  noSubject: "var(--text-muted)",
 };
 
 const PRIORITY_COLOR: Record<TaskPriority, string> = {
@@ -136,7 +138,7 @@ function intensityHint(intensity: LoadIntensity, lang: Language): string {
   }
 }
 
-export function categoryLabel(category: TaskCategory, lang: Language): string {
+export function categoryLabel(category: WorkloadTaskGroup, lang: Language): string {
   switch (category) {
     case "homework":
       return tr(lang, "Домашние задания", "Homework");
@@ -144,6 +146,8 @@ export function categoryLabel(category: TaskCategory, lang: Language): string {
       return tr(lang, "Подготовка", "Preparation");
     case "other":
       return tr(lang, "Прочие задачи", "Other tasks");
+    case "noSubject":
+      return tr(lang, "Без дисциплины", "No subject");
   }
 }
 
@@ -233,7 +237,7 @@ export function DemoWorkloadAnalytics() {
 export interface WorkloadRow {
   id: string;
   title: string;
-  group: TaskCategory;
+  group: WorkloadTaskGroup;
   date: string;
   minutes: number | null;
   done: boolean;
@@ -283,7 +287,7 @@ export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, edi
   const donutTotal = summary.taskCategories.reduce((s, c) => s + c.pendingMinutes, 0);
   const donutSegments = useMemo(() => {
     const segments: Array<{
-      category: TaskCategory;
+      category: WorkloadTaskGroup;
       minutes: number;
       pct: number;
       dashLength: number;

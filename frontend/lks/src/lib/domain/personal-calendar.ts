@@ -43,6 +43,7 @@ export function calendarItemsOn(items: PersonalCalendarItem[], day: string) {
     if (item.interval?.kind === "allDay") {
       return item.interval.startDate <= day && item.interval.endDateExclusive > day;
     }
+    if (item.kind === "deadline" && item.due?.kind === "date") return item.due.date === day;
     return new Date(item.startsAt).getTime() < new Date(end).getTime() &&
       (item.kind === "deadline" ? localDate(item.startsAt) === day : new Date(item.endsAt).getTime() > new Date(start).getTime());
   }).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));

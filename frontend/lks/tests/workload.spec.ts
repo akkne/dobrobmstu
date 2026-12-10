@@ -5,6 +5,7 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
   const account = { id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718", email: "student@example.test", displayName: "Student", role: "student" };
   const id = "4e4e53e6-ad2a-4836-b1be-daff78d785ff";
   const itemId = "ed36bed6-9926-464a-9205-c4292f51881a";
+  const aiTask = { id: "2f0c4e84-4b4c-4c0d-893f-dd0083cec538", title: "Report", status: "todo", revision: 1, category: "prep", priority: "normal", estimatedMinutes: 45 };
   const proposalId = "4145ee4c-a8ea-43ee-8e5e-41cda091860a";
   let task: { title: string; status: string; revision: number; category: string; priority: string; estimatedMinutes: number } | null = null;
   let confirmed = false;
@@ -20,8 +21,21 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
   } }));
   await page.route("**/api/v1/planner/assignments?*", route => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.route("**/api/v1/planner/tasks?*", route => route.fulfill({ json: {
-    items: task ? [{ id, ...task }] : [], nextCursor: null,
+    items: [...(task ? [{ id, ...task }] : []), ...(confirmed ? [aiTask] : [])], nextCursor: null,
   } }));
+  await page.route(`**/api/v1/planner/tasks/${aiTask.id}`, route => route.fulfill({ json: aiTask }));
+  await page.route("**/api/v1/me/calendar?*", route => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ json: {
+      sources: { scheduling: "available", directory: "available", planner: "available" },
+      items: confirmed ? [{
+        kind: "studyBlock", sourceId: itemId, title: aiTask.title, startsAt: "2026-12-10T12:00:00Z",
+        endsAt: "2026-12-10T12:45:00Z", taskSubject: null,
+      }] : [],
+      undatedTasks: confirmed && url.searchParams.get("includeUndated") === "true"
+        ? [{ id: aiTask.id, title: aiTask.title, taskSubject: null }] : [],
+    } });
+  });
   await page.route("**/api/v1/planner/tasks", route => {
     expect(route.request().method()).toBe("POST");
     const input = route.request().postDataJSON();
@@ -39,6 +53,7 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
     if (fail) return route.fulfill({ status: 503, json: { code: "owner_unavailable", message: "Источник данных недоступен." } });
     const minutes = confirmed ? 45 : 0;
     const complete = task?.status === "done" ? 1 : 0;
+    const totalTasks = Number(Boolean(task)) + Number(confirmed);
     const day = {
       lectureMin: 0, seminarMin: 0, practiceMin: 0, onlineMin: 0, unknownMin: 0, taskMin: 0,
       personalMin: 0, scheduledTaskMinutes: 0, forecastTaskMinutes: 0, capacityMinutes: 0,
@@ -50,11 +65,15 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
       totals: {
         weeklyTotalMinutes: minutes, classMinutes: 0, weeklyTaskMinutes: minutes, openTaskMinutes: 0,
         personalMinutes: 0, dailyAverageMinutes: minutes, dailyCapacityMinutes: 0, maxStudyMinutesPerDay: 180,
-        intensity: "light", intensityScore: 0, peakDay: null, completedTasks: complete, totalTasks: Number(Boolean(task)),
-        completionPct: complete * 100, openTasksWithoutEstimate: 0, openTasksWithoutDue: 0, overdueTasks: 0,
+        intensity: "light", intensityScore: 0, peakDay: null, completedTasks: complete, totalTasks,
+        completionPct: totalTasks === 0 ? 0 : Math.round(100 * complete / totalTasks),
+        openTasksWithoutEstimate: 0, openTasksWithoutDue: Number(confirmed), overdueTasks: 0,
       },
       dailySeries: Array.from({ length: 7 }, (_, i) => ({ ...day, day: `2026-12-${String(7 + i).padStart(2, "0")}` })),
-      taskCategories: [], priorities: [], activityMix: [], subjectLoads: [], offerings: [], deadlineLoads: [],
+      taskCategories: [],
+      taskGroups: [{ category: "noSubject", count: totalTasks, doneCount: complete, pendingCount: totalTasks - complete,
+        pendingMinutes: minutes, totalMinutes: minutes, sharePct: confirmed ? 100 : 0 }],
+      priorities: [], activityMix: [], subjectLoads: [], offerings: [], deadlineLoads: [],
     } });
   });
   await page.route("**/api/v1/assistant/planner/proposals", route => {
@@ -74,7 +93,7 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
     expect(route.request().postDataJSON()).toEqual({ revision: 1, itemIds: [itemId] });
     expect(route.request().headers()["idempotency-key"]).toBeTruthy();
     confirmed = true;
-    return route.fulfill({ json: { blockIds: [itemId], createdTaskIds: [] } });
+    return route.fulfill({ json: { blockIds: [itemId], createdTaskIds: [aiTask.id] } });
   });
 
   await page.goto("/planner");
@@ -99,4 +118,14 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
   await page.getByRole("button", { name: "Confirm selected blocks" }).click();
   await expect(page.getByText("Blocks saved: 1")).toBeVisible();
   await expect(page.getByRole("region", { name: "Weekly total" })).toContainText("45m");
+  await page.getByRole("link", { name: "Open Calendar", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Tasks without a deadline" })).toContainText("Report");
+  await expect(page.getByRole("region", { name: "Tasks without a deadline" })).toContainText("No subject");
+  await page.goto("/study");
+  await expect(page.getByRole("checkbox", { name: "Report" })).toBeVisible();
+  const card = page.getByRole("region", { name: "Workload distribution" });
+  await expect(card).toContainText("Completed 1 of 2");
+  await expect(card).toContainText("No subject");
+  await switchLanguage(page, "ru");
+  await expect(page.getByRole("region", { name: "Распределение нагрузки" })).toContainText("Без дисциплины");
 });

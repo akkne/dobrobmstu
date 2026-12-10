@@ -57,16 +57,23 @@ async def test_real_candidate_extracts_local_event_with_exact_evidence(
 
 
 @pytest.mark.parametrize(
-    ("lang", "text"),
+    ("lang", "text", "subject"),
     [
-        ("ru", "Создай задачу «Подготовка к экзамену по физике» на 45 минут, срок завтра."),
+        (
+            "ru",
+            "Дисциплина «Физика». Создай задачу подготовки к экзамену на 45 минут, срок завтра.",
+            "Физика",
+        ),
         (
             "en",
-            "Create a new exam preparation task named Physics exam review. It takes 45 minutes and is due tomorrow.",
+            "Course: Physics. Create a 45-minute exam preparation task due tomorrow.",
+            "Physics",
         ),
     ],
 )
-async def test_real_candidate_classifies_exam_preparation(settings, lang, text):
+async def test_real_candidate_classifies_exam_preparation_and_copies_subject(
+    settings, lang, text, subject
+):
     url = os.getenv("AI_LIVE_OLLAMA_URL")
     if not url:
         pytest.skip("Set AI_LIVE_OLLAMA_URL to explicitly evaluate a local candidate")
@@ -79,3 +86,4 @@ async def test_real_candidate_classifies_exam_preparation(settings, lang, text):
     assert len(draft.newTasks) == 1
     assert draft.newTasks[0].category == "prep"
     assert draft.newTasks[0].estimatedMinutes == 45
+    assert draft.newTasks[0].subjectHint == subject

@@ -10,19 +10,22 @@ import type { PortalTask } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
 interface TaskRowProps {
-  task: PortalTask;
+  task: Omit<PortalTask, "minutes"> & { minutes: number | null };
   groupedByDate?: boolean;
+  onToggle?: (done: boolean) => void;
+  onEdit?: (() => void) | null;
+  pending?: boolean;
   deadline?: {
     nextSlot?: Pick<PlanSlot, "day" | "start" | "end">;
     hasUnscheduledTime: boolean;
   };
 }
 
-export function TaskRow({ task, groupedByDate = false, deadline }: TaskRowProps) {
+export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdit, pending = false }: TaskRowProps) {
   const { lang, effectiveRole, toggleTask, openDialog } = usePortal();
-  const canEdit = !task.ownerGroup || effectiveRole === "lead";
-  const date = dateShort(task.date, lang);
-  const duration = formatDuration(task.minutes, lang);
+  const canEdit = onEdit === undefined ? !task.ownerGroup || effectiveRole === "lead" : onEdit !== null;
+  const date = task.date ? dateShort(task.date, lang) : tr(lang, "Без срока", "No deadline");
+  const duration = task.minutes === null ? tr(lang, "Без оценки", "No estimate") : formatDuration(task.minutes, lang);
   const nextSlot = deadline?.nextSlot;
   const highPriority = !task.done && task.priority === "high";
   const description = [task.subject, task.description].filter(Boolean).join(" · ");
@@ -36,7 +39,8 @@ export function TaskRow({ task, groupedByDate = false, deadline }: TaskRowProps)
           <input
             type="checkbox"
             checked={task.done}
-            onChange={(e) => toggleTask(task.id, e.target.checked)}
+            disabled={pending}
+            onChange={(e) => onToggle ? onToggle(e.target.checked) : toggleTask(task.id, e.target.checked)}
             aria-label={task.title}
             className="peer sr-only"
           />
@@ -92,7 +96,8 @@ export function TaskRow({ task, groupedByDate = false, deadline }: TaskRowProps)
             `Редактировать задачу «${task.title}»`,
             `Edit task “${task.title}”`,
           )}
-          onClick={() => openDialog("edit-task", task.id)}
+          disabled={pending}
+          onClick={onEdit ?? (() => openDialog("edit-task", task.id))}
         >
           <Pencil className="h-4 w-4 text-ink-muted" aria-hidden="true" />
         </RoundButton>

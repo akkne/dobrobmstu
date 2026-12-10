@@ -106,6 +106,7 @@ class TaskDraft(Contract):
     priority: Literal["low", "normal", "high"]
     due: Due | None
     category: Literal["homework", "prep", "other"]
+    subjectHint: str | None = Field(default=None, max_length=240)
 
 
 class DailyLimit(Contract):
