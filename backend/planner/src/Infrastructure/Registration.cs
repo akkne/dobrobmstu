@@ -26,6 +26,7 @@ public static class Registration
         services.AddScoped<Access>();
         services.AddScoped<Calendar>();
         services.AddScoped<TeachingCalendar>();
+        services.AddScoped<LessonHomework>();
         services.AddScoped<EventCommands>();
         services.AddScoped<Lists>();
         services.AddScoped<Reminders>();

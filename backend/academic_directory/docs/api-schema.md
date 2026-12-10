@@ -90,3 +90,7 @@ CSV в UTF-8, до 1 МиБ и 1000 строк данных. Заголовок 
 `GET /internal/v1/context/lesson-teacher/{accountId}` по действующей SSO-сессии разрешает UUID преподавателя из Scheduling в карточку `teacher`. Возвращает `entityType`, `entityId`, `entityVersion`, `data.id` и `data.name`. При отсутствии однозначной карточки возвращает 404.
 
 `GET /api/v1/admin/academic/grades/import/overview?days=1` требует роль admin и допускает 1, 7 и 30 дней. Ответ `{updatedAt,lastImportAt,rows}`. Элемент `rows` содержит `previous,files,created,updated,unchanged`. Только подтверждённые импорты попадают в выборку.
+
+## Участники пары для выдачи домашнего задания
+
+`GET /internal/v1/lessons/{lessonId}/homework-audience` принимает сессию преподавателя. Scheduling проверяет назначение на конкретную пару. Ответ содержит `id`, `title`, `offeringId` и массив уникальных `accountIds`. Учитываются группы, подгруппы и сроки членства на дату занятия в Москве. Профили без аккаунта пропускаются. Для роли студента возвращается 403, для занятия другого преподавателя — 404.

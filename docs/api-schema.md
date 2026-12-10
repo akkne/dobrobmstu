@@ -140,3 +140,5 @@ Planner обслуживает `GET /api/v1/planner/teaching/calendar` и `PUT /
 Portal Service обслуживает резервные маршруты каталога и рабочего пространства по [своему контракту](../backend/portal_service/docs/api-schema.md). Точный маршрут `GET, PUT /academic/me/group` читает и сохраняет выбор в текущей сессии. Каталог использует настроенную университетскую выгрузку. При отсутствии выбранной группы его `GET /academic/me` возвращает `selectedGroupId: null`. Запросы `POST /assistant/questions` проходят через Gateway в AI Call Service.
 
 Portal Service хранит события группы и выдаёт их через `/api/v1/group-events`. Создание доступно назначенному старосте, удаление доступно автору. [Контракт событий группы](../backend/portal_service/docs/api-schema.md)
+
+При сохранении домашнего задания в материалах занятия Planner добавляет личные задачи участникам этой пары. [Контракт выдачи задания](../backend/planner/docs/api-schema.md#выдача-домашнего-задания) · [Состав пары](../backend/academic_directory/docs/api-schema.md#участники-пары-для-выдачи-домашнего-задания)
