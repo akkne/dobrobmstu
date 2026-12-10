@@ -90,8 +90,8 @@ test("registration resumes after email verification and returns to the portal pa
   });
   await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: account }));
 
-  await page.goto(destination);
-  await page.getByRole("button", { name: "Зарегистрироваться", exact: true }).click();
+  const state = new URLSearchParams({ returnTo: destination });
+  await page.goto(`/auth?mode=register#${state}`);
   await expect(page.getByRole("heading", { name: "Регистрация в Burmalstu" })).toBeVisible();
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Пароль").fill("my-test-password");

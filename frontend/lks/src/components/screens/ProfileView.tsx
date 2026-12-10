@@ -6,10 +6,8 @@ import {
   Bell,
   CalendarDays,
   CheckSquare,
-  KeyRound,
   LogOut,
   MessageCircle,
-  RotateCcw,
   Send,
   Settings,
   ShieldCheck,
@@ -23,10 +21,8 @@ import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DEMO_ROLES, tr, word } from "@/lib/i18n/dictionaries";
-import type { DemoRole } from "@/lib/schemas/portal";
-import { openAuth, openAuthAfterSignOut } from "@/lib/auth-navigation";
+import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function ProfileView() {
@@ -37,9 +33,7 @@ export function ProfileView() {
     displayName,
     profileInfo,
     selectedGroupName,
-    role,
     effectiveRole,
-    setRole,
     lessons,
     pendingTasks,
     contacts,
@@ -136,28 +130,8 @@ export function ProfileView() {
             </div>
           </div>
 
-          {authMode === "demo" && (
-            <div className="border-t border-hairline pt-3 grid gap-2">
-              <span className="text-[13px] font-semibold text-ink">
-                {tr(lang, "Демороль", "Demo role")}
-              </span>
-              <SegmentedControl<DemoRole>
-                layoutId="profile-demo-role"
-                ariaLabel={tr(lang, "Переключение демороли", "Switch demo role")}
-                value={role}
-                onChange={setRole}
-                options={[
-                  { value: "student", label: word(lang, DEMO_ROLES.student) },
-                  { value: "lead", label: word(lang, DEMO_ROLES.lead) },
-                  { value: "teacher", label: word(lang, DEMO_ROLES.teacher) },
-                  { value: "admin", label: word(lang, DEMO_ROLES.admin) },
-                ]}
-              />
-            </div>
-          )}
-
-          <div className="border-t border-hairline pt-3 flex flex-wrap gap-2">
-            {authMode === "live" && ssoUser ? (
+          {authMode === "live" && ssoUser && (
+            <div className="border-t border-hairline pt-3 flex flex-wrap gap-2">
               <DangerPill
                 onClick={() => {
                   void signOut().then(() => openAuthAfterSignOut(lang));
@@ -166,22 +140,8 @@ export function ProfileView() {
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>{tr(lang, "Выйти", "Sign out")}</span>
               </DangerPill>
-            ) : (
-              <>
-                <PrimaryPill onClick={() => openAuth()}>
-                  <KeyRound className="h-4 w-4" aria-hidden="true" />
-                  <span>{tr(lang, "Войти через SSO", "Sign in with SSO")}</span>
-                </PrimaryPill>
-                <GlassPill onClick={() => openAuth("register")}>
-                  {tr(lang, "Зарегистрироваться", "Register")}
-                </GlassPill>
-                <GlassPill onClick={() => openDialog("reset-demo")}>
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>
-                </GlassPill>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </InteractiveCard>
 
         <div className="overview-reveal overview-reveal-secondary grid grid-cols-2 gap-3 content-start">
