@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Restore the jury snapshot into a dedicated local Compose project and start it."""
 
+import argparse
 import fcntl
 import gzip
 import hashlib
@@ -15,12 +16,12 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from infra.scripts import jury
+import jury_demo as demo
 
-ROOT = jury.ROOT
+ROOT = demo.ROOT
 DATA = ROOT / "jury-data"
 RUNTIME = ROOT / ".jury-runtime"
-LAYERS = (*jury.LAYERS, "compose.observability.yaml", "compose.jury-snapshot.yaml")
+LAYERS = (*demo.LAYERS, "compose.observability.yaml", "compose.jury-snapshot.yaml")
 RAW = {
     "kafka": "kafka-data",
     "grafana": "grafana-data",
@@ -95,8 +96,8 @@ def telegram_environment():
 
 class Stack:
     def __init__(self, path, telegram):
-        self.command = jury.compose_command(path, LAYERS)
-        self.env = {**jury.compose_environment(), **telegram}
+        self.command = demo.compose_command(path, LAYERS)
+        self.env = {**demo.compose_environment(), **telegram}
         self.config = json.loads(
             self.compose("config", "--format", "json", capture_output=True).stdout
         )
@@ -297,24 +298,61 @@ class Stack:
             raise RuntimeError(f"Ошибка восстановления документов {index}")
 
 
-def main():
+def snapshot_stack(telegram: dict[str, str]) -> Stack:
+    env = RUNTIME / "stand.env"
+    if not env.exists():
+        demo.create_env(
+            env,
+            {
+                "GRAFANA_ADMIN_PASSWORD": secrets.token_hex(24),
+                "LIBRARY_METADATA_DIR": "./.jury-runtime/library",
+                "BMSTU_GROUPS_FILE": "./.jury-runtime/schedule/bmstu-schedule.json",
+            },
+        )
+    return Stack(env, telegram)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Стенд жюри со снимком данных")
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=("start", "build", "demo"),
+        default="start",
+        help="start — запуск со снимком, build — подготовка образов, demo — стенд на пустых базах",
+    )
+    parser.add_argument("args", nargs=argparse.REMAINDER)
+    options = parser.parse_args()
+    if options.action == "demo":
+        demo.main(options.args)
+        return
+    if options.args:
+        parser.error("Дополнительные аргументы поддерживает только команда demo.")
+
+    # Verify the bundled data before contacting Docker or changing restore state.
+    manifest = load_snapshot() if options.action == "start" else None
+    demo.require_docker_engine()
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
     with (RUNTIME / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        m = load_snapshot()
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("Уже выполняется другая команда стенда жюри.") from error
+        if manifest is None:
+            stack = snapshot_stack({})
+            stack.compose("build")
+            services = stack.config["services"]
+            built_images = {s.get("image") for s in services.values() if "build" in s}
+            external = [
+                name for name, service in services.items()
+                if "build" not in service and service["image"] not in built_images
+            ]
+            if external:
+                stack.compose("pull", *external)
+            return
         for name in ("schedule", "library"):
             unpack_catalog(name)
-        env = RUNTIME / "stand.env"
-        if not env.exists():
-            jury.create_env(
-                env,
-                {
-                    "GRAFANA_ADMIN_PASSWORD": secrets.token_hex(24),
-                    "LIBRARY_METADATA_DIR": "./.jury-runtime/library",
-                    "BMSTU_GROUPS_FILE": "./.jury-runtime/schedule/bmstu-schedule.json",
-                },
-            )
-        stack = Stack(env, telegram_environment())
+        stack = snapshot_stack(telegram_environment())
         state = RUNTIME / "restore.json"
         identity = {
             "project": stack.project,
@@ -364,7 +402,7 @@ def main():
                 )
         else:
             mark("restoring", [])
-            stack.restore(m)
+            stack.restore(manifest)
             volumes = subprocess.check_output(
                 [
                     "docker",
@@ -392,19 +430,19 @@ def main():
         )
         stack.compose("exec", "-T", "ollama", "ollama", "show", model)
         stack.compose("up", "-d", "--build", "--wait", "--wait-timeout", "600")
-        jury.wait_http(jury.GATEWAY + "/health/ready", 120)
-        jury.wait_http(jury.PORTAL + "/", 120)
-        jury.wait_http(jury.PORTAL + "/health/news/ready", 120)
-        jury.wait_http(jury.GATEWAY + "/health/assistant/ready", 600)
+        demo.wait_http(demo.GATEWAY + "/health/ready", 120)
+        demo.wait_http(demo.PORTAL + "/", 120)
+        demo.wait_http(demo.PORTAL + "/health/news/ready", 120)
+        demo.wait_http(demo.GATEWAY + "/health/assistant/ready", 600)
         with tempfile.TemporaryDirectory() as temp:
             ca = Path(temp) / "root.crt"
             stack.compose(
                 "cp", "live-edge:/data/caddy/pki/authorities/local/root.crt", str(ca)
             )
             for route in ("/auth", "/calls"):
-                jury.wait_http(jury.LKS + route, 120, ca)
+                demo.wait_http(demo.LKS + route, 120, ca)
         print(
-            f"Стенд готов. Портал {jury.PORTAL}, вход {jury.LKS}/auth, звонки {jury.LKS}/calls."
+            f"Стенд готов. Портал {demo.PORTAL}, вход {demo.LKS}/auth, звонки {demo.LKS}/calls."
         )
 
 

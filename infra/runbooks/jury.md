@@ -7,10 +7,14 @@
 ```bash
 git clone https://github.com/akkne/dobrobmstu.git
 cd dobrobmstu
-python3 jury.py
+python3 infra/runbooks/scripts/jury.py
 ```
 
 Весь снимок находится в [jury-data](../../jury-data/README.md). При каждом запуске скрипт сверяет файлы с SHA-256 в манифесте до обращения к Docker.
+
+Чтобы заранее собрать и загрузить образы без запуска сервисов, выполните `python3 infra/runbooks/scripts/jury.py build`.
+
+Если команда сообщает «Docker Engine недоступен», выполните `docker context show` и `docker info`. Повторите запуск, когда `docker info` покажет раздел Server.
 
 Понадобятся также свободный TCP-порт 13001 для Grafana и порты приложений, перечисленные ниже. Приложения используют учётные записи, пароли, связи преподавателей и студентов из снимка. Войти можно по адресу [https://localhost:8443/auth](https://localhost:8443/auth).
 
@@ -25,7 +29,7 @@ python3 jury.py
 Запустите демостенд из корня репозитория.
 
 ```bash
-python3 infra/scripts/jury.py
+python3 infra/runbooks/scripts/jury.py demo
 ```
 
 Скрипт создаёт локальный `.env` с отдельными случайными секретами и запускает Compose. Он скачивает Qwen3.5-4B в кванте Q4_K_M по тегу `qwen3.5:4b-q4_K_M`, применяет миграции, проверяет HTTP-готовность и создаёт аккаунты администратора, преподавателя и студента. Данные и пароли сохраняются при повторном запуске. Если у вас уже есть собственный `.env`, запустите демостенд в свежей копии репозитория. [Паспорт модели и команды проверки](../../README.md#локальная-модель-ии)
@@ -49,7 +53,7 @@ python3 infra/scripts/jury.py
 Для HTTPS Caddy выпускает сертификат локального центра сертификации. Для звонков импортируйте его в доверенные сертификаты системы или браузера на машине жюри. Файл можно извлечь следующей командой. [Инструкция по онлайн-лекциям](../../docs/live-lectures/RUN.md)
 
 ```bash
-python3 infra/scripts/jury.py compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./jury-ca.crt
+python3 infra/runbooks/scripts/jury.py demo compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./jury-ca.crt
 ```
 
 1. Войдите в личный кабинет под тестовым преподавателем и откройте звонки. Начните лекцию и скопируйте приглашение.
@@ -66,9 +70,9 @@ python3 infra/scripts/jury.py compose cp live-edge:/data/caddy/pki/authorities/l
 ## Состояние, логи и остановка
 
 ```bash
-python3 infra/scripts/jury.py compose ps -a
-python3 infra/scripts/jury.py compose logs --tail 100 api-gateway sso lks live-edge ai-call-service
-python3 infra/scripts/jury.py compose stop
+python3 infra/runbooks/scripts/jury.py demo compose ps -a
+python3 infra/runbooks/scripts/jury.py demo compose logs --tail 100 api-gateway sso lks live-edge ai-call-service
+python3 infra/runbooks/scripts/jury.py demo compose stop
 ```
 
 Для возобновления выполните команду запуска снова. Миграции и инициализаторы Kafka, MongoDB и MinIO должны завершиться с кодом 0. Если запуск прервался на загрузке, сборке или проверке готовности, исправьте причину из вывода и повторите ту же команду с сохранённым `.env`.
@@ -76,7 +80,7 @@ python3 infra/scripts/jury.py compose stop
 Для полного сброса именно демостенда выполните следующие команды. Они удалят контейнеры, данные и загруженную модель этого Compose-проекта. При следующем запуске будут созданы новые пароли и данные.
 
 ```bash
-python3 infra/scripts/jury.py compose down --volumes
+python3 infra/runbooks/scripts/jury.py demo compose down --volumes
 rm .env
 ```
 

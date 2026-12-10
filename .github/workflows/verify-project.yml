@@ -311,15 +311,15 @@ jobs:
       - name: Start the jury stack from a fresh checkout
         run: |
           test ! -e .env
-          python3 -u infra/scripts/jury.py
+          python3 -u infra/runbooks/scripts/jury.py demo
           test "$(stat -c '%a' .env)" = 600
       - name: Verify the installed model and AI answer from the generated schedule
         run: |
-          python3 infra/scripts/jury.py compose exec -T ollama ollama show qwen3.5:4b-q4_K_M | grep -F Q4_K_M
+          python3 infra/runbooks/scripts/jury.py demo compose exec -T ollama ollama show qwen3.5:4b-q4_K_M | grep -F Q4_K_M
           python3 tests/jury_assistant.py
       - name: Verify both external provider containers run with blank credentials
         run: |
-          running=$(python3 infra/scripts/jury.py compose ps --status running --services)
+          running=$(python3 infra/runbooks/scripts/jury.py demo compose ps --status running --services)
           grep -Fxq telegram-bot <<< "$running"
           grep -Fxq integrations <<< "$running"
           python3 - <<'PY'
@@ -328,7 +328,7 @@ jobs:
           from pathlib import Path
           from urllib.request import Request, urlopen
 
-          jury = runpy.run_path("infra/scripts/jury.py")
+          jury = runpy.run_path("infra/runbooks/scripts/jury_demo.py")
           config = dict(line.split("=", 1) for line in Path(".env").read_text().splitlines()[1:])
           for key in ("TELEGRAM_BOT_NAME", "TELEGRAM_BOT_TOKEN", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"):
               assert config[key] == ""
@@ -353,12 +353,12 @@ jobs:
       - name: Verify recovery with the same project and credentials
         run: |
           sha256sum .env > "$RUNNER_TEMP/jury-env.sha256"
-          python3 infra/scripts/jury.py compose stop
-          python3 -u infra/scripts/jury.py
+          python3 infra/runbooks/scripts/jury.py demo compose stop
+          python3 -u infra/runbooks/scripts/jury.py demo
           sha256sum --check "$RUNNER_TEMP/jury-env.sha256"
       - name: Show container state on failure
         if: failure()
-        run: python3 infra/scripts/jury.py compose ps -a
+        run: python3 infra/runbooks/scripts/jury.py demo compose ps -a
       - name: Remove the disposable stack
         if: always()
-        run: python3 infra/scripts/jury.py compose down --volumes
+        run: python3 infra/runbooks/scripts/jury.py demo compose down --volumes

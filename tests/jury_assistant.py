@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
-    jury = runpy.run_path(str(ROOT / "infra/scripts/jury.py"))
+    jury = runpy.run_path(str(ROOT / "infra/runbooks/scripts/jury_demo.py"))
     env = dict(
         line.split("=", 1)
         for line in (ROOT / ".env").read_text().splitlines()
