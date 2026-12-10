@@ -55,7 +55,6 @@ export function Settings({
   const [binding, setBinding] = useState<Load<boolean>>({ state: "loading" });
   const [items, setItems] = useState<Load<Notice[]>>({ state: "loading" });
   const [busy, setBusy] = useState(false);
-  const [url, setUrl] = useState("");
   const [feedback, setFeedback] = useState("");
   const [revision, reload] = useState(0);
   const tr = (ru: string, en: string) => (language === "ru" ? ru : en);
@@ -124,7 +123,6 @@ export function Settings({
   const linkStatus = async () => {
     const linked = await getLink(request);
     setBinding({ state: "ok", value: linked });
-    if (linked) setUrl("");
   };
 
   const failed = tr("Не удалось загрузить данные.", "Could not load data.");
@@ -243,10 +241,15 @@ export function Settings({
                       "Настройки изменились в другой вкладке. Загрузите текущую версию.",
                       "Preferences changed in another tab. Reload the current version.",
                     )
-                  : tr(
-                      "Не удалось выполнить действие. Повторите попытку.",
-                      "The action failed. Try again.",
-                    )}
+                  : feedback === "telegram_unavailable"
+                    ? tr(
+                        "Привязка Telegram пока недоступна.",
+                        "Telegram linking is currently unavailable.",
+                      )
+                    : tr(
+                        "Не удалось выполнить действие. Повторите попытку.",
+                        "The action failed. Try again.",
+                      )}
             </span>
           </span>
           {feedback === "concurrent_update" && retryButton}
@@ -291,10 +294,10 @@ export function Settings({
                   className="btn-primary-pill"
                   disabled={busy}
                   onClick={() =>
-                    act(async () => setUrl(await issueLink(request)))
+                    act(async () => window.location.assign(await issueLink(request)))
                   }
                 >
-                  {tr("Создать ссылку", "Create link")}
+                  {tr("Привязать Telegram", "Link Telegram")}
                 </button>
               )}
             </>
@@ -304,16 +307,6 @@ export function Settings({
             </span>
           ) : (
             <span className="text-[14px] text-ink-muted">{loading}</span>
-          )}
-          {url && (
-            <a
-              className="btn-glass-pill text-accent-text no-underline"
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {tr("Открыть бота и нажать Start", "Open bot and press Start")}
-            </a>
           )}
           <button
             type="button"

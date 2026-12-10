@@ -13,6 +13,29 @@ const AdminUsersPageSchema = z.object({
   nextCursor: z.string().nullable().optional(),
 });
 
+const telegramLinkPath = "/api/v1/users/me/telegram-link";
+const TelegramStatusSchema = z.object({ linked: z.boolean() });
+const TelegramLinkSchema = z.object({
+  url: z.string().regex(/^https:\/\/t\.me\/[A-Za-z0-9_]{3,32}\?start=[A-Za-z0-9_-]{1,64}$/),
+});
+
+export async function fetchTelegramLinkStatus(
+  lang: Language,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const { linked } = await apiJson(telegramLinkPath, TelegramStatusSchema, { lang, signal });
+  return linked;
+}
+
+export async function issueTelegramLink(lang: Language, signal: AbortSignal): Promise<string> {
+  const { url } = await apiJson(telegramLinkPath, TelegramLinkSchema, {
+    method: "POST",
+    lang,
+    signal,
+  });
+  return url;
+}
+
 export async function loginSso(
   login: string,
   password: string,
