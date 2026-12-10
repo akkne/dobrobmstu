@@ -333,9 +333,8 @@ test("assistant quick and typed questions use the gateway and localize service e
   await page.goto("/ai");
   await expect(page.getByText("Спросите о расписании или книгах НТБ")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Чем помочь сегодня, Student\?/ })).toBeVisible();
-  await page.getByRole("button", { name: "«Каталог:»" }).click();
-  await expect(page.locator("#burmalstu-ai-input")).toHaveValue("Каталог: ");
-  await page.locator("#burmalstu-ai-input").clear();
+  await expect(page.getByText(/Поиск по библиотеке НТБ — начните запрос/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "«Каталог:»", exact: true })).toHaveCount(0);
 
   const quickQuestion = page.getByRole("button", { name: "Во сколько начинается следующая пара?" });
   await quickQuestion.click();
@@ -345,6 +344,8 @@ test("assistant quick and typed questions use the gateway and localize service e
   await expect(page.getByText("Ответ из API")).toBeVisible();
 
   await switchLanguage(page, "en");
+  await expect(page.getByText(/Library search — start your query/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "“Library:”", exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Ask the assistant" }).fill("Who teaches my next class?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const error = page.getByRole("alert").filter({ hasText: "The model is temporarily unavailable." });
