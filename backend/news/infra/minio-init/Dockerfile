@@ -1,4 +1,4 @@
-FROM golang:1.24.8-alpine@sha256:3d78beb141d98f42337f1252ec5a5f20374109929a4c3f6817f9e4179cc0ae5 AS build
+FROM golang:1.24.8-alpine@sha256:3d78beb141d98f42337f1252ecf2a5f20374109929a4c3f6817f9e4179cc0ae5 AS build
 WORKDIR /source
 ADD --checksum=sha256:29db22500374169a43951c7cef09daf19e7291ea5ba00ac10f321371b0a35b32 https://codeload.github.com/minio/mc/tar.gz/refs/tags/RELEASE.2025-08-13T08-35-41Z /tmp/mc.tar.gz
 RUN tar xzf /tmp/mc.tar.gz --strip-components=1 && \

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using News.Domain;
 
@@ -116,12 +117,12 @@ internal sealed class MediaProbe
                 try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
                 catch (InvalidOperationException) { }
             });
-            var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
-            var errors = process.StandardError.ReadToEndAsync(deadline.Token);
-            await process.WaitForExitAsync(deadline.Token);
+            var output = ReadDiagnosticAsync(process.StandardOutput, 65_536, deadline.Token);
+            var errors = ReadDiagnosticAsync(process.StandardError, 8_192, deadline.Token);
+            await Task.WhenAll(output, errors, process.WaitForExitAsync(deadline.Token));
             var text = await output;
             var diagnostic = await errors;
-            if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(diagnostic))
+            if (process.ExitCode != 0 || text is null || diagnostic is null || !string.IsNullOrWhiteSpace(diagnostic))
                 throw new NewsException(NewsError.UnsupportedMedia);
             return text;
         }
@@ -133,5 +134,21 @@ internal sealed class MediaProbe
         {
             throw new NewsException(NewsError.UnsupportedMedia);
         }
+    }
+
+    private static async Task<string?> ReadDiagnosticAsync(StreamReader source, int limit, CancellationToken ct)
+    {
+        var buffer = new char[4096];
+        var result = new StringBuilder();
+        var truncated = false;
+        int read;
+        while ((read = await source.ReadAsync(buffer.AsMemory(), ct)) > 0)
+        {
+            if (!truncated && result.Length + read <= limit)
+                result.Append(buffer, 0, read);
+            else
+                truncated = true;
+        }
+        return truncated ? null : result.ToString();
     }
 }
