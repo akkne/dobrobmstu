@@ -4,7 +4,7 @@ import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { cityModel, disposeModel, interiorModel, type Model } from "./scene-models";
 import type { FloorModel } from "./floor-model";
 import type { Language } from "@/lib/schemas/portal";
-import { buildings } from "./atlas";
+import { buildings, gukPlans } from "./atlas";
 
 export interface SceneView {
   code: string;
@@ -231,22 +231,16 @@ export class AtlasCamera {
       el.className = station ? "atlas-station" : "atlas-pin";
       el.dataset.key = id;
       if (station) {
-        const mark = document.createElement("b");
-        mark.textContent = "М";
-        el.append(mark, this.lang === "ru" ? "Бауманская" : "Baumanskaya");
+        el.textContent = "М";
+        el.setAttribute("role", "img");
+        el.setAttribute("aria-label", this.lang === "ru" ? "Метро Бауманская" : "Baumanskaya metro");
+        el.title = this.lang === "ru" ? "Бауманская" : "Baumanskaya";
       } else {
         const name = city ? buildings.find((b) => b.code === id)?.[this.lang] : undefined;
-        const anonymous = id.startsWith("@");
-        const roomName = anonymous
-          ? this.view.code === "G"
-            ? ["Сектор", "Sector"]
-            : ["Помещение", "Space"]
-          : ["Кабинет", "Room"];
-        const text = anonymous ? id.slice(1) : id;
-        el.textContent = text;
+        el.textContent = id;
         el.setAttribute(
           "aria-label",
-          city ? `${id} · ${name}` : `${roomName[this.lang === "ru" ? 0 : 1]} ${text}`,
+          city ? `${id} · ${name}` : `${this.lang === "ru" ? "Кабинет" : "Room"} ${id}`,
         );
         el.setAttribute("type", "button");
         el.onclick = () => this.choose(id);
@@ -290,16 +284,40 @@ export class AtlasCamera {
       const point = new T.Vector3(),
         w = this.host.clientWidth,
         h = this.host.clientHeight;
-      this.active.labels.forEach(({ anchor }, i) => {
+      const occupied: { x: number; y: number; width: number }[] = [];
+      const interior = this.active !== this.city;
+      const published = this.view.code === "A1" ? gukPlans[this.view.floor]?.rooms : undefined;
+      const labelOffsets = [0];
+      for(let d=22;d<h;d+=22) labelOffsets.push(-d,d);
+      // Source-plan rooms come first in the model. Reserve space for their labels,
+      // then fill the remaining screen space with the other room numbers.
+      this.active.labels.forEach(({ anchor, id }, i) => {
         point.copy(anchor).project(this.camera);
         const el = this.labels[i];
         if (!el) return;
-        el.style.visibility =
-          Math.abs(point.x) > 1.03 || Math.abs(point.y) > 1.03 || Math.abs(point.z) > 1
-            ? "hidden"
-            : "visible";
-        el.style.left = ((point.x + 1) * w) / 2 + "px";
-        el.style.top = ((1 - point.y) * h) / 2 + "px";
+        const x = ((point.x + 1) * w) / 2;
+        let y = ((1 - point.y) * h) / 2;
+        let visible = Math.abs(point.x) <= 1.03 && Math.abs(point.y) <= 1.03 && Math.abs(point.z) <= 1;
+        if (visible && interior) {
+          const width = 10 + id.length * 7;
+          const preferred = published?.some(([n]) => n === id) || id === this.view.room;
+          const offsets = preferred ? labelOffsets : [0];
+          const offset = offsets.find((d) => y+d>=18 && y+d<h-8 &&
+            occupied.every(
+              (p) => Math.abs(p.y - y - d) > 19 || Math.abs(p.x - x) > (width + p.width) / 2 + 1,
+            ),
+          );
+          if (offset === undefined) visible = false;
+          else {
+            occupied.push({ x, y: y + offset, width });
+            el.style.setProperty("--atlas-leader", Math.abs(offset) + "px");
+            el.dataset.leader = offset > 0 ? "up" : "down";
+            y += offset;
+          }
+        }
+        el.style.visibility = visible ? "visible" : "hidden";
+        el.style.left = x + "px";
+        el.style.top = y + "px";
       });
     }
     this.frame = this.fly ? requestAnimationFrame(this.draw) : 0;
@@ -327,7 +345,8 @@ export class AtlasCamera {
       new T.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2),
       this.camera,
     );
-    const hit = this.ray.intersectObject(this.active.group, true)[0];
+    const hits = this.ray.intersectObject(this.active.group, true);
+    const hit = this.active === this.city ? hits[0] : hits.find((entry) => entry.object.userData.id);
     if (hit?.object.userData.id) this.choose(hit.object.userData.id);
   };
   dispose() {
