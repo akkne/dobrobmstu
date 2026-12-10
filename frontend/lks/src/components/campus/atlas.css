@@ -70,10 +70,24 @@
 .atlas-station {
   position: absolute;
   transform: translate(-50%, -90%);
-  color: #d81732;
-  font: 900 26px/1 Inter, sans-serif;
-  letter-spacing: -.08em;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d6dae0;
+  border-radius: 11px;
+  background: white;
+  box-shadow: 0 2px 6px #27334232;
+  color: #ce1832;
+  font-size: 0;
   z-index: 1;
+}
+.atlas-station::after {
+  content: "";
+  width: 21px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(0 100%, 0 87%, 10% 87%, 28% 0, 50% 56%, 72% 0, 90% 87%, 100% 87%, 100% 100%, 66% 100%, 66% 87%, 71% 87%, 67% 58%, 50% 99%, 33% 58%, 29% 87%, 34% 87%, 34% 100%);
 }
 .atlas-tools,
 .atlas-floors,

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import type { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { cityModel, disposeModel, interiorModel, type Model } from "./scene-models";
 import type { FloorModel } from "./floor-model";
 import type { Language } from "@/lib/schemas/portal";
@@ -47,19 +47,26 @@ export class AtlasCamera {
   private displayedKey = "";
   private dirty = true;
 
+  static async rendererForMap() {
+    try {
+      const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      return renderer;
+    } catch {
+      const { SVGRenderer } = await import("three/addons/renderers/SVGRenderer.js");
+      return new SVGRenderer();
+    }
+  }
+
   constructor(
     private host: HTMLDivElement,
     private layer: HTMLDivElement,
     private veil: HTMLDivElement,
     private choose: (id: string) => void,
+    renderer: T.WebGLRenderer | SVGRenderer,
     allowed?: readonly string[],
   ) {
-    try {
-      this.renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    } catch {
-      this.renderer = new SVGRenderer();
-    }
+    this.renderer = renderer;
     const surface = this.renderer.domElement;
     surface.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
     surface.setAttribute("aria-hidden", "true");
@@ -165,6 +172,7 @@ export class AtlasCamera {
     this.invalidate();
   }
   setView(view: SceneView, lang: Language) {
+    if (view.code && !view.model) return;
     const changed =
       this.view.code !== view.code ||
       this.view.floor !== view.floor ||
@@ -280,6 +288,19 @@ export class AtlasCamera {
     }
     if (this.dirty || f) {
       this.dirty = false;
+      const distance = this.camera.position.distanceTo(this.controls.target);
+      // A city overview needs metres of near clearance; a room needs centimetres.
+      // Moving the near plane with scale keeps adjacent road and floor surfaces distinguishable.
+      const near = Math.max(0.08, distance / 80);
+      if (this.camera.near !== near) {
+        this.camera.near = near;
+        this.camera.far = distance + 12000;
+        this.camera.updateProjectionMatrix();
+      }
+      this.active.setDetail?.(
+        (2 * distance * Math.tan(T.MathUtils.degToRad(this.camera.fov / 2))) /
+          Math.max(1, this.host.clientHeight),
+      );
       this.renderer.render(this.scene, this.camera);
       const point = new T.Vector3(),
         w = this.host.clientWidth,
@@ -288,7 +309,7 @@ export class AtlasCamera {
       const interior = this.active !== this.city;
       const published = this.view.code === "A1" ? gukPlans[this.view.floor]?.rooms : undefined;
       const labelOffsets = [0];
-      for(let d=22;d<h;d+=22) labelOffsets.push(-d,d);
+      for (let d = 22; d < h; d += 22) labelOffsets.push(-d, d);
       // Source-plan rooms come first in the model. Reserve space for their labels,
       // then fill the remaining screen space with the other room numbers.
       this.active.labels.forEach(({ anchor, id }, i) => {
@@ -302,10 +323,13 @@ export class AtlasCamera {
           const width = 10 + id.length * 7;
           const preferred = published?.some(([n]) => n === id) || id === this.view.room;
           const offsets = preferred ? labelOffsets : [0];
-          const offset = offsets.find((d) => y+d>=18 && y+d<h-8 &&
-            occupied.every(
-              (p) => Math.abs(p.y - y - d) > 19 || Math.abs(p.x - x) > (width + p.width) / 2 + 1,
-            ),
+          const offset = offsets.find(
+            (d) =>
+              y + d >= 18 &&
+              y + d < h - 8 &&
+              occupied.every(
+                (p) => Math.abs(p.y - y - d) > 19 || Math.abs(p.x - x) > (width + p.width) / 2 + 1,
+              ),
           );
           if (offset === undefined) visible = false;
           else {

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Scan, SquareStack, View } from "lucide-react";
-import { AtlasCamera, type SceneView } from "@/lib/campus/atlas-camera";
+import type { AtlasCamera, SceneView } from "@/lib/campus/atlas-camera";
 import { tr } from "@/lib/i18n/dictionaries";
 import type { Language } from "@/lib/schemas/portal";
 import "./atlas.css";
@@ -22,28 +22,49 @@ export function OrbitMap({ lang, view, levels, allowed, onSelect, onFloor, onBac
     layer = useRef<HTMLDivElement>(null),
     veil = useRef<HTMLDivElement>(null);
   const camera = useRef<AtlasCamera | null>(null);
-  const callback = useRef(onSelect);
-  useEffect(() => {
-    callback.current = onSelect;
-  }, [onSelect]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const filter = allowed?.join("/");
+  const select = useEffectEvent((id: string) => onSelect(id));
+  const syncView = useEffectEvent(() => camera.current?.setView(view, lang));
   useEffect(() => {
-    const instance = new AtlasCamera(
-      host.current!,
-      layer.current!,
-      veil.current!,
-      (id) => callback.current(id),
-      filter?.split("/"),
-    );
-    camera.current = instance;
+    let disposed = false;
+    const viewport = host.current!;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      void (async () => {
+        const { AtlasCamera } = await import("@/lib/campus/atlas-camera");
+        if (disposed) return;
+        const renderer = await AtlasCamera.rendererForMap();
+        if (disposed) {
+          if ("dispose" in renderer) renderer.dispose();
+          return;
+        }
+        camera.current = new AtlasCamera(
+          viewport,
+          layer.current!,
+          veil.current!,
+          (id) => select(id),
+          renderer,
+          filter?.split("/"),
+        );
+        syncView();
+      })().catch(() => {
+        if (!disposed) setFailed(true);
+      });
+    });
+    observer.observe(viewport);
     return () => {
-      instance.dispose();
+      disposed = true;
+      observer.disconnect();
+      camera.current?.dispose();
       camera.current = null;
     };
-  }, [filter]);
+  }, [filter, attempt]);
   useEffect(() => {
-    camera.current?.setView(view, lang);
-  }, [view, lang, filter]);
+    syncView();
+  }, [view, lang]);
   const controls = [
     ["left", ChevronLeft, "Повернуть влево", "Rotate left"],
     ["right", ChevronRight, "Повернуть вправо", "Rotate right"],
@@ -65,6 +86,18 @@ export function OrbitMap({ lang, view, levels, allowed, onSelect, onFloor, onBac
             : tr(lang, "Карта корпусов Москвы", "Moscow campus map")
         }
       />
+      {failed && (
+        <button
+          className="atlas-return"
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          {tr(lang, "Повторить загрузку карты", "Retry loading map")}
+        </button>
+      )}
       <div ref={veil} className="atlas-veil" />
       {onBack && view.code && (
         <button type="button" className="atlas-return" onClick={onBack}>
