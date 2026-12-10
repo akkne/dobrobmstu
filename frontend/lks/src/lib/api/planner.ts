@@ -42,6 +42,7 @@ const Calendar = z.object({
   items: z.array(z.object({
     kind: z.enum(["lesson", "personalEvent", "studyBlock", "deadline"]),
     sourceId: z.string(),
+    revision: z.number().int().positive().optional(),
     title: z.string().nullish(),
     startsAt: z.string(),
     endsAt: z.string(),
@@ -65,6 +66,11 @@ export const generatePersonalPlan = (
   Clarification, z.object({ status: z.literal("draft"), proposal: Proposal }),
 ]), { method: "POST", body: { from, to, text }, lang, signal });
 
+export const generateManualPlan = (from: string, to: string, lang: Language, signal?: AbortSignal) =>
+    apiJson("/api/v1/planner/proposals", Proposal.extend({ status: z.literal("draft") }), {
+      method: "POST", body: { from, to }, lang, signal,
+    });
+
 export const confirmPersonalPlan = (
   id: string, revision: number, itemIds: string[], key: string, lang: Language, signal?: AbortSignal,
 ) => apiJson(`/api/v1/planner/proposals/${encodeURIComponent(id)}/confirm`, Confirmation, {
@@ -87,6 +93,9 @@ export const writePersonalEvent = (
 
 export const removePersonalEvent = (id: string, rev: number, lang: Language, signal?: AbortSignal) =>
   apiVoid(`/api/v1/planner/events/${encodeURIComponent(id)}?revision=${rev}`, { method: "DELETE", lang, signal });
+
+export const removeStudyBlock = (id: string, rev: number, lang: Language, signal?: AbortSignal) =>
+  apiVoid(`/api/v1/planner/study-blocks/${encodeURIComponent(id)}?revision=${rev}`, { method: "DELETE", lang, signal });
 
 
 const Task = z.object({ id: z.string().uuid(), title: z.string(), estimatedMinutes: z.number().nullish() });

@@ -242,6 +242,7 @@ class Planning:
                         {
                             "title": task.title,
                             "priority": task.priority,
+                            "category": task.category,
                             "estimatedMinutes": task.estimatedMinutes,
                             "due": due,
                         }

@@ -53,6 +53,7 @@ export type LessonKind = z.infer<typeof LessonKindSchema>;
 
 export const LessonSchema = z.object({
   id: z.string(),
+  groupId: z.string().optional(),
   day: z.string(),
   start: z.string(),
   end: z.string(),
@@ -88,6 +89,15 @@ export const ApiLessonSchema = z.object({
   status: z.enum(["scheduled", "moved", "rescheduled", "cancelled"]).optional().default("scheduled"),
   previousTime: z.string().nullable().optional(),
 });
+
+export const TeacherInfoSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  department: z.string(),
+  disciplines: z.array(z.string()),
+  officeRoomId: z.string().nullable(),
+});
+export type TeacherInfo = z.infer<typeof TeacherInfoSchema>;
 
 export const TaskPrioritySchema = z.enum(["high", "normal", "low"]);
 export type TaskPriority = z.infer<typeof TaskPrioritySchema>;

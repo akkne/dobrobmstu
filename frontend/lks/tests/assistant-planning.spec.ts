@@ -7,6 +7,39 @@ const account = {
   role: "student",
 };
 
+const dailySeries = Array.from({ length: 7 }, (_, index) => ({
+  day: new Date(Date.UTC(2026, 11, 7 + index)).toISOString().slice(0, 10),
+  lectureMin: 0, seminarMin: 0, practiceMin: 0, onlineMin: 0, unknownMin: 0,
+  taskMin: 0, personalMin: 0, scheduledTaskMinutes: 0, forecastTaskMinutes: 0,
+  capacityMinutes: 180, classesCount: 0, tasksCount: 0, totalMin: 0, intensity: "light",
+}));
+
+const workload = {
+  asOf: "2026-12-10T12:00:00+00:00",
+  weekStartDay: "2026-12-07",
+  weekEndExclusive: "2026-12-14",
+  timeZone: "Europe/Samara",
+  totals: {
+    weeklyTotalMinutes: 0, classMinutes: 0, weeklyTaskMinutes: 0, openTaskMinutes: 0,
+    personalMinutes: 0, dailyAverageMinutes: 0, dailyCapacityMinutes: 180,
+    maxStudyMinutesPerDay: 180, intensity: "light", intensityScore: 0, peakDay: null,
+    completedTasks: 0, totalTasks: 0, completionPct: 0, openTasksWithoutEstimate: 0,
+    openTasksWithoutDue: 0, overdueTasks: 0,
+  },
+  dailySeries,
+  taskCategories: [], priorities: [], activityMix: [], subjectLoads: [], offerings: [], deadlineLoads: [],
+};
+
+const preferences = {
+  revision: 1,
+  timeZone: "Europe/Samara",
+  weeklyWindows: [],
+  preferredBlockMinutes: 60,
+  minBlockMinutes: 30,
+  breakMinutes: 10,
+  maxStudyMinutesPerDay: 180,
+};
+
 test.use({ timezoneId: "UTC" });
 
 test("assistant scopes unrelated questions and hands planning actions to Planner", async ({ page }) => {
@@ -23,6 +56,10 @@ test("assistant scopes unrelated questions and hands planning actions to Planner
   await page.route("**/api/v1/**", route => route.fulfill({ json: {} }));
   await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
   await page.route("**/api/v1/groups**", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/planner/workload**", route => route.fulfill({ json: workload }));
+  await page.route("**/api/v1/planner/preferences", route => route.fulfill({ json: preferences }));
+  await page.route("**/api/v1/planner/tasks**", route => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route("**/api/v1/planner/assignments**", route => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.route("**/api/v1/assistant/questions", route => {
     const { question } = route.request().postDataJSON() as { question: string };
     if (question === workloadText) {

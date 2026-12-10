@@ -29,13 +29,13 @@ EVENT_PROMPT = (
     "a UTC suffix or offset."
 )
 PLAN_PROMPT = (
-    "Extract workload wishes, never schedule work. newTasks are genuinely new tasks with no IDs. "
-    "existingTitles are explicit references to existing tasks or assignments. Use normal priority "
-    "unless stated otherwise. Never guess effort or deadline. Extract dated busy intervals, allowed "
-    "windows and daily caps. For an explicit 'after' or 'before' use the matching kind and a "
-    "null open boundary; for explicit whole day use allDay and both null. "
-    "A null daily limit date applies to all days. For wording that cannot "
-    "be represented without guessing, include an appropriate clarifications field. Use HH:mm:ss."
+    "Extract preferences without scheduling. Extract only genuinely new tasks, no IDs. "
+    "existingTitles contains explicit existing task names. Default priority is normal. "
+    "Category: exam review or preparation = prep; assigned work = homework; unclear = other. "
+    "Do not guess effort or deadlines. Extract dated busy times, allowed windows and daily caps. "
+    "For before/after use the equivalent kind and null open boundary; allDay has both null. "
+    "A null limit date applies daily. For clear requests use exactly clarifications: []. "
+    "Tomorrow is clear. For ambiguous details include only relevant codes. Use HH:mm:ss."
 )
 
 

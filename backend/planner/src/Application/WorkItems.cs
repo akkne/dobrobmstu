@@ -7,11 +7,12 @@ public sealed class WorkItems(PlannerStore store, Access access, IOwners owners,
 {
     public async Task<JsonObject> SaveTaskAsync(Guid user, Guid? id, JsonObject input, CancellationToken ct)
     {
-        input.Only("title", "description", "offeringId", "lessonId", "due", "priority", "status", "estimatedMinutes", "revision");
+        input.Only("title", "description", "offeringId", "lessonId", "due", "priority", "status", "estimatedMinutes", "category", "subjectLabel", "revision");
         var entry = id.HasValue ? await access.ReadAsync(Types.Task, id.Value, user, ct) : store.Create(Types.Task, user);
         if (id.HasValue || input.ContainsKey("revision")) input.Revision(entry.Revision);
         var fields = Input.Merge(id.HasValue ? entry.Fields : Input.Json(new { status = "todo", priority = "normal" }), input);
         WorkFields.Validate(fields);
+        WorkFields.ValidateClassification(fields);
         fields.Choice("priority", "low", "normal", "high");
         WorkFields.Completion(fields, clock.GetUtcNow());
         await owners.CheckLinksAsync(input, ct);
@@ -52,7 +53,7 @@ public sealed class WorkItems(PlannerStore store, Access access, IOwners owners,
 
     public async Task<JsonObject> SaveAssignmentAsync(Guid user, Guid? id, JsonObject input, CancellationToken ct)
     {
-        input.Only("title", "description", "kind", "audience", "offeringId", "lessonId", "due", "revision");
+        input.Only("title", "description", "kind", "audience", "offeringId", "lessonId", "due", "category", "subjectLabel", "revision");
         var entry = id.HasValue ? await access.ReadAsync(Types.Assignment, id.Value, user, ct) : store.Create(Types.Assignment, user);
         if (id.HasValue)
         {
@@ -65,6 +66,7 @@ public sealed class WorkItems(PlannerStore store, Access access, IOwners owners,
         fields.Choice("kind", "organizational", "academic");
         if (fields.Text("kind") == "academic" && owners.Role is not ("teacher" or "admin")) throw PlannerError.Forbidden();
         WorkFields.Validate(fields);
+        WorkFields.ValidateClassification(fields);
         var previousDue = entry.DueAt;
         entry.DueAt = Input.Due(fields);
         Access.SetAudience(entry, fields);

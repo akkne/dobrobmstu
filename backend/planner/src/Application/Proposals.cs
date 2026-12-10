@@ -15,9 +15,9 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
             fields = progress?.Fields ?? WorkItems.DefaultProgress();
         }
         var now = clock.GetUtcNow();
-        var blocks = await store.Active(Types.Block).Where(e => e.OwnerId == user && e.TargetId == target.Id && e.EndsAt > now)
-            .Select(e => new { e.StartsAt, e.EndsAt }).ToListAsync(ct);
-        var bookedMinutes = (int)blocks.Sum(b => (b.EndsAt!.Value - b.StartsAt!.Value).TotalMinutes);
+        var blocks = await store.Active(Types.Block).Where(e => e.OwnerId == user && e.TargetId == target.Id).ToListAsync(ct);
+        var bookedMinutes = blocks.Sum(block => WorkFields.AllocatedMinutes(
+            CalendarData.Interval(block), (string?)block.Fields["status"] == "done", now, target.DueAt));
         var priority = (string?)(fields["personalPriority"] ?? fields["priority"]) switch { "high" => 0, "low" => 2, _ => 1 };
         return (fields.Text("status") == "done", Math.Max(0, ((int?)fields["estimatedMinutes"] ?? fallback) - bookedMinutes), priority);
     }
@@ -76,7 +76,8 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
             foreach (var node in input.Array("newTasks", 10))
             {
                 var task = node as JsonObject ?? throw PlannerError.Invalid("newTasks");
-                task.Only("title", "estimatedMinutes", "priority", "due");
+                task.Only("title", "estimatedMinutes", "priority", "due", "category");
+                WorkFields.ValidateClassification(task);
                 var title = task.Text("title");
                 var key = TitleKey(title);
                 if (known.Contains(key)) return Input.Json(new { status = "needsClarification" });
@@ -92,7 +93,7 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
         var items = new JsonArray();
         var unscheduled = new JsonArray();
         foreach (var candidate in candidates.OrderBy(t => t.Due ?? DateTimeOffset.MaxValue)
-            .ThenBy(t => assisted ? t.Priority : 0).ThenBy(t => t.Id))
+            .ThenBy(t => t.Priority).ThenBy(t => t.Id))
         {
             var minutes = candidate.Minutes;
             var targetRef = Input.Json(new { kind = candidate.Kind, id = candidate.Id });

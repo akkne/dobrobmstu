@@ -2,10 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Clock, Plus } from "lucide-react";
-import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
+import { LiveWorkload } from "@/components/shared/LiveWorkload";
 import { clearAssistantHandoff, useAssistantHandoff } from "@/lib/assistant-planning-handoff";
 import { PlanPanel } from "@/components/shared/PlanPanel";
-import { WorkloadAnalytics } from "@/components/shared/WorkloadAnalytics";
+import { DemoWorkloadAnalytics } from "@/components/shared/WorkloadAnalytics";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -32,22 +32,11 @@ export function PlannerView() {
   );
 
   if (authMode === "live" && ssoUser) {
-    return (
-      <div className="grid gap-5">
-        <PageHeader
-          title={tr(lang, "Распределение нагрузки", "Workload planning")}
-          backHref="/study"
-          backLabel={tr(lang, "Учёба", "Study")}
-          actions={addAction}
-        />
-        <WorkloadAnalytics />
-        <LivePersonalPlanner
-          key={`${ssoUser.id}:${assistantHandoff?.intent ?? ""}:${assistantHandoff?.text ?? ""}`}
-          lang={lang}
-          initialRequest={assistantHandoff}
-        />
-      </div>
-    );
+    return <LiveWorkload
+      key={ssoUser.id}
+      lang={lang}
+      initialRequest={assistantHandoff}
+    />;
   }
   return <DemoPlannerView addAction={addAction} />;
 }
@@ -68,7 +57,7 @@ function DemoPlannerView({ addAction }: { addAction: React.ReactNode }) {
         actions={addAction}
       />
 
-      <WorkloadAnalytics />
+      <DemoWorkloadAnalytics />
 
       <div className="overview-reveal grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-stretch">
         <InteractiveCard rim dotGrid tilt={false} accent="teal" className="flex flex-col gap-4 h-full">

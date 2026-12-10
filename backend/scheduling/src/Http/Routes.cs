@@ -13,6 +13,22 @@ public static class Routes
             await db.Gates.AnyAsync(x => x.Id == "commands", ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
         var api = app.MapGroup("/api/v1");
         api.MapGet("/groups/{id}/schedule", ReadGroupAsync);
+        var catalog = api.MapGroup("/schedule-catalog");
+        catalog.MapGet("/teachers", async (IOwners owners, CatalogScheduleReads reads, CancellationToken ct) =>
+        {
+            await owners.IdentifyAsync(ct);
+            return await reads.TeachersAsync(ct);
+        });
+        catalog.MapGet("/teachers/{id}/schedule", async (string id, HttpRequest http, IOwners owners, CatalogScheduleReads reads, CancellationToken ct) =>
+        {
+            await owners.IdentifyAsync(ct);
+            return await reads.TeacherScheduleAsync(id, Time(http, 92), ct);
+        });
+        catalog.MapGet("/groups/schedule", async (string group, HttpRequest http, IOwners owners, CatalogScheduleReads reads, CancellationToken ct) =>
+        {
+            await owners.IdentifyAsync(ct);
+            return await reads.GroupScheduleAsync(group, Time(http, 92), ct);
+        });
         app.MapGet("/internal/v1/teaching/lessons", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
         {
             var actor = await owners.IdentifyAsync(ct);
@@ -94,7 +110,8 @@ public static class Routes
     {
         var actor = await owners.IdentifyAsync(ct);
         var (skip, limit) = Page(http);
-        return await reads.GroupAsync(actor, Ids.Check(id), Time(http, 92), skip, limit, ct);
+        var includeCatalog = !http.Path.StartsWithSegments("/internal") && http.Query["includeCatalog"] == "true";
+        return await reads.GroupAsync(actor, Ids.Check(id), Time(http, 92), skip, limit, ct, includeCatalog);
     }
 
     private static Interval Time(HttpRequest request, int days) =>

@@ -14,6 +14,25 @@ export function localTime(value: string): string {
 }
 
 export const localInstant = (day: string, time = "00:00") => new Date(`${day}T${time}:00`).toISOString();
+
+export function dateInZone(value: string | Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(new Date(value));
+}
+
+export function planningMidnight(day: string, timeZone: string): string {
+  const utcDay = Date.parse(`${day}T00:00:00Z`);
+  const date = new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" });
+  let low = Math.floor(utcDay / 60_000) - 2160;
+  let high = low + 4320;
+  // Find the first real minute of the requested calendar day, including DST gaps at midnight.
+  while (low < high) {
+    const minute = Math.floor((low + high) / 2);
+    if (date.format(minute * 60_000) < day) low = minute + 1;
+    else high = minute;
+  }
+  return new Date(low * 60_000).toISOString();
+}
+
 export const eventDate = (event: PersonalEvent) =>
   event.interval.kind === "allDay" ? event.interval.startDate : localDate(event.interval.startsAt);
 

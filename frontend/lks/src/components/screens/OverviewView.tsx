@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { TaskRow } from "@/components/shared/TaskRow";
 import { Chip } from "@/components/ui/Badges";
-import { AccentLinkButton } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
@@ -40,7 +39,6 @@ export function OverviewView() {
     selectedGroupName,
     contacts,
     setSelectedContactId,
-    openDialog,
     effectiveRole,
     bookings,
     tickets,
@@ -323,11 +321,6 @@ export function OverviewView() {
               />
             )}
           </div>
-
-          <AccentLinkButton onClick={() => openDialog("university-widget", "documents")}>
-            <span>{tr(lang, "Документы", "Documents")}</span>
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </AccentLinkButton>
         </InteractiveCard>
       </div>
     </div>
