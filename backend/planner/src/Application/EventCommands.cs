@@ -12,9 +12,8 @@ public sealed class EventCommands(Calendar calendar, PlannerDb db)
             throw PlannerError.Invalid("Idempotency-Key");
     }
 
-    private static string RequestHash(JsonObject body)
+    private static string ValidateHash(string hash)
     {
-        var hash = body.Text("requestHash", 64);
         if (hash.Length != 64 || !hash.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f'))
             throw PlannerError.Invalid("requestHash");
         return hash;
@@ -49,16 +48,16 @@ public sealed class EventCommands(Calendar calendar, PlannerDb db)
         return SaveAsync(user, key, "manual", hash, body, ct);
     }
 
-    public async Task<JsonObject> NaturalAsync(Guid user, string key, JsonObject body, bool replay, CancellationToken ct)
+    public async Task<JsonObject> NaturalReplayAsync(Guid user, string key, string hash, CancellationToken ct)
     {
-        if (replay)
-        {
-            body.Only("requestHash");
-            var prior = await ReplayAsync(user, key, "natural", RequestHash(body), ct);
-            return prior is null ? Input.Json(new { status = "missing" }) : Input.Json(new { status = "created", @event = prior });
-        }
+        var prior = await ReplayAsync(user, key, "natural", ValidateHash(hash), ct);
+        return prior is null ? Input.Json(new { status = "missing" }) : Input.Json(new { status = "created", @event = prior });
+    }
+
+    public async Task<JsonObject> NaturalAsync(Guid user, string key, JsonObject body, CancellationToken ct)
+    {
         body.Only("requestHash", "event");
-        var created = await SaveAsync(user, key, "natural", RequestHash(body), body.Object("event"), ct);
+        var created = await SaveAsync(user, key, "natural", ValidateHash(body.Text("requestHash", 64)), body.Object("event"), ct);
         return Input.Json(new { status = "created", @event = created });
     }
 

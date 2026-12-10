@@ -121,6 +121,7 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
             preferencesRevision = pref?.Revision ?? 0,
             draftTasks,
             constraints,
+            limits = new { timeZone = rules.Zone.Id, maxStudyMinutesPerDay = rules.Daily, breakMinutes = rules.Break },
             items,
             unscheduled
         });

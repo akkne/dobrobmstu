@@ -54,10 +54,10 @@ public static class Routes
 
         planner.MapPost("/events", async (HttpContext h, JsonObject body, EventCommands commands, CancellationToken ct) =>
             Created(await commands.ManualAsync(User(h), Key(h), body, ct), "events"));
-        authenticated.MapPost("/internal/v1/planner/events/replay", (HttpContext h, JsonObject body, EventCommands commands, CancellationToken ct) =>
-            commands.NaturalAsync(User(h), Key(h), body, true, ct));
+        authenticated.MapGet("/internal/v1/planner/events/replay", (HttpContext h, EventCommands commands, CancellationToken ct) =>
+            commands.NaturalReplayAsync(User(h), Key(h), h.Request.Headers["X-Request-Hash"].ToString(), ct));
         authenticated.MapPost("/internal/v1/planner/events", (HttpContext h, JsonObject body, EventCommands commands, CancellationToken ct) =>
-            commands.NaturalAsync(User(h), Key(h), body, false, ct));
+            commands.NaturalAsync(User(h), Key(h), body, ct));
         planner.MapPatch("/events/{id:guid}", (Guid id, HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => calendar.EventAsync(User(h), id, body, ct));
         planner.MapPost("/study-blocks", async (HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => Created(await calendar.BlockAsync(User(h), null, body, ct), "study-blocks"));
         planner.MapPatch("/study-blocks/{id:guid}", (Guid id, HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => calendar.BlockAsync(User(h), id, body, ct));
