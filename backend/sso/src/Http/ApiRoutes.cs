@@ -11,6 +11,7 @@ internal static class ApiRoutes
     internal const string ResetPassword = "/password/reset";
     internal const string ConfirmEmail = "/email/confirm";
     internal const string MyProfile = "/users/me";
+    internal const string UsersDirectory = "/users/directory";
     internal const string MyStudentProfile = MyProfile + "/student-profile";
     internal const string Sessions = "/sessions";
     internal const string ChangePassword = "/password/change";

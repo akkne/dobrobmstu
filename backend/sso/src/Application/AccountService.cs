@@ -80,6 +80,23 @@ public sealed class AccountService(IAccounts store, IPasswords passwords, IAccou
         return new(items, accounts.Count > limit ? items[^1].Id : null);
     }
 
+    public async Task<DirectoryPage> SearchDirectoryAsync(string? query, Role? role, int limit, CancellationToken ct)
+    {
+        if (limit is < 1 or > 50) throw new AccountError(Failure.InvalidInput);
+        var trimmed = query?.Trim();
+        if (trimmed is { Length: > 100 } || (trimmed != null && trimmed.Any(char.IsControl)))
+            throw new AccountError(Failure.InvalidInput);
+        var accounts = await store.SearchDirectoryAsync(string.IsNullOrEmpty(trimmed) ? null : trimmed, role, limit, ct);
+        return new(accounts.Select(DirectoryEntry.From).ToList());
+    }
+
+    public async Task<DirectoryEntry> GetDirectoryEntryAsync(Guid id, CancellationToken ct)
+    {
+        var account = await store.FindByIdAsync(id, ct);
+        if (account is null || account.Disabled) throw new AccountError(Failure.NotFound);
+        return DirectoryEntry.From(account);
+    }
+
     public async Task<Account> GetUserAsync(Guid id, CancellationToken ct) =>
         await store.FindByIdAsync(id, ct) ?? throw new AccountError(Failure.NotFound);
 

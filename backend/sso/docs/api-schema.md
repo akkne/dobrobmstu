@@ -10,6 +10,8 @@
 | DELETE /session | Владелец сессии | 204, выход на текущем устройстве |
 | DELETE /sessions | Вошедший пользователь | 204, выход со всех устройств |
 | GET /users/me | Вошедший пользователь | 200, собственный профиль. Другие сервисы могут проверить access-токен этим вызовом |
+| GET /users/directory | Вошедший пользователь. Параметры `q` (до 100 символов), `role` (`student`, `lead`, `teacher`, `admin`), `limit` (1–50, по умолчанию 25) | 200, `{items}` с карточками активных пользователей (`id, fullName, displayName, role, groupId, groupName, leadGroupId, studyMode, contactEmail, avatar`) без логина email и номера билета |
+| GET /users/directory/{id} | Вошедший пользователь. UUID активного пользователя | 200, карточка пользователя или 404 |
 | PATCH /users/me | Владелец. `displayName` | 200, обновлённый профиль |
 | GET /users/me/details | Владелец. `contactEmail` и `avatar`, оба могут быть null |
 | PATCH /users/me/details | Владелец. Одно или оба поля. Пустая строка удаляет значение. Аватар — PNG, JPEG или WebP в data URL до 350 000 символов |

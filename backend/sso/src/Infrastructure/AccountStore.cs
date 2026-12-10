@@ -16,6 +16,31 @@ public sealed class AccountStore(IdentityDatabase db) : IAccounts
         db.Accounts.Where(a => after == null || a.Id.CompareTo(after.Value) > 0)
             .OrderBy(a => a.Id).Take(limit).ToListAsync(ct);
 
+    public Task<List<Account>> SearchDirectoryAsync(string? query, Role? role, int limit, CancellationToken ct)
+    {
+        var accounts = db.Accounts.AsNoTracking().Where(a => !a.Disabled);
+        if (role is not null)
+            accounts = accounts.Where(a => a.Role == role.Value);
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var escaped = query
+                .Replace(@"\", @"\\", StringComparison.Ordinal)
+                .Replace("%", @"\%", StringComparison.Ordinal)
+                .Replace("_", @"\_", StringComparison.Ordinal);
+            var pattern = $"%{escaped}%";
+            accounts = accounts.Where(a =>
+                EF.Functions.ILike(a.DisplayName, pattern, @"\") ||
+                (a.StudentFullName != null && EF.Functions.ILike(a.StudentFullName, pattern, @"\")) ||
+                (a.StudentGroupName != null && EF.Functions.ILike(a.StudentGroupName, pattern, @"\")) ||
+                (a.LeadGroupId != null && EF.Functions.ILike(a.LeadGroupId, pattern, @"\")));
+        }
+        return accounts
+            .OrderBy(a => a.StudentFullName ?? a.DisplayName)
+            .ThenBy(a => a.Id)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
     public Task<Session?> FindSessionAsync(string hash, bool refresh, CancellationToken ct) =>
         db.Sessions.SingleOrDefaultAsync(s => refresh ? s.RefreshHash == hash : s.AccessHash == hash, ct);
 

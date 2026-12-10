@@ -45,6 +45,19 @@ public static class Endpoints
         var member = api.MapGroup("");
         member.AddEndpointFilter<AuthenticationFilter>();
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
+        member.MapGet(ApiRoutes.UsersDirectory, (string? q, string? role, int? limit, IAccountService service, CancellationToken ct) =>
+        {
+            Role? parsedRole = null;
+            if (!string.IsNullOrWhiteSpace(role))
+            {
+                if (!Enum.TryParse<Role>(role.Trim(), ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+                    throw new AccountError(Failure.InvalidInput);
+                parsedRole = parsed;
+            }
+            return service.SearchDirectoryAsync(q, parsedRole, limit ?? 25, ct);
+        });
+        member.MapGet(ApiRoutes.UsersDirectory + ApiRoutes.ById, (Guid id, IAccountService service, CancellationToken ct) =>
+            service.GetDirectoryEntryAsync(id, ct));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
         member.MapGet(ApiRoutes.MyStudentProfile, (Caller caller) =>
             new { studentProfile = StudentProfile.From(caller.Account) });
