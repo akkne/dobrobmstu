@@ -3,16 +3,45 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, CalendarDays, ChevronRight, Notebook, Search, Sparkles, Ticket, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CalendarDays,
+  CheckSquare,
+  ChevronRight,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Notebook,
+  Search,
+  Sparkles,
+  Ticket,
+  Users,
+  Video,
+} from "lucide-react";
 import { LessonRow } from "@/components/shared/LessonRow";
 import { MiniCalendar } from "@/components/shared/MiniCalendar";
 import { Chip } from "@/components/ui/Badges";
+import { AccentLinkButton } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { AccentLinkButton, GlassPill } from "@/components/ui/Buttons";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { TODAY } from "@/lib/domain/demo-data";
-import { tr, word } from "@/lib/i18n/dictionaries";
-import { addDays, capitalize, clock, dateLabel, dateShort, dayNum, formatDay, weekLabel, weekStart } from "@/lib/i18n/format";
+import { StateBlock } from "@/components/ui/StateBlock";
+import { DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
+import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
+import {
+  addDays,
+  capitalize,
+  clock,
+  dateLabel,
+  dateShort,
+  dayNum,
+  formatDay,
+  mins,
+  weekLabel,
+  weekStart,
+} from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function OverviewView() {
@@ -26,6 +55,7 @@ export function OverviewView() {
     overviewView,
     setOverviewView,
     lessons,
+    pendingTasks,
     scheduleError,
     retrySchedule,
     plan,
@@ -42,6 +72,15 @@ export function OverviewView() {
   const [contactQuery, setContactQuery] = useState("");
 
   const todayLessons = lessons.filter((item) => item.day === TODAY);
+  const nowMinutes = mins(DEMO_NOW_CLOCK);
+  const activeOrNextLesson =
+    todayLessons.find((item) => mins(item.end) > nowMinutes) ?? todayLessons[0];
+  const isOngoing = Boolean(
+    activeOrNextLesson &&
+      mins(activeOrNextLesson.start) <= nowMinutes &&
+      mins(activeOrNextLesson.end) > nowMinutes,
+  );
+
   const upcomingPlanSlots = (() => {
     const picked: typeof plan.slots = [];
     for (const slot of plan.slots) {
@@ -66,32 +105,205 @@ export function OverviewView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink wrap-anywhere">
-            {tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" }))}
-          </p>
-        </div>
+      <PageHeader
+        title={tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
+        subtitle={`${capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" }))} · ${group}`}
+        actions={
+          <>
+            <Link href="/lead" className="btn-glass-pill">
+              <Users className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Режим старосты", "Group representative")}</span>
+            </Link>
+            <Link href="/notes" className="btn-glass-pill">
+              <Notebook className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Заметки", "Notes")}</span>
+            </Link>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Link href="/lead" className="btn-glass-pill">
-            <Users className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Режим старосты", "Group representative")}</span>
+      {/* Hero Pulse Strip: Live class spotlight + 3 compact KPI cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 items-stretch">
+        <InteractiveCard
+          rim
+          dotGrid
+          accent="blue"
+          className="flex flex-col justify-between gap-4 bg-gradient-to-br from-glass-strong via-glass to-accent-soft/45"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Chip>
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${isOngoing ? "bg-success" : "bg-accent"}`}
+                />
+                <span>
+                  {activeOrNextLesson
+                    ? isOngoing
+                      ? tr(lang, "Идёт сейчас", "In progress")
+                      : tr(lang, "Ближайшая пара", "Next class")
+                    : tr(lang, "Свободный день", "Open day")}
+                </span>
+              </Chip>
+              {activeOrNextLesson && (
+                <Chip neutral>{word(lang, KIND_LABELS[activeOrNextLesson.kind])}</Chip>
+              )}
+            </div>
+            <span className="tabular-num inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
+              <Clock className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              {DEMO_NOW_CLOCK} MSK
+            </span>
+          </div>
+
+          {activeOrNextLesson ? (
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3.5 items-end">
+              <div className="grid gap-1.5 min-w-0">
+                <h2 className="text-[20px] sm:text-[23px] font-bold leading-[1.2] tracking-tight text-ink wrap-anywhere">
+                  {activeOrNextLesson.title}
+                </h2>
+                <p className="text-[13px] text-ink-secondary wrap-anywhere">
+                  {activeOrNextLesson.teacher || tr(lang, "Кафедральный курс", "Department course")}
+                  {activeOrNextLesson.topic ? ` · ${activeOrNextLesson.topic}` : ""}
+                </p>
+                <div className="pt-1.5 flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/lesson/${encodeURIComponent(activeOrNextLesson.id)}`}
+                    className="btn-primary-pill !min-h-[36px] !px-4 !text-[13px]"
+                  >
+                    <span>{tr(lang, "Открыть пару", "Open class")}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link href="/ai" className="btn-glass-pill !min-h-[36px] !px-3.5 !text-[13px]">
+                    <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    <span>{tr(lang, "Спросить AI", "Ask AI")}</span>
+                  </Link>
+                </div>
+              </div>
+
+              <div className="glass-subpanel rounded-[16px] px-3.5 py-3 grid gap-1.5 min-w-[175px]">
+                <div className="tabular-num text-[16px] font-bold text-ink">
+                  {activeOrNextLesson.start}–{activeOrNextLesson.end}
+                </div>
+                <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink-secondary">
+                  {activeOrNextLesson.room === null ? (
+                    <>
+                      <Video className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
+                      <span>{tr(lang, "Онлайн-лекция", "Online session")}</span>
+                    </>
+                  ) : (
+                    <>
+                      <MapPin className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
+                      <span>{activeOrNextLesson.room}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[14px] text-ink-secondary">
+                {tr(
+                  lang,
+                  "На сегодня пары не запланированы — можно заняться задачами или планом.",
+                  "No classes scheduled for today — great time for study tasks or planning.",
+                )}
+              </p>
+              <Link href="/calendar" className="btn-primary-pill !min-h-[36px] !px-4 !text-[13px]">
+                <span>{tr(lang, "Открыть календарь", "Open calendar")}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </InteractiveCard>
+
+        <div className="grid grid-cols-3 lg:grid-cols-1 gap-3">
+          <Link href="/calendar" className="block group">
+            <InteractiveCard
+              rim
+              accent="teal"
+              padded={false}
+              className="h-full px-4 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
+                  <CalendarDays className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block truncate text-[12px] text-ink-muted">
+                    {tr(lang, "Пар сегодня", "Today’s classes")}
+                  </span>
+                  <strong className="tabular-num block text-[18px] font-bold text-ink">
+                    {todayLessons.length}
+                  </strong>
+                </div>
+              </div>
+              <ChevronRight
+                className="hidden sm:block h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </InteractiveCard>
           </Link>
-          <Link href="/notes" className="btn-glass-pill">
-            <Notebook className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Заметки", "Notes")}</span>
+
+          <Link href="/study" className="block group">
+            <InteractiveCard
+              rim
+              accent="violet"
+              padded={false}
+              className="h-full px-4 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
+                  <CheckSquare className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block truncate text-[12px] text-ink-muted">
+                    {tr(lang, "Открытых задач", "Open tasks")}
+                  </span>
+                  <strong className="tabular-num block text-[18px] font-bold text-ink">
+                    {pendingTasks.length}
+                  </strong>
+                </div>
+              </div>
+              <ChevronRight
+                className="hidden sm:block h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </InteractiveCard>
+          </Link>
+
+          <Link href="/messages" className="block group">
+            <InteractiveCard
+              rim
+              accent="amber"
+              padded={false}
+              className="h-full px-4 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
+                  <MessageCircle className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block truncate text-[12px] text-ink-muted">
+                    {tr(lang, "Непрочитано", "Unread chats")}
+                  </span>
+                  <strong className="tabular-num block text-[18px] font-bold text-ink">
+                    {unreadCount}
+                  </strong>
+                </div>
+              </div>
+              <ChevronRight
+                className="hidden sm:block h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </InteractiveCard>
           </Link>
         </div>
       </div>
 
       {(effectiveRole === "teacher" || effectiveRole === "admin") && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Link href="/rooms" className="block">
-            <GlassPanel className="flex items-center justify-between gap-3 py-3.5">
+          <Link href="/rooms" className="block group">
+            <InteractiveCard accent="blue" className="flex items-center justify-between gap-3 py-3.5">
               <div className="flex items-center gap-2.5">
                 <Building2 className="h-5 w-5 text-accent" aria-hidden="true" />
                 <div>
@@ -103,11 +315,14 @@ export function OverviewView() {
                   </span>
                 </div>
               </div>
-              <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-            </GlassPanel>
+              <ChevronRight
+                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </InteractiveCard>
           </Link>
-          <Link href="/requests" className="block">
-            <GlassPanel className="flex items-center justify-between gap-3 py-3.5">
+          <Link href="/requests" className="block group">
+            <InteractiveCard accent="teal" className="flex items-center justify-between gap-3 py-3.5">
               <div className="flex items-center gap-2.5">
                 <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
                 <div>
@@ -120,11 +335,14 @@ export function OverviewView() {
                   </span>
                 </div>
               </div>
-              <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-            </GlassPanel>
+              <ChevronRight
+                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </InteractiveCard>
           </Link>
-          <Link href="/tickets" className="block">
-            <GlassPanel className="flex items-center justify-between gap-3 py-3.5">
+          <Link href="/tickets" className="block group">
+            <InteractiveCard accent="violet" className="flex items-center justify-between gap-3 py-3.5">
               <div className="flex items-center gap-2.5">
                 <Ticket className="h-5 w-5 text-accent" aria-hidden="true" />
                 <div>
@@ -136,8 +354,11 @@ export function OverviewView() {
                   </span>
                 </div>
               </div>
-              <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-            </GlassPanel>
+              <ChevronRight
+                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </InteractiveCard>
           </Link>
         </div>
       )}
@@ -219,19 +440,13 @@ export function OverviewView() {
             </div>
 
             {scheduleError ? (
-              <div className="glass-inset grid gap-2 rounded-[14px] p-3">
-                <p className="text-[13px] text-danger">{scheduleError.message}</p>
-                {scheduleError.requestId && (
-                  <code className="font-mono text-[11px] text-ink-muted">
-                    {scheduleError.requestId}
-                  </code>
-                )}
-                <div>
-                  <GlassPill onClick={retrySchedule}>
-                    {tr(lang, "Повторить", "Retry")}
-                  </GlassPill>
-                </div>
-              </div>
+              <StateBlock
+                variant="error"
+                message={scheduleError.message}
+                requestId={scheduleError.requestId}
+                retryLabel={tr(lang, "Повторить", "Retry")}
+                onRetry={retrySchedule}
+              />
             ) : todayLessons.length > 0 ? (
               <div className="grid divide-y divide-hairline">
                 {todayLessons.map((item) => (
@@ -239,9 +454,10 @@ export function OverviewView() {
                 ))}
               </div>
             ) : (
-              <p className="text-[13px] text-ink-muted">
-                {tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
-              </p>
+              <StateBlock
+                variant="empty"
+                message={tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
+              />
             )}
           </GlassPanel>
 
@@ -269,7 +485,7 @@ export function OverviewView() {
                     key={`${slot.task.id}-${idx}`}
                     type="button"
                     onClick={() => openDialog("plan-task", slot.task.id)}
-                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-0.5 py-2.5 text-left transition-colors hover:bg-inset cursor-pointer"
+                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-1.5 py-2.5 text-left transition-colors hover:bg-inset rounded-[10px] cursor-pointer"
                   >
                     <span>
                       <span className="tabular-num mb-0.5 block text-[11px] text-ink-muted">
@@ -279,16 +495,22 @@ export function OverviewView() {
                         {slot.task.title}
                       </strong>
                     </span>
-                    <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                    <ChevronRight
+                      className="h-3.5 w-3.5 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-[13px] text-ink-muted">
-                {plan.missed.length > 0
-                  ? tr(lang, "До дедлайнов нет свободных окон", "No free slots before the deadlines")
-                  : tr(lang, "Все задачи выполнены", "All tasks are complete")}
-              </p>
+              <StateBlock
+                variant="empty"
+                message={
+                  plan.missed.length > 0
+                    ? tr(lang, "До дедлайнов нет свободных окон", "No free slots before the deadlines")
+                    : tr(lang, "Все задачи выполнены", "All tasks are complete")
+                }
+              />
             )}
           </GlassPanel>
 
@@ -325,7 +547,7 @@ export function OverviewView() {
               onChange={(e) => setContactQuery(e.target.value)}
               placeholder={tr(lang, "Поиск сообщений", "Search messages")}
               aria-label={tr(lang, "Поиск сообщений", "Search messages")}
-              className="w-full min-w-0 rounded-md bg-transparent"
+              className="w-full min-w-0 rounded-md bg-transparent outline-none"
             />
           </label>
 
@@ -372,9 +594,11 @@ export function OverviewView() {
                 );
               })
             ) : (
-              <p className="py-2 text-[13px] text-ink-muted">
-                {tr(lang, "Совпадений не найдено", "No matches found")}
-              </p>
+              <StateBlock
+                variant="empty"
+                message={tr(lang, "Совпадений не найдено", "No matches found")}
+                className="my-1"
+              />
             )}
           </div>
 
