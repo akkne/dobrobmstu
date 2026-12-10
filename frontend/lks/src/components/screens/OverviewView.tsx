@@ -48,7 +48,7 @@ export function OverviewView() {
 
   const upcomingTasks = useMemo(
     () => [...pendingTasks]
-      .sort((a, b) => a.date.localeCompare(b.date) || Number(b.priority === "high") - Number(a.priority === "high"))
+      .sort((a, b) => Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date) || Number(b.priority === "high") - Number(a.priority === "high"))
       .slice(0, 3),
     [pendingTasks],
   );

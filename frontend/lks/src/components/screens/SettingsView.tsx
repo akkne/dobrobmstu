@@ -10,8 +10,6 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
 import { changePasswordSso } from "@/lib/api/sso";
 import {
-  buildCalendarIcs,
-  downloadBlob,
   exportTasksFile,
   parseTasksJsonImport,
 } from "@/lib/domain/exchange";
@@ -27,10 +25,7 @@ export function SettingsView() {
     setTheme,
     ssoUser,
     tasks,
-    lessons,
-    events,
-    retakes,
-    group,
+    downloadCalendar,
     importTasksBatch,
     openDialog,
     announce,
@@ -158,19 +153,7 @@ export function SettingsView() {
           </h2>
           <div className="flex flex-wrap gap-2">
             <GlassPill
-              onClick={() =>
-                downloadBlob(
-                  "burmalstu-calendar.ics",
-                  buildCalendarIcs({
-                    lessons,
-                    events,
-                    retakes,
-                                    group,
-                    includeExtra: true,
-                  }),
-                  "text/calendar;charset=utf-8",
-                )
-              }
+              onClick={downloadCalendar}
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               <span>ICS</span>

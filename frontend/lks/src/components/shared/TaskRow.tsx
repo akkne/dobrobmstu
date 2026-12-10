@@ -111,7 +111,7 @@ export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdi
           <span className="tabular-num">
             <time dateTime={task.date} className="font-semibold">{date}</time>
             {" · "}{duration}
-            {task.date < campusDay() && <span className="font-semibold text-danger"> · {tr(lang, "Просрочено", "Overdue")}</span>}
+            {task.date && task.date < campusDay() && <span className="font-semibold text-danger"> · {tr(lang, "Просрочено", "Overdue")}</span>}
             {task.date === campusDay() && <span className="font-semibold"> · {tr(lang, "Сдать сегодня", "Due today")}</span>}
             {task.priority === "high" && <> · {tr(lang, "Высокий приоритет", "High priority")}</>}
           </span>

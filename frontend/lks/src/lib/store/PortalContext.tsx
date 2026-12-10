@@ -39,6 +39,7 @@ import {
   type WorkloadTask, type WorkloadTaskInput,
 } from "@/lib/api/workload";
 import { listSupportTickets, serviceName } from "@/lib/api/support";
+import { buildWorkspaceCalendar, downloadBlob } from "@/lib/domain/exchange";
 import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
 import { addDays, addYears, campusDay, weekStart } from "@/lib/i18n/format";
 import {
@@ -215,6 +216,7 @@ export interface PortalStateValue {
   refreshSupportSummary: () => void;
   // Profile / Exchange / Auth
   saveProfileInfo: (info: ProfileInfo) => void;
+  downloadCalendar: () => void;
   importTasksBatch: (incoming: PortalTask[]) => Promise<number>;
   importEventsBatch: (incoming: CalendarEvent[]) => Promise<number>;
   signInLive: (email: string, password: string) => Promise<SsoUser | undefined>;
@@ -1187,6 +1189,12 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [lang, announce],
   );
 
+  const downloadCalendar = useCallback(() => {
+    void runWorkspace("events", (options) => buildWorkspaceCalendar(
+      { lessons, events, retakes, group, includeExtra: true }, day, options),
+    (ics) => downloadBlob("burmalstu-calendar.ics", ics, "text/calendar;charset=utf-8"));
+  }, [day, lessons, events, retakes, group, runWorkspace]);
+
   const importTasksBatch = useCallback(async (incoming: PortalTask[]) => {
     let count = 0;
     for (const { id, done, ...input } of incoming) {
@@ -1353,6 +1361,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     toggleMeetingStarted: (lessonId, started) => mutateMeeting(lessonId, { started }),
     refreshSupportSummary,
     saveProfileInfo,
+    downloadCalendar,
     importTasksBatch,
     importEventsBatch,
     signInLive,
