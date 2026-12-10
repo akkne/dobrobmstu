@@ -3,7 +3,7 @@ import { preferences } from "../lib/preferences";
 import "./portal.css";
 
 export const metadata: Metadata = {
-  title: { default: "поток. · potok.", template: "%s · поток." },
+  title: { default: "Burmalstu", template: "%s · Burmalstu" },
   description: "Единая цифровая университетская платформа. Your university in one place.",
 };
 
