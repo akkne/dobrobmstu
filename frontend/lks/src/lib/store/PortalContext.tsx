@@ -521,7 +521,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       setScheduleState({ status: "loading", groupId: targetGroup, rangeKey });
       try {
         const fetched = await fetchGroupSchedule(
-          targetGroup,
+          groupOptions.find((option) => option.id === targetGroup)?.name ?? targetGroup,
           fromIso,
           toIso,
           currentLang,
@@ -572,7 +572,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [],
+    [groupOptions],
   );
 
   const ssoUserId = ssoUser?.role === "teacher" ? null : ssoUser?.id ?? null;
