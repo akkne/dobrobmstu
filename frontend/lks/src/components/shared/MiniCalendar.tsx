@@ -86,7 +86,7 @@ export function MonthGrid({
             <span
               className={
                 isToday
-                  ? "grid h-6 w-6 place-items-center rounded-full bg-accent-cta text-white"
+                  ? "grid h-6 w-6 place-items-center rounded-full bg-accent-cta text-accent-cta-ink"
                   : ""
               }
             >

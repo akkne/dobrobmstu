@@ -43,7 +43,7 @@
 | [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
 | [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
 | [Таблица расписания и отписка в Telegram](0039-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
-| [Задачи из AI-плана на «Обзоре»](0040-overview-study-plan.md) | 2026-12-09 |
+| [Задачи из AI-плана на «Главной»](0040-overview-study-plan.md) | 2026-12-09 |
 | [Вкладка «Университет» в доке](0041-university-dock.md) | 2026-12-09 |
 | [Меню профиля и настройки](0042-account-navigation.md) | 2026-12-09 |
 | [Сценарии автономного портала](0043-offline-portal-workflows.md) | 2026-12-09 |
@@ -75,7 +75,8 @@
 | [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
 | [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
-| [Дедлайны и календарь на «Обзоре»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
+| [Дедлайны и календарь на «Главной»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
 | [Список задач в разделе «Учёба»](0079-study-task-list.md) | 2026-12-10 |
+| [Тёмная палитра и название главной страницы портала](0080-portal-dark-palette.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

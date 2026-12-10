@@ -7,7 +7,7 @@ import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { tr } from "@/lib/i18n/dictionaries";
+import { SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
 import { formatTimeRange } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 
@@ -45,7 +45,7 @@ export function LeadView() {
         title={tr(lang, "Режим старосты", "Group representative")}
         eyebrow={<Chip>{group}</Chip>}
         backHref="/"
-        backLabel={tr(lang, "Обзор", "Overview")}
+        backLabel={word(lang, SCREEN_TITLES.overview)}
       />
 
       {effectiveRole !== "lead" ? (

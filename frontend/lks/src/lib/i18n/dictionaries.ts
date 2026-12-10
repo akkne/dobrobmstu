@@ -68,7 +68,7 @@ export const TICKET_STATUS: Record<"pending" | "in_progress" | "resolved", [stri
 };
 
 export const SCREEN_TITLES: Record<string, [string, string]> = {
-  overview: ["Обзор", "Overview"],
+  overview: ["Главная", "Home"],
   calendar: ["Календарь", "Calendar"],
   study: ["Учёба", "Study"],
   lesson: ["Учёба", "Study"],
