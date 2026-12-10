@@ -180,6 +180,15 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
     }
 
+    public async Task<HomeworkAudience> HomeworkAudienceAsync(string lessonId, CancellationToken ct)
+    {
+        var data = await ReadAsync("Directory", $"/internal/v1/lessons/{Uri.EscapeDataString(lessonId)}/homework-audience", ct);
+        var audience = data.Deserialize<HomeworkAudience>(JsonSerializerOptions.Web);
+        if (audience?.Id != lessonId || string.IsNullOrWhiteSpace(audience.Title) || audience.AccountIds is null ||
+            audience.AccountIds.Contains(Guid.Empty)) throw PlannerError.Unavailable();
+        return audience;
+    }
+
     public async Task CheckTeachingLessonAsync(string lessonId, CancellationToken ct)
     {
         var data = await ReadAsync("Scheduling", $"/internal/v1/teaching/lessons/{lessonId}", ct);

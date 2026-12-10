@@ -34,6 +34,14 @@ public sealed class OwnerStub : HttpMessageHandler
         if (!Guid.TryParse(token, out var id)) return Result(HttpStatusCode.Unauthorized);
         var teacher = id == CourseTeacher || id == OtherTeacher;
         if (path == "/api/v1/users/me") return Result(HttpStatusCode.OK, new { id, role = teacher ? "teacher" : "student" });
+        if (path.EndsWith("/homework-audience", StringComparison.Ordinal))
+        {
+            var lessonId = path.Split('/')[4];
+            var lesson = TeachingLessons.SingleOrDefault(x => (string?)x["id"] == lessonId);
+            return id == CourseTeacher && lesson is not null
+                ? Result(HttpStatusCode.OK, new { id = lessonId, title = "Discrete mathematics", offeringId = Offering, accountIds = new[] { Student, CourseStudent } })
+                : Result(HttpStatusCode.NotFound);
+        }
         const string teaching = "/internal/v1/teaching/lessons";
         if (path == teaching || path.StartsWith(teaching + "/", StringComparison.Ordinal))
         {
