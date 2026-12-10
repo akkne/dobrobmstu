@@ -52,7 +52,7 @@ import {
   validInterval,
 } from "@/lib/i18n/format";
 import type { TaskCategory, TaskPriority } from "@/lib/schemas/portal";
-import { openAuth } from "@/lib/auth-navigation";
+import { openAuth, openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function GlobalModals() {
@@ -68,7 +68,7 @@ export function GlobalModals() {
     openDialog,
     displayName,
     group,
-    availableGroups,
+    groupOptions,
     selectGroup,
     lessons,
     tasks,
@@ -170,7 +170,7 @@ export function GlobalModals() {
             onClick={() => {
               resetAndClose();
               if (authMode === "live") {
-                void signOut().then(() => openAuth());
+                void signOut().then(() => openAuthAfterSignOut(lang));
               } else {
                 openAuth();
               }
@@ -204,12 +204,16 @@ export function GlobalModals() {
 
     case "group": {
       title = tr(lang, "Группа", "Group");
-      const filteredGroups = availableGroups
-        .filter((g) => g.toLowerCase().includes(groupQuery.trim().toLowerCase()))
+      const needle = groupQuery.trim().toLowerCase();
+      const filteredGroups = groupOptions
+        .filter(
+          (g) =>
+            g.name.toLowerCase().includes(needle) || g.id.toLowerCase().includes(needle),
+        )
         .slice(0, 60);
       body = (
         <div className="grid gap-3">
-          {availableGroups.length > 5 && (
+          {groupOptions.length > 5 && (
             <label className="glass-inset flex items-center gap-2 rounded-[14px] px-3 py-2">
               <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
               <input
@@ -225,18 +229,18 @@ export function GlobalModals() {
           <div className="grid max-h-[320px] divide-y divide-hairline overflow-y-auto">
             {filteredGroups.map((grp) => (
               <button
-                key={grp}
+                key={grp.id}
                 type="button"
-                aria-pressed={grp === group}
+                aria-pressed={grp.id === group}
                 onClick={() => {
-                  void selectGroup(grp);
+                  void selectGroup(grp.id);
                   resetAndClose();
                 }}
                 className="flex items-center gap-2.5 py-2.5 px-2 text-left hover:bg-inset rounded-[10px] cursor-pointer"
               >
                 <Users className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-                <span className="flex-1 font-medium text-ink">{grp}</span>
-                {grp === group && <Check className="h-4 w-4 text-accent" aria-hidden="true" />}
+                <span className="flex-1 font-medium text-ink">{grp.name}</span>
+                {grp.id === group && <Check className="h-4 w-4 text-accent" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -368,7 +372,12 @@ export function GlobalModals() {
         ? UNIVERSITY_WIDGETS.filter((w) => word(lang, w.title).toLowerCase().includes(needle))
         : [];
       const groupMatches = needle
-        ? availableGroups.filter((g) => g.toLowerCase().includes(needle)).slice(0, 10)
+        ? groupOptions
+            .filter(
+              (g) =>
+                g.name.toLowerCase().includes(needle) || g.id.toLowerCase().includes(needle),
+            )
+            .slice(0, 10)
         : [];
 
       const hasAny =
@@ -457,17 +466,17 @@ export function GlobalModals() {
                 ))}
                 {groupMatches.map((grp) => (
                   <button
-                    key={grp}
+                    key={grp.id}
                     type="button"
                     onClick={() => {
-                      void selectGroup(grp);
+                      void selectGroup(grp.id);
                       resetAndClose();
                       router.push("/calendar");
                     }}
                     className="flex items-center gap-2.5 py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
                   >
                     <Users className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-                    <span className="text-ink">{grp}</span>
+                    <span className="text-ink">{grp.name}</span>
                   </button>
                 ))}
               </>

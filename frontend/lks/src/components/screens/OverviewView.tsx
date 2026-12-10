@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, CalendarDays, ChevronRight, Notebook, Search, Sparkles, Ticket, Users } from "lucide-react";
+import { Building2, CalendarDays, ChevronRight, Loader2, Notebook, Search, Sparkles, Ticket, Users } from "lucide-react";
 import { LessonRow } from "@/components/shared/LessonRow";
 import { MiniCalendar } from "@/components/shared/MiniCalendar";
 import { Chip } from "@/components/ui/Badges";
@@ -26,6 +26,7 @@ export function OverviewView() {
     overviewView,
     setOverviewView,
     lessons,
+    scheduleLoading,
     scheduleError,
     retrySchedule,
     plan,
@@ -41,7 +42,9 @@ export function OverviewView() {
 
   const [contactQuery, setContactQuery] = useState("");
 
-  const todayLessons = lessons.filter((item) => item.day === TODAY);
+  const todayLessons = lessons
+    .filter((item) => item.day === TODAY)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id));
   const upcomingPlanSlots = (() => {
     const picked: typeof plan.slots = [];
     for (const slot of plan.slots) {
@@ -218,8 +221,13 @@ export function OverviewView() {
               </Link>
             </div>
 
-            {scheduleError ? (
-              <div className="glass-inset grid gap-2 rounded-[14px] p-3">
+            {scheduleLoading ? (
+              <div role="status" aria-live="polite" className="flex items-center gap-2 text-[13px] text-ink-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+                <span>{tr(lang, "Загрузка расписания…", "Loading schedule…")}</span>
+              </div>
+            ) : scheduleError ? (
+              <div role="alert" className="glass-inset grid gap-2 rounded-[14px] p-3">
                 <p className="text-[13px] text-danger">{scheduleError.message}</p>
                 {scheduleError.requestId && (
                   <code className="font-mono text-[11px] text-ink-muted">

@@ -84,6 +84,9 @@ async function refreshSession(refreshToken: string, lang: Language): Promise<boo
       return false;
     }
     const json: unknown = await res.json();
+    if (readStoredTokens().refresh !== refreshToken) {
+      return false;
+    }
     if (
       json &&
       typeof json === "object" &&
@@ -209,6 +212,7 @@ export async function apiVoid(
     body?: unknown;
     lang: Language;
     idempotencyKey?: string;
+    signal?: AbortSignal;
   },
 ): Promise<void> {
   const res = await apiFetch(path, options);

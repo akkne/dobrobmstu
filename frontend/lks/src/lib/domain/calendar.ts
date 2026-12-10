@@ -112,7 +112,7 @@ export function computeCalendarEventsForDay(params: {
 
   const sorted: CalendarTimelineItem[] = scheduled
     .map((item) => ({ ...item, lane: 0, lanes: 1 }))
-    .sort((a, b) => a.start - b.start);
+    .sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id));
 
   let slice: CalendarTimelineItem[] = [];
   let laneEnds: number[] = [];

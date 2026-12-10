@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -36,9 +36,10 @@ export function AuthView() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ code: string; fallback?: string } | null>(null);
   const [status, setStatus] = useState<"mail" | "resent" | "confirmed" | "accountCreated" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   function showMode(next: AuthMode) {
     const url = new URL(location.href);
@@ -48,24 +49,30 @@ export function AuthView() {
   }
 
   function switchMode(next: AuthMode) {
-    if (submitting) return;
+    if (submittingRef.current || submitting) return;
     showMode(next);
     setPassword("");
     setToken("");
-    setError("");
+    setError(null);
     setStatus(null);
   }
 
   function showError(err: unknown) {
-    setError(err instanceof PortalApiError ? err.code : "upstream_unavailable");
+    if (err instanceof PortalApiError) {
+      setError({ code: err.code, fallback: err.message });
+    } else {
+      setError({ code: "upstream_unavailable" });
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
-    setError("");
+    if (submittingRef.current || submitting) return;
+    submittingRef.current = true;
+    setError(null);
     setStatus(null);
     setSubmitting(true);
+    let navigating = false;
     try {
       if (mode === "recovery") {
         await requestPasswordResetSso(email.trim(), lang);
@@ -85,6 +92,7 @@ export function AuthView() {
         setStatus("confirmed");
       }
       await signInLive(email.trim(), password);
+      navigating = true;
       location.replace(authDestination(location.origin, location.hash));
     } catch (err) {
       if (err instanceof PortalApiError && err.code === "email_unconfirmed") {
@@ -94,13 +102,17 @@ export function AuthView() {
         showError(err);
       }
     } finally {
-      setSubmitting(false);
+      if (!navigating) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   }
 
   async function resend() {
-    if (submitting || !email.trim()) return;
-    setError("");
+    if (submittingRef.current || submitting || !email.trim()) return;
+    submittingRef.current = true;
+    setError(null);
     setStatus(null);
     setSubmitting(true);
     try {
@@ -109,6 +121,7 @@ export function AuthView() {
     } catch (err) {
       showError(err);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -120,10 +133,16 @@ export function AuthView() {
     confirm: tr(lang, "Подтвердите email", "Verify your email"),
   }[mode];
   const action = {
-    signin: tr(lang, "Войти", "Sign in"),
-    register: tr(lang, "Создать аккаунт", "Create account"),
-    recovery: tr(lang, "Запросить письмо", "Request a reset email"),
-    confirm: tr(lang, "Подтвердить и войти", "Verify and sign in"),
+    signin: submitting ? tr(lang, "Вход…", "Signing in…") : tr(lang, "Войти", "Sign in"),
+    register: submitting
+      ? tr(lang, "Создание…", "Creating…")
+      : tr(lang, "Создать аккаунт", "Create account"),
+    recovery: submitting
+      ? tr(lang, "Отправка…", "Sending…")
+      : tr(lang, "Запросить письмо", "Request a reset email"),
+    confirm: submitting
+      ? tr(lang, "Проверка…", "Verifying…")
+      : tr(lang, "Подтвердить и войти", "Verify and sign in"),
   }[mode];
   const messages = {
     mail: tr(lang, "Если аккаунт существует, письмо для сброса пароля отправлено.", "If your account exists, we sent a password reset email."),
@@ -131,9 +150,11 @@ export function AuthView() {
     confirmed: tr(lang, "Email подтверждён. Войдите в аккаунт.", "Email verified. You can now sign in."),
     accountCreated: tr(lang, "Аккаунт создан. Войдите, чтобы продолжить.", "Account created. Sign in to continue."),
   };
-  const errorMessage = error === "invalid_token"
-    ? tr(lang, "Код неверный или истёк. Запросите новый код.", "The code is invalid or has expired. Request a new one.")
-    : mapApiErrorMessage(error, lang);
+  const errorMessage = error
+    ? error.code === "invalid_token"
+      ? tr(lang, "Код неверный или истёк. Запросите новый код.", "The code is invalid or has expired. Request a new one.")
+      : mapApiErrorMessage(error.code, lang, error.fallback)
+    : "";
 
   return (
     <GlassPanel className="w-full max-w-[440px] grid gap-5">
@@ -165,7 +186,7 @@ export function AuthView() {
         </div>
       )}
 
-      <form onSubmit={submit} className="grid gap-3">
+      <form onSubmit={submit} aria-busy={submitting} className="grid gap-3">
         {mode === "register" && (
           <label className="grid gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Имя и фамилия", "Display name")}
@@ -175,6 +196,9 @@ export function AuthView() {
               autoComplete="name"
               required
               maxLength={100}
+              disabled={submitting}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "auth-error" : undefined}
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               className={fieldClass}
@@ -189,6 +213,9 @@ export function AuthView() {
             autoComplete="username"
             required
             maxLength={254}
+            disabled={submitting}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "auth-error" : undefined}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             className={fieldClass}
@@ -201,6 +228,9 @@ export function AuthView() {
               name="code"
               autoComplete="one-time-code"
               required
+              disabled={submitting}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "auth-error" : undefined}
               value={token}
               onChange={(event) => setToken(event.target.value)}
               className={fieldClass}
@@ -217,6 +247,9 @@ export function AuthView() {
               required
               minLength={mode === "register" ? 12 : undefined}
               maxLength={128}
+              disabled={submitting}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "auth-error" : undefined}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className={fieldClass}
@@ -227,7 +260,11 @@ export function AuthView() {
           </label>
         )}
         {status && <p role="status" className="text-[13px] text-success">{messages[status]}</p>}
-        {error && <p role="alert" className="text-[13px] text-danger">{errorMessage}</p>}
+        {error && (
+          <p id="auth-error" role="alert" aria-live="assertive" className="text-[13px] text-danger">
+            {errorMessage}
+          </p>
+        )}
         <PrimaryPill type="submit" loading={submitting} className="w-full justify-center">
           {action}
         </PrimaryPill>

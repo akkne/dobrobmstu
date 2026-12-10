@@ -16,9 +16,16 @@ import { tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function AssistantView() {
+  const { authMode, ssoUser } = usePortal();
+  const sessionKey = `${authMode}:${ssoUser?.id ?? "anon"}`;
+  return <AssistantSessionView key={sessionKey} />;
+}
+
+function AssistantSessionView() {
   const {
     lang,
     group,
+    selectedGroupName,
     lessons,
     pendingTasks,
     aiHistory,
@@ -58,11 +65,17 @@ export function AssistantView() {
             {tr(lang, "AI-помощник", "AI Assistant")}
           </h1>
           <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              `Расписание группы ${group}, дедлайны, кампус и черновики обращений`,
-              `${group} timetable, deadlines, campus locations and ticket drafts`,
-            )}
+            {selectedGroupName
+              ? tr(
+                  lang,
+                  `Расписание группы ${selectedGroupName}, дедлайны, кампус и черновики обращений`,
+                  `${selectedGroupName} timetable, deadlines, campus locations and ticket drafts`,
+                )
+              : tr(
+                  lang,
+                  "Дедлайны, кампус и черновики обращений",
+                  "Deadlines, campus locations and ticket drafts",
+                )}
           </p>
         </div>
 

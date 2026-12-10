@@ -18,7 +18,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DEMO_ROLES, tr, word } from "@/lib/i18n/dictionaries";
 import type { DemoRole } from "@/lib/schemas/portal";
-import { openAuth } from "@/lib/auth-navigation";
+import { openAuth, openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function ProfileView() {
@@ -28,7 +28,7 @@ export function ProfileView() {
     ssoUser,
     displayName,
     profileInfo,
-    group,
+    selectedGroupName,
     role,
     effectiveRole,
     setRole,
@@ -90,7 +90,7 @@ export function ProfileView() {
                     className="btn-glass-pill !min-h-[28px] !px-2.5 !text-[12px]"
                   >
                     <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{group}</span>
+                    <span>{selectedGroupName || tr(lang, "Группа не выбрана", "No group selected")}</span>
                   </button>
                 </div>
               </div>
@@ -138,7 +138,7 @@ export function ProfileView() {
             {authMode === "live" && ssoUser ? (
               <DangerPill
                 onClick={() => {
-                  void signOut().then(() => openAuth());
+                  void signOut().then(() => openAuthAfterSignOut(lang));
                 }}
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />

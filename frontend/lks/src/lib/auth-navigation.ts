@@ -12,8 +12,19 @@ export function openAuth(mode: "signin" | "register" = "signin"): void {
   location.assign(new URL(`${location.origin}/auth?mode=${mode}#${state}`));
 }
 
+export function openAuthAfterSignOut(lang?: "ru" | "en"): void {
+  const url = new URL(`${location.origin}/auth`);
+  if (lang) url.searchParams.set("lang", lang);
+  location.assign(url);
+}
+
 export function authDestination(origin: string, hash: string): string {
-  const target = new URLSearchParams(hash.slice(1)).get("returnTo");
+  const params = new URLSearchParams(hash.slice(1));
+  if (!params.has("returnTo")) {
+    return new URL("/calendar", origin).href;
+  }
+
+  const target = params.get("returnTo");
   if (!target?.startsWith("/") || !URL.canParse(target, origin)) return "/";
 
   const url = new URL(target, origin);

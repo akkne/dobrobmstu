@@ -43,8 +43,11 @@ export async function registerSso(
   });
 }
 
-export async function fetchCurrentSsoUser(lang: Language): Promise<SsoUser> {
-  return apiJson("/api/v1/users/me", SsoUserSchema, { lang });
+export async function fetchCurrentSsoUser(
+  lang: Language,
+  signal?: AbortSignal,
+): Promise<SsoUser> {
+  return apiJson("/api/v1/users/me", SsoUserSchema, { lang, signal });
 }
 
 export async function updateDisplayNameSso(displayName: string, lang: Language): Promise<SsoUser> {
