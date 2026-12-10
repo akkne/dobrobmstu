@@ -72,6 +72,18 @@ jobs:
       - name: Verify personal planning through the gateway
         if: github.ref_name == 'feat/ai-personal-planning'
         run: PYTHONPATH=tests python tests/academic/ai_personal_planning.py
+      - uses: actions/setup-node@v6
+        if: github.ref_name == 'feat/ai-personal-planning'
+        with:
+          node-version-file: frontend/lks/.nvmrc
+      - name: Verify AI-003 in the real browser and portal
+        if: github.ref_name == 'feat/ai-personal-planning'
+        run: |
+          docker compose up -d --build lks
+          cd frontend/lks
+          npm ci
+          npx playwright install --with-deps chromium
+          LKS_AI_LIVE_URL=http://127.0.0.1:3000 npx playwright test tests/ai-planning-live.spec.ts --project desktop
       - name: Show isolated container state
         if: failure()
         run: docker compose ps --all

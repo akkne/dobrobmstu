@@ -1,5 +1,6 @@
 """Exercise AI Call and Personal Planner against the disposable academic stack."""
 
+import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta, timezone
@@ -18,11 +19,11 @@ def run():
     def account():
         login = f"plan-{uuid4().hex}@example.test"
         password = secrets.token_hex(18)
-        call(api, "/users", body={"email": login, "password": password, "displayName": "Planning Smoke"}, expected=(200, 201))
-        return call(api, "/session", body={"login": login, "password": password})["accessToken"]
+        profile = call(api, "/users", body={"email": login, "password": password, "displayName": "Planning Smoke"}, expected=(200, 201))
+        return profile["id"], call(api, "/session", body={"login": login, "password": password})["accessToken"]
 
-    original = account()
-    other = account()
+    student, original = account()
+    _, other = account()
 
     def ask(path, body, token=original, headers=None, expected=(200,)):
         return call(api, assistant + path, body=body, token=token, idempotency_key=headers, expected=expected)
@@ -32,6 +33,24 @@ def run():
     start = datetime.combine(tomorrow, time.min, timezone.utc)
     end = start + timedelta(days=4)
     qs = urlencode({"from": start.isoformat(), "to": end.isoformat()})
+    admin = call(api, "/session", body={
+        "login": os.environ["SSO_ADMIN_EMAIL"], "password": os.environ["SSO_ADMIN_PASSWORD"],
+    })["accessToken"]
+    prefix = f"plan-{uuid4().hex[:10]}"
+    for path, data in [
+        ("/admin/academic/groups", {"id": prefix, "name": prefix}),
+        ("/admin/academic/profiles", {"id": prefix, "accountId": student, "name": "Planning Smoke"}),
+        ("/admin/academic/memberships", {"id": prefix, "studentProfileId": prefix,
+                                        "groupId": prefix, "validFrom": (now.date() - timedelta(days=1)).isoformat()}),
+    ]:
+        call(api, path, token=admin, body=data, expected=(200, 201))
+    call(api, f"/admin/scheduling/lessons/{prefix}", method="PUT", token=admin, expected=(200, 201),
+         idempotency_key=prefix, body={
+            "revision": 0, "title": "CI scheduled lesson", "groupIds": [prefix], "subgroupIds": [],
+            "startsAt": (start + timedelta(hours=11)).isoformat(),
+            "endsAt": (start + timedelta(hours=12)).isoformat(),
+         })
+
     payload = {"text": "Tomorrow 18:00 to 19:30 gym"}
     key = uuid4().hex
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -47,6 +66,7 @@ def run():
     call(api, f"/planner/events/{event['id']}", token=other, expected=(404,))
     calendar = call(api, f"/me/calendar?{qs}", token=original)
     assert [i["sourceId"] for i in calendar["items"] if i["kind"] == "personalEvent"] == [event["id"]]
+    assert any(i["kind"] == "lesson" and i["sourceId"] == prefix for i in calendar["items"])
 
     def propose():
         return ask("/proposals", {
@@ -59,7 +79,7 @@ def run():
     assert not call(api, "/planner/tasks", token=original)["items"]
     selected = [x for x in draft["items"] if x["title"] == "CI draft selected"]
     assert len(selected) >= 2
-    assert all(x["startsAt"] >= (start + timedelta(hours=11)).isoformat() for x in selected)
+    assert all(x["startsAt"] >= (start + timedelta(hours=12)).isoformat() for x in selected)
     daily = {}
     for x in draft["items"]:
         t0, t1 = (datetime.fromisoformat(x[k]) for k in ("startsAt", "endsAt"))
