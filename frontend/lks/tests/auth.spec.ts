@@ -26,6 +26,33 @@ function createDeferred<T = void>() {
   return { promise, resolve };
 }
 
+for (const { role, lang, title } of [
+  { role: null, lang: "ru", title: "404 · Страница не найдена" },
+  { role: "student", lang: "ru", title: "404 · Страница не найдена" },
+  { role: "teacher", lang: "en", title: "404 · Page not found" },
+]) {
+  test(`unknown URL stays on a standalone 404 for ${role ?? "guests"}`, async ({ page }) => {
+    await page.goto("/auth");
+    if (lang === "en") {
+      await page.getByRole("button", { name: /Переключить язык/ }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    }
+    await page.route("**/api/v1/users/me", route => route.fulfill({ json: { ...account, role } }));
+    if (role) {
+      await page.evaluate(() => {
+        sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
+      });
+    }
+
+    const response = await page.goto("/unknown-lks-page");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await expect(page).toHaveURL(/\/unknown-lks-page$/);
+    await expect(page.locator("header, nav, a, button")).toHaveCount(0);
+  });
+}
+
 test("registration resumes after email verification and returns to the portal page", async ({ page, baseURL }) => {
   const destination = "/profile?from=schedule&date=2026-12-10#details";
   let registered = false;
@@ -82,6 +109,19 @@ test("sign-in uses the portal home for a return address outside connected servic
   await page.getByLabel("Password").fill("my-test-password");
   await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(baseURL + "/");
+});
+
+test("sign-in from Telegram returns to notification settings", async ({ page }) => {
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 401 }));
+  await page.route("**/api/v1/session", (route) => route.fulfill({ json: session }));
+  await page.route("**/notifications?lang=en", (route) =>
+    route.fulfill({ contentType: "text/plain", body: "Notification settings" }),
+  );
+  await page.goto("/auth?mode=signin&lang=en#returnTo=%2Fnotifications%3Flang%3Den");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill("my-test-password");
+  await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL("/notifications?lang=en");
 });
 
 test("login prevents duplicate submission, translates errors, and opens schedule on success", async ({ page, baseURL }) => {

@@ -27,6 +27,15 @@ public sealed class DirectoryQueries(DirectoryDb db, DirectoryAccess access, Act
     public async Task<object> GroupsAsync(CancellationToken ct) =>
         await access.ReadableGroups().OrderBy(x => x.Id).Select(x => new { x.Id, x.Name }).ToListAsync(ct);
 
+    public async Task<object> ScheduleGroupsAsync(string query, CancellationToken ct)
+    {
+        var term = query.Trim().ToLowerInvariant();
+        if (term.Length is 0 or > 200) throw DirectoryError.Invalid("query");
+        return await db.Groups.Where(x => x.Id.ToLower() == term || x.Name.ToLower() == term)
+            .OrderByDescending(x => x.Id.ToLower() == term).ThenBy(x => x.Id)
+            .Take(10).Select(x => new { x.Id, x.Name }).ToListAsync(ct);
+    }
+
     public async Task<object> GroupAsync(string id, CancellationToken ct) =>
         await access.ReadableGroups().Where(x => x.Id == id).Select(x => new { x.Id, x.Name, x.Program, x.Unit }).SingleOrDefaultAsync(ct) ?? throw DirectoryError.Missing();
 

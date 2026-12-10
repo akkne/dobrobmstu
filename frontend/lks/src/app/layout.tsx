@@ -3,8 +3,6 @@ import React from "react";
 import "@fontsource-variable/inter";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
-import { PortalProvider } from "@/lib/store/PortalContext";
-import { AppShell } from "@/components/shell/AppShell";
 
 export const metadata: Metadata = {
   title: "Burmalstu · Университетский портал",
@@ -33,11 +31,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>
-        <PortalProvider>
-          <AppShell>{children}</AppShell>
-        </PortalProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

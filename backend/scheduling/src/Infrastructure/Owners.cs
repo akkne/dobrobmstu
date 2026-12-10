@@ -13,9 +13,10 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
     {
         var row = await GetAsync("sso", Telegram ? "/internal/v1/telegram/profile" : "/api/v1/users/me", ct);
         var role = Text(row, "role")?.ToLowerInvariant();
+        if (Telegram && role is ("admin" or "lead")) role = "student";
         if (!Guid.TryParse(Text(row, "id"), out var id) || id == Guid.Empty || role is not ("student" or "teacher" or "admin"))
             throw Fault.Down();
-        return new(id, Telegram && role == "admin" ? "student" : role);
+        return new(id, role);
     }
 
     public async Task<GroupAccess> AccessAsync(string id, CancellationToken ct)

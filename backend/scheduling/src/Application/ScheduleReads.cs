@@ -46,6 +46,17 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
         return lesson is not null && await placements.VisibleAsync(lesson, actor, ct);
     }
 
+    public async Task<object> WholeGroupScheduleAsync(string group, Interval time, CancellationToken ct)
+    {
+        if (group.Length > 128) throw Fault.Invalid();
+        var items = await db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled" &&
+                x.GroupIds.Contains(group) && x.SubgroupIds.Length == 0 &&
+                x.StartsAt < time.End && time.Start < x.EndsAt)
+            .OrderBy(x => x.StartsAt).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.Title, x.StartsAt, x.EndsAt, x.Room }).ToArrayAsync(ct);
+        return new { items };
+    }
+
     public async Task<object> RoomsAsync(Interval time, int capacity, string[] equipment, int skip, int limit, CancellationToken ct)
     {
         if (capacity < 0 || equipment.Length > 20 || equipment.Any(x => x.Length > 100)) throw Fault.Invalid();

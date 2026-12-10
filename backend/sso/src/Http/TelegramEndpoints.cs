@@ -14,9 +14,11 @@ internal static class TelegramEndpoints
             .AddEndpointFilter<TransactionFilter>().AddEndpointFilter<AuthenticationFilter>();
         member.MapGet("", async (Caller caller, TelegramLinks links, CancellationToken ct) =>
             Results.Ok(new { linked = await links.IsLinkedAsync(caller.Account.Id, ct) }));
-        member.MapPost("", async (Caller caller, TelegramLinks links, IOptions<TelegramOptions> options, CancellationToken ct) =>
+        member.MapPost("", async (HttpContext http, Caller caller, TelegramLinks links, IOptions<TelegramOptions> options, CancellationToken ct) =>
         {
-            if (!options.Value.Enabled) return Results.Json(new { code = "telegram_unavailable" }, statusCode: 503);
+            if (!options.Value.Enabled)
+                return Errors.Response(http, StatusCodes.Status503ServiceUnavailable, ErrorCodes.TelegramUnavailable,
+                    "Подключение Telegram пока недоступно.", "Telegram linking is currently unavailable.");
             var challenge = await links.IssueAsync(caller.Account.Id, ct);
             return Results.Json(new { url = $"https://t.me/{options.Value.BotName}?start={challenge.Token}", challenge.ExpiresAt }, statusCode: 201);
         });
@@ -35,6 +37,11 @@ internal static class TelegramEndpoints
         }).AddEndpointFilter<TransactionFilter>();
         bot.MapPost("/redeem", async (TelegramRedemption input, TelegramLinks links, CancellationToken ct) =>
             await links.RedeemAsync(input.Token, input.ChatId, input.Language, ct) ? Results.NoContent() : Results.NotFound());
+        bot.MapPut("/preferences", async (TelegramPreference input, TelegramLinks links, CancellationToken ct) =>
+        {
+            var identity = await links.UpdatePreferenceAsync(input.ChatId, input.LinkId, input.Action, input.Value, ct);
+            return identity is null ? Results.NotFound() : Results.Ok(identity);
+        });
         bot.MapGet("/resolve", async (Guid? userId, long? chatId, TelegramLinks links, CancellationToken ct) =>
         {
             if (userId.HasValue == chatId.HasValue) return Results.BadRequest();
