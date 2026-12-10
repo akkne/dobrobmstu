@@ -1,0 +1,37 @@
+# Imported volumes belong to the generated jury project.
+services:
+  kafka:
+    image: apache/kafka:4.3.1
+    environment:
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+  ai-call-db:
+    profiles: !reset []
+  ai-call-migrate:
+    profiles: !reset []
+    image: ${COMPOSE_PROJECT_NAME}-ai-call-migrate
+  ai-call-service:
+    depends_on:
+      ai-call-migrate:
+        condition: service_completed_successfully
+  scheduling:
+    volumes:
+      - ./.jury-runtime/schedule/bmstu-teachers.json:/schedule/bmstu-teachers.json:ro
+  portal-service:
+    volumes:
+      - ./.jury-runtime/schedule:/schedule:ro
+  academic-directory-redis:
+    volumes: [academic-directory-rdb:/data]
+  scheduling-redis:
+    volumes: [scheduling-rdb:/data]
+  planner-redis:
+    volumes: [planner-rdb:/data]
+  messenger-redis:
+    volumes: [messenger-rdb:/data]
+  news-redis:
+    volumes: [news-rdb:/data]
+volumes:
+  academic-directory-rdb:
+  scheduling-rdb:
+  planner-rdb:
+  messenger-rdb:
+  news-rdb:
