@@ -73,5 +73,6 @@
 | [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
 | [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
+| [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
