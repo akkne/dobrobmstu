@@ -7,7 +7,7 @@ import type { Locale } from "../../admin/src/contracts";
 import { landing, type LandingCopy } from "./copy";
 import { FlowLines } from "./flow-lines";
 
-const sections = ["/#features", "/#students", "/#instructors", "/news"];
+const sections = ["/landing#features", "/landing#students", "/landing#instructors", "/news"];
 
 function Navigation({ locale, text }: { locale: Locale; text: LandingCopy }) {
   return <nav aria-label={locale === "ru" ? "Основная навигация" : "Main navigation"}>
@@ -26,7 +26,7 @@ export function LandingHeader({ locale, theme }: { locale: Locale; theme: "light
   return <>
     <SkipLink locale={locale} />
     <header className="site-header landing-header"><div className="header-inner">
-      <Link href="/" className="brand"><Waves /><span>{text.brand}</span></Link>
+      <Link href="/landing" className="brand"><Waves /><span>{text.brand}</span></Link>
       <div className="desktop-nav"><Navigation locale={locale} text={text} /></div>
       <div className="header-actions">
         <Preferences locale={locale} theme={theme} />
@@ -44,7 +44,7 @@ export function LandingFooter({ locale }: { locale: Locale }) {
   const text = landing[locale];
   return <footer className="landing-footer"><div className="shell footer-inner">
     <div>
-      <Link href="/" className="brand"><Waves />{text.brand}</Link>
+      <Link href="/landing" className="brand"><Waves />{text.brand}</Link>
       <p className="muted">{text.footer}</p>
     </div>
     <nav aria-label={locale === "ru" ? "Ссылки портала" : "Portal links"}>
