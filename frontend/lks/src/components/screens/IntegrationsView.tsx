@@ -25,6 +25,9 @@ export function IntegrationsView() {
   return <div className="grid gap-5">
     <PageHeader
       title={tr(lang, "Интеграции календарей", "Calendar integrations")}
+      subtitle={tr(lang,
+        "Подключение Google Calendar и iCloud временно недоступно. Для подключения требуется верификация портала со стороны Google и Apple.",
+        "Google Calendar and iCloud connections are temporarily unavailable. Google and Apple need to verify the portal first.")}
       backHref="/settings"
       backLabel={tr(lang, "Настройки", "Settings")}
     />
