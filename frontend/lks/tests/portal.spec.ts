@@ -162,7 +162,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("button", { name: /Добавить в календарь/ })).toBeVisible();
   });
 
-  test("AI quick question, source navigation, and ticket draft workflow", async ({ page }) => {
+  test("AI quick question, source navigation, and support sign-in", async ({ page }) => {
     await page.goto("/ai");
 
     await page.getByRole("button", { name: /Когда следующая пара/ }).click();
@@ -177,13 +177,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
 
     await page.goto("/tickets");
-    await page.getByLabel(/Местоположение/).fill("Главный корпус, 322к");
-    await page.getByLabel(/Что нужно сделать/).fill("Не включается проектор на паре");
-    await page.getByRole("button", { name: /Предпросмотр черновика/ }).click();
-
-    await expect(page.getByText("Предпросмотр черновика")).toBeVisible();
-    await page.getByRole("button", { name: /Подтвердить и отправить/ }).click();
-    await expect(page.getByText("Не включается проектор на паре").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Войти", exact: true })).toHaveAttribute("href", "/auth#returnTo=%2Ftickets");
   });
 
   test("messenger chat selection and outgoing message", async ({ page }) => {
