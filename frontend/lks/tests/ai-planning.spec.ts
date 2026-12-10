@@ -8,6 +8,8 @@ const event = {
   interval: { kind: "timed", startsAt: "2026-12-10T18:00:00+03:00", endsAt: "2026-12-10T19:30:00+03:00" },
 };
 
+test.use({ timezoneId: "UTC" });
+
 test("calendar shows the saved AI event after navigation and reload", async ({ page }) => {
   let saved = false;
   const keys: string[] = [];

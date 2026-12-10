@@ -15,7 +15,15 @@ FULL_DAY = re.compile(
     r"весь день|целый день|целые сутки|круглосуточно|all[- ]day|whole day|entire day", re.IGNORECASE
 )
 DURATION = re.compile(r"час|минут|\bhrs?\b|hour|minut|\bmins?\b", re.IGNORECASE)
+FREE = re.compile(
+    r"не занимать|не занято|не блокиру|свободно|\bfree\b|not busy|do not block|don.t block",
+    re.IGNORECASE,
+)
 MESSAGES = {
+    "busy": (
+        "Уточните, нужно ли отметить время занятым.",
+        "Clarify whether the event should block your time.",
+    ),
     "title": ("Укажите одно событие и его название.", "Describe one event and give its title."),
     "interval.date": ("Укажите однозначную дату.", "Specify an unambiguous date."),
     "interval.startsAt": ("Укажите время начала.", "Specify the start time."),
@@ -114,6 +122,8 @@ def event_input(
         if end.astimezone(UTC) <= start.astimezone(UTC):
             raise Ambiguous("interval")
         interval = {"kind": "timed", "startsAt": start.isoformat(), "endsAt": end.isoformat()}
+    if draft.busy is False and not FREE.search(text):
+        raise Ambiguous("busy")
     result: dict[str, object] = {
         "title": draft.title,
         "busy": draft.busy is not False,

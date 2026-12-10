@@ -1,7 +1,8 @@
+import re
 from datetime import date, time
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -19,6 +20,18 @@ class ProposalRequest(Contract):
     from_: AwareDatetime = Field(alias="from", strict=False)
     to: AwareDatetime = Field(strict=False)
     text: str = Field(default="", max_length=2000)
+
+    @field_validator("from_", "to", mode="before")
+    @classmethod
+    def timestamp(cls, value: object) -> str:
+        if not (
+            isinstance(value, str)
+            and re.fullmatch(
+                r"\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,6})?)?(?:Z|[+-]\d\d:\d\d)", value
+            )
+        ):
+            raise ValueError("Expected ISO 8601 timestamp with offset")
+        return value
 
 
 class RelativeDay(Contract):

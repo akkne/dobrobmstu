@@ -59,7 +59,10 @@ class PlanningNlp:
             else min(settings.output_tokens, 768)
         )
         estimated = (
-            len(text.encode()) + len(system.encode()) + len(json.dumps(schema).encode()) + 1200
+            len(text.encode())
+            + len(system.encode())
+            + len(json.dumps(schema, separators=(",", ":")).encode())
+            + 1200
         )
         if estimated + output > settings.context_length:
             raise ServiceError("question_too_long", 400)

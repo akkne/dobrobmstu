@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ timezoneId: "UTC" });
+
 const account = {
   id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
   email: "student@example.test",
