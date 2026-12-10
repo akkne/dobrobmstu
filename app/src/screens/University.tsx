@@ -65,7 +65,7 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
   const [capacity, setCapacity] = useState("1");
   const [equipment, setEquipment] = useState("");
   const [filter, setFilter] = useState<Filter>();
-  const [map, setMap] = useState(false);
+  const [byBuilding, setByBuilding] = useState(false);
   const [name, setName] = useState("");
   const validCapacity = /^\d+$/.test(capacity) && Number(capacity) >= 1 && Number(capacity) <= 1000;
   const rooms = useResource(() => filter
@@ -101,13 +101,13 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
     <Card>
       <Field label={t("Аудитория или корпус", "Room or building")} value={name} onChangeText={setName} />
       <Row>
-        <Button label={t("Список", "List")} selected={!map} onPress={() => setMap(false)} />
-        <Button label={t("Схема корпусов", "Campus layout")} selected={map} onPress={() => setMap(true)} />
+        <Button label={t("Список", "List")} selected={!byBuilding} onPress={() => setByBuilding(false)} />
+        <Button label={t("По корпусам", "By building")} selected={byBuilding} onPress={() => setByBuilding(true)} />
       </Row>
       {filter && <Label kind="accent">{filter.day} · {filter.start}–{filter.end}</Label>}
     </Card>
-    <Data resource={{ ...rooms, data: result }}>{(records) => map
-      ? buildings?.map((building) => <Card title={building} key={building}>
+    <Data resource={{ ...rooms, data: result }}>{(records) => byBuilding
+      ? buildings?.map((building) => <Card title={building || t("Корпус не указан", "Building unspecified")} key={building}>
         <Row>{records.filter((item) => t(item.buildingRu, item.buildingEn) === building).map((item) =>
           <Button key={item.id} label={item.label} onPress={() => navigate({ name: "room", id: item.id })} />)}</Row>
       </Card>)
@@ -175,7 +175,7 @@ export function RoomDetail({ id }: { id: string }) {
         <Label>{t(item.buildingRu, item.buildingEn)}</Label>
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
         <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
-        <Entry title={t("Доступная среда", "Accessible room")} right={item.accessible ? t("Да", "Yes") : t("Нет", "No")} />
+        <Entry title={t("Доступная среда", "Accessible room")} right={item.accessible == null ? t("Не указано", "Unspecified") : item.accessible ? t("Да", "Yes") : t("Нет", "No")} />
         {(user.role === "teacher" || user.role === "lead") && <Button primary label={t("Подать заявку", "Request booking")}
           onPress={() => navigate({ name: "booking", room: item, day, start: "17:00", end: "18:00" })} />}
       </Card>
@@ -198,7 +198,6 @@ export function RoomDetail({ id }: { id: string }) {
 export function BookingForm({ route }: { route: Extract<Route, { name: "booking" }> }) {
   const { api, t } = useSettings();
   const { navigate } = usePortal();
-  const [title, setTitle] = useState("");
   const [day, setDay] = useState(route.day);
   const [start, setStart] = useState(route.start);
   const [end, setEnd] = useState(route.end);
@@ -210,15 +209,14 @@ export function BookingForm({ route }: { route: Extract<Route, { name: "booking"
     setKey(randomUUID());
   };
   return <Page><Card title={route.room.label}>
-    <Field label={t("Цель заявки", "Purpose")} value={title} onChangeText={setField(setTitle)} editable={!action.busy} maxLength={160} />
     <Field label={t("Дата (ГГГГ-ММ-ДД)", "Date (YYYY-MM-DD)")} value={day} onChangeText={setField(setDay)} editable={!action.busy} maxLength={10} />
     <Field label={t("Начало (ЧЧ:ММ)", "Start (HH:MM)")} value={start} onChangeText={setField(setStart)} editable={!action.busy} maxLength={5} />
     <Field label={t("Конец (ЧЧ:ММ)", "End (HH:MM)")} value={end} onChangeText={setField(setEnd)} editable={!action.busy} maxLength={5} />
     <ActionState action={action} />
-    <Button primary label={t("Отправить заявку", "Submit request")} disabled={action.busy || !title.trim() || !validInterval({ day, start, end })}
+    <Button primary label={t("Отправить заявку", "Submit request")} disabled={action.busy || !validInterval({ day, start, end })}
       onPress={() => confirm(t("Отправить заявку?", "Submit this request?"), () => void action.run(async () => {
         await api.request("/requests", booking, { method: "POST", idempotencyKey: key, body: {
-          kind: route.lessonId ? "transfer" : "booking", roomId: route.room.id, title: title.trim(),
+          kind: route.lessonId ? "transfer" : "booking", roomId: route.room.id, title: route.room.label,
           startsAt: portalTime(day, start), endsAt: portalTime(day, end), lessonId: route.lessonId,
         } });
         navigate({ name: "requests" });

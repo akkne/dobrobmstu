@@ -64,8 +64,8 @@ export const assistant = z.object({
   action: z.object({ kind: z.literal("create_ticket"), service: text, location: text, description: text }).nullish(),
 });
 export const room = z.object({
-  id, label: text, buildingRu: text, buildingEn: text, capacity: z.number(),
-  equipment: z.array(text), accessible: z.boolean(),
+  id, label: text, buildingRu: text.default(""), buildingEn: text.default(""), capacity: z.number(),
+  equipment: z.array(text), accessible: z.boolean().nullish(),
 });
 export type Room = z.infer<typeof room>;
 const portalBooking = z.object({
