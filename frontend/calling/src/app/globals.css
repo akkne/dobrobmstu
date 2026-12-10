@@ -106,7 +106,7 @@
   --status-warning-bg: #fff6e5;
   --status-warning-border: #fde2b2;
 
-  --stage-bg: radial-gradient(ellipse at 56% 42%, #173a66 0%, #0e203b 52%, #081120 100%);
+  --stage-bg: #071226;
   --stage-border: rgba(163, 216, 255, 0.20);
   --stage-specular: rgba(255, 255, 255, 0.16);
   --stage-pod-bg: rgba(9, 17, 34, 0.78);
@@ -179,7 +179,6 @@
   --status-warning-bg: rgba(245, 158, 11, 0.16);
   --status-warning-border: rgba(245, 158, 11, 0.32);
 
-  --stage-bg: radial-gradient(ellipse at 56% 42%, #132d54 0%, #0b182e 54%, #060d1a 100%);
   --stage-border: rgba(148, 180, 235, 0.20);
   --stage-specular: rgba(255, 255, 255, 0.12);
   --stage-pod-bg: rgba(7, 13, 26, 0.82);
