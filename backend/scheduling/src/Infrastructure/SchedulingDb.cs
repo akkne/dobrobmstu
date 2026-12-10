@@ -11,6 +11,8 @@ public sealed class SchedulingDb(DbContextOptions<SchedulingDb> options) : DbCon
     public DbSet<Gate> Gates => Set<Gate>();
     public DbSet<CommandReceipt> Receipts => Set<CommandReceipt>();
     public DbSet<OutboxEvent> Outbox => Set<OutboxEvent>();
+    public DbSet<CatalogScheduleEntry> CatalogScheduleEntries => Set<CatalogScheduleEntry>();
+    public DbSet<CatalogScheduleSnapshot> CatalogScheduleSnapshots => Set<CatalogScheduleSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -25,6 +27,11 @@ public sealed class SchedulingDb(DbContextOptions<SchedulingDb> options) : DbCon
         model.Entity<OutboxEvent>().HasIndex(x => x.EventId).IsUnique();
         model.Entity<OutboxEvent>().HasIndex(x => new { x.EntityType, x.EntityId, x.EntityVersion }).IsUnique();
         model.Entity<OutboxEvent>().HasIndex(x => new { x.PublishedAt, x.Sequence });
+        model.Entity<CatalogScheduleEntry>().HasKey(x => x.Id);
+        model.Entity<CatalogScheduleEntry>().HasIndex(x => new { x.GroupName, x.StartsAt });
+        model.Entity<CatalogScheduleEntry>().HasIndex(x => x.GroupUrlId);
+        model.Entity<CatalogScheduleEntry>().HasIndex(x => x.TeacherIds).HasMethod("gin");
+        model.Entity<CatalogScheduleSnapshot>().Property(x => x.Payload).HasColumnType("jsonb");
     }
 
     // UPDATE acquires a PostgreSQL row lock that lasts through transaction commit.
