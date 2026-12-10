@@ -12,7 +12,7 @@ import { LessonRow } from "./Study";
 
 export function Overview({ feed }: { feed: NoticeFeed }) {
   const { api, t, lang } = useSettings();
-  const { group, user, navigate } = usePortal();
+  const { group, groupName, user, navigate } = usePortal();
   const action = useAction();
   const day = today();
   const end = addDays(day, 7);
@@ -35,7 +35,7 @@ export function Overview({ feed }: { feed: NoticeFeed }) {
   ].sort((a, b) => a.start - b.start).slice(0, 3);
   return <Page>
     <View style={{ gap: 4 }}><Label kind="accent">{formatDay(day, lang, { weekday: "long", day: "numeric", month: "long" })}</Label>
-      <Label kind="title">{t("Главная", "Home")}</Label><Label kind="muted">{[user.displayName, group].filter(Boolean).join(" · ")}</Label></View>
+      <Label kind="title">{t("Главная", "Home")}</Label><Label kind="muted">{[user.displayName, groupName].filter(Boolean).join(" · ")}</Label></View>
     <Card title={t("Ближайшие дедлайны", "Upcoming deadlines")} icon={Clock3}>
       <Data resource={{ ...tasks, data: deadlines }} empty={t("Предстоящих дедлайнов нет", "No upcoming deadlines")}>
         {list => list.map(({ task, remaining }) => <Entry key={task.id} title={task.title} detail={task.subject}

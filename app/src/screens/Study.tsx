@@ -5,11 +5,7 @@ import {
   event, query, retakes, segment, type Lesson,
 } from "../api/contracts";
 import { asPortalTask, readWorkTasks } from "../api/workload";
-import {
-  addDays, dateShort,
-
-  today, validInterval, weekStart,
-} from "../dates";
+import { addDays, dateShort, today, validInterval, weekStart } from "../dates";
 import { loadSchedule, useSchedule } from "../schedule";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm } from "../ui";
@@ -50,7 +46,7 @@ export function EventForm({ initial, groupEvent }: { initial: string; groupEvent
     <ActionState action={action} />
     <Button primary label={t("Сохранить", "Save")} disabled={!title.trim() || !validInterval({ day, start, end }) || action.busy}
       onPress={() => void action.run(async () => {
-        await api.request("/planner/events", event, { method: "POST", body: {
+        await api.request("/group-events", event, { method: "POST", body: {
           title: title.trim(), day, start, end, kind: groupEvent ? "groupEvent" : "personal", groupId: groupEvent ? user.leadGroupId : null,
         } });
         back();

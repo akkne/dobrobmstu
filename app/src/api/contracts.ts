@@ -17,7 +17,8 @@ export type StudentProfileDraft = Pick<StudentProfile, "fullName" | "studentIdNu
   group: string;
   studyMode: StudentProfile["studyMode"] | "";
 };
-export const academic = z.object({ selectedGroupId: text.nullish() });
+export const groupList = z.union([items(group), z.array(group).transform(rows => ({ items: rows }))]);
+export const academic = z.object({ selectedGroupId: text.nullish(), groups: z.array(z.union([text, z.object({ id })])).default([]) });
 export const lesson = z.object({
   id, groupId: id.default(""), title: text, startsAt: text, endsAt: text,
   kind: z.enum(["lecture", "seminar", "practice"]).default("seminar"),
@@ -93,7 +94,7 @@ export const groupPost = z.object({ id, groupId: id, title: text, createdAt: tex
 export const meeting = z.object({ lessonId: id, started: z.boolean(), url: text });
 export const retake = z.object({
   id, title: text, day: text, start: text, end: text, room: text,
-  request: z.object({ id, status: text, revision: z.number() }).nullable(),
+  request: z.object({ id, status: text, revision: z.number().optional() }).nullable(),
 });
 export const retakes = z.object({ slots: z.array(retake) });
 export const notice = z.object({

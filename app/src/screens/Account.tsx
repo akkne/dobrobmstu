@@ -4,7 +4,7 @@ import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
 import { z } from "zod";
 import { ApiError, userSchema } from "../api/client";
-import { group, items, query } from "../api/contracts";
+import { groupList, query } from "../api/contracts";
 import { titles } from "../navigation";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { StudentProfileCard } from "./StudentProfile";
@@ -56,11 +56,11 @@ export function Profile() {
 
 export function Groups() {
   const { api, lang, t } = useSettings();
-  const { group: selected, refreshAcademic, back } = usePortal();
+  const { group: selected, chooseGroup, back } = usePortal();
   const [input, setInput] = useState("");
   const [filter, setFilter] = useState("");
   const action = useAction();
-  const resource = useResource(() => api.request(query("/groups", { q: filter || undefined, limit: 100 }), items(group))
+  const resource = useResource(() => api.request(query("/groups", { q: filter || undefined, limit: 100 }), groupList)
     .then((r) => r.items), `${lang}:${filter}`);
   return <Page><Card>
     <Field label={t("Номер группы", "Group name")} value={input} onChangeText={setInput}
@@ -74,8 +74,7 @@ export function Groups() {
       right={item.id === selected ? t("Выбрана", "Selected") : undefined}
       onPress={() => void action.run(async () => {
         if (item.id !== selected) {
-          await api.command("/academic/me/group", { method: "PUT", body: { groupId: item.id } });
-          refreshAcademic();
+          await chooseGroup(item.id);
         }
         back();
       })} />)}</Data>

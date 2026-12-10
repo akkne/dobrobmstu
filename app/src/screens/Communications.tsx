@@ -193,7 +193,7 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
     } else if (src.kind === "room") navigate({ name: "room", id: src.id });
     else if (src.kind === "teacher") {
       void sourceAction.run(async () => {
-        const { items: instructors } = await api.request(query("/teachers", { query: src.label ?? undefined }), items(teacher));
+        const { items: instructors } = await api.request("/schedule-catalog/teachers", items(teacher));
         const match = instructors.find((item) => item.id === src.id || item.displayName === src.label);
         if (match) navigate({ name: "teacher", teacher: match });
         else navigate({ name: "teachers" });

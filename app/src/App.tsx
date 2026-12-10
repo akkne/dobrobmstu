@@ -12,7 +12,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { ApiError, Gateway, type Language, type User } from "./api/client";
-import { academic } from "./api/contracts";
+import { academic, groupList, studentProfileEnvelope } from "./api/contracts";
 import { allowed, titles, type Route } from "./navigation";
 import { resumePushUpdates, unlinkPush, usePush } from "./push";
 import { Groups, Profile, Settings } from "./screens/Account";
@@ -161,8 +161,21 @@ function Portal({ user, setUser, signOut }: {
   const [menu, setMenu] = useState(false);
   const [version, setVersion] = useState(0);
   const [history, setHistory] = useState<AssistantTurn[]>([]);
-  const academicInfo = useResource(() => api.request("/academic/me", academic), `${user.id}:${lang}`);
-  const group = academicInfo.data?.selectedGroupId ?? null;
+  const groupKey = `burmalstu.mobile.group.${user.id}`;
+  const academicInfo = useResource(async () => {
+    const [available, profile, student, preference] = await Promise.all([
+      api.request("/groups?limit=2000", groupList),
+      api.request("/academic/me", academic),
+      user.role === "student" || user.role === "lead" ? api.request("/users/me/student-profile", studentProfileEnvelope) : null,
+      AsyncStorage.getItem(groupKey),
+    ]);
+    const preferred = [preference, profile.selectedGroupId, user.leadGroupId, student?.studentProfile?.groupId,
+      ...profile.groups.map(g => typeof g === "string" ? g : g.id)];
+    const id = preferred.find(value => value && available.items.some(g => g.id === value));
+    return available.items.find(g => g.id === id) ?? (available.items.length === 1 ? available.items[0] : null);
+  }, `${user.id}:${lang}`);
+  const group = academicInfo.data?.id ?? null;
+  const groupName = academicInfo.data?.name ?? null;
   const route = stack[stack.length - 1];
   const feed = useNoticeFeed();
   const unread = feed.resource.data?.some((item) => !item.readAt);
@@ -171,6 +184,15 @@ function Portal({ user, setUser, signOut }: {
     setHistory([]);
     academicInfo.retry();
   }, [academicInfo.retry]);
+  const chooseGroup = useCallback(async (id: string) => {
+    try {
+      await api.command("/academic/me/group", { method: "PUT", body: { groupId: id } });
+    } catch (error) {
+      if (!(error instanceof ApiError) || ![404, 405].includes(error.status)) throw error;
+    }
+    await AsyncStorage.setItem(groupKey, id);
+    refreshAcademic();
+  }, [api, groupKey, refreshAcademic]);
   const navigate = useCallback((next: Route) => {
     if (!allowed(user.role, next)) return;
     setMenu(false);
@@ -188,8 +210,8 @@ function Portal({ user, setUser, signOut }: {
     setVersion((value) => value + 1);
   }, []);
   const portal = useMemo(() => ({
-    user, setUser, group, refreshAcademic, navigate, back, signOut,
-  }), [user, setUser, group, refreshAcademic, navigate, back, signOut]);
+    user, setUser, group, groupName, chooseGroup, refreshAcademic, navigate, back, signOut,
+  }), [user, setUser, group, groupName, chooseGroup, refreshAcademic, navigate, back, signOut]);
 
   useEffect(() => {
     const handle = BackHandler.addEventListener("hardwareBackPress", () => {

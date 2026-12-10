@@ -343,7 +343,7 @@ export function Lead() {
   const key = `${group}:${lang}`;
   const posts = useResource(() => api.request(query("/group-posts", { groupId: group! }), items(groupPost)).then((r) => r.items), key, Boolean(group));
   const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask).filter((item) => item.ownerGroup === group)), key, Boolean(group));
-  const events = useResource(() => api.request(query("/planner/events", { groupId: group! }), items(event))
+  const events = useResource(() => api.request(query("/group-events", { groupId: group! }), items(event))
     .then((r) => r.items.filter((item) => item.kind === "groupEvent" && item.group === group)), key, Boolean(group));
   return <Page>{group ? <>
     <Card title={group}>
@@ -367,7 +367,7 @@ export function Lead() {
         <Entry title={item.title} detail={`${item.day} · ${item.start}–${item.end}`} />
         <Button label={t("Удалить", "Delete")} disabled={action.busy} onPress={() =>
           confirm(t("Удалить событие группы?", "Delete the group event?"), () => void action.run(async () => {
-            await api.command(`/planner/events/${segment(item.id)}`, { method: "DELETE" });
+            await api.command(`/group-events/${segment(item.id)}`, { method: "DELETE" });
             events.retry();
           }))} />
       </View>)}</Data>

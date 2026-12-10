@@ -127,7 +127,7 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
 const directoryRoom = z.object({
   id: z.string(), number: z.string(), building: z.string(), capacity: z.number(), equipment: z.array(z.string()),
 });
-const roomCard = z.union([roomDetail, directoryRoom]);
+const roomCard = z.union([roomDetail, directoryRoom, z.object({ data: directoryRoom }).transform(r => r.data)]);
 const normalizedRoomCode = (code: string) => code.trim().normalize().toLowerCase().replace(/к/g, "k").replace(/л/g, "l");
 
 export function RoomDetail({ id }: { id: string }) {
@@ -344,8 +344,8 @@ export function Teachers() {
   const { navigate } = usePortal();
   const [input, setInput] = useState("");
   const [filter, setFilter] = useState("");
-  const resource = useResource(() => api.request(query("/teachers", { query: filter || undefined }), items(teacher))
-    .then((r) => r.items), `${filter}:${lang}`);
+  const resource = useResource(() => api.request("/schedule-catalog/teachers", items(teacher))
+    .then(r => r.items.filter(item => [item.displayName, ...item.disciplines].some(text => text.toLocaleLowerCase(lang).includes(filter.toLocaleLowerCase(lang))))), `${filter}:${lang}`);
   return <Page><Card>
     <Field label={t("Имя или предмет", "Name or subject")} value={input} onChangeText={setInput}
       returnKeyType="search" onSubmitEditing={() => setFilter(input.trim())} />

@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react-nati
 import { randomUUID } from "expo-crypto";
 import { z } from "zod";
 import { agendaDay, campusDateTime, personalEvent, readCalendar, type AgendaItem } from "../api/calendar";
-import { query, retakes, segment } from "../api/contracts";
+import { event, items, query, retakes, segment } from "../api/contracts";
 import { addDays, addMonths, dateShort, dayNum, formatDay, monthStart, monthTitle, portalTime, today, validDate, weekLabel, weekStart } from "../dates";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, Toggle, useConfirm, usePalette } from "../ui";
@@ -51,6 +51,8 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
   const end = mode === "week" ? addDays(start, 7) : mode === "day" ? addDays(day, 1) : addMonths(start, 1);
   const data = useResource(() => readCalendar(api, start, end), [lang, start, end, group].join(":"), mode !== "year");
   const lessons = useSchedule(api, mode === "year" ? null : group, start, end);
+  const groupEvents = useResource(() => api.request(query("/group-events", { groupId: group! }), items(event))
+    .then(r => r.items.filter(item => item.day >= start && item.day < end)), [group, start, end, lang].join(":"), Boolean(group) && mode !== "year");
   const repeats = useResource(() => api.request(query("/retakes", { groupId: group ?? undefined }), retakes)
     .then(({ slots }) => slots.filter(s => s.request?.status === "approved" && s.day >= start && s.day < end)),
     [lang, group, start, end].join(":"), Boolean(group) && mode !== "year");
@@ -98,6 +100,8 @@ export function Calendar({ day, mode, select }: { day: string; mode: Mode; selec
       }}</Data></Card>
       <Card title={t("Расписание группы", "Group timetable")}><PickGroup />{group && <Data resource={lessons}>
         {list => list.map(item => <LessonRow lesson={item} key={item.id} />)}</Data>}</Card>
+      {group && <Card title={t("События группы", "Group events")}><Data resource={groupEvents}>{list => list.map(item =>
+        <Entry key={item.id} title={item.title} detail={`${dateShort(item.day, lang)} · ${item.start}–${item.end}`} />)}</Data></Card>}
       {group && <Card title={t("Пересдачи", "Retakes")}><Data resource={repeats}>
         {list => list.map(item => <Entry key={item.id} title={item.title} detail={`${dateShort(item.day, lang)} · ${item.start}–${item.end}`}
           onPress={() => navigate({ name: "retakes" })} />)}</Data></Card>}

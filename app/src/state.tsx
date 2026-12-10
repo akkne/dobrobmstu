@@ -25,6 +25,8 @@ type Portal = {
   user: User;
   setUser: (user: User) => void;
   group: string | null;
+  groupName: string | null;
+  chooseGroup: (id: string) => Promise<void>;
   refreshAcademic: () => void;
   navigate: (route: Route) => void;
   back: () => void;
