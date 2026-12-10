@@ -1,4 +1,4 @@
-"""Study plan slot allocation logic matching docs/personal-planner.md and frontend/index.html."""
+"""Study plan slot allocation logic matching docs/personal-planner.md."""
 
 from __future__ import annotations
 
