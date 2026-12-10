@@ -255,7 +255,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
                   ? "Акустический поток · WebRTC"
                   : "Acoustic stream · WebRTC"}
               </span>
-              <span className="mono-code text-[11px] font-medium text-[#8ec0ff]">
+              <span className="mono-code text-[12px] font-medium text-[#8ec0ff]">
                 {roomId ? "PRE-JOIN" : "LIVE HALL"}
               </span>
             </div>

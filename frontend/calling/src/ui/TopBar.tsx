@@ -37,7 +37,7 @@ export function TopBar({
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href="/"
-            className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap no-underline"
+            className="group inline-flex min-h-[40px] items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap no-underline"
           >
             <PotokLogo className="h-[21px] w-[25px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
@@ -53,7 +53,7 @@ export function TopBar({
             onClick={toggleTheme}
             aria-label={themeLabel}
             aria-pressed={theme === "dark"}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-glass-border bg-glass-strong text-ink shadow-[var(--shadow-glass)] transition-colors hover:bg-selected cursor-pointer"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-glass-border bg-glass-strong text-ink shadow-[var(--shadow-glass)] transition-colors hover:bg-selected cursor-pointer"
           >
             {theme === "dark" ? (
               <SunIcon className="h-[17px] w-[17px]" />

@@ -290,11 +290,13 @@ button:hover:not(:disabled) .actionArrow {
   }
 
   .waveWrap {
-    padding-block: 14px;
+    padding-block: 6px;
   }
 
   .wave {
-    height: 92px;
+    height: 84px;
+    transform: scaleY(0.56);
+    transform-origin: center;
   }
 
   .stageGrid {
