@@ -33,7 +33,7 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
     dialog,
     displayName,
     profileInfo,
-    group,
+    selectedGroupName,
   } = usePortal();
 
   const screenKey = resolveScreenKey(pathname, searchView);
@@ -63,17 +63,17 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
           <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
         )}
 
-        {!isAuth && (
+        {!isAuth && selectedGroupName && (
           <button
             type="button"
             onClick={() => openDialog("group")}
-            aria-label={tr(lang, `Учебная группа: ${group}`, `Academic group: ${group}`)}
+            aria-label={tr(lang, `Выбор потока: ${selectedGroupName}`, `Switch section: ${selectedGroupName}`)}
             aria-haspopup="dialog"
             aria-expanded={dialog === "group"}
             className="hidden sm:inline-flex btn-glass-pill !min-h-[34px] !px-2.5 !text-[12px] cursor-pointer"
           >
             <Users className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span className="tabular-num">{group}</span>
+            <span className="tabular-num">{selectedGroupName}</span>
           </button>
         )}
 
