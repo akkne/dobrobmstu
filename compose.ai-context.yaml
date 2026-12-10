@@ -1,0 +1,31 @@
+services:
+  ai-context:
+    build: ./backend/ai_context
+    restart: unless-stopped
+    networks: [sso-api, ai-data, ai-context-api]
+    environment:
+      AI_CONTEXT_SSO_URL: ${AI_SSO_URL:-http://sso:8080}
+      AI_CONTEXT_DB_HOST: ai-call-db
+      AI_CONTEXT_DB_USER: ${AI_CONTEXT_DB_USER:-ai_call}
+      AI_CONTEXT_DB_PASSWORD: ${AI_CONTEXT_DB_PASSWORD:-${AI_DB_PASSWORD}}
+      AI_CONTEXT_SERVICE_TOKEN: ${AI_CONTEXT_SERVICE_TOKEN:?Set AI_CONTEXT_SERVICE_TOKEN}
+      AI_FRESHNESS_SECONDS: ${AI_FRESHNESS_SECONDS:-900}
+      AI_UNIVERSITY_TIMEZONE: ${AI_UNIVERSITY_TIMEZONE:-Europe/Moscow}
+    depends_on:
+      ai-call-migrate:
+        condition: service_completed_successfully
+      sso:
+        condition: service_started
+  ai-call-service:
+    networks: !override [sso-api, ai-model, ai-context-api]
+    environment:
+      AI_DATABASE_URL: ""
+      AI_CONTEXT_URL: http://ai-context:8080
+      AI_CONTEXT_SERVICE_TOKEN: ${AI_CONTEXT_SERVICE_TOKEN:?Set AI_CONTEXT_SERVICE_TOKEN}
+      AI_CONTEXT_TIMEOUT_SECONDS: ${AI_CONTEXT_TIMEOUT_SECONDS:-8}
+    depends_on:
+      ai-context:
+        condition: service_started
+networks:
+  ai-context-api:
+    internal: true

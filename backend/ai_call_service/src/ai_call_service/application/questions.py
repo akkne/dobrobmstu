@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -18,7 +19,13 @@ class Questions:
         self.timezone = timezone
 
     async def ask(
-        self, user_id: UUID, group_id: str | None, question: str, language: str, now: datetime
+        self,
+        user_id: UUID,
+        group_id: str | None,
+        question: str,
+        language: str,
+        now: datetime,
+        check_model: Callable[[], Awaitable[None]] | None = None,
     ) -> Answer:
         if now.tzinfo is None or not question.strip() or len(question) > 2000:
             raise ServiceError("invalid_input", 400)
@@ -27,6 +34,8 @@ class Questions:
         if not group_id.strip() or len(group_id) > 128:
             raise ServiceError("invalid_input", 400)
         await self.projections.authorize(user_id, group_id, now)
+        if check_model is not None:
+            await check_model()
         plan = await self.planner.plan(question, now.astimezone(self.timezone), language)
         if plan.operation == Operation.UNSUPPORTED:
             return Answer(

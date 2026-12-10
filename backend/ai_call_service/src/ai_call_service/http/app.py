@@ -1,7 +1,13 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import AsyncExitStack, asynccontextmanager, suppress
+from contextlib import (
+    AbstractContextManager,
+    AsyncExitStack,
+    asynccontextmanager,
+    nullcontext,
+    suppress,
+)
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -22,6 +28,7 @@ from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
 from ai_call_service.http.request_slots import RequestSlots
+from ai_call_service.infrastructure.ai_context import ContextProjections
 from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
@@ -43,6 +50,7 @@ def build_app(
     planner: Planner,
     clock: Callable[[], datetime],
     lifespan: Lifespan[FastAPI] | None = None,
+    context_session: Callable[[str | None, str | None], AbstractContextManager[None]] | None = None,
 ) -> FastAPI:
     questions = Questions(projections, planner, settings.timezone)
     slots = RequestSlots(
@@ -115,17 +123,14 @@ def build_app(
 
     @app.post("/api/v1/assistant/questions", response_model=AnswerOutput)
     async def ask(body: QuestionInput, request: Request) -> AnswerOutput:
-        user = await sessions.authenticate(
-            request.headers.get("Authorization"), request.cookies.get(SSO_COOKIE)
-        )
+        authorization = request.headers.get("Authorization")
+        cookie = request.cookies.get(SSO_COOKIE)
+        user = await sessions.authenticate(authorization, cookie)
         async with slots.acquire():
-            if body.groupId is not None:
-                # Reject unauthorized groups before capability probes or planning.
-                await projections.authorize(user, body.groupId, clock())
-                await check_model()
-            answer = await questions.ask(
-                user, body.groupId, body.question, language(request), clock()
-            )
+            with context_session(authorization, cookie) if context_session else nullcontext():
+                answer = await questions.ask(
+                    user, body.groupId, body.question, language(request), clock(), check_model
+                )
             return AnswerOutput(
                 text=answer.text,
                 sources=[
@@ -151,20 +156,38 @@ def build_app(
 
 def create_app() -> FastAPI:
     settings = Settings.load()
-    engine = create_async_engine(
-        settings.database_url,
-        isolation_level="REPEATABLE READ",
-        connect_args={
-            "server_settings": {"default_transaction_read_only": "on"},
-            "timeout": 5,
-            "command_timeout": 10,
-        },
-        pool_size=5,
-        max_overflow=0,
-        hide_parameters=True,
-    )
     sso_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
     model_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    context_client = None
+    context_session = None
+    engine = None
+    projections: Projections
+    if settings.context_url is not None:
+        context_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+        adapter = ContextProjections(
+            context_client,
+            settings.context_url,
+            settings.context_service_token,
+            settings.context_timeout_seconds,
+        )
+        projections = adapter
+        context_session = adapter.session
+    else:
+        engine = create_async_engine(
+            settings.database_url,
+            isolation_level="REPEATABLE READ",
+            connect_args={
+                "server_settings": {"default_transaction_read_only": "on"},
+                "timeout": 5,
+                "command_timeout": 10,
+            },
+            pool_size=5,
+            max_overflow=0,
+            hide_parameters=True,
+        )
+        projections = PostgresProjections(
+            async_sessionmaker(engine), settings.timezone, settings.freshness_seconds
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -173,15 +196,17 @@ def create_app() -> FastAPI:
         finally:
             await sso_client.aclose()
             await model_client.aclose()
-            await engine.dispose()
+            if context_client is not None:
+                await context_client.aclose()
+            if engine is not None:
+                await engine.dispose()
 
     return build_app(
         settings,
         SsoSessions(sso_client, settings.sso_url),
-        PostgresProjections(
-            async_sessionmaker(engine), settings.timezone, settings.freshness_seconds
-        ),
+        projections,
         OllamaPlanner(model_client, settings),
         lambda: datetime.now(UTC),
         lifespan,
+        context_session,
     )

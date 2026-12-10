@@ -17,8 +17,8 @@
 | [Personal Planner](../backend/planner/docs/api-schema.md) | — | `/planner/tasks`, задания, личный прогресс, события, блоки, предложения, предпочтения, напоминания и `GET /me/calendar` |
 | [News](../backend/news/docs/api-schema.md) | — | Публичные `GET /news` и `GET /news/{id}`; администратор читает, создаёт, редактирует и удаляет материалы и вложения через `/admin/news` |
 | [Messenger](../backend/messenger/docs/api-schema.md) | — | `/messenger/conversations`, история и отправка сообщений, `GET /messenger/commands/{id}`. Принятие команды брокером возвращает 202; подтверждённая запись имеет отдельный результат |
-| [AI Context](../backend/ai_context/docs/api-schema.md) | — | Внутреннее `POST /internal/v1/context/query` с подтверждённой сессией и областью. Возвращает facts, sources, completeness |
-| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
+| [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренние `POST /internal/v1/context/authorize` и `POST /internal/v1/context/query` | История, поиск и версии предметных владельцев |
+| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Синхронизация проекций с предметными владельцами |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences | Регистрация мобильных push-устройств |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link, личный /start, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Чтение расписания и обращение к помощнику |
 
@@ -48,7 +48,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 [Реализованный контракт AI Call Service](../backend/ai_call_service/docs/api-schema.md) · [Состояние интеграции](../backend/ai_call_service/docs/integration-status.md)
 
-В проекте AI Call получает разрешённые факты и ссылки через внутренний API AI Context. Издатели передают изменения по версионируемому контракту Kafka. [Формат события и чтение контекста](portal-events.md)
+В режиме AI Context AI Call получает разрешённые факты и ссылки через внутренний API AI Context. Издатели передают изменения по версионируемому контракту Kafka. [Формат события и чтение контекста](portal-events.md)
 
 Учебный профиль, членство на дату, состав подгрупп и карточки помещений описаны в [проекте API учебного справочника](academic-directory.md). Сборка личного календаря, задания, напоминания, запрос и подтверждение плана описаны в [проекте API планировщика](personal-planner.md).
 

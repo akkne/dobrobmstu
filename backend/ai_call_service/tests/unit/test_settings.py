@@ -65,3 +65,21 @@ def test_backend_parallelism_has_independent_execution_and_queue_limits(monkeypa
     assert settings.max_concurrent_requests == 8
     assert settings.max_queued_requests == 0
     assert settings.queue_timeout_ms == 500
+
+
+def test_remote_context_supports_running_without_database_credentials(monkeypatch):
+    monkeypatch.delenv("AI_DATABASE_URL", raising=False)
+    monkeypatch.setenv("AI_CONTEXT_URL", "http://ai-context:8080")
+    monkeypatch.setenv("AI_CONTEXT_SERVICE_TOKEN", "ci-secret" * 5)
+    settings = Settings.load()
+    assert settings.context_url == "http://ai-context:8080"
+    assert not settings.database_url
+    assert "ci-secret" not in repr(settings)
+
+
+def test_remote_context_requires_service_authentication(monkeypatch):
+    monkeypatch.delenv("AI_DATABASE_URL", raising=False)
+    monkeypatch.setenv("AI_CONTEXT_URL", "http://ai-context:8080")
+    monkeypatch.setenv("AI_CONTEXT_SERVICE_TOKEN", "too-short")
+    with pytest.raises(ValueError, match="AI_CONTEXT_SERVICE_TOKEN"):
+        Settings.load()

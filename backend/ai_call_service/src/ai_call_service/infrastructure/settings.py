@@ -1,6 +1,6 @@
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -44,6 +44,9 @@ class Settings:
     max_concurrent_requests: int = 1
     max_queued_requests: int = 1
     queue_timeout_ms: int = 50
+    context_url: str | None = None
+    context_service_token: str = field(default="", repr=False)
+    context_timeout_seconds: int = 8
 
     @classmethod
     def load(cls) -> "Settings":
@@ -56,19 +59,27 @@ class Settings:
             except ValueError:
                 raise ValueError(name) from None
 
+        context = os.getenv("AI_CONTEXT_URL", "")
+        context_url = origin(context, "AI_CONTEXT_URL") if context else None
+        context_token = os.getenv("AI_CONTEXT_SERVICE_TOKEN", "")
+        if context_url is not None and not (
+            32 <= len(context_token) <= 256 and all(32 < ord(c) < 127 for c in context_token)
+        ):
+            raise ValueError("AI_CONTEXT_SERVICE_TOKEN")
         database = os.getenv("AI_DATABASE_URL", "")
-        try:
-            url = make_url(database)
-            if (
-                url.drivername != "postgresql+asyncpg"
-                or not url.host
-                or not url.username
-                or not url.database
-                or not 0 < (url.port or 5432) < 65536
-            ):
-                raise ValueError
-        except (ArgumentError, ValueError):
-            raise ValueError("AI_DATABASE_URL") from None
+        if database or context_url is None:
+            try:
+                url = make_url(database)
+                if (
+                    url.drivername != "postgresql+asyncpg"
+                    or not url.host
+                    or not url.username
+                    or not url.database
+                    or not 0 < (url.port or 5432) < 65536
+                ):
+                    raise ValueError
+            except (ArgumentError, ValueError):
+                raise ValueError("AI_DATABASE_URL") from None
         if os.getenv("LLM_PROVIDER", "ollama") != "ollama":
             raise ValueError("LLM_PROVIDER")
         model = os.getenv("LLM_MODEL", "qwen3.5:4b")
@@ -103,4 +114,7 @@ class Settings:
             integer("LLM_MAX_CONCURRENT_REQUESTS", 1),
             integer("LLM_MAX_QUEUED_REQUESTS", 1, minimum=0),
             integer("LLM_QUEUE_TIMEOUT_MS", 50),
+            context_url,
+            context_token,
+            integer("AI_CONTEXT_TIMEOUT_SECONDS", 8, 30),
         )

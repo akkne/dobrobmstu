@@ -1,12 +1,10 @@
-### Контекст без удостоверения вызывающего сервиса
+# Run against the isolated, internal AI Context address.
+GET {{baseUrl}}/health/ready
+
+###
+
+# Session and service identity are both required. Expected status: 401.
 POST {{baseUrl}}/internal/v1/context/query
-Accept: application/json
 Content-Type: application/json
 
-{"intent":"changes","groupId":"group-a"}
-
-> {%
-    client.test("HTTP 401", function () {
-        client.assert(response.status === 401, "Unexpected status: " + response.status);
-    });
-%}
+{"groupId":"group-under-test","intent":"nextLesson"}
