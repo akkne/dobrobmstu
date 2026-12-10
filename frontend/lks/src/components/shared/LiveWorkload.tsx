@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
 import { LivePlannerPreferences } from "@/components/shared/LivePlannerPreferences";
-import { LiveWorkloadTaskForm, taskDueDay } from "@/components/shared/LiveWorkloadTaskForm";
+import { LiveWorkloadTaskForm, taskDueDay, type TaskEditorContext } from "@/components/shared/LiveWorkloadTaskForm";
 import { WorkloadAnalytics } from "@/components/shared/WorkloadAnalytics";
 import {
   changeWorkloadStatus, deleteWorkloadTask, readWorkload, readWorkloadPreferences, readWorkloadTasks,
@@ -41,7 +41,7 @@ export function LiveWorkload({
   const [loadVersion, setLoadVersion] = useState(0);
   const [windowState, setWindowState] = useState<WorkloadState>();
   const [recordsState, setRecordsState] = useState<RecordsState>();
-  const [editor, setEditor] = useState<{ task: WorkloadTask | null }>();
+  const [editor, setEditor] = useState<TaskEditorContext>();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [commandError, setCommandError] = useState("");
@@ -108,10 +108,16 @@ export function LiveWorkload({
   const tasks = records?.kind === "ready" ? records.tasks : [];
   const preferences = recordsState?.kind === "ready" ? recordsState.preferences : undefined;
 
+  function openEditor(task: WorkloadTask | null) {
+    if (snapshot && preferences) {
+      setEditor({ task, offerings: snapshot.offerings, timeZone: preferences.timeZone });
+    }
+  }
+
   return <div className="grid gap-5">
     <PageHeader title={tr(lang, "Распределение нагрузки", "Workload planning")}
       backHref="/study" backLabel={tr(lang, "Учёба", "Study")}
-      actions={<PrimaryPill disabled={!ready || pending} onClick={() => setEditor({ task: null })}>
+      actions={<PrimaryPill disabled={!ready || pending} onClick={() => openEditor(null)}>
         <Plus className="size-4" aria-hidden="true" />{tr(lang, "Добавить задачу", "Add task")}
       </PrimaryPill>} />
     {commandError && <StateBlock variant="error" message={commandError}
@@ -121,9 +127,9 @@ export function LiveWorkload({
         retry();
       }} />}
     {message && <p role="status">{message}</p>}
-    {editor && snapshot && preferences && <LiveWorkloadTaskForm
+    {editor && <LiveWorkloadTaskForm
       key={editor.task?.id ?? "new"}
-      task={editor.task} offerings={snapshot.offerings} timeZone={preferences.timeZone} lang={lang}
+      {...editor} lang={lang}
       pending={pending} onCancel={() => setEditor(undefined)}
       onSave={input => void run(signal => saveWorkloadTask(input, editor.task, lang, signal),
         tr(lang, "Задача сохранена", "Task saved"), true)}
@@ -157,7 +163,7 @@ export function LiveWorkload({
           }))}
           editTask={id => {
             const task = tasks.find(candidate => candidate.id === id && candidate.kind === "personalTask");
-            if (task) setEditor({ task });
+            if (task) openEditor(task);
           }}
           toggleTask={(id, done) => {
             const task = tasks.find(candidate => candidate.id === id);

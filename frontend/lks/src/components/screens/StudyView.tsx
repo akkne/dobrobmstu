@@ -16,7 +16,7 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
-import { LiveWorkloadTaskForm, taskDueDay } from "@/components/shared/LiveWorkloadTaskForm";
+import { LiveWorkloadTaskForm, taskDueDay, type TaskEditorContext } from "@/components/shared/LiveWorkloadTaskForm";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { TaskRow } from "@/components/shared/TaskRow";
 import {
@@ -76,7 +76,7 @@ function StudyWorkspace() {
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
   const selectedFilter = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState<StudyLoad>();
-  const [editor, setEditor] = useState<{ task: WorkloadTask | null }>();
+  const [editor, setEditor] = useState<TaskEditorContext>();
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState("");
   const command = useRef<AbortController | null>(null);
@@ -135,6 +135,10 @@ function StudyWorkspace() {
   const taskLoadState = snapshot ? null : current?.status === "error" ? (
     <StateBlock variant="error" message={current.message} retryLabel={tr(lang, "Повторить", "Retry")} onRetry={refreshPersonalCalendar} />
   ) : <StateBlock variant="loading" message={tr(lang, "Загрузка задач…", "Loading tasks…")} />;
+  function openEditor(task: WorkloadTask | null) {
+    if (snapshot) setEditor({ task, offerings: snapshot.offerings, timeZone: snapshot.timeZone });
+  }
+
   const courseCount = new Set(lessons.map((l) => l.title)).size;
 
   return (
@@ -146,7 +150,7 @@ function StudyWorkspace() {
             disabled={!snapshot || busy}
             onClick={() => {
               setFilter("upcoming");
-              setEditor({ task: null });
+              openEditor(null);
             }}
           >
             <Plus className="size-4" aria-hidden="true" />
@@ -157,8 +161,8 @@ function StudyWorkspace() {
 
       <MeetingNoticeBanner />
       {writeError && <p role="alert" className="text-danger">{writeError}</p>}
-      {editor && snapshot && <LiveWorkloadTaskForm key={editor.task?.id ?? "new"} task={editor.task}
-        offerings={snapshot.offerings} timeZone={snapshot.timeZone} lang={lang} pending={busy}
+      {editor && <LiveWorkloadTaskForm key={editor.task?.id ?? "new"} {...editor}
+        lang={lang} pending={busy}
         onCancel={() => setEditor(undefined)}
         onSave={input => void write(signal => saveWorkloadTask(input, editor.task, lang, signal), true)}
         onDelete={() => {
@@ -226,7 +230,7 @@ function StudyWorkspace() {
                     return <li key={task.id}>
                       <TaskRow task={task} groupedByDate pending={busy}
                         onToggle={record ? done => void write(signal => changeWorkloadStatus(record, done, lang, signal)) : undefined}
-                        onEdit={record ? record.kind === "personalTask" ? () => setEditor({ task: record }) : null : undefined} />
+                        onEdit={record ? record.kind === "personalTask" ? () => openEditor(record) : null : undefined} />
                     </li>;
                   })}
                 </ul>

@@ -101,10 +101,47 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
   fail = false;
   await page.getByRole("button", { name: "Повторить", exact: true }).click();
   await page.getByRole("button", { name: "Добавить задачу", exact: true }).click();
-  await page.getByLabel("Название", { exact: true }).fill("Теория графов");
-  await page.getByLabel("Категория", { exact: true }).selectOption("homework");
-  await page.getByLabel("Оценка в минутах").fill("60");
-  await page.getByRole("button", { name: "Сохранить задачу", exact: true }).click();
+  const editor = page.getByRole("region", { name: "Новая задача" });
+  const title = editor.getByRole("textbox", { name: "Название", exact: true });
+  const save = editor.getByRole("button", { name: "Сохранить задачу", exact: true });
+  await save.click();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS("outline-offset", "-2px");
+  await expect(title).toHaveAccessibleDescription("Укажите название.");
+  await expect(editor.getByRole("alert")).toBeVisible();
+  expect(await title.evaluate(input => {
+    const label = (input as HTMLInputElement).labels?.[0]?.firstElementChild;
+    return label ? input.getBoundingClientRect().top - label.getBoundingClientRect().bottom : 0;
+  })).toBeGreaterThanOrEqual(8);
+
+  await switchLanguage(page, "en");
+  const englishEditor = page.getByRole("region", { name: "New task" });
+  const englishTitle = englishEditor.getByRole("textbox", { name: "Title", exact: true });
+  await expect(englishTitle).toHaveAccessibleDescription("Enter a title.");
+  await englishTitle.fill("   ");
+  await englishEditor.getByRole("button", { name: "Save task", exact: true }).click();
+  await expect(englishTitle).toBeFocused();
+  await expect(englishTitle).toHaveAccessibleDescription("Enter a title.");
+  await englishTitle.fill("Теория графов");
+  await expect(englishEditor.getByRole("alert")).toHaveCount(0);
+  await englishEditor.getByLabel("Deadline", { exact: true }).fill("1899-12-31");
+  await englishEditor.getByRole("button", { name: "Save task", exact: true }).click();
+  await expect(englishEditor.getByLabel("Deadline", { exact: true })).toHaveAccessibleDescription(
+    "Enter a valid date from 1900 to 2200.",
+  );
+  await englishEditor.getByLabel("Deadline", { exact: true }).clear();
+  await englishEditor.getByRole("spinbutton", { name: "Estimated minutes", exact: true }).fill("0");
+  await englishEditor.getByRole("button", { name: "Save task", exact: true }).click();
+  await expect(englishEditor.getByRole("spinbutton", { name: "Estimated minutes" })).toHaveAccessibleDescription(
+    "Enter a whole number from 1 to 10,080.",
+  );
+
+  await switchLanguage(page, "ru");
+  await expect(title).toHaveValue("Теория графов");
+  await editor.getByRole("combobox", { name: "Категория", exact: true }).selectOption("homework");
+  await editor.getByRole("spinbutton", { name: "Оценка в минутах" }).fill("60");
+  await save.click();
+  await expect(editor).toBeHidden();
   await expect(page.getByRole("button", { name: "Теория графов", exact: true })).toBeVisible();
 
   await switchLanguage(page, "en");
@@ -126,6 +163,11 @@ test("live workload uses Planner tasks and refreshes after AI confirmation in RU
   const card = page.getByRole("region", { name: "Workload distribution" });
   await expect(card).toContainText("Completed 1 of 2");
   await expect(card).toContainText("No subject");
+  await page.getByRole("button", { name: "Add task", exact: true }).click();
+  await englishEditor.getByRole("textbox", { name: "Title", exact: true }).fill("Draft from Study");
   await switchLanguage(page, "ru");
+  await expect(title).toHaveValue("Draft from Study");
+  await editor.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(editor).toBeHidden();
   await expect(page.getByRole("region", { name: "Распределение нагрузки" })).toContainText("Без дисциплины");
 });
