@@ -17,6 +17,25 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
     public async Task<TeachingLesson> TeachingLessonAsync(Actor actor, string id, CancellationToken ct) =>
         TeachingLesson.From(await Teaching(actor).SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw Fault.Hidden());
 
+    public async Task<object> GradebookScheduleAsync(Actor actor, Interval time, int skip, int limit, CancellationToken ct)
+    {
+        actor.RequireAdmin();
+        var rows = await db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled" &&
+            x.StartsAt >= time.Start && x.StartsAt < time.End)
+            .OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Skip(skip).Take(limit + 1).ToListAsync(ct);
+        return new
+        {
+            items = rows.Take(limit).Select(GradebookLesson.From),
+            nextCursor = rows.Count > limit ? (skip + limit).ToString() : null
+        };
+    }
+
+    public async Task<GradebookLesson> GradebookLessonAsync(Actor actor, string id, CancellationToken ct)
+    {
+        var lessons = actor.IsAdmin ? db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled") : Teaching(actor);
+        return GradebookLesson.From(await lessons.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw Fault.Hidden());
+    }
+
     private IQueryable<Lesson> Teaching(Actor actor)
     {
         actor.RequireTeacher();

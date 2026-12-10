@@ -4,11 +4,30 @@ namespace AcademicDirectory.Application;
 
 public sealed class GradeRegister(DirectoryDb db, Actor actor, DirectoryAccess access, EventJournal journal, TimeProvider time)
 {
-    private static GradeView View(Grade x) => new(x.Id, x.StudentProfileId, x.OfferingId, x.AssessmentId, x.Value, x.Scale, x.AssessedAt, x.Revision, x.UpdatedBy);
+    internal static GradeView View(Grade x) => new(x.Id, x.StudentProfileId, x.OfferingId, x.AssessmentId, x.Value, x.Scale, x.AssessedAt, x.Revision, x.UpdatedBy, x.LessonId, x.AssessmentKind);
 
-    public async Task<object> MineAsync(string? offeringId, CancellationToken ct) =>
-        await db.Grades.Where(x => access.MyStudents.Any(s => s.Id == x.StudentProfileId) && (offeringId == null || offeringId == x.OfferingId))
-            .OrderBy(x => x.AssessedAt).ThenBy(x => x.Id).Select(x => new { gradeId = x.Id, x.OfferingId, x.AssessmentId, x.Value, x.Scale, x.AssessedAt }).ToListAsync(ct);
+    public async Task<object> MineAsync(string? offeringId, CancellationToken ct)
+    {
+        var items = await (from grade in db.Grades.AsNoTracking()
+                           join offering in db.Offerings on grade.OfferingId equals offering.Id
+                           where access.MyStudents.Any(s => s.Id == grade.StudentProfileId) &&
+                               (offeringId == null || offeringId == grade.OfferingId)
+                           orderby grade.AssessedAt descending, grade.Id
+                           select new
+                           {
+                               gradeId = grade.Id,
+                               grade.OfferingId,
+                               subject = offering.Name,
+                               offering.TermId,
+                               grade.AssessmentId,
+                               grade.AssessmentKind,
+                               grade.LessonId,
+                               grade.Value,
+                               grade.Scale,
+                               grade.AssessedAt
+                           }).ToListAsync(ct);
+        return new { items, nextCursor = (string?)null };
+    }
 
     public async Task<object> ListAsync(string? studentProfileId, string? offeringId, string? cursor, int? limit, CancellationToken ct)
     {
@@ -39,9 +58,9 @@ public sealed class GradeRegister(DirectoryDb db, Actor actor, DirectoryAccess a
         }
     }
 
-    private async Task<Grade> AddAsync(GradeLine line, CancellationToken ct)
+    internal async Task<Grade> AddAsync(GradeLine line, CancellationToken ct, string? lessonId = null, string? assessmentKind = null)
     {
-        var grade = new Grade(Guid.NewGuid().ToString(), line.StudentProfileId, line.OfferingId, line.AssessmentId, line.Value, line.Scale, line.AssessedAt, 1, actor.Id);
+        var grade = new Grade(Guid.NewGuid().ToString(), line.StudentProfileId, line.OfferingId, line.AssessmentId, line.Value, line.Scale, line.AssessedAt, 1, actor.Id, lessonId, assessmentKind);
         db.Grades.Add(grade);
         await ChangedAsync("GradeCreated", grade, ct);
         return grade;
@@ -68,7 +87,7 @@ public sealed class GradeRegister(DirectoryDb db, Actor actor, DirectoryAccess a
         return View(await AddAsync(line, ct));
     }
 
-    private async Task<Grade> UpdateAsync(Grade grade, string value, string scale, DateTimeOffset assessed, CancellationToken ct)
+    internal async Task<Grade> UpdateAsync(Grade grade, string value, string scale, DateTimeOffset assessed, CancellationToken ct)
     {
         var updated = grade with { Value = value, Scale = scale, AssessedAt = assessed, Revision = grade.Revision + 1, UpdatedBy = actor.Id };
         db.Entry(grade).CurrentValues.SetValues(updated);
@@ -81,8 +100,14 @@ public sealed class GradeRegister(DirectoryDb db, Actor actor, DirectoryAccess a
         var grade = await GetAsync(id, ct);
         if (grade.Revision != patch.Revision) throw DirectoryError.Conflict();
         if (patch.Value == null && patch.Scale == null && patch.AssessedAt == null) throw DirectoryError.Invalid("patch");
-        return View(await UpdateAsync(grade, Rules.Text(patch.Value ?? grade.Value, "value"), Rules.Text(patch.Scale ?? grade.Scale, "scale"),
-            patch.AssessedAt == null ? grade.AssessedAt : GradeCsv.Timestamp(patch.AssessedAt), ct));
+        var value = Rules.Text(patch.Value ?? grade.Value, "value");
+        var scale = Rules.Text(patch.Scale ?? grade.Scale, "scale");
+        if (grade.LessonId != null)
+        {
+            if (patch.AssessedAt != null) throw DirectoryError.Invalid("assessedAt");
+            (value, scale) = LessonPoints.FromText(value, scale);
+        }
+        return View(await UpdateAsync(grade, value, scale, patch.AssessedAt == null ? grade.AssessedAt : GradeCsv.Timestamp(patch.AssessedAt), ct));
     }
 
     public async Task DeleteAsync(string id, int revision, CancellationToken ct)
@@ -129,6 +154,7 @@ public sealed class GradeRegister(DirectoryDb db, Actor actor, DirectoryAccess a
             if (grade == null) { await AddAsync(line, ct); created++; }
             else if (grade.Value != line.Value || grade.Scale != line.Scale || grade.AssessedAt != line.AssessedAt)
             {
+                if (grade.LessonId != null) throw DirectoryError.Invalid("assessmentId", line.Row);
                 await UpdateAsync(grade, line.Value, line.Scale, line.AssessedAt, ct);
                 updated++;
             }
