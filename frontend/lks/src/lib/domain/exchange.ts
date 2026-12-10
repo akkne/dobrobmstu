@@ -1,5 +1,6 @@
-import type { RequestedRetake } from "@/lib/api/workspace";
-import { validDate, validInterval } from "@/lib/i18n/format";
+import { readPersonalCalendar, type PersonalCalendarItem } from "@/lib/api/planner";
+import type { RequestedRetake, WorkspaceOptions } from "@/lib/api/workspace";
+import { addDays, validDate, validInterval, weekStart } from "@/lib/i18n/format";
 import { classStatus } from "@/lib/domain/calendar";
 import { TaskSchema, type CalendarEvent, type Lesson, type PortalTask } from "@/lib/schemas/portal";
 
@@ -28,6 +29,7 @@ export function buildCalendarIcs(params: {
   retakes: RequestedRetake[];
   group: string;
   includeExtra: boolean;
+  personalItems?: PersonalCalendarItem[];
 }): string {
   const { lessons, events, retakes, group, includeExtra } = params;
   const escapeField = (value: string) =>
@@ -68,6 +70,18 @@ export function buildCalendarIcs(params: {
     if (item.room) lines.push(`LOCATION:${escapeField(item.room)}`);
     lines.push("END:VEVENT");
   }
+  for (const item of params.personalItems ?? []) {
+    if ((item.kind !== "personalEvent" && item.kind !== "studyBlock") || !item.title) continue;
+    const interval = item.interval;
+    const start = interval?.kind === "allDay"
+      ? `DTSTART;VALUE=DATE:${interval.startDate.replaceAll("-", "")}`
+      : `DTSTART:${new Date(item.startsAt).toISOString().replace(/[-:]|\.\d{3}/g, "")}`;
+    const end = interval?.kind === "allDay"
+      ? `DTEND;VALUE=DATE:${interval.endDateExclusive.replaceAll("-", "")}`
+      : `DTEND:${new Date(item.endsAt).toISOString().replace(/[-:]|\.\d{3}/g, "")}`;
+    lines.push("BEGIN:VEVENT", `UID:${item.sourceId}@burmalstu.example`, `DTSTAMP:${exportedAt}`,
+      start, end, `SUMMARY:${escapeField(item.title)}`, "END:VEVENT");
+  }
   lines.push("END:VCALENDAR");
 
   const encoder = new TextEncoder();
@@ -89,6 +103,23 @@ export function buildCalendarIcs(params: {
       })
       .join("\r\n") + "\r\n"
   );
+}
+
+export async function buildWorkspaceCalendar(
+  params: Omit<Parameters<typeof buildCalendarIcs>[0], "personalItems">,
+  day: string,
+  options: WorkspaceOptions,
+): Promise<string> {
+  const start = weekStart(day);
+  const end = addDays(start, 7);
+  const calendar = await readPersonalCalendar(`${start}T00:00:00+03:00`, `${end}T00:00:00+03:00`, options.lang, options.signal);
+  return buildCalendarIcs({
+    ...params,
+    events: params.events.filter((item) => item.day >= start && item.day < end),
+    lessons: params.lessons.filter((item) => item.day >= start && item.day < end),
+    retakes: params.retakes.filter(({ details }) => details.day >= start && details.day < end),
+    personalItems: calendar.items,
+  });
 }
 
 export function exportTasksFile(type: "json" | "csv" | "md", rows: PortalTask[]): void {

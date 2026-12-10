@@ -28,8 +28,6 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { UNIVERSITY_WIDGETS } from "@/lib/domain/university-widgets";
 import { campusDay } from "@/lib/i18n/format";
 import {
-  buildCalendarIcs,
-  downloadBlob,
   exportTasksFile,
   parseCalendarIcsImport,
   parseTasksJsonImport,
@@ -85,6 +83,7 @@ export function GlobalModals() {
     saveMeeting,
     toggleMeetingStarted,
     saveProfileInfo,
+    downloadCalendar,
     importTasksBatch,
     importEventsBatch,
     signOut,
@@ -1267,19 +1266,7 @@ export function GlobalModals() {
             </p>
             <div>
               <GlassPill
-                onClick={() =>
-                  downloadBlob(
-                    "burmalstu-calendar.ics",
-                    buildCalendarIcs({
-                      lessons,
-                      events,
-                      retakes,
-                                        group,
-                      includeExtra: true,
-                    }),
-                    "text/calendar;charset=utf-8",
-                  )
-                }
+                onClick={downloadCalendar}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 {tr(lang, "Скачать ICS", "Download ICS")}
