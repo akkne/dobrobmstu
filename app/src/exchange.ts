@@ -1,8 +1,9 @@
 import { z } from "zod";
+import type { interval } from "./api/calendar";
 import type { Lesson, Task } from "./api/contracts";
-import { portalTime, validDate, validInterval } from "./dates";
+import { addDays, portalTime, validDate } from "./dates";
 
-export type ExportEvent = { id: string; title: string; day: string; start: string; end: string };
+export type ExportEvent = { id: string; title: string; interval: z.infer<typeof interval> };
 
 export function calendarFile(entries: ExportEvent[]) {
   const clean = (value: string) => value.replace(/\\/g, "\\\\").replace(/[\r\n]+/g, "\\n").replace(/[,;]/g, "\\$&");
@@ -10,8 +11,12 @@ export function calendarFile(entries: ExportEvent[]) {
   const time = stamp(new Date().toISOString());
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//burmalstu//Calendar//EN", "CALSCALE:GREGORIAN"];
   for (const entry of entries) {
+    const period = entry.interval;
+    const dates = period.kind === "allDay" ? [
+      "DTSTART;VALUE=DATE:" + period.startDate.replaceAll("-", ""), "DTEND;VALUE=DATE:" + period.endDateExclusive.replaceAll("-", ""),
+    ] : ["DTSTART:" + stamp(period.startsAt), "DTEND:" + stamp(period.endsAt)];
     lines.push("BEGIN:VEVENT", `UID:${clean(entry.id)}@burmalstu`, `DTSTAMP:${time}`,
-      `DTSTART:${stamp(portalTime(entry.day, entry.start))}`, `DTEND:${stamp(portalTime(entry.day, entry.end))}`,
+      ...dates,
       `SUMMARY:${clean(entry.title)}`, "END:VEVENT");
   }
   lines.push("END:VCALENDAR", "");
@@ -32,7 +37,7 @@ export function calendarFile(entries: ExportEvent[]) {
 
 export function asEvent(item: Lesson): ExportEvent {
   return {
-    id: item.id, title: item.title, day: item.startsAt.slice(0, 10), start: item.startsAt.slice(11, 16), end: item.endsAt.slice(11, 16),
+    id: item.id, title: item.title, interval: { kind: "timed", startsAt: item.startsAt, endsAt: item.endsAt },
   };
 }
 
@@ -78,16 +83,14 @@ export function parseCalendarIcsImport(text: string): ExportEvent[] {
   const entries: ExportEvent[] = [];
   let item: Record<string, string> | null = null;
 
-  const parseStamp = (value?: string): [string, string] | null => {
+  const parseStamp = (value?: string): string | null => {
     const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(?:\d{2})?(Z)?$/.exec(value ?? "");
     if (!match) return null;
     const [, year, month, day, hour, minute, utc] = match;
     const date = `${year}-${month}-${day}`;
     const time = `${hour}:${minute}`;
     if (!validDate(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
-    if (!utc) return [date, time];
-    const moscow = new Date(Date.parse(`${date}T${time}Z`) + 3 * 3600000).toISOString();
-    return [moscow.slice(0, 10), moscow.slice(11, 16)];
+    return utc ? `${date}T${time}:00Z` : portalTime(date, time);
   };
 
   for (const line of lines) {
@@ -96,16 +99,20 @@ export function parseCalendarIcsImport(text: string): ExportEvent[] {
     } else if (line === "END:VEVENT" && item) {
       const start = parseStamp(item.DTSTART);
       const end = parseStamp(item.DTEND);
-      if (start && end && start[0] === end[0] && !item.RRULE && item.SUMMARY) {
-        const entry: ExportEvent = {
-          id: `ics-${(item.UID || item.DTSTART + item.SUMMARY).slice(0, 170)}`,
-          day: start[0],
-          start: start[1],
-          end: end[1],
-          title: item.SUMMARY.replace(/\\[nN]/g, " ").replace(/\\([\\;,])/g, "$1").slice(0, 100),
-        };
-        if (validInterval(entry)) entries.push(entry);
-      }
+      const dateOnly = (value?: string) => {
+        if (!value || !/^\d{8}$/.test(value)) return null;
+        const day = value.slice(0, 4) + "-" + value.slice(4, 6) + "-" + value.slice(6);
+        return validDate(day) ? day : null;
+      };
+      const firstDay = dateOnly(item.DTSTART);
+      const lastDay = dateOnly(item.DTEND) ?? (!item.DTEND && firstDay ? addDays(firstDay, 1) : null);
+      let period: ExportEvent["interval"] | undefined;
+      if (firstDay && lastDay && firstDay < lastDay) period = { kind: "allDay", startDate: firstDay, endDateExclusive: lastDay, timeZone: "Europe/Moscow" };
+      if (start && end && Date.parse(start) < Date.parse(end)) period = { kind: "timed", startsAt: start, endsAt: end };
+      if (period && !item.RRULE && item.SUMMARY) entries.push({
+        id: item.UID || item.DTSTART + item.SUMMARY,
+        title: item.SUMMARY.replace(/\\[nN]/g, " ").replace(/\\([\\;,])/g, "$1").slice(0, 200), interval: period,
+      });
       item = null;
     } else if (item) {
       const split = line.indexOf(":");

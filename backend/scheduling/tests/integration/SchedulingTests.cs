@@ -205,6 +205,11 @@ public sealed class SchedulingTests
         async Task<string> Create() => "/api/v1/requests/" + (await api.CallAsync(HttpMethod.Post, "/api/v1/requests", "teacher", 201, booking)).GetProperty("id").GetString();
         var a = await Create();
         var b = await Create();
+        var own = await api.CallAsync(HttpMethod.Get, "/api/v1/requests?limit=1", "teacher", 200);
+        Assert.Single(own.GetProperty("items").EnumerateArray());
+        Assert.NotNull(own.GetProperty("nextCursor").GetString());
+        var other = await api.CallAsync(HttpMethod.Get, "/api/v1/requests", "student", 200);
+        Assert.DoesNotContain(other.GetProperty("items").EnumerateArray(), row => row.GetProperty("roomId").GetString() == room);
         await api.CallAsync(HttpMethod.Get, a, "student", 404);
         await api.CallAsync(HttpMethod.Get, "/internal/v1/context/request/" + a.Split('/').Last(), "student", 404);
         var cancelled = await Create();

@@ -1,15 +1,16 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
 import { ApiError, type Gateway } from "./client";
 import { query, segment } from "./contracts";
 
 const conversations = "/messenger/conversations";
-const directThread = z.object({ id: z.string(), memberIds: z.array(z.string()) });
+const directThread = z.object({ id: z.string(), memberIds: z.array(z.string()), lastSeq: z.number().int().nonnegative().default(0) });
 const legacyThread = z.object({
   id: z.string(), titleRu: z.string(), titleEn: z.string(), unread: z.boolean(),
   lastPreviewRu: z.string().nullish(), lastPreviewEn: z.string().nullish(),
 });
 const recipient = z.object({
-  id: z.string(), fullName: z.string(), groupName: z.string().nullable(),
+  id: z.string(), fullName: z.string(), groupName: z.string().nullish(), department: z.string().nullish(), faculty: z.string().nullish(),
   role: z.enum(["student", "teacher", "admin", "lead"]),
 });
 const directory = z.object({ items: z.array(recipient) });
@@ -47,19 +48,43 @@ export async function readConversations(api: Gateway, userId: string) {
   // The directory may be unavailable even while existing conversations can be read.
   const results = await Promise.allSettled(batches);
   const people = new Map(results.flatMap((response) =>
-    response.status === "fulfilled" ? response.value.items.map((person) => [person.id, person.fullName] as const) : [],
+    response.status === "fulfilled" ? response.value.items.map((person) => [person.id, person] as const) : [],
   ));
+  const direct = result.items.filter(item => "memberIds" in item);
+  const recent = new Map<string, Message>();
+  // The direct-message API returns sequence numbers in the index. Load previews for the first screen.
+  await Promise.all(direct.filter(item => item.lastSeq > 0).slice(0, 12).map(async item => {
+    try {
+      const latest = await api.request(`${chatPath(item.id)}/messages?tail=true&limit=1`, messagePage);
+      if (latest.items[0]) recent.set(item.id, latest.items[0]);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status === 401) throw error;
+    }
+  }));
+  const read = new Map(await AsyncStorage.multiGet(direct.map(item => readKey(userId, item.id))));
   return {
     canStartConversation: result.canStartConversation,
-    threads: result.items.map((item) => {
-      if (!("memberIds" in item)) return { ...item, legacy: true, memberIds: [] as string[] };
-      const names = item.memberIds.flatMap((id) => people.get(id) ?? []).join(", ");
+    threads: result.items.map(item => {
+      if (!("memberIds" in item)) return { ...item, legacy: true, memberIds: [] as string[], peer: undefined };
+      const peers = item.memberIds.flatMap(id => people.get(id) ?? []);
+      const names = peers.map(person => person.fullName).join(", ");
+      const preview = recent.get(item.id);
+      const seen = Number(read.get(readKey(userId, item.id)) ?? 0);
       return {
         id: item.id, titleRu: names || "Диалог", titleEn: names || "Conversation",
-        unread: false, lastPreviewRu: null, lastPreviewEn: null, legacy: false, memberIds: item.memberIds,
+        unread: item.lastSeq > seen && preview?.authorId !== userId, lastPreviewRu: preview?.text, lastPreviewEn: preview?.text,
+        legacy: false, memberIds: item.memberIds, peer: item.memberIds.length === 2 ? peers[0] : undefined,
       };
     }),
   };
+}
+
+function readKey(userId: string, id: string) { return `burmalstu.mobile.chat-read.${userId}.${id}`; }
+
+export async function markDirectRead(userId: string, id: string, sequence: number) {
+  const key = readKey(userId, id);
+  const previous = Number(await AsyncStorage.getItem(key) ?? 0);
+  if (sequence > previous) await AsyncStorage.setItem(key, String(sequence));
 }
 
 export async function searchRecipients(api: Gateway, name: string) {

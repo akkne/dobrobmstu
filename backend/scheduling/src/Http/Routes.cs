@@ -113,6 +113,12 @@ public static class Routes
             actor.RequireAdmin();
             return await RunAsync(http, actor, store, input, () => lessons.CancelAsync(id, input.Revision, ct), ct);
         });
+        api.MapGet("/requests", async (HttpRequest http, IOwners owners, ScheduleReads reads, CancellationToken ct) =>
+        {
+            var actor = await owners.IdentifyAsync(ct);
+            var (skip, limit) = Page(http);
+            return await reads.OwnRequestsAsync(actor, skip, limit, ct);
+        });
         api.MapPost("/requests", async (CreateRequest input, HttpContext http, IOwners owners, ICommands store, RequestCommands commands, CancellationToken ct) =>
         {
             var actor = await owners.IdentifyAsync(ct);

@@ -10,11 +10,10 @@ import QRCode from "react-native-qrcode-svg";
 import { ApiError } from "../api/client";
 import { loadRoutingCampuses, loadRoutingPlaces } from "../api/routing";
 import {
-  booking, grade, items, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
+  booking, grade, items, lesson, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
 } from "../api/contracts";
-import { dateShort, portalTime, safeMeetingUrl, today, validDate, validInterval, weekStart, addDays } from "../dates";
+import { dateShort, portalTime, today, validDate, validInterval, weekStart, addDays } from "../dates";
 import { titles, type Route } from "../navigation";
-import { useSchedule } from "../schedule";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm, usePalette } from "../ui";
 import { LessonRow } from "./Study";
@@ -24,7 +23,7 @@ export function University() {
   const { navigate, user } = usePortal();
   const stories = useResource(() => api.request("/news", items(news)).then((r) => r.items), lang);
   const grades = useResource(() => api.request("/academic/me/grades", items(grade)).then((r) => r.items), lang);
-  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai", "portalPages"] as const;
+  const services = ["rooms", "qr", "teachers", "teams", "documents", "tickets", "ai", "portalPages"] as const;
   return <Page>
     <Card title={t("Сервисы кампуса", "Campus services")}>
       {services.map((name) => <Entry key={name} title={t(...titles[name])} onPress={() => navigate({ name })} />)}
@@ -65,7 +64,7 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
   const [capacity, setCapacity] = useState("1");
   const [equipment, setEquipment] = useState("");
   const [filter, setFilter] = useState<Filter>();
-  const [map, setMap] = useState(false);
+  const [byBuilding, setByBuilding] = useState(false);
   const [name, setName] = useState("");
   const validCapacity = /^\d+$/.test(capacity) && Number(capacity) >= 1 && Number(capacity) <= 1000;
   const rooms = useResource(() => filter
@@ -101,13 +100,13 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
     <Card>
       <Field label={t("Аудитория или корпус", "Room or building")} value={name} onChangeText={setName} />
       <Row>
-        <Button label={t("Список", "List")} selected={!map} onPress={() => setMap(false)} />
-        <Button label={t("Схема корпусов", "Campus layout")} selected={map} onPress={() => setMap(true)} />
+        <Button label={t("Список", "List")} selected={!byBuilding} onPress={() => setByBuilding(false)} />
+        <Button label={t("По корпусам", "By building")} selected={byBuilding} onPress={() => setByBuilding(true)} />
       </Row>
       {filter && <Label kind="accent">{filter.day} · {filter.start}–{filter.end}</Label>}
     </Card>
-    <Data resource={{ ...rooms, data: result }}>{(records) => map
-      ? buildings?.map((building) => <Card title={building} key={building}>
+    <Data resource={{ ...rooms, data: result }}>{(records) => byBuilding
+      ? buildings?.map((building) => <Card title={building || t("Корпус не указан", "Building unspecified")} key={building}>
         <Row>{records.filter((item) => t(item.buildingRu, item.buildingEn) === building).map((item) =>
           <Button key={item.id} label={item.label} onPress={() => navigate({ name: "room", id: item.id })} />)}</Row>
       </Card>)
@@ -127,7 +126,7 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
 const directoryRoom = z.object({
   id: z.string(), number: z.string(), building: z.string(), capacity: z.number(), equipment: z.array(z.string()),
 });
-const roomCard = z.union([roomDetail, directoryRoom]);
+const roomCard = z.union([roomDetail, directoryRoom, z.object({ data: directoryRoom }).transform(r => r.data)]);
 const normalizedRoomCode = (code: string) => code.trim().normalize().toLowerCase().replace(/к/g, "k").replace(/л/g, "l");
 
 export function RoomDetail({ id }: { id: string }) {
@@ -164,20 +163,18 @@ export function RoomDetail({ id }: { id: string }) {
     <Data resource={resource}>{(item) => {
       if ("kind" in item) return <Card title={item.name[lang]}>
         <Entry title={t("Код аудитории", "Room code")} detail={item.code} />
-        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
       </Card>;
       if ("number" in item) return <Card title={item.number}>
         <Label>{item.building}</Label>
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
         <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
-        <Entry title={t(...titles.campusNavigation)} onPress={() => navigate({ name: "campusNavigation" })} />
       </Card>;
       return <>
       <Card title={item.label}>
         <Label>{t(item.buildingRu, item.buildingEn)}</Label>
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
         <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
-        <Entry title={t("Доступная среда", "Accessible room")} right={item.accessible ? t("Да", "Yes") : t("Нет", "No")} />
+        <Entry title={t("Доступная среда", "Accessible room")} right={item.accessible == null ? t("Не указано", "Unspecified") : item.accessible ? t("Да", "Yes") : t("Нет", "No")} />
         {(user.role === "teacher" || user.role === "lead") && <Button primary label={t("Подать заявку", "Request booking")}
           onPress={() => navigate({ name: "booking", room: item, day, start: "17:00", end: "18:00" })} />}
       </Card>
@@ -200,7 +197,6 @@ export function RoomDetail({ id }: { id: string }) {
 export function BookingForm({ route }: { route: Extract<Route, { name: "booking" }> }) {
   const { api, t } = useSettings();
   const { navigate } = usePortal();
-  const [title, setTitle] = useState("");
   const [day, setDay] = useState(route.day);
   const [start, setStart] = useState(route.start);
   const [end, setEnd] = useState(route.end);
@@ -212,15 +208,14 @@ export function BookingForm({ route }: { route: Extract<Route, { name: "booking"
     setKey(randomUUID());
   };
   return <Page><Card title={route.room.label}>
-    <Field label={t("Цель заявки", "Purpose")} value={title} onChangeText={setField(setTitle)} editable={!action.busy} maxLength={160} />
     <Field label={t("Дата (ГГГГ-ММ-ДД)", "Date (YYYY-MM-DD)")} value={day} onChangeText={setField(setDay)} editable={!action.busy} maxLength={10} />
     <Field label={t("Начало (ЧЧ:ММ)", "Start (HH:MM)")} value={start} onChangeText={setField(setStart)} editable={!action.busy} maxLength={5} />
     <Field label={t("Конец (ЧЧ:ММ)", "End (HH:MM)")} value={end} onChangeText={setField(setEnd)} editable={!action.busy} maxLength={5} />
     <ActionState action={action} />
-    <Button primary label={t("Отправить заявку", "Submit request")} disabled={action.busy || !title.trim() || !validInterval({ day, start, end })}
+    <Button primary label={t("Отправить заявку", "Submit request")} disabled={action.busy || !validInterval({ day, start, end })}
       onPress={() => confirm(t("Отправить заявку?", "Submit this request?"), () => void action.run(async () => {
         await api.request("/requests", booking, { method: "POST", idempotencyKey: key, body: {
-          kind: route.lessonId ? "transfer" : "booking", roomId: route.room.id, title: title.trim(),
+          kind: route.lessonId ? "transfer" : "booking", roomId: route.room.id, title: route.room.label,
           startsAt: portalTime(day, start), endsAt: portalTime(day, end), lessonId: route.lessonId,
         } });
         navigate({ name: "requests" });
@@ -232,7 +227,8 @@ export function Requests() {
   const { api, t, lang } = useSettings();
   const { user, navigate } = usePortal();
   const [selected, setSelected] = useState<string>();
-  const resource = useResource(() => api.request("/requests", items(booking)).then((r) => r.items), lang);
+  const [cursor, setCursor] = useState<string>();
+  const resource = useResource(() => api.request(query("/requests", { cursor, limit: 50 }), items(booking)), `${lang}:${cursor}`);
   const detail = useResource(() => api.request(`/requests/${segment(selected!)}`, booking), `${selected}:${lang}`, Boolean(selected));
   const action = useAction();
   const confirm = useConfirm();
@@ -245,8 +241,11 @@ export function Requests() {
       {(user.role === "teacher" || user.role === "lead") && <Button primary label={t("Подобрать аудиторию", "Find a room")} onPress={() => navigate({ name: "rooms" })} />}
       <Button label={t("Обновить заявки", "Refresh requests")} onPress={resource.retry} />
     </Row>
-    <Card><Data resource={resource}>{(list) => list.map((item) => <Entry key={item.id} title={item.title}
+    <Card><Data resource={{ ...resource, data: resource.data?.items }}>{(list) => list.map((item) => <Entry key={item.id} title={item.title}
       detail={statuses[item.status] ?? item.status} onPress={() => setSelected(item.id)} />)}</Data></Card>
+    <Row>{cursor && <Button label={t("Сначала", "First page")} onPress={() => setCursor(undefined)} />}
+      {resource.data?.nextCursor && <Button label={t("Следующая страница", "Next page")} onPress={() => setCursor(resource.data?.nextCursor ?? undefined)} />}
+      <Button label={t("Пересдачи", "Retakes")} onPress={() => navigate({ name: "retakes" })} /></Row>
     {selected && <Card><Data resource={detail}>{(item) => <>
       <Label kind="heading">{item.title}</Label>
       <Label>{statuses[item.status] ?? item.status} · {item.roomId}</Label>
@@ -342,32 +341,41 @@ export function Teachers() {
   const { navigate } = usePortal();
   const [input, setInput] = useState("");
   const [filter, setFilter] = useState("");
-  const resource = useResource(() => api.request(query("/teachers", { query: filter || undefined }), items(teacher))
-    .then((r) => r.items), `${filter}:${lang}`);
+  const [limit, setLimit] = useState(40);
+  const resource = useResource(() => api.request("/schedule-catalog/teachers", items(teacher)).then(r => r.items), lang);
+  const matches = resource.data?.filter(item => [item.displayName, ...item.disciplines].some(text =>
+    text.toLocaleLowerCase(lang).includes(filter.toLocaleLowerCase(lang))));
+  const search = () => { setFilter(input.trim()); setLimit(40); };
   return <Page><Card>
     <Field label={t("Имя или предмет", "Name or subject")} value={input} onChangeText={setInput}
-      returnKeyType="search" onSubmitEditing={() => setFilter(input.trim())} />
-    <Button label={t("Найти", "Search")} onPress={() => setFilter(input.trim())} />
-    <Data resource={resource}>{(list) => list.map((item) => <Entry key={item.id} title={item.displayName}
+      returnKeyType="search" onSubmitEditing={search} />
+    <Button label={t("Найти", "Search")} onPress={search} />
+    <Data resource={{ ...resource, data: matches?.slice(0, limit) }}>{(list) => list.map((item) => <Entry key={item.id} title={item.displayName}
       detail={[item.department, item.disciplines.join(", ")].filter(Boolean).join(" · ")}
       onPress={() => navigate({ name: "teacher", teacher: item })} />)}</Data>
+    {matches && matches.length > limit && <Button label={t("Показать ещё", "Show more")} onPress={() => setLimit(limit + 40)} />}
   </Card></Page>;
 }
 
 export function TeacherDetail({ info }: { info: Extract<Route, { name: "teacher" }>["teacher"] }) {
-  const { api, t } = useSettings();
-  const { group, navigate } = usePortal();
-  const day = weekStart(today());
-  const resource = useSchedule(api, group, day, addDays(day, 14));
+  const { api, t, lang } = useSettings();
+  const { navigate } = usePortal();
+  const [day, selectDay] = useState(() => weekStart(today()));
+  const resource = useResource(() => api.request(query(`/schedule-catalog/teachers/${segment(info.id)}/schedule`, {
+    from: portalTime(day), to: portalTime(addDays(day, 7)),
+  }), items(lesson)).then(r => r.items), [info.id, lang, day].join(":"));
   return <Page><Card title={info.displayName}>
     {!!info.department && <Label>{info.department}</Label>}
     <Label>{info.disciplines.join(", ")}</Label>
     {!!info.officeRoomId && <Entry title={t("Кабинет", "Office")} detail={info.officeRoomId}
       onPress={() => navigate({ name: "room", id: info.officeRoomId! })} />}
   </Card>
-    {group && <Card title={t("Занятия вашей группы", "Classes for your group")}><Data resource={{ ...resource,
-      data: resource.data?.filter((item) => item.teacher === info.displayName) }}>
-      {(list) => list.map((item) => <LessonRow key={item.id} lesson={item} />)}</Data></Card>}
+    <Card title={t("Расписание преподавателя", "Instructor timetable")}>
+      <Label>{dateShort(day, lang)} – {dateShort(addDays(day, 6), lang)}</Label>
+      <Row><Button label={t("Предыдущая неделя", "Previous week")} onPress={() => selectDay(addDays(day, -7))} />
+        <Button label={t("Следующая неделя", "Next week")} onPress={() => selectDay(addDays(day, 7))} /></Row>
+      <Data resource={resource}>
+      {(list) => list.map((item) => <LessonRow key={item.id} lesson={item} />)}</Data></Card>
   </Page>;
 }
 
@@ -392,32 +400,4 @@ export function Teams() {
       </Card>)}
     </Data>
   </Page>;
-}
-
-export function Calling() {
-  const { t } = useSettings();
-  const [invite, setInvite] = useState("");
-  const action = useAction();
-  const configured = process.env.EXPO_PUBLIC_CALLING_URL ?? "";
-  const available = safeMeetingUrl(configured);
-  let link: string | undefined;
-  if (available && safeMeetingUrl(invite.trim())) {
-    const url = new URL(invite.trim());
-    if (url.origin === new URL(configured).origin && /^\/live\/join\/[a-z\d-]+$/i.test(url.pathname) &&
-      url.hash.startsWith("#invite=")) link = url.href;
-  }
-  return <Page><Card title={t("Онлайн-лекции", "Live lectures")}>
-    <Label>{t("Лекции открываются в клиенте звонков портала. Для входа используйте тот же аккаунт SSO.",
-      "Lectures open in the portal's calling client. Sign in with the same SSO account.")}</Label>
-    {available ? <>
-      <Button primary label={t("Открыть клиент лекций", "Open lecture client")}
-        onPress={() => void action.run(() => Linking.openURL(configured))} />
-      <Field label={t("Ссылка-приглашение", "Invitation link")} value={invite} onChangeText={setInvite}
-        autoCapitalize="none" maxLength={1500} />
-      <Button label={t("Войти по приглашению", "Join by invitation")} disabled={!link || action.busy}
-        onPress={() => void action.run(() => Linking.openURL(link!))} />
-    </> : <Label kind="muted">{t("Укажите HTTPS-адрес клиента лекций в EXPO_PUBLIC_CALLING_URL.",
-      "Set the HTTPS lecture client address in EXPO_PUBLIC_CALLING_URL.")}</Label>}
-    <ActionState action={action} />
-  </Card></Page>;
 }

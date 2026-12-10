@@ -3,9 +3,9 @@ import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { z } from "zod";
 import { event, groupPost, items, note, query, segment, type Note, type Task } from "../api/contracts";
-import { asPortalTask, createGroupAssignment, readWorkTasks, readWorkload, removeWorkTask, saveWorkTask, setWorkTaskDone, timeZone, type Workload } from "../api/workload";
+import { asPortalTask, createGroupAssignment, readWorkTasks, readWorkload, removeWorkTask, saveWorkTask, setWorkTaskStatus, timeZone } from "../api/workload";
 import {
-  addDays, dateShort, deadlineRemainingMinutes, formatDuration, formatRemainingTime, today, validDate,
+  addDays, dateShort, deadlineRemainingMinutes, formatDuration, formatRemainingTime, today, validDate, weekLabel, weekStart,
 } from "../dates";
 import { readPreferences, savePreferences, type Preferences } from "../api/workload";
 import { useAction, usePortal, useResource, useSettings } from "../state";
@@ -17,134 +17,95 @@ export function Tasks() {
   const [done, setDone] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const resource = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask)), lang);
-  const summary = useResource(() => readWorkload(api, today()), `${lang}:${today()}`);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
   }, []);
+  const action = useAction();
+  const ordered = resource.data?.filter(item => item.done === done).sort((a, b) =>
+    (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || Number(b.priority === "high") - Number(a.priority === "high"));
   return <Page>
-    <Card title={t("Распределение нагрузки", "Workload")}>
-      <Data resource={summary}>{(snapshot) => <WorkloadSummary snapshot={snapshot} now={now} />}</Data>
-      <Row>
-        <Button primary label={t("Добавить задачу", "Add task")} onPress={() => navigate({ name: "task" })} />
-        <Button label={t("Планировщик", "Planner")} onPress={() => navigate({ name: "planner" })} />
-      </Row>
-    </Card>
+    <Row>
+      <Button primary label={t("Добавить задачу", "Add task")} onPress={() => navigate({ name: "task" })} />
+      <Button label={t("Добавить с ИИ", "Add with AI")} onPress={() => navigate({ name: "planner", compose: true })} />
+    </Row>
     <Card>
       <Row>
         <Button label={t("Предстоит", "Upcoming")} selected={!done} onPress={() => setDone(false)} />
         <Button label={t("Готово", "Completed")} selected={done} onPress={() => setDone(true)} />
       </Row>
-      <Data resource={{ ...resource, data: resource.data?.filter((item) => item.done === done) }}>
-        {(tasks) => tasks.map((item) => <Entry key={item.id} title={item.title}
-          detail={[item.subject, item.dueDate ? dateShort(item.dueDate.slice(0, 10), lang) : undefined,
-            item.dueDate ? formatRemainingTime(deadlineRemainingMinutes(item.dueDate, now) ?? 0, lang) : undefined,
-            formatDuration(item.minutes, lang)].filter(Boolean).join(" · ")}
-          onPress={() => navigate({ name: "task", task: item })} />)}
+      <Data resource={{ ...resource, data: ordered }} empty={done ? t("Выполненных задач пока нет", "No completed tasks yet") : t("Нет открытых задач", "No open tasks")}>
+        {tasks => tasks.map(item => <View key={item.id}>
+          <Entry title={item.title} right={item.priority === "high" ? t("Высокий приоритет", "High priority") : undefined}
+            detail={[item.subject, item.dueDate ? dateShort(item.dueDate.slice(0, 10), lang) : t("Без срока", "No deadline"),
+              item.dueDate && !item.done ? formatRemainingTime(deadlineRemainingMinutes(item.dueDate, now) ?? 0, lang) : undefined,
+              item.minutes ? formatDuration(item.minutes, lang) : undefined, item.status === "inProgress" && t("В работе", "In progress")].filter(Boolean).join(" · ")}
+            onPress={() => navigate({ name: "task", task: item })} />
+          <Button variant="plain" label={done ? t("Вернуть в работу", "Reopen") : t("Отметить выполненной", "Mark complete")}
+            disabled={action.busy || resource.loading} onPress={() => void action.run(async () => {
+              await setWorkTaskStatus(api, item, done ? "todo" : "done"); resource.retry();
+            })} />
+        </View>)}
       </Data>
+      <ActionState action={action} />
     </Card>
   </Page>;
 }
 
-function WorkloadSummary({ snapshot, now }: { snapshot: Workload; now: Date }) {
-  const { t, lang } = useSettings();
+export function WorkloadView({ week, setWeek }: { week: string; setWeek: (week: string) => void }) {
+  const { api, lang, t } = useSettings();
+  const { navigate } = usePortal();
+  const summary = useResource(() => readWorkload(api, week), `${lang}:${week}`);
   const p = usePalette();
-  const { totals } = snapshot;
-  const categories = [
-    { key: "homework", label: t("Домашняя работа", "Homework"), color: p.accent },
-    { key: "prep", label: t("Подготовка", "Preparation"), color: p.cta },
-    { key: "other", label: t("Другое", "Other"), color: p.warning },
-  ].map((item) => ({ ...item, value: snapshot.taskCategories.find((category) => category.category === item.key) }));
-  const maxChart = Math.max(1, ...snapshot.dailySeries.map((item) => Math.max(item.totalMin, item.capacityMinutes)));
-  const intensity: Record<Workload["totals"]["intensity"], [string, string]> = {
-    light: ["Низкая", "Light"], balanced: ["Сбалансированная", "Balanced"],
-    elevated: ["Повышенная", "Elevated"], high: ["Высокая", "High"],
-  };
-  return <View style={{ gap: 10 }}>
-    <View>
-      <Label kind="metric">{formatDuration(totals.weeklyTotalMinutes, lang)}</Label>
-      <Label kind="muted">{t("Общая нагрузка на неделю", "Total weekly workload")}</Label>
-    </View>
-    <Row style={{ justifyContent: "space-between" }}>
-      <Label kind="muted">{t("Занятия", "Classes")} · {formatDuration(totals.classMinutes, lang)}</Label>
-      <Label kind="muted">{t("Задачи", "Tasks")} · {formatDuration(totals.weeklyTaskMinutes, lang)}</Label>
-    </Row>
-    <Row style={{ justifyContent: "space-between" }}>
-      <Label kind="muted">{t("Осталось", "Remaining")} · {formatDuration(totals.openTaskMinutes, lang)}</Label>
-      <Label kind={totals.overdueTasks ? "danger" : "accent"}>{t("Интенсивность", "Intensity")} · {t(...intensity[totals.intensity])}</Label>
-    </Row>
-    <Label kind="muted">{t("Нагрузка по дням", "Daily workload")}</Label>
-    <View style={{ flexDirection: "row", gap: 7, alignItems: "flex-end", height: 100 }}>
-      {snapshot.dailySeries.map((item) => <View key={item.day} style={{ flex: 1, height: "100%", justifyContent: "flex-end", alignItems: "center", gap: 3 }}>
-        <Label kind="muted">{item.totalMin ? Math.round(item.totalMin / 60) : ""}</Label>
-        <View accessibilityLabel={`${item.day} · ${item.totalMin} min`} style={{ width: "100%", height: 68, borderRadius: 8, justifyContent: "flex-end", backgroundColor: p.inset }}>
-          <View style={{ height: Math.max(item.totalMin ? 6 : 0, item.totalMin / maxChart * 68), borderRadius: 8,
-            backgroundColor: item.intensity === "high" ? p.danger : item.intensity === "elevated" ? p.warning : p.cta }} />
-        </View>
-        <Label kind="muted">{dateShort(item.day, lang).split(" ")[0]}</Label>
-      </View>)}
-    </View>
-    <Label kind="muted">{t("Нагрузка по типам задач", "Workload by task type")}</Label>
-    <View accessibilityLabel={t("Распределение времени по типам задач", "Time distribution by task type")}
-      style={{ height: 12, borderRadius: 999, overflow: "hidden", flexDirection: "row", backgroundColor: p.inset }}>
-      {categories.filter((item) => (item.value?.pendingMinutes ?? 0) > 0).map((item) => <View key={item.key}
-        style={{ width: `${totals.openTaskMinutes ? (item.value?.pendingMinutes ?? 0) / totals.openTaskMinutes * 100 : 0}%`, backgroundColor: item.color }} />)}
-    </View>
-    {categories.map((item) => <View key={item.key} style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.color }} />
-      <Label kind="muted">{item.label}</Label><View style={{ flex: 1 }} />
-      <Label kind="muted">{formatDuration(item.value?.pendingMinutes ?? 0, lang)}</Label>
-    </View>)}
-    {snapshot.deadlineLoads.length > 0 && <>
-      <Label kind="muted">{t("Сроки сдачи", "Deadlines")}</Label>
-      {snapshot.deadlineLoads.map((item) => {
-        const remaining = deadlineRemainingMinutes(item.nearestDueAt, now) ?? item.remainingMinutes;
-        const urgent = item.urgency === "overdue" || item.urgency === "today";
-        return <View key={item.day} style={{ gap: 4 }}>
-          <Row style={{ justifyContent: "space-between" }}>
-            <Label>{dateShort(item.day, lang)} · {t(`задач: ${item.count}`, `tasks: ${item.count}`)}</Label>
-            <Label kind="muted">{formatDuration(item.minutes, lang)}</Label>
-          </Row>
-          <View style={{ height: 6, borderRadius: 999, overflow: "hidden", backgroundColor: p.inset }}>
-            <View style={{ width: `${Math.min(100, item.urgencyPct)}%`, height: "100%", backgroundColor: urgent ? p.danger : item.urgency === "soon" ? p.warning : p.cta }} />
-          </View>
-          <Row style={{ justifyContent: "space-between" }}>
-            <Label kind={urgent ? "danger" : item.urgency === "soon" ? "warning" : "muted"}>{formatRemainingTime(remaining, lang)}</Label>
-            <Label kind="muted">{t(`высокий приоритет: ${item.highPriorityCount}`, `high priority: ${item.highPriorityCount}`)}</Label>
-          </Row>
-        </View>;
-      })}
-    </>}
-    {!totals.openTaskMinutes && <Label kind="muted">{t("Нет открытых задач", "No open tasks")}</Label>}
-  </View>;
+  const priorityLabels = { low: t("Низкий", "Low"), normal: t("Средний", "Normal"), high: t("Высокий", "High") };
+  const labels = { homework: t("Домашняя работа", "Homework"), prep: t("Подготовка", "Preparation"), other: t("Другое", "Other") };
+  const mix: Record<string, string> = { ...labels, classes: t("Занятия", "Classes"), tasks: t("Задачи", "Tasks"), personal: t("Личное", "Personal"),
+    lecture: t("Лекции", "Lectures"), practice: t("Практика", "Practice"), seminar: t("Семинары", "Seminars"), online: t("Онлайн", "Online"),
+    task: t("Задачи", "Tasks"), unknown: t("Другие занятия", "Other classes") };
+  const meter = (amount: number) => <View style={{ height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: p.inset }}>
+    <View style={{ width: `${Math.min(100, amount)}%`, height: "100%", backgroundColor: p.cta }} /></View>;
+  return <Page><Card title={weekLabel(week, lang)}>
+    <Row><Button label={t("Предыдущая неделя", "Previous week")} onPress={() => setWeek(addDays(week, -7))} />
+      <Button label={t("Следующая неделя", "Next week")} onPress={() => setWeek(addDays(week, 7))} /></Row>
+    <Row><Button primary label={t("Добавить задание", "Add assignment")} onPress={() => navigate({ name: "task", day: week === weekStart(today()) ? today() : week })} />
+      <Button label={t("Добавить с ИИ", "Add with AI")} onPress={() => navigate({ name: "planner", week, compose: true })} /></Row>
+  </Card><Data resource={summary}>{snapshot => <>
+    <Card title={t("Прогресс задач", "Task progress")}><Label kind="metric">{snapshot.totals.completedTasks} / {snapshot.totals.totalTasks}</Label>
+      {meter(snapshot.totals.completionPct)}</Card>
+    <Card title={t("По типам заданий", "By assignment type")}>{snapshot.taskCategories.map(entry => <View key={entry.category}>
+      <Entry title={labels[entry.category]} right={String(entry.count)} detail={formatDuration(entry.pendingMinutes, lang)} />{meter(entry.sharePct)}</View>)}</Card>
+    <Card title={t("Структура недели", "Weekly breakdown")}><Label kind="metric">{formatDuration(snapshot.totals.weeklyTotalMinutes, lang)}</Label>
+      {snapshot.activityMix.map(entry => <Entry key={entry.id} title={mix[entry.id] ?? t("Другое", "Other")} right={formatDuration(entry.minutes, lang)} />)}</Card>
+    <Card title={t("Приоритеты", "Priorities")}>{snapshot.priorities.map(entry => <Entry key={entry.priority} title={priorityLabels[entry.priority]}
+      detail={formatDuration(entry.pendingMinutes, lang)} right={String(entry.count)} />)}</Card>
+  </>}</Data></Page>;
 }
 
-export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boolean }) {
+export function TaskForm({ record, groupTask, day }: { record?: Task; groupTask?: boolean; day?: string }) {
   const { api, t, lang } = useSettings();
   const { user, back } = usePortal();
   const action = useAction();
   const confirm = useConfirm();
   const [title, setTitle] = useState(record?.title ?? "");
   const [description, setDescription] = useState(record?.description ?? "");
-  const [dueDate, setDue] = useState(record?.dueDate?.slice(0, 10) ?? today());
-  const [minutes, setMinutes] = useState(String(record?.minutes ?? 30));
+  const [dueDate, setDue] = useState(record ? record.dueDate?.slice(0, 10) ?? "" : day ?? today());
+  const [minutes, setMinutes] = useState(record ? String(record.minutes || "") : "30");
   const [subject, setSubject] = useState(record?.subject ?? "");
   const [priority, setPriority] = useState<Task["priority"]>(record?.priority ?? "normal");
   const [category, setCategory] = useState<Task["category"]>(record?.category ?? "homework");
-  const [done, setDone] = useState(record?.done ?? false);
+  const [status, setStatus] = useState<NonNullable<Task["status"]>>(record?.status ?? (record?.done ? "done" : "todo"));
   const duration = Number(minutes);
-  const valid = title.trim() && (!dueDate || validDate(dueDate)) && /^\d+$/.test(minutes) &&
-    duration >= 1 && duration <= 10080;
+  const valid = title.trim() && (!dueDate || validDate(dueDate)) && (!minutes || (/^\d+$/.test(minutes) && duration >= 1 && duration <= 10080));
   const save = () => action.run(async () => {
     if (record?.kind === "groupAssignment") {
-      await setWorkTaskDone(api, record, done);
+      await setWorkTaskStatus(api, record, status);
       back();
       return;
     }
     const body = {
-      title: title.trim(), description: description.trim(), category, subjectLabel: subject.trim() || null,
-      offeringId: null, due: dueDate ? { kind: "date" as const, date: dueDate, timeZone: timeZone() } : null,
-      estimatedMinutes: duration, priority,
+      title: title.trim(), description: description.trim() || null, category, subjectLabel: subject.trim() || null,
+      offeringId: record?.offeringId ?? null, due: record && dueDate === (record.dueDate?.slice(0, 10) ?? "") ? record.due ?? null : dueDate ? { kind: "date" as const, date: dueDate, timeZone: timeZone() } : null,
+      estimatedMinutes: minutes ? duration : null, priority, status,
     };
     if (groupTask) {
       if (!user.leadGroupId) throw new Error(t("Для старосты не назначена группа.", "No group is assigned to this representative."));
@@ -152,13 +113,12 @@ export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boo
       back();
       return;
     }
-    const updated = await saveWorkTask(api, body, record ?? null);
-    if (record && done !== record.done) await setWorkTaskDone(api, { ...record, revision: updated.revision }, done);
+    await saveWorkTask(api, body, record ?? null);
     back();
   });
 
   return <Page><Card title={groupTask ? t("Задача группы", "Group task") : undefined}>
-    {record?.kind === "groupAssignment" ? <Label kind="muted">{t("Общее задание группы", "Group assignment")}</Label> : <>
+    {record?.kind === "groupAssignment" ? <Entry title={record.title} detail={record.description || record.subject} /> : <>
     <Field label={t("Название", "Title")} value={title} onChangeText={setTitle} maxLength={100} />
     <Field label={t("Предмет", "Subject")} value={subject} onChangeText={setSubject} maxLength={150} />
     <Field label={t("Описание", "Description")} value={description} onChangeText={setDescription} multiline maxLength={8000} />
@@ -171,7 +131,8 @@ export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boo
     <Row>{([["homework", "Домашняя работа", "Homework"], ["prep", "Подготовка", "Preparation"], ["other", "Другое", "Other"]] as const)
       .map(([key, ru, en]) => <Button key={key} label={t(ru, en)} selected={key === category} onPress={() => setCategory(key)} />)}</Row>
     </>}
-    {!!record && <Toggle label={t("Выполнено", "Completed")} value={done} onChange={setDone} />}
+    {!!record && <Row>{([["todo", "Предстоит", "To do"], ["inProgress", "В работе", "In progress"], ["done", "Выполнено", "Completed"]] as const)
+      .map(([value, ru, en]) => <Button key={value} label={t(ru, en)} selected={status === value} onPress={() => setStatus(value)} />)}</Row>}
     <ActionState action={action} />
     <Button primary label={t("Сохранить", "Save")} disabled={(record?.kind !== "groupAssignment" && !valid) || action.busy} onPress={() => void save()} />
     {record && record.kind !== "groupAssignment" && <Button label={t("Удалить", "Delete")} disabled={action.busy} onPress={() =>
@@ -232,18 +193,25 @@ export function NoteForm({ record }: { record?: Note }) {
   </Card></Page>;
 }
 
-export function Planner() {
+export function Planner({ initialText = "", week, compose }: { initialText?: string; week?: string; compose?: boolean }) {
   const { api, t, lang } = useSettings();
   const action = useAction();
-  const [from, setFrom] = useState(today());
-  const [to, setTo] = useState(addDays(today(), 6));
-  const [wishes, setWishes] = useState("");
+  const [from, setFrom] = useState(week ?? today());
+  const [to, setTo] = useState(addDays(week ?? today(), 6));
+  const [wishes, setWishes] = useState(initialText);
   const [preview, setPreview] = useState<PlanPreview>();
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmId, setConfirmId] = useState("");
   const [message, setMessage] = useState("");
   const prefs = useResource(() => readPreferences(api), lang);
+  function editDraft(set: (value: string) => void, value: string) {
+    set(value);
+    setPreview(undefined);
+    setMessage("");
+  }
   const calculate = async (value: Preferences) => {
+    setPreview(undefined);
+    setMessage("");
     if (!validDate(from) || !validDate(to) || from > to) throw new Error(t("Проверьте даты периода.", "Check the planning dates."));
     const start = planningMidnight(from, value.timeZone);
     const end = planningMidnight(addDays(to, 1), value.timeZone);
@@ -264,20 +232,21 @@ export function Planner() {
     [4, "Четверг", "Thursday"], [5, "Пятница", "Friday"], [6, "Суббота", "Saturday"], [7, "Воскресенье", "Sunday"],
   ] as const;
   return <Page>
-    <Card title={t("Удобное время для учёбы", "Preferred study time")}>
+    {!compose && <Card title={t("Удобное время для учёбы", "Preferred study time")}>
       <Data resource={prefs}>{(data) => <PlannerPreferences key={JSON.stringify(data)} value={data} weekdays={weekdays}
         busy={action.busy} save={(body) => void action.run(async () => {
           await savePreferences(api, body);
           prefs.retry();
         })} />}</Data>
-    </Card>
-    <Card title={t("Подобрать учебные блоки", "Find study blocks")}>
-      <Field label={t("С даты", "From date")} value={from} onChangeText={setFrom} maxLength={10} />
-      <Field label={t("По дату включительно", "Through date")} value={to} onChangeText={setTo} maxLength={10} />
-      <Field label={t("Пожелания к плану", "Planning preferences")} value={wishes} onChangeText={setWishes} multiline maxLength={2000}
+    </Card>}
+    <Card title={compose ? t("Добавить задание с ИИ", "Add an assignment with AI") : t("Подобрать учебные блоки", "Find study blocks")}>
+      <Field label={t("С даты", "From date")} value={from} editable={!action.busy} onChangeText={v => editDraft(setFrom, v)} maxLength={10} />
+      <Field label={t("По дату включительно", "Through date")} value={to} editable={!action.busy} onChangeText={v => editDraft(setTo, v)} maxLength={10} />
+      <Field label={compose ? t("Опишите задание, срок и длительность", "Describe the assignment, deadline and duration") : t("Пожелания к плану", "Planning preferences")} value={wishes} editable={!action.busy} onChangeText={v => editDraft(setWishes, v)} multiline maxLength={2000}
         placeholder={t("Например: до пятницы два часа на отчёт", "For example: two hours for the report by Friday")} />
       <Button primary label={wishes.trim() ? t("Спланировать с ИИ", "Plan with AI") : t("Подобрать время", "Find time")}
-        disabled={action.busy || !prefs.data} onPress={() => void action.run(async () => { if (prefs.data) await calculate(prefs.data); })} />
+        disabled={action.busy || !prefs.data || (compose && !wishes.trim())} onPress={() => void action.run(async () => { if (prefs.data) await calculate(prefs.data); })} />
+      {compose && <Data resource={prefs}>{() => null}</Data>}
       {!!message && <Label kind="warning">{message}</Label>}
     </Card>
     {preview && <Card title={t("Предложенные окна", "Suggested blocks")}>
@@ -297,7 +266,7 @@ export function Planner() {
               method: "POST", idempotencyKey: confirmId, body: { revision: preview.revision, itemIds: selected },
             });
             setPreview(undefined);
-            setMessage(t(`Сохранено блоков: ${result.blockIds.length}`, `Blocks saved: ${result.blockIds.length}`));
+            setMessage(t(`Задач создано: ${result.createdTaskIds?.length ?? 0} · блоков: ${result.blockIds.length}`, `Tasks created: ${result.createdTaskIds?.length ?? 0} · blocks: ${result.blockIds.length}`));
           })} />
         <Button label={t("Закрыть предложение", "Dismiss proposal")} disabled={action.busy} onPress={() => setPreview(undefined)} />
       </Row>
@@ -389,7 +358,7 @@ export function Lead() {
   const key = `${group}:${lang}`;
   const posts = useResource(() => api.request(query("/group-posts", { groupId: group! }), items(groupPost)).then((r) => r.items), key, Boolean(group));
   const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask).filter((item) => item.ownerGroup === group)), key, Boolean(group));
-  const events = useResource(() => api.request(query("/planner/events", { groupId: group! }), items(event))
+  const events = useResource(() => api.request(query("/group-events", { groupId: group! }), items(event))
     .then((r) => r.items.filter((item) => item.kind === "groupEvent" && item.group === group)), key, Boolean(group));
   return <Page>{group ? <>
     <Card title={group}>
@@ -413,7 +382,7 @@ export function Lead() {
         <Entry title={item.title} detail={`${item.day} · ${item.start}–${item.end}`} />
         <Button label={t("Удалить", "Delete")} disabled={action.busy} onPress={() =>
           confirm(t("Удалить событие группы?", "Delete the group event?"), () => void action.run(async () => {
-            await api.command(`/planner/events/${segment(item.id)}`, { method: "DELETE" });
+            await api.command(`/group-events/${segment(item.id)}`, { method: "DELETE" });
             events.retry();
           }))} />
       </View>)}</Data>
