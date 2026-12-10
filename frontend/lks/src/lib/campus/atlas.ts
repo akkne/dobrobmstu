@@ -4,6 +4,7 @@ export interface AtlasBuilding {
   code: string;
   ru: string;
   en: string;
+  levels?: number;
   rooms: Partial<Record<string, string[]>>;
 }
 

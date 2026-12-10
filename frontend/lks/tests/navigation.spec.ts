@@ -53,3 +53,17 @@ test("buildings open the published floor sheet and preserve the room number acro
   await page.getByRole("button", { name: "E1 · 212л", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Room location unverified" })).toBeVisible();
 });
+
+test("floor sketches select listed rooms and anonymous spaces on the real footprint", async ({ page }) => {
+  await page.goto("/navigation");
+  const building = page.getByRole("combobox", { name: "Корпус", exact: true });
+  await building.selectOption("E1");
+  await page.getByRole("combobox", { name: "Этаж", exact: true }).selectOption("2");
+  const sketch = page.getByRole("group", { name: "Интерактивный эскиз" });
+  await sketch.getByRole("button", { name: "Кабинет 212л", exact: true }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Аудитория 212л" })).toContainText("Этаж 2");
+  await building.selectOption("B7");
+  await sketch.getByRole("button", { name: "Помещение 2", exact: true }).press("Enter");
+  await switchLanguage(page, "en");
+  await expect(page.getByRole("status").filter({ hasText: "Space 2" })).toContainText("B7");
+});

@@ -10,12 +10,14 @@ import type { Language } from "@/lib/schemas/portal";
 import firstSheet from "@/lib/campus/guk-1-2.webp";
 import fourthSheet from "@/lib/campus/guk-4.webp";
 import upperSheet from "@/lib/campus/guk-3-5.webp";
+import { FloorSketch } from "./FloorSketch";
 import { DistrictMap } from "./DistrictMap";
 
 interface Selection { code: string; floor: string; number: string }
 
 function levels(building: AtlasBuilding): string[] {
-  return [...new Set([...Object.keys(building.rooms), ...(building.code === "A1" ? Object.keys(gukPlans) : [])])]
+  const floors = Array.from({ length: building.levels ?? 1 }, (_, index) => String(index + 1));
+  return [...new Set([...floors, ...Object.keys(building.rooms), ...(building.code === "A1" ? Object.keys(gukPlans) : [])])]
     .sort((a,b) => Number(a)-Number(b));
 }
 
@@ -26,12 +28,15 @@ function numbers(building: AtlasBuilding, floor: string): string[] {
 
 export function CampusAtlas({ lang }: { lang: Language }) {
   const [selection, setSelection] = useState<Selection>({ code: "", floor: "", number: "" });
+  const [sketch, setSketch] = useState(false);
   const [query, setQuery] = useState("");
   const building = buildings.find(b => b.code === selection.code);
   const plan = building?.code === "A1" ? gukPlans[selection.floor] : undefined;
   const choose = (code: string, floor?: string, number = "") => {
     const next = buildings.find(b => b.code === code);
     setSelection({ code, floor: floor ?? (next && levels(next)[0]) ?? "", number });
+    const source = code === "A1" && floor ? gukPlans[floor] : undefined;
+    setSketch(Boolean(number && source && !source.rooms.some(([n]) => n === number)));
     setQuery("");
   };
   const rooms = building ? numbers(building, selection.floor) : [];
@@ -61,12 +66,16 @@ export function CampusAtlas({ lang }: { lang: Language }) {
       {building ? <>
         <button type="button" className="btn-glass-pill justify-self-start" onClick={() => choose("")}><ArrowLeft size={16}/>{tr(lang,"К карте кампуса","Back to campus map")}</button>
         <h2 className="text-xl font-semibold">{building.code} · {building[lang]}</h2>
-        {!!levels(building).length && <label className="flex items-center gap-3 text-sm font-semibold">{tr(lang,"Этаж","Floor")}
+        {building.code !== "G" && <label className="flex items-center gap-3 text-sm font-semibold">{tr(lang,"Этаж","Floor")}
           <select className="glass-inset min-h-11 rounded-xl px-3" value={selection.floor} onChange={event => choose(building.code,event.target.value)}>
             {levels(building).map(f => <option key={f}>{f}</option>)}
           </select>
         </label>}
-        {plan ? <figure className="grid gap-2">
+        {plan && <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-glass-pill aria-pressed:bg-selected" aria-pressed={!sketch} onClick={() => setSketch(false)}>{tr(lang,"План МГТУ","BMSTU plan")}</button>
+          <button type="button" className="btn-glass-pill aria-pressed:bg-selected" aria-pressed={sketch} onClick={() => setSketch(true)}>{tr(lang,"Эскиз этажа","Floor sketch")}</button>
+        </div>}
+        {plan && !sketch ? <figure className="grid gap-2">
           <div className="overflow-auto rounded-xl border border-hairline bg-white">
             <svg role="group" aria-label={tr(lang,"План помещений ГУК","Main building floor plan")} viewBox={`0 0 1320 ${plan.height}`} className="block w-full min-w-[690px]">
               <image href={plan.sheet === "1-2" ? firstSheet.src : plan.sheet === "4" ? fourthSheet.src : upperSheet.src} width="1320" height={plan.height} />
@@ -83,7 +92,9 @@ export function CampusAtlas({ lang }: { lang: Language }) {
           <figcaption className="text-xs text-ink-secondary">{plan.sheet === "4" ? tr(lang,"План приёмной комиссии, 2020 г. ","Admissions plan, 2020. ") : tr(lang,`Совмещённая схема этажей ${plan.sheet}. `,`Combined plan of floors ${plan.sheet}. `)}
             <a className="underline" href={plan.sheet === "4" ? "https://co8a.ru/wp-content/uploads/2020/07/Rules-p2_4.pdf#page=4" : "https://ibm3.bmstu.ru/student/poleznoe"}>{tr(lang,"Источник МГТУ","BMSTU source")}</a>
           </figcaption>
-        </figure> : <p className="rounded-xl bg-inset p-4 text-sm">{tr(lang,"Для этого объекта в атласе пока нет поэтажного плана.","A floor plan for this location is not yet available in the atlas.")}</p>}
+        </figure> : <FloorSketch key={building.code + "/" + selection.floor} code={building.code} floor={selection.floor}
+          rooms={rooms} selected={selection.number} lang={lang}
+          onRoom={number => setSelection({ ...selection, number })} />}
         {selection.number && <div role="status" className="rounded-xl border border-hairline p-3">
           <strong>{tr(lang,`Аудитория ${selection.number}`,`Room ${selection.number}`)}</strong>
           <p className="text-sm">{building.code} · {tr(lang,`Этаж ${selection.floor}`,`Floor ${selection.floor}`)}
