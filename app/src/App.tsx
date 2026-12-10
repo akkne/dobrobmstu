@@ -339,7 +339,7 @@ function ScreenContent({ route, selectCalendar, feed, pushError, history, addRep
     case "notes": return <Notes />;
     case "note": return <NoteForm record={route.note} />;
     case "messages": return <Messages />;
-    case "chat": return <Chat id={route.id} title={route.title} legacy={route.legacy} />;
+    case "chat": return <Chat id={route.id} title={route.title} legacy={route.legacy} peer={route.peer} />;
     case "ai": return <Assistant history={history} addReply={addReply} />;
     case "notifications": return <NoticeList feed={feed} />;
     case "noticeSettings": return <NoticeSettings pushError={pushError} />;

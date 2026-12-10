@@ -5,7 +5,7 @@ import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
-import { createConversation, postMessage, readConversations, readHistory, searchRecipients } from "../api/messenger";
+import { createConversation, markDirectRead, type Recipient, postMessage, readConversations, readHistory, searchRecipients } from "../api/messenger";
 import { ApiError } from "../api/client";
 import { asPortalTask, readWorkTasks } from "../api/workload";
 import { z } from "zod";
@@ -25,6 +25,10 @@ export function Messages() {
   const [phrase, setPhrase] = useState("");
   const action = useAction();
   const resource = useResource(() => readConversations(api, user.id), `${user.id}:${lang}`);
+  useEffect(() => {
+    const timer = setInterval(() => { if (AppState.currentState === "active") resource.retry(); }, 12000);
+    return () => clearInterval(timer);
+  }, [resource.retry]);
   const recipients = useResource(() => searchRecipients(api, phrase), `${lang}:${phrase}`, starting && phrase.length >= 2);
   const records = resource.data?.threads.filter((item) => [t(item.titleRu, item.titleEn), t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")]
     .some((value) => value.toLowerCase().includes(filter.trim().toLowerCase())));
@@ -42,7 +46,7 @@ export function Messages() {
             const existing = resource.data?.threads.find((thread) =>
               thread.memberIds.length === 2 && thread.memberIds.includes(user.id) && thread.memberIds.includes(person.id));
             const id = existing?.id ?? await createConversation(api, person.id);
-            navigate({ name: "chat", id, title: person.fullName, legacy: false });
+            navigate({ name: "chat", id, title: person.fullName, legacy: false, peer: person });
           })} />)}
       </Data>}
       <ActionState action={action} />
@@ -53,24 +57,34 @@ export function Messages() {
         {(list) => list.map((item) => <Entry key={item.id}
           title={t(item.titleRu, item.titleEn)} detail={t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")}
           right={item.unread ? t("Новое", "New") : undefined}
-          onPress={() => navigate({ name: "chat", id: item.id, title: t(item.titleRu, item.titleEn), legacy: item.legacy })} />)}
+          onPress={() => navigate({ name: "chat", id: item.id, title: t(item.titleRu, item.titleEn), legacy: item.legacy, peer: item.peer })} />)}
       </Data>
     </Card>
   </Page>;
 }
 
-export function Chat({ id, title, legacy }: { id: string; title: string; legacy?: boolean }) {
+export function Chat({ id, title, legacy, peer }: { id: string; title: string; legacy?: boolean; peer?: Recipient }) {
   const { api, t, lang } = useSettings();
   const p = usePalette();
   const { user } = usePortal();
   const path = `/messenger/conversations/${segment(id)}`;
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
+  const [showPeer, setShowPeer] = useState(false);
   const [file, setFile] = useState<{ attachmentName: string; attachmentBase64: string }>();
   const draft = useRef<{ id: string; body: string } | null>(null);
   const [earlier, setEarlier] = useState<Awaited<ReturnType<typeof readHistory>>>([]);
   const result = useResource(() => readHistory(api, id, legacy ?? false), `${id}:${lang}`);
-  const earliest = earlier[0]?.seq ?? result.data?.[0]?.seq;
+  const messages = [...new Map([...earlier, ...(result.data ?? [])].map(item => [item.id, item])).values()]
+    .sort((a, b) => legacy ? a.sentAt.localeCompare(b.sentAt) : (a.seq ?? 0) - (b.seq ?? 0));
+  const earliest = messages[0]?.seq;
+  useEffect(() => {
+    if (!result.data?.length || legacy) return;
+    const tail = result.data;
+    const seq = tail[tail.length - 1].seq;
+    if (seq) void markDirectRead(user.id, id, seq).catch(() => undefined);
+    setEarlier(old => [...new Map([...old, ...tail].map(item => [item.id, item])).values()]);
+  }, [id, legacy, result.data, user.id]);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollOnLayout = useRef(true);
   const retry = result.retry;
@@ -123,7 +137,12 @@ export function Chat({ id, title, legacy }: { id: string; title: string; legacy?
         scroll.current?.scrollToEnd({ animated: false });
       }
     }}>
-    <Label kind="heading">{title}</Label>
+    <Card title={title}>{peer && <>
+      <Button variant="plain" label={t("Профиль собеседника", "Contact profile")} onPress={() => setShowPeer(!showPeer)} />
+      {showPeer && <Label>{[peer.fullName, { student: t("Студент", "Student"), teacher: t("Преподаватель", "Instructor"),
+        lead: t("Староста", "Group representative"), admin: t("Администратор", "Administrator") }[peer.role], peer.groupName,
+        peer.department, peer.faculty].filter(Boolean).join(" · ")}</Label>}
+    </>}</Card>
     <Field label={t("Поиск сообщений", "Search messages")} value={search} onChangeText={setSearch} />
     {earliest !== undefined && earliest > 1 && <Row><Button label={t("Более ранние сообщения", "Earlier messages")}
       disabled={action.busy} onPress={() => void action.run(async () => {
@@ -131,10 +150,10 @@ export function Chat({ id, title, legacy }: { id: string; title: string; legacy?
         setEarlier((current) => [...previous, ...current]);
       })} /></Row>}
     <Data resource={{ ...result, loading: result.loading && !result.data,
-      data: result.data && [...new Map([...earlier, ...result.data].map((item) => [item.id, item])).values()]
+      data: result.data && messages
         .filter((item) => item.text.toLowerCase().includes(search.trim().toLowerCase())) }}
       empty={search.trim() ? t("Совпадений нет", "No matches") : t("Сообщений пока нет", "No messages yet")}>
-      {(records) => records.slice().sort((a, b) => legacy ? a.sentAt.localeCompare(b.sentAt) : (a.seq ?? 0) - (b.seq ?? 0)).map((item) => <View key={item.id} style={{
+      {(records) => records.map((item) => <View key={item.id} style={{
         maxWidth: "92%", minWidth: "45%", alignSelf: (item.own ?? item.authorId === user.id) ? "flex-end" : "flex-start",
         borderRadius: 18, borderWidth: 1, borderColor: p.edge, padding: 12, gap: 5,
         backgroundColor: (item.own ?? item.authorId === user.id) ? p.selected : p.glass,

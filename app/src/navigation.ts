@@ -1,3 +1,4 @@
+import type { Recipient } from "./api/messenger";
 import type { Lesson, Room, Task, Note } from "./api/contracts";
 import type { User } from "./api/client";
 
@@ -11,7 +12,7 @@ export type Route =
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
   | { name: "rooms"; transfer?: Lesson }
-  | { name: "chat"; id: string; title: string; legacy?: boolean }
+  | { name: "chat"; id: string; title: string; legacy?: boolean; peer?: Recipient }
   | { name: "task"; task?: Task; groupTask?: boolean }
   | { name: "note"; note?: Note }
   | { name: "event"; day: string; id?: string; prompt?: string; groupEvent?: boolean }
