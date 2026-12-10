@@ -264,7 +264,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [retakeData, setRetakeData] = useState<{ group: string; slots: PublishedRetake[]; requests: RequestedRetake[] }>();
   const retakeSlots = retakeData?.group === group ? retakeData.slots : [];
-  const retakes = retakeData?.group === group ? retakeData.requests : [];
+  const retakes = useMemo(() => retakeData?.group === group ? retakeData.requests : [], [group, retakeData]);
   const [groupPosts, setGroupPosts] = useState<GroupPost[]>([]);
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
   const [tickets, setTickets] = useState<TicketRecord[]>([]);
@@ -753,7 +753,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [groupOptions],
   );
 
-  const lessons = scheduleState.status === "ready" ? scheduleState.items : [];
+  const lessons = useMemo(() => scheduleState.status === "ready" ? scheduleState.items : [], [scheduleState]);
 
   const visibleTasks = useMemo(
     () => tasks.filter((task) => !task.ownerGroup || task.ownerGroup === group),
