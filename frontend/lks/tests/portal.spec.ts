@@ -374,4 +374,26 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("account menu omits SSO sign-in and register actions in RU and EN", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Профиль:|Profile:/i }).click();
+
+    const ruDialog = page.getByRole("dialog", { name: "Аккаунт" });
+    await expect(ruDialog).toBeVisible();
+    await expect(ruDialog.getByRole("button", { name: "Сбросить демоданные" })).toBeVisible();
+    await expect(ruDialog.getByRole("button", { name: "Войти через SSO" })).toHaveCount(0);
+    await expect(ruDialog.getByRole("button", { name: "Зарегистрироваться" })).toHaveCount(0);
+
+    await ruDialog.getByRole("button", { name: "EN", exact: true }).click();
+
+    const enDialog = page.getByRole("dialog", { name: "Account" });
+    await expect(enDialog).toBeVisible();
+    await expect(enDialog.getByRole("button", { name: "Reset demo data" })).toBeVisible();
+    await expect(enDialog.getByRole("button", { name: "Sign in with SSO" })).toHaveCount(0);
+    await expect(enDialog.getByRole("button", { name: "Register" })).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(enDialog).toBeHidden();
+  });
 });
