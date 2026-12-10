@@ -174,8 +174,8 @@ test.describe("Burmalstu LKS Portal E2E", () => {
       await expect(page.getByText(/Суббота/)).toBeVisible();
       await expect(page.getByText(/Воскресенье/)).toBeVisible();
     } else {
-      await expect(page.getByText("Сб", { exact: true })).toBeVisible();
-      await expect(page.getByText("Вс", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "12 декабря", exact: true })).toContainText("Сб");
+      await expect(page.getByRole("button", { name: "13 декабря", exact: true })).toContainText("Вс");
     }
 
     await page.goto("/lesson/informatics");

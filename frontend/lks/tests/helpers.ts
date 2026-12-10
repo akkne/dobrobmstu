@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function switchLanguage(page: Page, target?: "ru" | "en"): Promise<void> {
   await page.getByRole("button", { name: /Профиль:|Profile:/i }).click();
-  const dialog = page.getByRole("dialog", { name: /Меню профиля|Profile menu/i });
+  const dialog = page.getByRole("dialog", { name: /^(Аккаунт|Account)$/i });
   await expect(dialog).toBeVisible();
 
   const enBtn = dialog.getByRole("button", { name: "EN", exact: true });
@@ -17,7 +17,7 @@ export async function switchLanguage(page: Page, target?: "ru" | "en"): Promise<
 
 export async function switchTheme(page: Page, target?: "light" | "dark"): Promise<void> {
   await page.getByRole("button", { name: /Профиль:|Profile:/i }).click();
-  const dialog = page.getByRole("dialog", { name: /Меню профиля|Profile menu/i });
+  const dialog = page.getByRole("dialog", { name: /^(Аккаунт|Account)$/i });
   await expect(dialog).toBeVisible();
 
   const darkBtn = dialog.getByRole("button", { name: /Тёмная|Dark/i });
