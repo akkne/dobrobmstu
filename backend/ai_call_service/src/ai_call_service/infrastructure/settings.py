@@ -1,6 +1,6 @@
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -46,6 +46,11 @@ class Settings:
     queue_timeout_ms: int = 50
     planner_url: str = "http://planner:8080"
 
+    context_provider: str = "postgres"
+    context_url: str = "http://ai-context:8080"
+    context_key: str = field(default="", repr=False)
+    context_timeout_seconds: int = 32
+
     @classmethod
     def load(cls) -> "Settings":
         def integer(name: str, default: int, maximum: int | None = None, minimum: int = 1) -> int:
@@ -57,19 +62,17 @@ class Settings:
             except ValueError:
                 raise ValueError(name) from None
 
+        provider = os.getenv("AI_CONTEXT_PROVIDER", "postgres")
+        if provider not in {"context", "postgres"}:
+            raise ValueError("AI_CONTEXT_PROVIDER")
+        key = os.getenv("CONTEXT_SERVICE_KEY", "")
+        if provider == "context" and (
+            not key or len(key) > 1024 or not all(33 <= ord(c) <= 126 for c in key)
+        ):
+            raise ValueError("CONTEXT_SERVICE_KEY")
         database = os.getenv("AI_DATABASE_URL", "")
-        try:
-            url = make_url(database)
-            if (
-                url.drivername != "postgresql+asyncpg"
-                or not url.host
-                or not url.username
-                or not url.database
-                or not 0 < (url.port or 5432) < 65536
-            ):
-                raise ValueError
-        except (ArgumentError, ValueError):
-            raise ValueError("AI_DATABASE_URL") from None
+        if provider == "postgres":
+            cls.validate_database(database)
         if os.getenv("LLM_PROVIDER", "ollama") != "ollama":
             raise ValueError("LLM_PROVIDER")
         model = os.getenv("LLM_MODEL", "qwen3.5:4b")
@@ -105,4 +108,23 @@ class Settings:
             integer("LLM_MAX_QUEUED_REQUESTS", 1, minimum=0),
             integer("LLM_QUEUE_TIMEOUT_MS", 50),
             origin(os.getenv("AI_PLANNER_URL", "http://planner:8080"), "AI_PLANNER_URL"),
+            provider,
+            origin(os.getenv("AI_CONTEXT_URL", "http://ai-context:8080"), "AI_CONTEXT_URL"),
+            key,
+            integer("AI_CONTEXT_TIMEOUT_SECONDS", 32, 60),
         )
+
+    @staticmethod
+    def validate_database(database: str) -> None:
+        try:
+            url = make_url(database)
+            if (
+                url.drivername != "postgresql+asyncpg"
+                or not url.host
+                or not url.username
+                or not url.database
+                or not 0 < (url.port or 5432) < 65536
+            ):
+                raise ValueError
+        except (ArgumentError, ValueError):
+            raise ValueError("AI_DATABASE_URL") from None

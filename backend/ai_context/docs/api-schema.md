@@ -50,3 +50,9 @@ curl -sS -X POST http://ai-context:8080/internal/v1/context/query \
 | 503 | owner_unavailable, identity_unavailable, search_unavailable, incomplete_schedule, read_unavailable | Ошибка обязательного чтения, тайм-аут, неполное расписание, несовместимый ответ или недоступный поиск |
 
 Тело ошибки содержит code, строку message и requestId. Заголовок Accept-Language выбирает ru или en с учётом приоритета, по умолчанию используется русский. Заголовок Content-Language указывает язык сообщения. Ответы запросов контекста имеют `Cache-Control: no-store`. [Проверки](../tests/README.md)
+
+## Расписание для помощника
+
+- `groupAccess` проверяет право чтения `groupId` у Academic Directory и возвращает пустые `facts` и `sources`.
+- `nextLessonTeacher` читает ближайшее занятие как `nextLesson`. После проверки версии Scheduling AI Context сопоставляет преподавателя с публичной карточкой Academic Directory. При отсутствии карточки возвращается только занятие.
+- `scheduleOnDate` требует `groupId`, `from` и `to`. Возвращает занятия, начинающиеся в интервале `[from, to)` продолжительностью не более 24 часов. AI Call вычисляет московские полуночи и отправляет значения с UTC offset. Выдача ограничена 100 занятиями. Изменение версии между чтениями или переполнение возвращают ошибку, чтобы клиент не принял частичную выдачу за полную.

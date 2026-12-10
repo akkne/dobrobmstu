@@ -27,6 +27,24 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
         return new(source, kind, id, version, SafeFacts.Current(source, item.GetProperty("data")));
     }
 
+    public async Task<CurrentFact?> LessonTeacherAsync(string lessonId, long lessonVersion, SessionHeaders session, CancellationToken ct)
+    {
+        var lesson = await GetAsync("scheduling", $"/internal/v1/context/lesson/{lessonId}", session, ct);
+        if (lesson == null || lesson.Value.GetProperty("entityVersion").GetInt64() != lessonVersion)
+            throw new QueryFailure(503, "incomplete_schedule");
+        if (!lesson.Value.GetProperty("data").TryGetProperty("teacherAccountId", out var teacher) || teacher.ValueKind == JsonValueKind.Null)
+            return null;
+        if (!teacher.TryGetGuid(out var accountId) || accountId == Guid.Empty) throw new QueryFailure(503, "owner_unavailable");
+        var result = await GetAsync("academic_directory", $"/internal/v1/context/lesson-teacher/{accountId:D}", session, ct);
+        if (result == null) return null;
+        var item = result.Value;
+        var id = item.GetProperty("entityId").GetString();
+        if (!Streams.Identifier(id) || item.GetProperty("entityType").GetString() != "teacher" ||
+            !item.GetProperty("entityVersion").TryGetInt64(out var version) || version < 1)
+            throw new QueryFailure(503, "owner_unavailable");
+        return new("academic_directory", "teacher", id!, version, SafeFacts.Current("academic_directory", item.GetProperty("data")));
+    }
+
     public async Task VerifyGroupAsync(string group, SessionHeaders session, CancellationToken ct)
     {
         var access = await GetAsync("academic_directory", $"/internal/v1/groups/{group}/access", session, ct);
