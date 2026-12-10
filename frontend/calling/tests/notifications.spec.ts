@@ -27,7 +27,7 @@ test("notification preferences retain edits across languages and handle conflict
     }),
   );
   await page.route("**/api/v1/users/me/telegram-link", (route) =>
-    route.fulfill({ json: { linked: false } }),
+    route.fulfill({ json: { linked: true } }),
   );
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ json: [] }),
@@ -44,9 +44,11 @@ test("notification preferences retain edits across languages and handle conflict
     return route.fulfill({ json: values });
   });
   await page.goto("/notifications");
+  await expect(page.getByText(/расписание из вашего учебного профиля/)).toBeVisible();
   await page.getByRole("checkbox", { name: "Баллы и оценки" }).uncheck();
   await page.getByRole("spinbutton", { name: /Начало занятий/ }).fill("45");
   await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByText(/your academic timetable and AI Copilot/)).toBeVisible();
   await expect(
     page.getByRole("checkbox", { name: "Grades and scores" }),
   ).not.toBeChecked();
@@ -71,3 +73,43 @@ test("notification preferences retain edits across languages and handle conflict
     page.getByRole("spinbutton", { name: /Начало занятий/ }),
   ).toHaveValue("45");
 });
+
+for (const language of ["ru", "en"] as const) {
+  test(`links Telegram directly from notification settings in ${language}`, async ({ page }) => {
+    const url = `https://t.me/FixtureBot?start=${"ab".repeat(32)}`;
+    const button = language === "ru" ? "Привязать Telegram" : "Link Telegram";
+    let posts = 0;
+    await page.route("**/api/v1/users/me", (route) =>
+      route.fulfill({
+        json: {
+          id: "00000000-0000-4000-8000-000000000001",
+          displayName: "Student",
+          role: "student",
+        },
+      }),
+    );
+    await page.route("**/api/v1/users/me/telegram-link", (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { linked: false } });
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().headers()["accept-language"]).toBe(language);
+      posts++;
+      return posts === 1
+        ? route.fulfill({ status: 503, json: { code: "telegram_unavailable" } })
+        : route.fulfill({ status: 201, json: { url, expiresAt: "2026-12-10T12:00:00Z" } });
+    });
+    await page.route("**/api/v1/notifications**", (route) => route.fulfill({ json: [] }));
+    await page.route("https://t.me/**", (route) =>
+      route.fulfill({ contentType: "text/plain", body: "Telegram" }),
+    );
+
+    await page.goto(`/notifications?lang=${language}`);
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.getByText(language === "ru"
+      ? "Привязка Telegram пока недоступна."
+      : "Telegram linking is currently unavailable.")).toBeVisible();
+
+    await page.getByRole("button", { name: button }).click();
+    await expect(page).toHaveURL(url);
+    expect(posts).toBe(2);
+  });
+}

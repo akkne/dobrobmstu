@@ -2,13 +2,18 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, LogOut, Plus } from "lucide-react";
+import { IntegrationDayEvents } from "@/components/integrations/IntegrationEvents";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
+import { Chip } from "@/components/ui/Badges";
+import { DangerPill, GlassPill, RoundButton } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { GlassPill, RoundButton } from "@/components/ui/Buttons";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { StateBlock } from "@/components/ui/StateBlock";
+import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
 import { COMPACT_TITLES, DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
 import { CALENDAR_VIEWS, KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
@@ -23,6 +28,7 @@ import {
   formatDay,
   mins,
   monthTitle,
+  validDate,
   weekLabel,
   weekStart,
 } from "@/lib/i18n/format";
@@ -32,6 +38,8 @@ export function CalendarView() {
   const router = useRouter();
   const {
     lang,
+    authMode,
+    ssoUser,
     day,
     selectDay,
     view,
@@ -42,9 +50,14 @@ export function CalendarView() {
     retakes,
     placed,
     group,
+    groupOptions,
+    groupsState,
+    selectGroup,
     openDialog,
+    scheduleLoading,
     scheduleError,
     retrySchedule,
+    signOut,
   } = usePortal();
 
   const title =
@@ -100,6 +113,10 @@ export function CalendarView() {
       item.day === TODAY &&
       item.start <= mins(DEMO_NOW_CLOCK) &&
       item.end > mins(DEMO_NOW_CLOCK);
+    const roomText =
+      item.action === "lesson"
+        ? item.room ?? tr(lang, "Онлайн", "Online")
+        : item.room || "";
     const statusLabel =
       item.status === "cancelled"
         ? tr(lang, "Отмена", "Cancelled")
@@ -107,11 +124,10 @@ export function CalendarView() {
           ? tr(lang, "Перенос", "Moved")
           : ongoing
             ? tr(lang, "Идёт сейчас", "In progress")
-            : item.room === null
-              ? tr(lang, "Онлайн", "Online")
-              : "";
+            : "";
+    const metaParts = [roomText, statusLabel].filter(Boolean).join(" · ");
     const ariaName = `${word(lang, KIND_LABELS[item.kind])} · ${item.title} · ${time}${
-      statusLabel ? ` · ${statusLabel}` : ""
+      metaParts ? ` · ${metaParts}` : ""
     }`;
 
     if (agenda) {
@@ -128,10 +144,13 @@ export function CalendarView() {
           <time className="tabular-num whitespace-nowrap text-[12px] text-[var(--kind-ink)]">
             {time}
           </time>
-          <strong className="text-[13px] font-semibold text-ink">
-            {item.title}
-            {statusLabel ? ` · ${statusLabel}` : ""}
-          </strong>
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            <strong className="block text-[13px] font-semibold text-ink">
+              {item.title}
+              {statusLabel ? ` · ${statusLabel}` : ""}
+            </strong>
+            {roomText && <small className="block text-[12px] text-ink-muted">{roomText}</small>}
+          </span>
         </button>
       );
     }
@@ -157,7 +176,7 @@ export function CalendarView() {
           item.status === "moved" ? "is-moved" : ""
         } ${
           item.status === "cancelled" ? "is-cancelled" : ""
-        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[7px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] transition-shadow`}
+        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] hover:shadow-glass hover:-translate-y-px transition-all duration-150`}
       >
         <strong
           className={`line-clamp-2 text-[11px] xl:text-[12px] font-semibold leading-tight ${
@@ -166,10 +185,10 @@ export function CalendarView() {
         >
           {isWeek ? (COMPACT_TITLES[item.title] ?? item.title) : item.title}
         </strong>
-        <small className="tabular-num whitespace-nowrap text-[10px] xl:text-[11px] leading-none text-[var(--kind-ink)]">
+        <small className="tabular-num truncate text-[10px] xl:text-[11px] leading-none text-[var(--kind-ink)]">
           {time}
-          {statusLabel
-            ? ` · ${statusLabel}`
+          {metaParts
+            ? ` · ${metaParts}`
             : isWeek
               ? ""
               : ` · ${word(lang, KIND_LABELS[item.kind])}`}
@@ -196,34 +215,105 @@ export function CalendarView() {
     ...extraKinds,
   ];
 
+  const hasVisibleItems = columns.some(
+    (colDay) =>
+      computeCalendarEventsForDay({
+        day: colDay,
+        lessons,
+        events,
+        retakes,
+        placed,
+        group,
+      }).length > 0,
+  );
+
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {title}
-          </h1>
-          {subtitle && <p className="mt-1 text-[13px] text-ink-muted">{subtitle}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <GlassPill onClick={() => openDialog("personal-event")}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {tr(lang, "Добавить событие", "Add event")}
-          </GlassPill>
-        </div>
-      </div>
+      <PageHeader
+        title={title}
+        subtitle={subtitle || undefined}
+        actions={
+          <>
+            {authMode === "live" && ssoUser && (
+              <>
+                <Chip neutral>{ssoUser.displayName}</Chip>
+                <DangerPill
+                  onClick={() => {
+                    void signOut().then(() => openAuthAfterSignOut(lang));
+                  }}
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>{tr(lang, "Выйти", "Sign out")}</span>
+                </DangerPill>
+              </>
+            )}
+            <GlassPill onClick={() => openDialog("personal-event")}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {tr(lang, "Добавить событие", "Add event")}
+            </GlassPill>
+          </>
+        }
+      />
 
       <MeetingNoticeBanner />
-
-      {scheduleError && (
-        <GlassPanel className="flex flex-wrap items-center justify-between gap-3 border-danger-border">
-          <p className="text-[13px] text-danger">{scheduleError.message}</p>
-          <GlassPill onClick={retrySchedule}>{tr(lang, "Повторить", "Retry")}</GlassPill>
-        </GlassPanel>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(245px,28.5%)] gap-4 items-start">
         <GlassPanel padded={false} className="p-[15px] pb-3" aria-label={tr(lang, "Календарь", "Calendar")}>
+          <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
+            <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
+              <label
+                htmlFor="schedule-group-select"
+                className="text-[12px] font-medium text-ink-secondary"
+              >
+                {tr(lang, "Группа", "Group")}
+              </label>
+              <select
+                id="schedule-group-select"
+                value={group}
+                disabled={groupsState.status === "loading" || groupOptions.length === 0}
+                onChange={(e) => {
+                  void selectGroup(e.target.value);
+                }}
+                className="glass-inset min-h-[38px] w-full sm:min-w-[180px] rounded-[12px] px-3 py-1.5 text-[14px] text-ink"
+              >
+                {groupOptions.length === 0 ? (
+                  <option value="">
+                    {groupsState.status === "loading"
+                      ? tr(lang, "Загрузка групп…", "Loading groups…")
+                      : tr(lang, "Нет доступных групп", "No groups available")}
+                  </option>
+                ) : (
+                  groupOptions.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
+              <label
+                htmlFor="schedule-date-input"
+                className="text-[12px] font-medium text-ink-secondary"
+              >
+                {tr(lang, "Дата", "Date")}
+              </label>
+              <input
+                id="schedule-date-input"
+                type="date"
+                value={day}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (validDate(next)) {
+                    selectDay(next);
+                    if (view !== "day") setView("day");
+                  }
+                }}
+                className="glass-inset min-h-[38px] w-full sm:w-auto rounded-[12px] px-3 py-1.5 text-[14px] text-ink tabular-num"
+              />
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
             <div className="flex items-center gap-2">
               <RoundButton
@@ -257,7 +347,40 @@ export function CalendarView() {
             />
           </div>
 
-          {view === "year" ? (
+          {scheduleLoading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-4 glass-inset flex min-h-[180px] items-center justify-center gap-2.5 rounded-[14px] p-6 text-[14px] text-ink-secondary"
+            >
+              <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+              <span>{tr(lang, "Загрузка расписания…", "Loading schedule…")}</span>
+            </div>
+          ) : scheduleError ? (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="mt-4 glass-inset flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-danger-border p-4"
+            >
+              <div className="grid gap-1">
+                <p className="text-[13px] font-medium text-danger">{scheduleError.message}</p>
+                {scheduleError.requestId && (
+                  <code className="font-mono text-[11px] text-ink-muted">
+                    {scheduleError.requestId}
+                  </code>
+                )}
+              </div>
+              <GlassPill onClick={retrySchedule}>{tr(lang, "Повторить", "Retry")}</GlassPill>
+            </div>
+          ) : authMode === "live" && groupsState.status === "ready" && groupOptions.length === 0 ? (
+            <p role="status" className="mt-4 glass-inset rounded-[14px] p-4 text-[13px] text-ink-muted">
+              {tr(
+                lang,
+                "Для этого аккаунта нет доступных учебных групп.",
+                "No study groups are available for this account.",
+              )}
+            </p>
+          ) : view === "year" ? (
             <div className="mt-4 grid grid-cols-3 gap-2">
               {Array.from({ length: 12 }, (_, idx) => {
                 const mDay = addMonths(`${day.slice(0, 4)}-01-01`, idx);
@@ -305,6 +428,7 @@ export function CalendarView() {
                   <span className="self-end pb-2 text-[10px] text-ink-muted">UTC+3</span>
                   {columns.map((colDay) => {
                     const isToday = colDay === TODAY;
+                    const isSelected = colDay === day;
                     return (
                       <button
                         key={colDay}
@@ -316,7 +440,11 @@ export function CalendarView() {
                           setView("day");
                         }}
                         className={`grid min-h-[55px] content-center justify-items-center gap-0.5 rounded-t-[12px] text-[11px] font-semibold cursor-pointer ${
-                          isToday ? "bg-selected/50 text-ink" : "text-ink-muted"
+                          isSelected
+                            ? "bg-selected/60 text-ink"
+                            : isToday
+                              ? "bg-selected/35 text-ink"
+                              : "text-ink-muted"
                         }`}
                       >
                         <span>
@@ -425,19 +553,18 @@ export function CalendarView() {
                 </div>
               )}
 
-              {!isWeek &&
-                computeCalendarEventsForDay({
-                  day,
-                  lessons,
-                  events,
-                  retakes,
-                  placed,
-                  group,
-                }).length === 0 && (
-                  <p className="mt-3 text-[13px] text-ink-muted">
-                    {tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
-                  </p>
-                )}
+              {!hasVisibleItems && (
+                <div role="status" className="mt-3">
+                  <StateBlock
+                    variant="empty"
+                    message={
+                      isWeek
+                        ? tr(lang, "На выбранную неделю занятий нет", "No classes scheduled for this week")
+                        : tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")
+                    }
+                  />
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-3.5 px-0.5 pt-2.5 text-[12px] text-ink-muted">
                 {legendKinds.map((kind) => (
@@ -453,6 +580,7 @@ export function CalendarView() {
 
         <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-1 items-start">
           <PlanPanel />
+          {authMode === "live" && ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
           <GlassPanel aria-label={tr(lang, "Выбрать дату", "Select date")}>
             <MiniCalendar
               onSelectDay={(d) => {

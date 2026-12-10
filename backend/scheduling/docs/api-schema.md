@@ -1,14 +1,34 @@
-# Контракт · Расписание и бронирование
+# HTTP и события Scheduling
 
-Проект v1 от 2026-12-10. Все операции ниже запланированы. Публичные пути приведены относительно `/api/v1`, внутренние — полностью. [Общие типы, доступ и ошибки](../../../docs/api-schema.md).
+В таблице публичные пути указаны относительно `/api/v1`. Каждый запрос передаёт действующую сессию в SSO. Scheduling передаёт только Authorization и cookie `__Host-sso` на настроенные адреса SSO и Directory. Переадресации отключены.
 
-| Операция | Вход / доступ | Результат |
+| Метод и путь | Доступ и вход | Успех |
 | --- | --- | --- |
-| GET /groups/{groupId}/schedule | Доступ к группе, from и to со смещением | 200, занятия с id, title, startsAt, endsAt, room |
-| GET /rooms | Преподаватель/администратор, from, to, capacity, equipment | 200, подходящие помещения |
-| POST /requests | Преподаватель, kind, roomId, startsAt, endsAt, lessonId для переноса | 201, id и pending |
-| GET /requests/{id} | Автор или уполномоченный администратор | 200, состояние и revision |
-| POST /requests/{id}/decision | Администратор, decision и revision | 200 при фиксации, 409 при пересечении или устаревшей версии |
-| POST /requests/{id}/cancel | Автор, revision | 200 и cancelled |
+| GET /groups/{id}/schedule | Действующий доступ Directory, from, to, до 92 суток | 200 `{items,nextCursor}`, элементы содержат id, title, startsAt, endsAt, room (название либо null), roomId, status, revision. Сначала ближайшие по времени начала |
+| GET /rooms | teacher или admin, from, to, capacity (минимум), equipment (коды через запятую или повтор параметра) | 200 `{items,nextCursor}`, свободные зарегистрированные помещения с id, label, capacity, equipment |
+| PUT /admin/scheduling/rooms/{id} | admin. Перечитать карточку из Directory | 200, актуальная копия карточки для поиска |
+| PUT /admin/scheduling/lessons/{id} | admin. title, groupIds, startsAt, endsAt, revision (0 при создании), необязательные subgroupIds, roomId, teacherAccountId (UUID SSO), offeringId, seriesId вместе с recurrenceAt | 201 при создании, 200 при обновлении. Полная замена экземпляра, проверка аудитории и всех групп. Перенос сохраняет id. Повторный импорт тех же данных с текущей ревизией сохраняет версию |
+| POST /admin/scheduling/lessons/{id}/cancel | admin, revision | 200, cancelled. Аудитория освобождается. Восстановление — PUT с текущей ревизией |
+| POST /requests | teacher, kind=booking или transfer, roomId, startsAt, endsAt. Для transfer обязателен lessonId, назначение teacherAccountId и действующий доступ к занятию | 201, полная заявка со статусом pending и revision=1 |
+| GET /requests/{id} | Автор или admin | 200, id, kind, authorId, lessonId, roomId, startsAt, endsAt, status, revision, reason, decidedBy, decidedAt |
+| POST /requests/{id}/decision | admin, decision=approve или reject, revision, необязательный reason до 500 символов | 200, approved или rejected. При пересечении либо изменившемся занятии сохраняются conflict и причина, ответ 409 |
+| POST /requests/{id}/cancel | Автор ожидающей заявки, revision | 200, cancelled |
 
-Команды заявок принимают Idempotency-Key. Повтор с исходным телом возвращает сохранённый результат. Издатель передаёт LessonRescheduled, LessonCancelled, BookingApproved в `scheduling.events.v1`. Для переноса нужны прежние и новые интервалы и аудитории.
+Время — ISO 8601 с явным смещением и точностью до микросекунды. Интервалы полуоткрытые, начало должно предшествовать концу. Подбор аудитории, заявка и экземпляр занятия допускают до 24 часов. Занятие попадает в выдачу, если пересекает заданный период. Списки принимают limit (1–100, по умолчанию 50) и cursor (смещение в текущей выборке). ID учебных объектов состоят из 1–128 букв ASCII, цифр, дефисов и подчёркиваний.
+
+Для всех PUT и POST требуется `Idempotency-Key` (1–128 печатных ASCII без пробелов и запятых). Область ключа — UUID пользователя. Повтор того же метода, пути и значений типизированного тела возвращает прежний результат. Для другого тела сервер возвращает 409. Неверная ревизия либо смена состояния заявки также дают 409. Поиск показывает свободные помещения из зарегистрированного в Scheduling набора, с оснащением на момент синхронизации. Перед созданием и подтверждением повторно читается выбранная карточка Directory.
+
+**Доступ к расписанию.** Directory отвечает на `GET /internal/v1/groups/{id}/access` объектом с canRead, canPublish и subgroupIds. При canRead пользователь видит общие занятия группы и занятия пересекающихся подгрупп. Администратору доступны все подгруппы разрешённой группы. Для общего занятия нескольких групп достаточно доступа через одну из них. Scheduling использует доверенный импорт сопоставлений подгрупп, дисциплины и преподавателя, проверяет существование групп и комнаты через Directory.
+
+**Внутренний снимок.** `GET /internal/v1/context/{entityType}/{entityId}` с реквизитами конечного пользователя. Для lesson ответ содержит `{entityType,entityId,entityVersion,data:{id,title,startsAt,endsAt,room,roomId,status,revision}}`. Для request автор и администратор получают kind, status, startsAt, endsAt и roomId. Данные берутся из текущей PostgreSQL после проверки сессии и доступа. Скрытый, отменённый экземпляр занятия или отсутствующий объект даёт 404, ошибка сессии — 401, отказ владельца — 503. Потребитель использует для ответа актуальное data. Разрешение на снимок не предоставляет права раскрывать прошлый payload из Kafka.
+
+**Ошибки.** JSON содержит code, message (русский по умолчанию, английский с `Accept-Language: en`) и requestId. Коды: 400 invalid_input, 401 invalid_session, 403 forbidden, 404 not_found, 409 room_unavailable / revision_conflict / idempotency_conflict, 503 owner_unavailable.
+
+**Kafka.** Топик `scheduling.events.v1`, source=scheduling, schemaVersion=1. Ключ — `lesson/{id}` или `request/{uuid}`. В конверте eventId (UUID), type, schemaVersion, source, entityType, entityId, entityVersion, occurredAt и data. Версии начинаются с 1. LessonCreated, LessonUpdated, LessonRescheduled и LessonCancelled передают группу, подгруппы, статус, интервалы и помещение. При переносе в пределах того же состава доступны previousRoomId, previousStartsAt, previousEndsAt. При изменении состава эти поля очищаются. Для заявки BookingRequested, BookingApproved, BookingRejected, BookingConflict и BookingCancelled содержат authorId, kind, status, roomId, startsAt, endsAt, lessonId. Доставка допускает повтор eventId.
+
+[Примеры HTTP-команд](commands.md) · [Общий контракт событий](../../../docs/portal-events.md)
+
+`GET /internal/v1/telegram/groups/{id}/schedule` использует тот же формат интервала и страницы, что и групповой календарь. Полномочия `Authorization: Telegram …` проверяются в SSO. Группа и подгруппы проверяются в Academic Directory по личному учебному профилю, в том числе для аккаунта с административной ролью.
+
+
+`GET /internal/v1/telegram/lessons/{id}/changes/{revision}` возвращает `true`, если адресату доступна актуальная версия занятия, включая отменённое. Ответ содержит только признак доступа.

@@ -1,6 +1,6 @@
 # Общий API портала
 
-Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. До запуска отдельных целевых микросервисов локальный фасад [Portal Service](../backend/portal_service/docs/api-schema.md) обслуживает маршруты портала через шлюз ([Решение 0039](decisions/0039-lks-portal-frontend-and-backend.md)). [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
+Сверка от 10 декабря 2026 года. Публичные пути в таблицах приведены относительно `/api/v1`. В Compose единая точка входа — `http://localhost:8000`. Развёртывание лекций добавляет контроллер комнат и чат. Для наличия маршрута в Gateway и для готовности его зависимости нужны отдельные проверки. При базовом запуске локальный фасад [Portal Service](../backend/portal_service/docs/api-schema.md) обслуживает маршруты портала через шлюз ([решение 0056](decisions/0056-lks-portal-frontend-and-backend.md)). При подключении compose.academic.yaml учебные разделы обслуживают три предметных сервиса. [Конфигурация YARP](../backend/api_gateway/src/appsettings.json) · [План бэкенда](backend-plan.md)
 
 ## Реестр HTTP и событий
 
@@ -8,19 +8,19 @@
 
 | Владелец и подробный контракт | Действует | Проект |
 | --- | --- | --- |
-| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч; `GET /health/ready` проверяет SSO | Маршруты к новым владельцам; публикация команд Messenger в Kafka |
+| [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч. `GET /health/ready` проверяет SSO. С `compose.messenger.yaml` шлюз публикует команды Messenger в Kafka и проксирует чтение | Маршруты к новым владельцам |
 | [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
 | [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
-| [Academic Directory](../backend/academic_directory/docs/api-schema.md) | — | Учебный профиль, группы, преподаватели и справочные аудитории. `GET /academic/me/grades`; административный CRUD `/admin/academic/grades` и `POST /admin/academic/grades/import` (CSV) |
-| [Scheduling](../backend/scheduling/docs/api-schema.md) | — | `GET /groups/{groupId}/schedule`, `GET /rooms`; создание, чтение, решение и отмена `/requests` |
-| [Personal Planner](../backend/planner/docs/api-schema.md) | — | `/planner/tasks`, задания, личный прогресс, события, блоки, предложения, предпочтения, напоминания и `GET /me/calendar` |
-| [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news`, загрузка и выдача вложений через Gateway | — |
-| [Messenger](../backend/messenger/docs/api-schema.md) | — | `/messenger/conversations`, история и отправка сообщений, `GET /messenger/commands/{id}`. Принятие команды брокером возвращает 202; подтверждённая запись имеет отдельный результат |
-| [AI Context](../backend/ai_context/docs/api-schema.md) | — | Внутреннее `POST /internal/v1/context/query` с подтверждённой сессией и областью. Возвращает facts, sources, completeness |
+| [Academic Directory](../backend/academic_directory/docs/api-schema.md) | Учебный профиль, группы, помещения, преподаватели, ведомость и импорт CSV. Методы под /academic, /admin/academic, /groups, /directory, /offerings, /teachers | Расширение интеграций CRM |
+| [Scheduling](../backend/scheduling/docs/api-schema.md) | Расписание группы, загрузка занятия, проверка помещений, заявки и решения. Публичные пути под /groups/{groupId}/schedule, /admin/scheduling, /rooms и /requests | Загрузка производственной выгрузки |
+| [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания и календарь под /planner и /me/calendar | Интеграции внешних календарей |
+| [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
+| [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
+| [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences | Регистрация мобильных push-устройств |
-| [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link, личный /start, Kafka-задания, отдельные `GET /v1/grades/link`, `POST /v1/grades/changes` с ключом монитора | Чтение расписания и обращение к помощнику |
+| [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link в SSO, личные /start и /help, inline-меню, Kafka-задания | Чтение расписания через Planner и обращение к Copilot |
 
 ## Асинхронный обмен
 
@@ -28,10 +28,9 @@
 | --- | --- | --- |
 | `notifications.events.v1`, `notifications.telegram.v1`, `notifications.telegram-results.v1` | Учебное событие → Notifications → Telegram → Notifications | Входное событие на внутреннего адресата, затем задание доставки и результат попытки |
 | `notifications.probe` | Техническая проба → Notifications | Действует. Потребитель учитывает координаты записи |
-| `telegram.calendar.checkpoints.v1` | Telegram → Kafka | Последний снимок публичного календаря на группу |
-| `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Владелец изменения → независимые группы AI Context и Notifications | Проект. ID и версия события, источник, ID и версия объекта, время, данные изменения. Offset подтверждается после сохранения результата |
+| `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Три владельца → AI Context в группе `ai-context-v1` | Действует. Формат v1 включает ID события, источник, версию объекта, время и данные изменения. Потребитель подтверждает offset после фиксации результата в своей PostgreSQL |
 | `calling.room-access.v1` | Calling → Chat | Предложенное имя. Применяется ревизия комнаты, повтор и запоздалый отзыв учитывают конкретный допуск |
-| `messenger.commands.v1` | Gateway → Messenger | Предложенное имя. Повтор commandId не дублирует запись, чтение истории проверяет членство |
+| `messenger.commands.v1` | Gateway → Messenger | Действует в конфигурации Messenger. Команды диалога поступают в одну партицию. Повтор commandId сохраняет одну запись |
 | Производные события контекста | AI Context → Kafka → Notifications | Проект. Выбор типов и связь с исходным eventId открыты |
 
 Учебные события, команды и технические пробы используют общий брокер и отдельные контракты. [Формат предметного события, порядок, восстановление и повтор](portal-events.md)
@@ -96,3 +95,7 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 ```
 
 Для обращений, документов и истории автоматизации ожидаемые результаты описаны в [задачах пользователей](features-description.md). Детали HTTP добавляются при выборе профильных сценариев.
+
+## Интеграции календарей
+
+Маршруты `/api/v1/integrations/*` используют действующую сессию SSO и доступны через API Gateway при запущенном сервисе интеграций. Свой контракт имеют OAuth callback и webhook провайдера. [Маршруты и модель доступа](../backend/integrations/docs/api-schema.md)

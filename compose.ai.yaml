@@ -1,5 +1,6 @@
 x-ai-env: &ai-env
   AI_DATABASE_URL: postgresql+asyncpg://ai_call:${AI_DB_PASSWORD:?Set AI_DB_PASSWORD}@ai-call-db:5432/ai_call
+  AI_PLANNER_URL: ${AI_PLANNER_URL:-http://planner:8080}
   AI_SSO_URL: ${AI_SSO_URL:-http://sso:8080}
   AI_UNIVERSITY_TIMEZONE: ${AI_UNIVERSITY_TIMEZONE:-Europe/Moscow}
   AI_FRESHNESS_SECONDS: ${AI_FRESHNESS_SECONDS:-900}
@@ -56,7 +57,13 @@ services:
   ollama:
     image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
     restart: unless-stopped
-    gpus: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     networks: [ai-model]
     ports:
       - "127.0.0.1:11434:11434"

@@ -13,5 +13,5 @@ export function gatewayOrigin() {
 }
 
 export function accountUrl() {
-  return siteUrl(process.env.PORTAL_ACCOUNT_URL ?? "http://localhost:3000/login").href;
+  return siteUrl(process.env.PORTAL_ACCOUNT_URL ?? "http://localhost:3000/auth").href;
 }

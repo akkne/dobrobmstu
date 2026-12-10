@@ -65,18 +65,26 @@ export const LessonSchema = z.object({
 });
 export type Lesson = z.infer<typeof LessonSchema>;
 
+export const GroupOptionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  program: z.string().optional(),
+  faculty: z.string().optional(),
+});
+export type GroupOption = z.infer<typeof GroupOptionSchema>;
+
 export const ApiLessonSchema = z.object({
   id: z.string(),
-  groupId: z.string(),
+  groupId: z.string().optional(),
   title: z.string(),
   startsAt: z.string(),
   endsAt: z.string(),
   kind: z.enum(["lecture", "seminar", "practice"]).optional().default("seminar"),
-  room: z.string().nullable(),
+  room: z.string().nullable().optional().default(null),
   roomId: z.string().nullable().optional(),
   teacher: z.string().nullable().optional(),
   topic: z.string().nullable().optional(),
-  status: z.enum(["scheduled", "moved", "cancelled"]).optional().default("scheduled"),
+  status: z.enum(["scheduled", "moved", "rescheduled", "cancelled"]).optional().default("scheduled"),
   previousTime: z.string().nullable().optional(),
 });
 
@@ -292,6 +300,26 @@ export type AsyncState<T> =
   | { status: "loading" }
   | { status: "success"; data: T }
   | { status: "error"; code: string; message: string; requestId?: string };
+
+export type GroupsState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; items: GroupOption[] }
+  | { status: "error"; code: string; fallbackMessage?: string; requestId?: string };
+
+export type ScheduleState =
+  | { status: "idle" }
+  | { status: "loading"; groupId: string; rangeKey: string }
+  | { status: "empty"; groupId: string; rangeKey: string }
+  | { status: "ready"; groupId: string; rangeKey: string; items: Lesson[] }
+  | {
+      status: "error";
+      groupId: string;
+      rangeKey: string;
+      code: string;
+      fallbackMessage?: string;
+      requestId?: string;
+    };
 
 export interface RoomCatalogEntry {
   id: string;

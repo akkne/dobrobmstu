@@ -14,9 +14,13 @@
 | [Документация микросервиса](docs/microservices/README.md) | Порядок ведения собственного API и схемы БД |
 | [tests/](tests/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
 
+[Messenger](backend/messenger/docs/README.md) обслуживает переписку портала вне лекций. С конфигурацией `compose.messenger.yaml` команды идут через Kafka, участники читают историю через Gateway.
+
 [Сервис нотификаций](backend/notifications/docs/README.md) принимает события Kafka, хранит ленту и планирует отправку. Запуск после настройки `.env` — `docker compose up -d --build notifications`.
 
-[Telegram-бот расписания](backend/telegram_bot/docs/README.md) присылает расписание на завтра и напоминает о парах выбранной группы.
+[Telegram](backend/telegram_bot/docs/README.md) показывает расписание из учебного профиля, принимает вопросы к Copilot и доставляет уведомления по веб-настройкам.
+
+Учебные сервисы доступны через API Gateway. Academic Directory хранит справочник и оценки, Scheduling — занятия и заявки, Personal Planner — личные записи и общие задания. Их изменения поступают через Kafka в AI Context. [Запуск учебного контура](infra/README.md#учебные-сервисы-и-доставка-в-ai-context) · [События и права чтения](docs/portal-events.md)
 
 ## Локальная работа
 

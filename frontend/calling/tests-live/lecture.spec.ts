@@ -38,15 +38,10 @@ async function createAccount(
 }
 
 async function loginUi(page: Page, user: Credentials): Promise<void> {
-  const form = page.getByLabel("Электронная почта");
-  if (!(await form.isVisible()))
-    await page.getByRole("button", { name: "Войти в портал" }).click();
-  await form.fill(user.email);
+  await page.getByRole("button", { name: "Войти в портал" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
   await page.getByLabel("Пароль", { exact: true }).fill(user.password);
-  await page
-    .getByRole("button", { name: "Войти в портал", exact: true })
-    .last()
-    .click();
+  await page.locator("form").getByRole("button", { name: "Войти", exact: true }).click();
 }
 
 async function observeAudio(page: Page): Promise<void> {
@@ -153,7 +148,7 @@ test("lecturer and student hear audio, share messages, remove and readmit a part
     await teacherPage
       .context()
       .grantPermissions(["microphone", "clipboard-read", "clipboard-write"]);
-    await teacherPage.goto("/");
+    await teacherPage.goto("/calls");
     await loginUi(teacherPage, teacher);
     await teacherPage.getByLabel("Название лекции").fill(title);
     await teacherPage.getByRole("button", { name: "Начать лекцию" }).click();
@@ -335,16 +330,10 @@ test("mobile English interface replaces an invitation and lets the lecturer retu
     bearer = "";
   async function signInEn(tab: Page, account: Account) {
     await tab.getByRole("button", { name: "EN", exact: true }).click();
-    const input = tab.getByLabel("Email", { exact: true });
-    if (!(await input.isVisible()))
-      await tab
-        .getByRole("button", { name: "Sign in to the portal", exact: true })
-        .click();
-    await input.fill(account.email);
+    await tab.getByRole("button", { name: "Sign in to the portal", exact: true }).click();
+    await tab.getByLabel("Email", { exact: true }).fill(account.email);
     await tab.getByLabel("Password", { exact: true }).fill(account.password);
-    await tab
-      .getByRole("button", { name: "Sign in to the portal", exact: true })
-      .click();
+    await tab.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
   }
   try {
     const teacher = await createAccount(request, admin, "teacher");
@@ -352,7 +341,7 @@ test("mobile English interface replaces an invitation and lets the lecturer retu
     const student = await createAccount(request, admin, "student");
     accounts.push(student);
     bearer = await loginApi(request, teacher);
-    await page.goto("/");
+    await page.goto("/calls");
     await signInEn(page, teacher);
     await page.getByLabel("Lecture title").fill("Mobile lecture");
     await page.getByRole("button", { name: "Start lecture" }).click();
@@ -502,7 +491,7 @@ test("lecturer shares a lesson link before starting and a waiting student joins 
     await teacherPage
       .context()
       .grantPermissions(["clipboard-read", "clipboard-write"]);
-    await teacherPage.goto("/");
+    await teacherPage.goto("/calls");
     await loginUi(teacherPage, teacher);
     await expect(teacherPage.getByLabel("Название лекции")).toBeVisible();
     await teacherPage.getByRole("button", { name: "EN", exact: true }).click();

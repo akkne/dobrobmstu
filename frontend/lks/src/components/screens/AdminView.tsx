@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import React, { useCallback, useEffect, useState } from "react";
 import { CalendarPlus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { PortalApiError } from "@/lib/api/client";
 import { createAdminUser, listAdminUsers, updateAdminUserAccess } from "@/lib/api/sso";
-import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
-import type { SsoRole, SsoUser } from "@/lib/schemas/portal";
+import { openAuth } from "@/lib/auth-navigation";
+import { DEMO_ROLES, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
+import { SsoRoleSchema, type SsoRole, type SsoUser } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function AdminView() {
@@ -105,30 +108,28 @@ export function AdminView() {
   };
 
   const pendingBookingsCount = bookings.filter((b) => b.status === "pending").length;
+  const roleOptions = SsoRoleSchema.options.map((role) => (
+    <option key={role} value={role}>{word(lang, DEMO_ROLES[role])}</option>
+  ));
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Администрирование", "Administration")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "Учётные записи Поток SSO, роли доступа и очередь аудиторных заявок",
-              "Potok SSO user accounts, access roles and classroom booking queue",
-            )}
-          </p>
-        </div>
-
-        <Link href="/requests" className="btn-glass-pill">
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          <span>
-            {tr(lang, `Очередь заявок (${pendingBookingsCount})`, `Requests queue (${pendingBookingsCount})`)}
-          </span>
-        </Link>
-      </div>
+      <PageHeader
+        title={tr(lang, "Администрирование", "Administration")}
+        subtitle={tr(
+          lang,
+          "Учётные записи Burmalstu SSO, роли доступа и очередь аудиторных заявок",
+          "Burmalstu SSO user accounts, access roles and classroom booking queue",
+        )}
+        actions={
+          <Link href="/requests" className="btn-glass-pill">
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {tr(lang, `Очередь заявок (${pendingBookingsCount})`, `Requests queue (${pendingBookingsCount})`)}
+            </span>
+          </Link>
+        }
+      />
 
       {effectiveRole !== "admin" ? (
         <GlassPanel className="grid gap-3 max-w-[600px]">
@@ -144,10 +145,13 @@ export function AdminView() {
             )}
           </p>
           {authMode === "demo" && (
-            <div>
-              <PrimaryPill onClick={() => setRole("admin")}>
-                {tr(lang, "Включить демороль «Администратор»", "Switch to Administrator demo role")}
+            <div className="flex flex-wrap gap-2">
+              <PrimaryPill onClick={() => openAuth()}>
+                {tr(lang, "Войти через SSO", "Sign in via SSO")}
               </PrimaryPill>
+              <GlassPill onClick={() => setRole("admin")}>
+                {tr(lang, "Включить демороль «Администратор»", "Switch to Administrator demo role")}
+              </GlassPill>
             </div>
           )}
         </GlassPanel>
@@ -170,9 +174,9 @@ export function AdminView() {
             <Link href="/requests" className="btn-primary-pill">
               {tr(lang, "Открыть очередь заявок", "Open requests queue")}
             </Link>
-            <Link href="/login" className="btn-glass-pill">
+            <GlassPill onClick={() => openAuth()}>
               {tr(lang, "Войти через SSO", "Sign in via SSO")}
-            </Link>
+            </GlassPill>
           </div>
         </GlassPanel>
       ) : (
@@ -189,9 +193,12 @@ export function AdminView() {
             </div>
 
             {loadError && (
-              <p role="alert" className="text-[13px] text-danger font-medium">
-                {loadError}
-              </p>
+              <StateBlock
+                variant="error"
+                message={loadError}
+                retryLabel={tr(lang, "Обновить", "Refresh")}
+                onRetry={() => void loadUsers()}
+              />
             )}
 
             <div className="grid divide-y divide-hairline">
@@ -204,7 +211,7 @@ export function AdminView() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Chip neutral={u.disabled}>
-                        {u.disabled ? tr(lang, "Отключён", "Disabled") : u.role}
+                        {u.disabled ? tr(lang, "Отключён", "Disabled") : word(lang, DEMO_ROLES[u.role])}
                       </Chip>
                     </div>
                   </div>
@@ -215,9 +222,7 @@ export function AdminView() {
                       onChange={(e) => void handlePatch(u.id, { role: e.target.value as SsoRole })}
                       className="glass-inset rounded-[8px] px-2.5 py-1 text-[13px] text-ink"
                     >
-                      <option value="student">student</option>
-                      <option value="teacher">teacher</option>
-                      <option value="admin">admin</option>
+                      {roleOptions}
                     </select>
                     <DangerPill
                       onClick={() => void handlePatch(u.id, { disabled: !u.disabled })}
@@ -275,9 +280,7 @@ export function AdminView() {
                   onChange={(e) => setNewRole(e.target.value as SsoRole)}
                   className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink"
                 >
-                  <option value="student">student</option>
-                  <option value="teacher">teacher</option>
-                  <option value="admin">admin</option>
+                  {roleOptions}
                 </select>
               </label>
               <div>

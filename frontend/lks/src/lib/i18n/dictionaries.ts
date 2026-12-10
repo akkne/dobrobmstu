@@ -8,8 +8,8 @@ export function word(lang: Language, pair: LocalizedText): string {
   return Array.isArray(pair) ? (lang === "en" ? pair[1] : pair[0]) : pair;
 }
 
-export const BRAND_NAME: [string, string] = ["поток.", "potok."];
-export const BRAND_FULL: [string, string] = ["Поток", "Potok"];
+export const BRAND_NAME: [string, string] = ["Burmalstu", "Burmalstu"];
+export const BRAND_FULL: [string, string] = ["Burmalstu", "Burmalstu"];
 
 export const KIND_LABELS: Record<
   "lecture" | "seminar" | "practice" | "planned" | "personal" | "retake" | "groupEvent",
@@ -97,6 +97,7 @@ export const SHORT_DOCK_LABELS: Record<string, [string, string]> = {
 
 export function mapApiErrorMessage(code: string, lang: Language, fallback?: string): string {
   const table: Record<string, [string, string]> = {
+    invalid_input: ["Проверьте введённые данные.", "Check the information you entered."],
     invalid_credentials: ["Неверный email или пароль.", "Invalid email or password."],
     email_unconfirmed: [
       "Электронная почта не подтверждена. Отправьте письмо повторно.",
@@ -131,7 +132,26 @@ export function mapApiErrorMessage(code: string, lang: Language, fallback?: stri
       "Idempotency key was reused with different parameters.",
     ],
     unauthorized: ["Сессия истекла. Войдите снова.", "Session expired. Please sign in again."],
+    invalid_session: ["Сессия истекла. Войдите снова.", "Session expired. Please sign in again."],
+    account_disabled: ["Учётная запись отключена.", "This account has been disabled."],
     forbidden: ["Недостаточно прав для этого действия.", "Action not permitted for your role."],
+    not_found: ["Запрошенные данные не найдены.", "The requested data was not found."],
+    revision_conflict: [
+      "Запись была изменена. Обновите данные и повторите действие.",
+      "The record was modified concurrently. Refresh and retry.",
+    ],
+    owner_unavailable: [
+      "Сервис данных временно недоступен.",
+      "The data service is temporarily unavailable.",
+    ],
+    unavailable: [
+      "Не удалось получить ответ от сервера.",
+      "Could not reach the server.",
+    ],
+    bad_response: [
+      "Сервер вернул некорректный ответ.",
+      "The server returned an invalid response.",
+    ],
     email_in_use: [
       "Этот email уже зарегистрирован.",
       "This email address is already registered.",

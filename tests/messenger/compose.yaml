@@ -1,0 +1,10 @@
+# Loopback ports for the disposable test project.
+services:
+  messenger-mongo:
+    networks: [default, messenger-data]
+    ports: ["127.0.0.1::27017"]
+  messenger-redis:
+    networks: [default, messenger-data]
+    ports: ["127.0.0.1::6379"]
+  messenger:
+    ports: ["127.0.0.1::8080"]

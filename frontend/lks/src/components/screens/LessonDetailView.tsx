@@ -2,12 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, Layers, MapPin, Plus, User, Users, Video } from "lucide-react";
+import { CalendarDays, Layers, MapPin, Plus, User, Users, Video } from "lucide-react";
 import { LessonRow } from "@/components/shared/LessonRow";
 import { TaskRow } from "@/components/shared/TaskRow";
 import { Chip } from "@/components/ui/Badges";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { classStatus } from "@/lib/domain/calendar";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { dateLabel } from "@/lib/i18n/format";
@@ -19,16 +21,15 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
   const item = lessons.find((entry) => entry.id === lessonId) ?? lessons[0];
   if (!item) {
     return (
-      <GlassPanel className="grid gap-3">
-        <p className="text-[13px] text-ink-muted">
-          {tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
-        </p>
-        <div>
+      <StateBlock
+        variant="empty"
+        message={tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
+        action={
           <Link href="/calendar" className="btn-glass-pill">
             {tr(lang, "К календарю", "Back to calendar")}
           </Link>
-        </div>
-      </GlassPanel>
+        }
+      />
     );
   }
 
@@ -62,23 +63,16 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Учёба", "Study")}
-          </h1>
-          <Link
-            href="/calendar"
-            className="mt-1 inline-flex min-h-[33px] items-center gap-1 text-[13px] font-semibold text-accent-text hover:opacity-80"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "К календарю", "Back to calendar")}</span>
+      <PageHeader
+        title={tr(lang, "Учёба", "Study")}
+        backHref="/calendar"
+        backLabel={tr(lang, "К календарю", "Back to calendar")}
+        actions={
+          <Link href="/study" className="btn-glass-pill">
+            {tr(lang, "Все задачи", "All tasks")}
           </Link>
-        </div>
-        <Link href="/study" className="btn-glass-pill">
-          {tr(lang, "Все задачи", "All tasks")}
-        </Link>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,30%)_minmax(0,1fr)] gap-4 items-stretch">
         <GlassPanel className="grid content-start gap-3.5 min-h-[340px]">

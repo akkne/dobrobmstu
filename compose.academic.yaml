@@ -1,0 +1,211 @@
+# docker compose -f compose.yaml -f compose.academic.yaml up -d --build
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+x-redis: &redis
+  image: redis:7-alpine
+  restart: unless-stopped
+  command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+
+x-service-environment: &service-environment
+  ASPNETCORE_HTTP_PORTS: 8080
+  Kafka__BootstrapServers: kafka:9092
+  Sso__BaseUrl: http://sso:8080
+  Directory__BaseUrl: http://academic-directory:8080
+  Scheduling__BaseUrl: http://scheduling:8080
+  Planner__BaseUrl: http://planner:8080
+
+services:
+  academic-topics:
+    image: apache/kafka:latest
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for topic in academic-directory.events.v1 scheduling.events.v1 planner.events.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic notifications.events.v1 --partitions 1 --replication-factor 1
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  context-search:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.10
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      # Cover both launcher and server JVMs on Apple Silicon Docker hosts.
+      CLI_JAVA_OPTS: -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0
+      ES_JAVA_OPTS: -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0 -Xms384m -Xmx384m
+    networks: [ai-context-data]
+    volumes:
+      - context-search:/usr/share/elasticsearch/data
+
+  academic-directory-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: ${ACADEMIC_DIRECTORY_DB_PASSWORD:?Set ACADEMIC_DIRECTORY_DB_PASSWORD in .env}
+    networks: [academic-directory-data]
+    volumes:
+      - academic-directory-pg:/var/lib/postgresql/data
+
+  academic-directory-redis:
+    <<: *redis
+    networks: [academic-directory-data]
+
+  academic-directory:
+    build: ./backend/academic_directory
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      ConnectionStrings__Database: Host=academic-directory-db;Database=portal;Username=portal;Password=${ACADEMIC_DIRECTORY_DB_PASSWORD:?Set ACADEMIC_DIRECTORY_DB_PASSWORD in .env}
+      Redis__ConnectionString: academic-directory-redis:6379,abortConnect=false
+    networks: [default, sso-api, academic-directory-data]
+    depends_on:
+      academic-directory-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+      academic-directory-redis:
+        condition: service_started
+
+  scheduling-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: ${SCHEDULING_DB_PASSWORD:?Set SCHEDULING_DB_PASSWORD in .env}
+    networks: [scheduling-data]
+    volumes:
+      - scheduling-pg:/var/lib/postgresql/data
+
+  scheduling-redis:
+    <<: *redis
+    networks: [scheduling-data]
+
+  scheduling:
+    build: ./backend/scheduling
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      ConnectionStrings__Database: Host=scheduling-db;Database=portal;Username=portal;Password=${SCHEDULING_DB_PASSWORD:?Set SCHEDULING_DB_PASSWORD in .env}
+      Redis__ConnectionString: scheduling-redis:6379,abortConnect=false
+    networks: [default, sso-api, scheduling-data]
+    depends_on:
+      scheduling-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+      scheduling-redis:
+        condition: service_started
+
+  planner-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: ${PLANNER_DB_PASSWORD:?Set PLANNER_DB_PASSWORD in .env}
+    networks: [planner-data]
+    volumes:
+      - planner-pg:/var/lib/postgresql/data
+
+  planner-redis:
+    <<: *redis
+    networks: [planner-data]
+
+  planner:
+    build: ./backend/planner
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      ConnectionStrings__Database: Host=planner-db;Database=portal;Username=portal;Password=${PLANNER_DB_PASSWORD:?Set PLANNER_DB_PASSWORD in .env}
+      Redis__ConnectionString: planner-redis:6379,abortConnect=false
+    networks: [default, sso-api, planner-data]
+    depends_on:
+      planner-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+      planner-redis:
+        condition: service_started
+
+  ai-context-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: ${AI_CONTEXT_DB_PASSWORD:?Set AI_CONTEXT_DB_PASSWORD in .env}
+    networks: [ai-context-data]
+    volumes:
+      - ai-context-pg:/var/lib/postgresql/data
+
+  ai-context:
+    build: ./backend/ai_context
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      ConnectionStrings__Database: Host=ai-context-db;Database=portal;Username=portal;Password=${AI_CONTEXT_DB_PASSWORD:?Set AI_CONTEXT_DB_PASSWORD in .env}
+      Elasticsearch__BaseUrl: http://context-search:9200
+      Context__ServiceKey: ${CONTEXT_SERVICE_KEY:?Set CONTEXT_SERVICE_KEY in .env}
+    networks: [default, sso-api, ai-context-data]
+    depends_on:
+      ai-context-db:
+        condition: service_healthy
+      academic-topics:
+        condition: service_completed_successfully
+      context-search:
+        condition: service_started
+
+  telegram-bot:
+    environment:
+      TELEGRAM_SCHEDULING_EVENTS: "true"
+    depends_on:
+      academic-topics:
+        condition: service_completed_successfully
+      planner:
+        condition: service_started
+      scheduling:
+        condition: service_started
+      academic-directory:
+        condition: service_started
+
+  api-gateway:
+    environment:
+      ReverseProxy__Routes__portal-groups__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-academic__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-teachers__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-directory__ClusterId: academic-directory
+      ReverseProxy__Routes__portal-rooms__ClusterId: scheduling
+      ReverseProxy__Routes__portal-requests__ClusterId: scheduling
+      ReverseProxy__Routes__portal-planner__ClusterId: planner
+      ReverseProxy__Routes__group-schedule__ClusterId: scheduling
+      ReverseProxy__Routes__me-calendar__ClusterId: planner
+      ReverseProxy__Clusters__academic-directory__Destinations__academic-directory__Address: http://academic-directory:8080
+      ReverseProxy__Clusters__scheduling__Destinations__scheduling__Address: http://scheduling:8080
+      ReverseProxy__Clusters__planner__Destinations__planner__Address: http://planner:8080
+
+networks:
+  academic-directory-data:
+    internal: true
+  scheduling-data:
+    internal: true
+  planner-data:
+    internal: true
+  ai-context-data:
+    internal: true
+
+volumes:
+  academic-directory-pg:
+  scheduling-pg:
+  planner-pg:
+  ai-context-pg:
+  context-search:

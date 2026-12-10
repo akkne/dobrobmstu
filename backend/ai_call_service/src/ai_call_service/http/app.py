@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from datetime import UTC, datetime
@@ -15,9 +16,10 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 from starlette.types import Lifespan
 
-from ai_call_service.application.ports import Planner, Projections, Sessions
+from ai_call_service.application.ports import Planner, ReadyProjections, Sessions
 from ai_call_service.application.questions import Questions
 from ai_call_service.domain.errors import ServiceError
+from ai_call_service.domain.models import Answer
 from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
@@ -26,6 +28,7 @@ from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
 from ai_call_service.infrastructure.sso import SSO_COOKIE, SsoSessions
+from ai_call_service.infrastructure.telegram_planner import TelegramPlanner
 
 logger = logging.getLogger("ai_call_service")
 
@@ -39,10 +42,11 @@ def language(request: Request) -> str:
 def build_app(
     settings: Settings,
     sessions: Sessions,
-    projections: Projections,
+    projections: ReadyProjections,
     planner: Planner,
     clock: Callable[[], datetime],
     lifespan: Lifespan[FastAPI] | None = None,
+    planner_client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     questions = Questions(projections, planner, settings.timezone)
     slots = RequestSlots(
@@ -126,18 +130,29 @@ def build_app(
             answer = await questions.ask(
                 user, body.groupId, body.question, language(request), clock()
             )
-            return AnswerOutput(
-                text=answer.text,
-                sources=[
-                    SourceOutput(
-                        kind=s.kind,
-                        id=s.id,
-                        groupId=s.group_id,
-                        startsAt=s.starts_at,
-                    )
-                    for s in answer.sources
-                ],
+            return output(answer)
+
+    @app.post("/internal/v1/telegram/questions", response_model=AnswerOutput)
+    async def ask_telegram(body: QuestionInput, request: Request) -> AnswerOutput:
+        authorization = request.headers.get("Authorization", "")
+        if re.fullmatch(r"Telegram [A-Za-z0-9_-]{1,1024}", authorization) is None:
+            raise ServiceError("unauthorized", 401)
+        if body.groupId is None or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", body.groupId) is None:
+            raise ServiceError("invalid_input", 400)
+        if planner_client is None:
+            raise ServiceError("planner_unavailable")
+        async with slots.acquire():
+            owner = TelegramPlanner(
+                planner_client, settings.planner_url, settings.timezone, authorization
             )
+            user = await owner.identify()
+            now = clock()
+            await owner.authorize(user, body.groupId, now)
+            await check_model()
+            answer = await Questions(owner, planner, settings.timezone).ask(
+                user, body.groupId, body.question, language(request), now
+            )
+            return output(answer)
 
     @app.get("/health/ready")
     async def ready() -> dict[str, str]:
@@ -147,6 +162,16 @@ def build_app(
         return {"status": "ready"}
 
     return app
+
+
+def output(answer: Answer) -> AnswerOutput:
+    return AnswerOutput(
+        text=answer.text,
+        sources=[
+            SourceOutput(kind=s.kind, id=s.id, groupId=s.group_id, startsAt=s.starts_at)
+            for s in answer.sources
+        ],
+    )
 
 
 def create_app() -> FastAPI:
@@ -165,6 +190,7 @@ def create_app() -> FastAPI:
     )
     sso_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
     model_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    planner_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -173,6 +199,7 @@ def create_app() -> FastAPI:
         finally:
             await sso_client.aclose()
             await model_client.aclose()
+            await planner_client.aclose()
             await engine.dispose()
 
     return build_app(
@@ -184,4 +211,5 @@ def create_app() -> FastAPI:
         OllamaPlanner(model_client, settings),
         lambda: datetime.now(UTC),
         lifespan,
+        planner_client,
     )

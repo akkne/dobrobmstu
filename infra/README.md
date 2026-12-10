@@ -20,6 +20,29 @@
 
 При сдаче основы укажи проверенные версии инструментов, команды подготовки зависимостей и локальных ресурсов ИИ, миграций, создания трёх синтетических аккаунтов и запуска. Опиши получение тестовых реквизитов и сброс только демонстрационного состояния. Пройди основной путь при отключённой внешней сети, запиши адреса, команды проверки и результат повторного прогона после сброса.
 
+## Учебные сервисы и доставка в AI Context
+
+Учебный контур использует отдельные базы. После включения overlay заполните справочник, привяжите учебные профили к UUID существующих аккаунтов SSO и загрузите занятия. Данные работающего фасада ЛКС остаются в его томе. [Примеры наполнения](../backend/academic_directory/docs/commands.md)
+
+В .env задайте четыре пароля PostgreSQL и CONTEXT_SERVICE_KEY из раздела compose.academic.yaml в [.env.example](../.env.example). Для каждого значения используйте `openssl rand -hex 32`. Из корня проекта запустите учебный контур вместе со шлюзом и SSO.
+
+```bash
+docker compose -f compose.yaml -f compose.academic.yaml up -d --build api-gateway academic-directory scheduling planner ai-context
+docker compose -f compose.yaml -f compose.academic.yaml ps
+```
+
+Шлюз принимает публичные запросы на http://localhost:8000. AI Context доступен другим сервисам по http://ai-context:8080 в сети Compose. Kafka хранит предметные события в трёх топиках с тремя партициями каждый. У каждого издателя отдельные PostgreSQL и Redis в собственной сети. У AI Context есть собственные PostgreSQL и Elasticsearch. Данные PostgreSQL, брокера и индекса переживают пересоздание контейнеров в именованных томах.
+
+## Messenger
+
+В `.env` задайте разные пароли `MESSENGER_MONGO_ADMIN_PASSWORD` и `MESSENGER_DB_PASSWORD`. Для каждого выполните `openssl rand -hex 32`. Второй пароль входит в MongoDB URI. Первый запуск создаёт ключ репликации, одноузловой replica set, прикладного пользователя MongoDB и топик с тремя партициями. Повторный запуск сохраняет данные и применяет индексы.
+
+```bash
+docker compose -f compose.yaml -f compose.messenger.yaml up -d --build api-gateway
+```
+
+Для работающего экземпляра добавьте `-f compose.messenger.yaml` к его текущему набору файлов Compose и сохраните имя проекта. Шлюз переключит раздел `/api/v1/messenger` с локального фасада на Messenger. Сервис начинает с пустой собственной БД. [Контракт, команды проверки и метрики](../backend/messenger/docs/README.md)
+
 ## News
 
 Новостной стек подключается через `compose.news.yaml`. В нём собственные сети и тома PostgreSQL и MinIO. Redis хранит временные подписи. Команды запуска, диагностики и согласованной резервной копии в [паспорте News](../backend/news/docs/README.md).

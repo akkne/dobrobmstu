@@ -7,7 +7,7 @@ services:
     networks: [sso-api]
     environment:
       PORTAL_API_ORIGIN: http://api-gateway:8080
-      PORTAL_ACCOUNT_URL: ${PORTAL_ACCOUNT_URL:-http://localhost:3000/login}
+      PORTAL_ACCOUNT_URL: ${PORTAL_ACCOUNT_URL:-http://localhost:3000/auth}
     depends_on:
       api-gateway:
         condition: service_started

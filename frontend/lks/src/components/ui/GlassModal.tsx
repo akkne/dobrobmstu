@@ -84,24 +84,24 @@ export function GlassModal({
           className={
             popover
               ? "fixed inset-0 z-50 grid justify-items-end items-start px-[clamp(14px,2.4vw,26px)] pt-[62px] pb-4 overflow-y-auto"
-              : "fixed inset-0 z-50 grid justify-items-center items-start bg-black/25 dark:bg-black/60 backdrop-blur-[3px] px-3.5 pt-[clamp(16px,9vh,85px)] pb-6 overflow-y-auto overscroll-contain"
+              : "fixed inset-0 z-50 grid justify-items-center items-start bg-black/28 dark:bg-black/62 backdrop-blur-[6px] px-3.5 pt-[clamp(16px,9vh,85px)] pb-6 overflow-y-auto overscroll-contain"
           }
         >
           <motion.section
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="potok-dialog-title"
-            initial={{ opacity: 0, y: popover ? -8 : 14, scale: 0.97 }}
+            aria-labelledby="burmalstu-dialog-title"
+            initial={{ opacity: 0, y: popover ? -8 : 14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: popover ? -6 : 10, scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            transition={{ type: "spring", stiffness: 440, damping: 32 }}
             className={`glass-strong w-full rounded-[24px] p-[clamp(16px,2.2vw,22px)] grid gap-3.5 ${
               popover ? "max-w-[278px]" : wide ? "max-w-[540px]" : "max-w-[440px]"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 id="potok-dialog-title" className="text-[19px] font-bold tracking-tight text-ink">
+              <h2 id="burmalstu-dialog-title" className="text-[19px] font-bold tracking-tight text-ink">
                 {title}
               </h2>
               <RoundButton ghost aria-label={closeLabel} onClick={onClose}>
