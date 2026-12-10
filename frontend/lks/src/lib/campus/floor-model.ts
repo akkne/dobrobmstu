@@ -4,7 +4,7 @@ import district from "./district.json";
 
 export interface RoomModel {
   id: string;
-  number?: string;
+  door?: { ring: number; edge: number; at: number };
   geometry: MultiPolygon;
   center: Pair;
   span: number;
@@ -12,6 +12,9 @@ export interface RoomModel {
 export interface FloorModel {
   rooms: RoomModel[];
   shell: MultiPolygon;
+  corridors: MultiPolygon;
+  pitch?: Polygon;
+  furnishing: "classroom" | "bedroom" | "changing";
   center: Pair;
   span: number;
   elevation: number;
@@ -53,33 +56,108 @@ function area(geometry: MultiPolygon): number {
   );
 }
 
-// Bisect occupied area, leaving circulation space on each cut. Holes stay empty.
-function divide(geometry: MultiPolygon, count: number, gap: number): MultiPolygon[] {
-  if (!count) return [];
-  if (count === 1) return [geometry];
-  const { x, y, w, h } = bounds(geometry);
-  const horizontal = w >= h;
-  const length = horizontal ? w : h;
-  const leftCount = Math.floor(count / 2);
-  const wanted = (area(geometry) * leftCount) / count;
-  const slice = (a: number, b: number) =>
-    clipping.intersection(
-      geometry,
-      horizontal ? rectangle(x + a, y - 1, b - a, h + 2) : rectangle(x - 1, y + a, w + 2, b - a),
-    );
-  let lo = 0,
-    hi = length;
-  for (let i = 0; i < 13; i++) {
-    const middle = (lo + hi) / 2;
-    if (area(slice(-1, middle)) < wanted) lo = middle;
-    else hi = middle;
+function contains(geometry: MultiPolygon, x: number, y: number) {
+  return geometry.some((polygon) => {
+    let inside = false;
+    for (const ring of polygon)
+      for (let i = 1; i < ring.length; i++) {
+        const [a, b] = [ring[i - 1], ring[i]];
+        if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0])
+          inside = !inside;
+      }
+    return inside;
+  });
+}
+
+// Sample the hallway side of each wall to place the opening on a usable landing.
+function corridorDoor(polygon: Polygon, corridor: MultiPolygon): RoomModel["door"] {
+  let best = 0,
+    door: RoomModel["door"];
+  for (const [ring, vertices] of polygon.entries())
+    for (let edge = 1; edge < vertices.length; edge++) {
+      const [a, b] = [vertices[edge - 1], vertices[edge]];
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        length = Math.hypot(dx, dy);
+      if (length < 1.6) continue;
+      for (const at of [0.42, 0.65, 0.25, 0.5]) {
+        const x = a[0] + dx * at,
+          y = a[1] + dy * at;
+        if (Math.min(at, 1 - at) * length < 0.72) continue;
+        for (const sign of [-1, 1]) {
+          const nx = (sign * dy) / length,
+            ny = (-sign * dx) / length;
+          if (!contains(corridor, x + nx * 0.18, y + ny * 0.18)) continue;
+          const clearance = [0.55, 1, 1.7].filter((d) => contains(corridor, x + nx * d, y + ny * d)).length;
+          const score = 1 + clearance + Math.min(length, 12) / 40;
+          if (score > best) {
+            best = score;
+            door = { ring, edge, at };
+          }
+        }
+      }
+    }
+  return door;
+}
+
+function rotate(polygon: Polygon, origin: Pair, angle: number): Polygon {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return polygon.map((r) =>
+    r.map(([x, y]) => [
+      origin[0] + (x - origin[0]) * c - (y - origin[1]) * s,
+      origin[1] + (x - origin[0]) * s + (y - origin[1]) * c,
+    ]),
+  );
+}
+
+// Lay paired banks of rooms along the building's longest facade. The wider
+// longitudinal passages are joined by cross passages between groups of bays.
+function roomBays(shell: MultiPolygon, free: MultiPolygon, minimum: number, stadium: boolean) {
+  const { center } = bounds(shell);
+  const border = shell.flatMap((p) => p[0].slice(1).map((b, i) => ({ a: p[0][i], b })));
+  const longest = border.reduce((best, e) =>
+    Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) > Math.hypot(best.b[0] - best.a[0], best.b[1] - best.a[1])
+      ? e
+      : best,
+  );
+  const angle = Math.atan2(longest.b[1] - longest.a[1], longest.b[0] - longest.a[0]);
+  const local = free.map((p) => rotate(p, center, -angle));
+  const { x, y, w, h } = bounds(local);
+  const size = Math.max(6, Math.sqrt(area(free) / 60));
+  let width = Math.max(7.5, size),
+    depth = Math.max(7, size * 0.93);
+  const pitch = stadium
+    ? rotate(rectangle(x + w * 0.16, y + h * 0.24, w * 0.68, h * 0.52), center, angle)
+    : undefined;
+  for (let attempt = 0; ; attempt++) {
+    const cols = Math.max(2, Math.round(w / width)),
+      rows = Math.max(2, Math.round(h / depth));
+    const dx = w / cols,
+      dy = h / rows;
+    const bays: Polygon[] = [];
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++) {
+        if (stadium && row !== 0 && row !== rows - 1) continue;
+        const left = col === 0 ? 0 : col % 3 === 0 ? 1.1 : 0.1;
+        const right = col === cols - 1 ? 0 : (col + 1) % 3 === 0 ? 1.1 : 0.1;
+        const top = row === 0 ? 0 : row % 2 === 1 ? 1.55 : 0.75;
+        const bottom = row === rows - 1 ? 0 : (row + 1) % 2 === 1 ? 1.55 : 0.75;
+        const bay = rectangle(x + col * dx + left, y + row * dy + top, dx - left - right, dy - top - bottom);
+        for (const polygon of clipping.intersection(local, bay)) {
+          if (area([polygon]) >= Math.min(11, dx * dy * 0.18))
+            bays.push(
+              rotate(polygon, center, angle).map((r) =>
+                r.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]),
+              ),
+            );
+        }
+      }
+    if (bays.length >= Math.max(minimum, 6)) return { bays, pitch };
+    if (attempt === 6) throw Error("Floor footprint cannot accommodate the room directory");
+    width *= 0.82;
+    depth *= 0.82;
   }
-  const split = (lo + hi) / 2;
-  const aisle = Math.min(gap, split * 0.15, (length - split) * 0.15);
-  return [
-    ...divide(slice(-1, split - aisle), leftCount, gap),
-    ...divide(slice(split + aisle, length + 1), count - leftCount, gap),
-  ];
 }
 
 function roomCenter(geometry: MultiPolygon): Pair {
@@ -186,24 +264,47 @@ export function makeFloor(building: AtlasBuilding, floor: string): FloorModel {
     const parts = [...publishedShell(fourth).map(toWorld), ...named.values()];
     shell = clipping.union(parts[0], ...parts.slice(1));
   }
-  const free = named.size ? clipping.difference(shell, ...named.values()) : shell;
-  const capacity = building.code === "G" ? 4 : 8;
-  const labels = [...rooms, ...Array.from({ length: Math.max(0, capacity - rooms.length) }, () => "")];
-  const extra = divide(free, labels.filter((n) => !named.has(n)).length, site.span * 0.0035);
-  const models = labels.map((number, i) => {
-    const known = named.get(number);
-    const geometry = known ? [known] : extra.shift()!;
+  const reserved = [...named.values()].map((p) => {
+    const { x, y, w, h } = bounds([p]);
+    return rectangle(x - 1.3, y - 1.3, w + 2.6, h + 2.6);
+  });
+  const free = reserved.length ? clipping.difference(shell, ...reserved) : shell;
+  const remaining = rooms.filter((number) => !named.has(number));
+  const { bays, pitch } = roomBays(shell, free, remaining.length, building.code === "G");
+  const corridors = clipping.difference(shell, ...named.values(), ...bays, ...(pitch ? [pitch] : []));
+  const ids = new Set(rooms);
+  let sequence = 1;
+  for (const [index, bay] of bays.entries()) {
+    let number = remaining[index];
+    if (!number) {
+      do {
+        number = floor + String(sequence++).padStart(2, "0");
+      } while (ids.has(number));
+      ids.add(number);
+    }
+    named.set(number, bay);
+  }
+  const models = [...named].map(([id, polygon]) => {
+    const geometry = [polygon];
     return {
-      id: number || `@${i + 1}`,
-      number,
+      id,
       geometry,
       center: roomCenter(geometry),
       span: bounds(geometry).span,
+      door: corridorDoor(polygon, corridors),
     };
   });
   return {
     rooms: models,
     shell,
+    corridors,
+    pitch,
+    furnishing:
+      building.code === "G" || building.code === "F3"
+        ? "changing"
+        : building.en.includes("Dormitory")
+          ? "bedroom"
+          : "classroom",
     center: bounds(shell).center,
     span: bounds(shell).span,
     elevation: (Number(floor) - 1) * 3.2,

@@ -34,12 +34,13 @@ export function CampusAtlas({ lang }: { lang: Language }) {
     }));
     setQuery("");
   };
-  const rooms = building ? roomNumbers(building, selection.floor) : [];
+  const rooms =
+    model?.rooms.map((r) => r.id).sort((a, b) => a.localeCompare(b, "ru", { numeric: true })) ?? [];
   const search = query.trim().toLowerCase();
   const matches = search
     ? buildings.flatMap((b) =>
         floorNumbers(b).flatMap((floor) =>
-          roomNumbers(b, floor)
+          (b.code === selection.code && floor === selection.floor ? rooms : roomNumbers(b, floor))
             .filter((n) => n.toLowerCase().includes(search))
             .map((number) => ({ code: b.code, floor, number })),
         ),
@@ -134,15 +135,7 @@ export function CampusAtlas({ lang }: { lang: Language }) {
             </p>
             {selection.number && (
               <div role="status" className="rounded-xl border border-hairline p-3">
-                <strong>
-                  {selection.number.startsWith("@")
-                    ? tr(
-                        lang,
-                        `${building.code === "G" ? "Сектор" : "Помещение"} ${selection.number.slice(1)}`,
-                        `${building.code === "G" ? "Sector" : "Space"} ${selection.number.slice(1)}`,
-                      )
-                    : tr(lang, `Аудитория ${selection.number}`, `Room ${selection.number}`)}
-                </strong>
+                <strong>{tr(lang, `Аудитория ${selection.number}`, `Room ${selection.number}`)}</strong>
                 <p className="text-sm">
                   {building.code} · {tr(lang, `Этаж ${selection.floor}`, `Floor ${selection.floor}`)}
                   {!mapped &&

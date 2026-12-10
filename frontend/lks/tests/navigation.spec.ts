@@ -54,7 +54,7 @@ test("camera controls, floor shortcuts and illustrative rooms work with reduced 
   await stubWorkspaceSession(page);
   await page.goto("/navigation");
   const map = page.getByRole("group", { name: "Карта корпусов Москвы" });
-  await expect(map.getByText("Бауманская", { exact: false })).toBeVisible();
+  await expect(map.getByRole("img", { name: "Метро Бауманская" })).toBeVisible();
   const pin = map.getByRole("button", { name: "B7 · Информационные технологии" });
   await expect(pin).toHaveAttribute("style", /left:/);
   const start = await pin.getAttribute("style");
@@ -67,11 +67,11 @@ test("camera controls, floor shortcuts and illustrative rooms work with reduced 
   const floors = page.getByRole("navigation", { name: "Floors" });
   await floors.getByRole("button", { name: "Floor 3" }).click();
   await floors.getByRole("button", { name: "Floor 5" }).click();
-  const room = page.getByRole("button", { name: "Space 2", exact: true });
+  const room = page.getByRole("button", { name: "Room 502", exact: true });
   await expect(room).toHaveAttribute("style", /left:/);
   const before = await room.getAttribute("style");
   await room.press("Enter");
   await expect(room).toHaveAttribute("aria-pressed", "true");
   await expect(room).not.toHaveAttribute("style", before!);
-  await expect(page.getByRole("status").filter({ hasText: "Space 2" })).toContainText("Floor 5");
+  await expect(page.getByRole("status").filter({ hasText: "Room 502" })).toContainText("Floor 5");
 });
