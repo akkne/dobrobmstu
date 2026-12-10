@@ -119,18 +119,25 @@ export function PersonProfileCard({
   lang,
   onStartChat,
   chatBusy = false,
-  isActiveChat = false,
+  canStartConversation,
   onOpenSchedule,
   onClose,
 }: {
   person: DirectoryPerson;
   lang: Language;
-  onStartChat?: (person: DirectoryPerson) => void;
+  onStartChat: (person: DirectoryPerson) => void;
   chatBusy?: boolean;
-  isActiveChat?: boolean;
+  canStartConversation: boolean;
   onOpenSchedule?: (person: DirectoryPerson) => void;
   onClose?: () => void;
 }) {
+  const chatHintId = React.useId();
+  const chatHint = person.id.startsWith("catalog:")
+    ? tr(lang, "Это карточка из расписания. Для переписки нужен аккаунт на портале.",
+        "This profile comes from the timetable. Messaging requires a portal account.")
+    : !canStartConversation
+      ? tr(lang, "Сейчас открыть чат не удаётся.", "Chat is currently unavailable.")
+      : null;
   const theme = ROLE_THEME[person.role];
   const badges = roleBadges(person, lang);
   const groupText = person.groupName ?? person.leadGroupId;
@@ -316,34 +323,30 @@ export function PersonProfileCard({
         )}
       </dl>
 
-      {(onStartChat || canOpenSchedule) && (
-        <div className="relative z-10 flex flex-wrap items-center gap-2 pt-1">
-          {onStartChat && (
-            <PrimaryPill
-              disabled={chatBusy || isActiveChat}
-              loading={chatBusy}
-              onClick={() => onStartChat(person)}
-              className="flex-1 justify-center !min-h-[38px]"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {isActiveChat
-                  ? tr(lang, "Открытый диалог", "Current chat")
-                  : tr(lang, "Написать сообщение", "Send message")}
-              </span>
-            </PrimaryPill>
-          )}
-          {canOpenSchedule && onOpenSchedule && (
-            <GlassPill
-              onClick={() => onOpenSchedule(person)}
-              className="flex-1 justify-center !min-h-[38px]"
-            >
-              <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Расписание", "Schedule")}</span>
-            </GlassPill>
-          )}
-        </div>
-      )}
+      <div className="relative z-10 flex flex-wrap items-center gap-2 pt-1">
+        <PrimaryPill
+          disabled={Boolean(chatHint)}
+          aria-describedby={chatHint ? chatHintId : undefined}
+          loading={chatBusy}
+          onClick={() => onStartChat(person)}
+          className="flex-1 justify-center !min-h-[38px]"
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          <span>{tr(lang, "Написать в чат", "Open chat")}</span>
+        </PrimaryPill>
+        {canOpenSchedule && onOpenSchedule && (
+          <GlassPill
+            onClick={() => onOpenSchedule(person)}
+            className="flex-1 justify-center !min-h-[38px]"
+          >
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            <span>{tr(lang, "Расписание", "Schedule")}</span>
+          </GlassPill>
+        )}
+        {chatHint && (
+          <p id={chatHintId} className="w-full text-[13px] text-ink-muted">{chatHint}</p>
+        )}
+      </div>
     </article>
   );
 }

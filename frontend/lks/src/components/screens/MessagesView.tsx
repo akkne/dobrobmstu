@@ -94,6 +94,7 @@ export function MessagesView() {
     setSelectedContactId,
     sendMessage,
     startDirectChat,
+    canStartConversation,
     selectGroup,
     groupOptions,
     announce,
@@ -234,6 +235,7 @@ export function MessagesView() {
         setModalPersonOpen(false);
         setMobileView("thread");
         setSidebarMode("chats");
+        setQuery("");
         window.setTimeout(() => chatInputRef.current?.focus(), 60);
       }
     } finally {
@@ -912,11 +914,8 @@ export function MessagesView() {
                 person={cardPerson}
                 lang={lang}
                 chatBusy={startingChat}
-                isActiveChat={
-                  Boolean(activeContact) &&
-                  (activeContact?.peer?.id === cardPerson.id || activeContact?.id === cardPerson.id)
-                }
-                onStartChat={live && cardPerson.id.startsWith("catalog:") ? undefined : (p) => void handleStartDirectChat(p)}
+                canStartConversation={canStartConversation}
+                onStartChat={handleStartDirectChat}
                 onOpenSchedule={handleOpenSchedule}
                 onClose={() => {
                   setDrawerOpen(false);
@@ -940,11 +939,8 @@ export function MessagesView() {
             person={cardPerson}
             lang={lang}
             chatBusy={startingChat}
-            isActiveChat={
-              Boolean(activeContact) &&
-              (activeContact?.peer?.id === cardPerson.id || activeContact?.id === cardPerson.id)
-            }
-            onStartChat={live && cardPerson.id.startsWith("catalog:") ? undefined : (p) => void handleStartDirectChat(p)}
+            canStartConversation={canStartConversation}
+            onStartChat={handleStartDirectChat}
             onOpenSchedule={handleOpenSchedule}
           />
         )}
