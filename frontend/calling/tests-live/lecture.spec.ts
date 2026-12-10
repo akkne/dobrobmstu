@@ -709,7 +709,11 @@ test("camera and screen travel through Janus and stop for a removed listener", a
     const screen = studentPage.getByLabel("Presenter screen", { exact: true });
     await expect(picture).toBeVisible();
     await expect(screen).toBeVisible();
+    await studentPage.getByRole("button", { name: "Expand screen share to fill window" }).click();
+    const expanded = studentPage.getByRole("dialog", { name: "Screen sharing" });
+    await expect.poll(() => expanded.locator("video").evaluate(video => video.currentTime)).toBeGreaterThan(0);
     await teacherPage.getByRole("button", { name: "Stop sharing screen" }).click();
+    await expect(expanded).toHaveCount(0);
     await expect(screen).toBeHidden();
     await decoded("Presenter video");
 

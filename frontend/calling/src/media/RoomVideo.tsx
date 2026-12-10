@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ScreenIcon, VideoIcon, VideoOffIcon } from "../ui/icons";
+import { CloseIcon, ExpandIcon, ScreenIcon, VideoIcon, VideoOffIcon } from "../ui/icons";
 import { json, record, roomPath, type Request } from "../conference/api";
 import s from "../conference/room.module.css";
 import type { Language } from "../lectures/copy";
@@ -16,6 +16,8 @@ const sources = ["camera", "screen"] as const;
 const unavailable: Sources = { camera: false, screen: false };
 const labels = {
   ru: {
+    expand: "Развернуть демонстрацию на всё окно",
+    collapse: "Свернуть демонстрацию",
     layout: "Раскладка видео",
     tiles: "Плитки",
     focused: "Экран крупно",
@@ -47,6 +49,8 @@ const labels = {
     },
   },
   en: {
+    expand: "Expand screen share to fill window",
+    collapse: "Collapse screen share",
     layout: "Video layout",
     tiles: "Tiles",
     focused: "Focus on screen",
@@ -177,6 +181,8 @@ function VideoFeed({
   const [state, setState] = useState<State>(host ? "off" : "connecting");
   const [visible, setVisible] = useState(false);
   const element = useRef<HTMLVideoElement>(null);
+  const screenDialog = useRef<HTMLDialogElement>(null);
+  const expandedVideo = useRef<HTMLVideoElement>(null);
   const session = useRef<AbortController | null>(null);
   const active = state === "connecting" || state === "on" || state === "play";
   const CameraIcon = active ? VideoIcon : VideoOffIcon;
@@ -302,6 +308,43 @@ function VideoFeed({
         onPlaying={() => { if (!host) setState("on"); }}
       />
       {visible && <span className={s.feedLabel}>{host ? text.title : text.picture}</span>}
+      {source === "screen" && visible && (
+        <>
+          <button
+            type="button"
+            className={s.screenWindowButton}
+            aria-label={copy.expand}
+            title={copy.expand}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (!expandedVideo.current || !element.current) return;
+              expandedVideo.current.srcObject = element.current.srcObject;
+              screenDialog.current?.showModal();
+            }}
+          >
+            <ExpandIcon />
+          </button>
+          <dialog
+            ref={screenDialog}
+            className={s.screenWindow}
+            aria-label={text.title}
+            onClose={() => {
+              if (expandedVideo.current) expandedVideo.current.srcObject = null;
+            }}
+          >
+            <video ref={expandedVideo} autoPlay muted playsInline />
+            <button
+              type="button"
+              className={s.screenWindowButton}
+              aria-label={copy.collapse}
+              title={copy.collapse}
+              onClick={() => screenDialog.current?.close()}
+            >
+              <CloseIcon />
+            </button>
+          </dialog>
+        </>
+      )}
       <div className={s.feedNotice}>
         {state === "connecting" && <p role="status">{copy.connecting}</p>}
         {state === "error" && <p role="alert">{copy.error}</p>}

@@ -142,6 +142,10 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   await expect(page.getByRole("region", { name: "Camera", exact: true }).getByRole("alert"))
     .toContainText("Check camera permissions");
 
+  // Keep the host previews available while the media server is connecting.
+  await page.route("**/video/*/connections/*", (route) => {
+    if (route.request().method() === "DELETE") return route.fulfill({ status: 204 });
+  });
   await page.evaluate(() => {
     function preview(): Promise<MediaStream> {
       const canvas = document.createElement("canvas");
@@ -159,6 +163,14 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   await page.getByRole("button", { name: "Share screen", exact: true }).click();
   await expect(screen).toBeVisible();
   await expect(page.getByRole("button", { name: "Tiles" })).toHaveAttribute("aria-pressed", "true");
+  const expand = page.getByRole("button", { name: "Expand screen share to fill window" });
+  await expand.click();
+  const expanded = page.getByRole("dialog", { name: "Screen sharing" });
+  await expect(expanded).toBeVisible();
+  expect(await expanded.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await expect.poll(() => expanded.locator("video").evaluate(video => video.videoWidth)).toBeGreaterThan(0);
+  await expanded.getByRole("button", { name: "Collapse screen share" }).click();
+  await expect(expand).toBeFocused();
   const cameraTile = await camera.boundingBox();
   const screenTile = await screen.boundingBox();
   if (!cameraTile || !screenTile) throw new Error("Missing video tiles");
@@ -170,7 +182,13 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   expect((await camera.boundingBox())?.width).toBeLessThan((cameraOnly?.width ?? 0) / 2);
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.getByRole("button", { name: "Экран крупно" })).toHaveAttribute("aria-pressed", "true");
+  const expandRu = page.getByRole("button", { name: "Развернуть демонстрацию на всё окно" });
+  await expandRu.click();
+  await expect(page.getByRole("button", { name: "Свернуть демонстрацию" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(expandRu).toBeFocused();
   await page.getByRole("button", { name: "Остановить показ экрана" }).click();
+  await expect(expandRu).toHaveCount(0);
   await expect(page.getByLabel("Предпросмотр экрана", { exact: true })).toBeHidden();
   const cameraRu = page.getByLabel("Предпросмотр камеры", { exact: true });
   await expect(cameraRu).toBeVisible();

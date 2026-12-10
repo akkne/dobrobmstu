@@ -380,6 +380,46 @@
   animation: stage-in 240ms var(--ease-glass) both;
 }
 
+.screenWindow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #060c19;
+  pointer-events: auto;
+}
+
+.screenWindow video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.screenWindowButton {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--stage-pod-border);
+  border-radius: 12px;
+  color: var(--stage-text);
+  background: #091122;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.screenWindowButton:hover { background: #172f50; }
+.screenWindowButton:focus-visible { outline: 2px solid var(--stage-text); }
+
 .videoGrid:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .videoLayout {
   display: flex;
 }
@@ -437,7 +477,7 @@
 
 .videoGrid[data-layout="focused"]:has([data-source="screen"] .videoSurface:not([hidden])) [data-source="camera"]:has(.videoSurface:not([hidden])) {
   z-index: 1;
-  inset: auto 12px 12px auto;
+  inset: auto 12px 64px auto;
   width: clamp(86px, 25%, 240px);
   aspect-ratio: 16 / 10;
   border: 1px solid var(--stage-border);
@@ -454,8 +494,8 @@
   top: 66px;
 }
 
-.presenterTile:has([data-source="screen"] .videoSurface:not([hidden])):has([data-source="camera"] .videoSurface:not([hidden])) .speaker {
-  max-width: 60%;
+.presenterTile:has([data-source="screen"] .videoSurface:not([hidden])) .speaker {
+  max-width: min(60%, calc(100% - 72px));
 }
 
 .feedLabel,
