@@ -40,7 +40,11 @@ def assistant(settings):
                     },
                 )
             question = json.loads(request.content)["messages"][-1]["content"]
-            operation = "next_lesson_teacher"
+            operation = (
+                "next_lesson_teacher"
+                if question in {"Кто ведёт мою следующую пару?", "Who teaches my next class?"}
+                else "unsupported"
+            )
             if question.startswith("request-"):
                 entered.put_nowait(question)
                 await asyncio.wait_for(release.wait(), timeout=5)
