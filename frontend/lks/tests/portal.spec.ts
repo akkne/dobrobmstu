@@ -275,6 +275,23 @@ test.describe("Burmalstu LKS Portal E2E", () => {
       "/grades",
     );
 
+    const newsCardRu = page.getByRole("region", { name: "Новости кампуса" });
+    await expect(newsCardRu.getByText("Событий", { exact: true })).toBeVisible();
+    await expect(newsCardRu.getByText("Событий и заметок")).toHaveCount(0);
+    await expect(newsCardRu.getByText("Демо", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Успеваемость" }).getByText("Демо", { exact: true }),
+    ).toHaveCount(0);
+
+    await switchLanguage(page, "en");
+    const newsCardEn = page.getByRole("region", { name: "Campus news" });
+    await expect(newsCardEn.getByText("Events", { exact: true })).toBeVisible();
+    await expect(newsCardEn.getByText("Demo", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Academic progress" }).getByText("Demo", { exact: true }),
+    ).toHaveCount(0);
+    await switchLanguage(page, "ru");
+
     await page.goto("/grades");
     await expect(page.getByRole("heading", { name: "Успеваемость", level: 1 })).toBeVisible();
     await expect(page.getByText("Средний балл (GPA)")).toBeVisible();
