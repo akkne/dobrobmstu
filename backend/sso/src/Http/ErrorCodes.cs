@@ -2,6 +2,8 @@ namespace Sso.Http;
 
 internal static class ErrorCodes
 {
+    internal const string StudyGroupNotFound = "study_group_not_found";
+    internal const string StudyGroupCatalogUnavailable = "study_group_catalog_unavailable";
     internal const string InvalidInput = "invalid_input";
     internal const string InvalidToken = "invalid_token";
     internal const string InvalidCredentials = "invalid_credentials";

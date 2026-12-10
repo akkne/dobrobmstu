@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { emptyStudentProfile, StudentProfileFields, studentProfileComplete } from "@/components/shared/StudentProfileFields";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { BurmalstuLogo } from "@/components/ui/BurmalstuLogo";
@@ -33,7 +34,13 @@ export function AuthView() {
       : "signin";
   });
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const [detailsStep, setDetailsStep] = useState(false);
+  const [studentProfile, setStudentProfile] = useState(emptyStudentProfile);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (detailsStep) titleRef.current?.focus();
+  }, [detailsStep]);
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [error, setError] = useState<{ code: string; fallback?: string } | null>(null);
@@ -46,6 +53,7 @@ export function AuthView() {
     url.searchParams.set("mode", next);
     history.replaceState(history.state, "", url);
     setMode(next);
+    setDetailsStep(false);
   }
 
   function switchMode(next: AuthMode) {
@@ -68,6 +76,15 @@ export function AuthView() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current || submitting) return;
+    if (mode === "register" && !detailsStep) {
+      setError(null);
+      setDetailsStep(true);
+      return;
+    }
+    if (detailsStep && !studentProfileComplete(studentProfile)) {
+      setError({ code: "invalid_input" });
+      return;
+    }
     submittingRef.current = true;
     setError(null);
     setStatus(null);
@@ -80,7 +97,7 @@ export function AuthView() {
         return;
       }
       if (mode === "register") {
-        await registerSso(email.trim(), displayName.trim(), password, lang);
+        await registerSso(email.trim(), password, studentProfile, lang);
         // If automatic sign-in fails, the account can already be used to sign in again.
         showMode("signin");
         setStatus("accountCreated");
@@ -129,7 +146,9 @@ export function AuthView() {
 
   const title = {
     signin: tr(lang, "Вход в Burmalstu", "Sign in to Burmalstu"),
-    register: tr(lang, "Регистрация в Burmalstu", "Register for Burmalstu"),
+    register: detailsStep
+      ? tr(lang, "Учебные данные", "Study details")
+      : tr(lang, "Регистрация в Burmalstu", "Register for Burmalstu"),
     recovery: tr(lang, "Восстановление доступа", "Recover access"),
     confirm: tr(lang, "Подтвердите email", "Verify your email"),
   }[mode];
@@ -137,7 +156,7 @@ export function AuthView() {
     signin: submitting ? tr(lang, "Вход…", "Signing in…") : tr(lang, "Войти", "Sign in"),
     register: submitting
       ? tr(lang, "Создание…", "Creating…")
-      : tr(lang, "Создать аккаунт", "Create account"),
+      : detailsStep ? tr(lang, "Создать аккаунт", "Create account") : tr(lang, "Продолжить", "Continue"),
     recovery: submitting
       ? tr(lang, "Отправка…", "Sending…")
       : tr(lang, "Запросить письмо", "Request a reset email"),
@@ -172,7 +191,12 @@ export function AuthView() {
           </span>
           {word(lang, BRAND_NAME)}
         </div>
-        <h1 className="text-[22px] font-bold text-ink">{title}</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="text-[22px] font-bold text-ink">{title}</h1>
+        {mode === "register" && (
+          <p className="text-[13px] text-ink-muted">
+            {detailsStep ? tr(lang, "Шаг 2 из 2", "Step 2 of 2") : tr(lang, "Шаг 1 из 2", "Step 1 of 2")}
+          </p>
+        )}
         {mode === "confirm" && (
           <p className="text-[13px] text-ink-muted">
             {tr(lang, "Введите код из письма о подтверждении регистрации.", "Enter the code from your verification email.")}
@@ -180,7 +204,7 @@ export function AuthView() {
         )}
       </div>
 
-      {mode !== "confirm" && (
+      {mode !== "confirm" && !detailsStep && (
         <div className="flex justify-center">
           <SegmentedControl<"signin" | "register" | "recovery">
             layoutId="auth-mode"
@@ -196,41 +220,29 @@ export function AuthView() {
         </div>
       )}
 
-      <form onSubmit={submit} aria-busy={submitting} className="grid gap-3">
-        {mode === "register" && (
+      <form onSubmit={submit} noValidate={detailsStep} aria-busy={submitting} className="grid gap-3">
+        {detailsStep ? (
+          <StudentProfileFields lang={lang} value={studentProfile} disabled={submitting}
+            groupErrorId={error?.code === "study_group_not_found" ? "auth-error" : undefined}
+            onChange={(value) => { setStudentProfile(value); setError(null); }} />
+        ) : (
           <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Имя и фамилия", "Display name")}
+            Email
             <input
-              type="text"
-              name="name"
-              autoComplete="name"
+              type="email"
+              name="email"
+              autoComplete="username"
               required
-              maxLength={100}
+              maxLength={254}
               disabled={submitting}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "auth-error" : undefined}
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               className={fieldClass}
             />
           </label>
         )}
-        <label className="grid gap-1 text-[13px] text-ink-secondary">
-          Email
-          <input
-            type="email"
-            name="email"
-            autoComplete="username"
-            required
-            maxLength={254}
-            disabled={submitting}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? "auth-error" : undefined}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className={fieldClass}
-          />
-        </label>
         {mode === "confirm" && (
           <label className="grid gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Код подтверждения", "Verification code")}
@@ -247,7 +259,7 @@ export function AuthView() {
             />
           </label>
         )}
-        {mode !== "recovery" && (
+        {mode !== "recovery" && !detailsStep && (
           <label className="grid gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Пароль", "Password")}
             <input
@@ -278,6 +290,12 @@ export function AuthView() {
         <PrimaryPill type="submit" loading={submitting} className="w-full justify-center">
           {action}
         </PrimaryPill>
+        {detailsStep && (
+          <GlassPill disabled={submitting} className="justify-center"
+            onClick={() => { setDetailsStep(false); setError(null); }}>
+            {tr(lang, "Назад", "Back")}
+          </GlassPill>
+        )}
         {mode === "confirm" && (
           <GlassPill onClick={() => void resend()} disabled={!email.trim() || submitting} className="justify-center">
             {tr(lang, "Отправить код повторно", "Resend verification code")}

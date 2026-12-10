@@ -60,6 +60,10 @@ class ScheduleCatalog(Protocol):
         """List available study groups filtered by query."""
         ...
 
+    def resolve_group(self, name: str) -> GroupInfo | None:
+        """Resolve a typed name to an unambiguous canonical group."""
+        ...
+
     def get_group(self, group_id: str) -> GroupInfo | None:
         """Return group by id or name."""
         ...

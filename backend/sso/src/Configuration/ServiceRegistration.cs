@@ -31,6 +31,16 @@ internal static class ServiceRegistration
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ITokens, Tokens>();
         services.AddSingleton<IPasswords, Passwords>();
+        services.AddOptions<StudyGroupCatalogOptions>().Bind(config.GetSection("StudyGroupCatalog"))
+            .Validate(options => options.IsValid(), "Set StudyGroupCatalog__BaseUrl to an HTTP(S) origin.")
+            .ValidateOnStart();
+        services.AddHttpClient<IStudyGroupCatalog, StudyGroupCatalogClient>((provider, client) =>
+        {
+            var options = provider.GetRequiredService<IOptions<StudyGroupCatalogOptions>>().Value;
+            if (options.BaseUrl.Length != 0) client.BaseAddress = new Uri(options.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(4);
+            client.MaxResponseContentBufferSize = 4096;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<IAccounts, AccountStore>();
         services.AddScoped<IPaymentMail, MockPaymentService>();
         services.AddScoped<IAccountService, AccountService>();

@@ -2,21 +2,62 @@ using Sso.Domain;
 
 namespace Sso.Application;
 
-public sealed class AccountService(IAccounts store, IPasswords passwords, IAccountRecovery recovery) : IAccountService
+public sealed class AccountService(IAccounts store, IPasswords passwords, IAccountRecovery recovery, IStudyGroupCatalog groups) : IAccountService
 {
     public Profile Register(string? address, string? name, string? password, Role role, string? leadGroupId = null)
+        => AddAccount(Rules.Email(address), Rules.DisplayName(name), Rules.NewPassword(password), role, Rules.LeadGroup(role, leadGroupId), null);
+
+    public async Task<Profile> RegisterStudentAsync(string? address, string? name, string? password,
+        StudentProfileDraft? draft, CancellationToken ct)
+    {
+        var email = Rules.Email(address);
+        var displayName = Rules.DisplayName(name ?? draft?.FullName);
+        var validatedPassword = Rules.NewPassword(password);
+        var studentProfile = draft is null ? null : await ResolveStudentProfileAsync(draft, ct);
+        return AddAccount(email, displayName, validatedPassword, Role.Student, null, studentProfile);
+    }
+
+    private Profile AddAccount(string email, string displayName, string password, Role role, string? leadGroupId, StudentProfile? studentProfile)
     {
         var account = new Account
         {
-            Email = Rules.Email(address),
-            DisplayName = Rules.DisplayName(name),
-            PasswordHash = passwords.Hash(Rules.NewPassword(password)),
+            Email = email,
+            DisplayName = displayName,
+            PasswordHash = passwords.Hash(password),
             Role = role,
-            LeadGroupId = Rules.LeadGroup(role, leadGroupId)
+            LeadGroupId = leadGroupId
         };
+        if (studentProfile is not null) ApplyStudentProfile(account, studentProfile);
         store.Add(account);
         recovery.IssueVerification(account);
         return Profile.From(account);
+    }
+
+    public async Task<StudentProfile> UpdateStudentProfileAsync(Account account, StudentProfileDraft draft, CancellationToken ct)
+    {
+        if (account.Role is not (Role.Student or Role.Lead)) throw new AccountError(Failure.Forbidden);
+        var profile = await ResolveStudentProfileAsync(draft, ct);
+        ApplyStudentProfile(account, profile);
+        return profile;
+    }
+
+    private async Task<StudentProfile> ResolveStudentProfileAsync(StudentProfileDraft draft, CancellationToken ct)
+    {
+        var fullName = Rules.DisplayName(draft.FullName);
+        var group = Rules.RequiredText(draft.Group, AccountLimits.GroupIdLength);
+        var studentIdNumber = Rules.RequiredText(draft.StudentIdNumber, AccountLimits.StudentIdNumberLength);
+        var studyMode = Rules.StudyMode(draft.StudyMode);
+        var match = await groups.ResolveAsync(group, ct) ?? throw new AccountError(Failure.StudyGroupNotFound);
+        return new(fullName, match.Id, match.Name, studentIdNumber, studyMode);
+    }
+
+    private static void ApplyStudentProfile(Account account, StudentProfile profile)
+    {
+        account.StudentFullName = profile.FullName;
+        account.StudentGroupId = profile.GroupId;
+        account.StudentGroupName = profile.GroupName;
+        account.StudentIdNumber = profile.StudentIdNumber;
+        account.StudyMode = profile.StudyMode;
     }
 
     public Profile Rename(Account account, string? name)

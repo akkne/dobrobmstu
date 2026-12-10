@@ -1,12 +1,13 @@
 # Микросервис Portal Service (временный локальный фасад)
 
-Реализует согласованные внешние контракты `/api/v1/*` для личного кабинета [`frontend/lks`](../../frontend/lks/) на время разработки целевых сервисов [`academic_directory`](../academic_directory/docs/README.md), [`scheduling`](../scheduling/docs/README.md), [`planner`](../planner/docs/README.md), [`messenger`](../messenger/docs/README.md), [`news`](../news/docs/README.md) и [`ai_call_service`](../ai_call_service/docs/README.md). [Решение 0039](../../docs/decisions/0039-lks-portal-frontend-and-backend.md)
+Реализует согласованные внешние контракты `/api/v1/*` для личного кабинета [`frontend/lks`](../../../frontend/lks/) на время разработки целевых сервисов [`academic_directory`](../../academic_directory/docs/README.md), [`scheduling`](../../scheduling/docs/README.md), [`planner`](../../planner/docs/README.md), [`messenger`](../../messenger/docs/README.md), [`news`](../../news/docs/README.md) и [`ai_call_service`](../../ai_call_service/docs/README.md). [Решение 0039](../../../docs/decisions/0039-lks-portal-frontend-and-backend.md)
 
 ## Код и среда
 
 - Каталог: `backend/portal_service/src/portal_service`
 - Язык и среда: Python 3.9+ (локально) / Python 3.12 (Docker / CI), FastAPI, Pydantic v2, Uvicorn, HTTPX, встроенный SQLite (WAL).
-- Источник расписания: [`schedule tables/bmstu-schedule.json`](../../schedule%20tables/bmstu-schedule.json) + эталонные учебные группы `ИУ5-12/4` и `ИУ5-12/5`.
+- Источник расписания задаёт `PORTAL_SCHEDULE_FILE`. Compose читает `/schedule/bmstu-schedule.json` из тома `telegram-schedule`. Эталонные группы — `ИУ5-12/4` и `ИУ5-12/5`.
+- Для проверки названий при регистрации без выгрузки используется [резервный список из 1 099 групп](../src/portal_service/infrastructure/data/bmstu-group-names.txt). Это названия из среза открытого расписания за 9 декабря 2026 года, зафиксированного в истории проекта. [Контракт проверки](api-schema.md#проверка-названия-группы)
 
 ## Локальная работа
 

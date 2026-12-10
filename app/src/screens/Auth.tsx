@@ -4,13 +4,16 @@ import { userSchema, type User } from "../api/client";
 import { useAction, useSettings } from "../state";
 import { ActionState, Button, Card, Field, Label, Page, Row } from "../ui";
 
+import { emptyStudentProfile, StudentProfileFields, studentProfileComplete } from "./StudentProfile";
+
 type Mode = "login" | "register" | "forgot" | "resend" | "confirm" | "reset";
 
 export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   const { t, lang, setLang, api } = useSettings();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const [detailsStep, setDetailsStep] = useState(false);
+  const [studentProfile, setStudentProfile] = useState(emptyStudentProfile);
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [result, setResult] = useState("");
@@ -27,7 +30,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   const needsPassword = mode === "login" || mode === "register" || mode === "reset";
   const valid = (!needsEmail || z.string().email().safeParse(email.trim()).success) &&
     (!needsPassword || password.length >= (mode === "login" ? 1 : 12)) &&
-    (mode !== "register" || Boolean(displayName.trim())) && (needsEmail || Boolean(token.trim()));
+    (!detailsStep || studentProfileComplete(studentProfile)) && (needsEmail || Boolean(token.trim()));
 
   const submit = () => action.run(async () => {
     const address = email.trim();
@@ -38,7 +41,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
     }
     if (mode === "register") {
       const account = await api.request("/users", userSchema, {
-        ...publicPost, body: { email: address, displayName: displayName.trim(), password },
+        ...publicPost, body: { email: address, password, studentProfile },
       });
       setResult(account.role === "student"
         ? t("Учётная запись создана. Войдите в портал.", "Account created. Sign in to continue.")
@@ -62,6 +65,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
 
   function changeMode(next: Mode, keepResult = false) {
     setMode(next);
+    setDetailsStep(false);
     setPassword("");
     setToken("");
     if (!keepResult) setResult("");
@@ -72,18 +76,26 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
       <Label kind="title">burmalstu</Label>
       <Button label={lang === "ru" ? "English" : "Русский"} onPress={() => setLang(lang === "ru" ? "en" : "ru")} />
     </Row>
-    <Card title={modes[mode]}>
+    <Card title={detailsStep ? t("Учебные данные", "Study details") : modes[mode]}>
+      {mode === "register" && <Label kind="muted">{detailsStep
+        ? t("Шаг 2 из 2", "Step 2 of 2") : t("Шаг 1 из 2", "Step 1 of 2")}</Label>}
       {!!result && <Label kind="accent">{result}</Label>}
-      {needsEmail && <Field label={t("Почта", "Email")} value={email} onChangeText={setEmail}
+      {needsEmail && !detailsStep && <Field label={t("Почта", "Email")} value={email} onChangeText={setEmail}
         autoCapitalize="none" keyboardType="email-address" autoComplete="email" editable={!action.busy} maxLength={254} />}
-      {mode === "register" && <Field label={t("Имя", "Name")} value={displayName} onChangeText={setDisplayName} maxLength={100} />}
+      {detailsStep && <StudentProfileFields value={studentProfile} onChange={setStudentProfile} disabled={action.busy} />}
       {!needsEmail && <Field label={t("Код из письма", "Email token")} value={token} onChangeText={setToken}
         autoCapitalize="none" secureTextEntry />}
-      {needsPassword && <Field label={t("Пароль", "Password")} value={password} onChangeText={setPassword}
+      {needsPassword && !detailsStep && <Field label={t("Пароль", "Password")} value={password} onChangeText={setPassword}
         secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} maxLength={128} />}
       <ActionState action={action} />
-      <Button primary label={mode === "login" ? t("Войти", "Sign in") : t("Продолжить", "Continue")}
-        disabled={!valid || action.busy} onPress={() => void submit()} />
+      <Button primary label={mode === "login"
+        ? t("Войти", "Sign in")
+        : detailsStep ? t("Создать аккаунт", "Create account") : t("Продолжить", "Continue")}
+        disabled={!valid || action.busy} onPress={() => {
+          if (mode === "register" && !detailsStep) setDetailsStep(true);
+          else void submit();
+        }} />
+      {detailsStep && <Button label={t("Назад", "Back")} disabled={action.busy} onPress={() => setDetailsStep(false)} />}
     </Card>
     <Card>
       {(mode === "login" ? ["register", "forgot", "resend", "confirm", "reset"] as const : ["login"] as const)

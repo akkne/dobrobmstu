@@ -45,11 +45,11 @@ export function Row({ children, style }: { children: ReactNode; style?: ViewStyl
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Button({ label, onPress, primary, disabled, selected }: {
-  label: string; onPress: () => void; primary?: boolean; disabled?: boolean; selected?: boolean;
+export function Button({ label, onPress, primary, disabled, selected, role = "button" }: {
+  label: string; onPress: () => void; primary?: boolean; disabled?: boolean; selected?: boolean; role?: "button" | "radio";
 }) {
   const p = usePalette();
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled, selected }}
+  return <Pressable accessibilityRole={role} accessibilityState={role === "radio" ? { disabled, checked: selected } : { disabled, selected }}
     onPress={onPress} disabled={disabled} style={({ pressed }) => [styles.button, {
       backgroundColor: primary ? p.cta : selected ? p.selected : p.inset,
       borderColor: primary ? p.cta : p.edge, opacity: disabled ? 0.45 : pressed ? 0.75 : 1,

@@ -18,6 +18,10 @@ internal sealed class Errors(RequestDelegate next, ILogger<Errors> logger)
             {
                 AccountError { Reason: Failure.InvalidInput } or BadHttpRequestException { StatusCode: StatusCodes.Status400BadRequest } =>
                     (StatusCodes.Status400BadRequest, ErrorCodes.InvalidInput, "Проверьте поля запроса.", "Check the request fields."),
+                AccountError { Reason: Failure.StudyGroupNotFound } =>
+                    (StatusCodes.Status400BadRequest, ErrorCodes.StudyGroupNotFound, "Группа не найдена. Проверьте её название.", "Study group not found. Check the group name."),
+                AccountError { Reason: Failure.StudyGroupCatalogUnavailable } =>
+                    (StatusCodes.Status503ServiceUnavailable, ErrorCodes.StudyGroupCatalogUnavailable, "Справочник групп недоступен. Попробуйте позже.", "The study group catalog is unavailable. Try again later."),
                 AccountError { Reason: Failure.InvalidToken } => (StatusCodes.Status400BadRequest, ErrorCodes.InvalidToken, "Токен недействителен.", "Invalid or expired token."),
                 AccountError { Reason: Failure.InvalidCredentials } => (StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, "Неверные учётные данные.", "Invalid credentials."),
                 AccountError { Reason: Failure.Unauthorized } => (StatusCodes.Status401Unauthorized, ErrorCodes.Unauthorized, "Требуется вход.", "Sign in again."),

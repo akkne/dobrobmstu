@@ -50,6 +50,7 @@ from portal_service.http.contracts import (
     ProposalCreateInput,
     RetakeDecisionInput,
     RetakeRequestCreateInput,
+    StudyGroupLookup,
     TaskCreateInput,
     TaskPatchInput,
     TaskReminderInput,
@@ -208,6 +209,13 @@ def create_app(
         if isinstance(store, SqlitePortalRepository):
             store.check_ready()
         return {"status": "ready"}
+
+    @app.post("/internal/v1/study-groups/resolve")
+    def resolve_study_group(body: StudyGroupLookup) -> Response:
+        group = cat.resolve_group(body.group)
+        if group is None:
+            return Response(status_code=204)
+        return JSONResponse({"id": group.id, "name": group.name})
 
     # --- Academic Directory ---
 
