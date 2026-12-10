@@ -32,3 +32,11 @@
 
 
 `GET /internal/v1/telegram/lessons/{id}/changes/{revision}` возвращает `true`, если адресату доступна актуальная версия занятия, включая отменённое. Ответ содержит только признак доступа.
+
+## Внутренний контракт Classroom Reservation
+
+POST /internal/v1/classroom-reservations с roomId, startsAt, endsAt и Idempotency-Key доступен преподавателю и администратору. Возвращает 201 и заявку approved с revision=1. Свободный будущий интервал подтверждается под той же блокировкой, что и запись пары или одобрение обычной заявки. В outbox записывается BookingApproved. Повтор с исходным ключом не создаёт второе событие.
+
+GET /internal/v1/classroom-reservations/rooms/{id}/schedule доступен тем же ролям и возвращает страницу пересекающихся интервалов зарегистрированной аудитории. Элемент содержит startsAt, endsAt и kind (lesson либо reservation).
+
+[Публичный контракт](../../classroom_reservation/docs/api-schema.md)

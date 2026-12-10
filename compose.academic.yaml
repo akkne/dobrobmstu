@@ -108,6 +108,27 @@ services:
       scheduling-redis:
         condition: service_started
 
+  classroom-reservation:
+    build: ./backend/classroom_reservation
+    restart: unless-stopped
+    environment:
+      Scheduling__BaseUrl: http://scheduling:8080
+    networks: [sso-api]
+    depends_on:
+      scheduling:
+        condition: service_started
+      academic-directory:
+        condition: service_started
+      sso:
+        condition: service_started
+
+  lks:
+    depends_on:
+      classroom-reservation:
+        condition: service_started
+      planner:
+        condition: service_started
+
   planner-db:
     <<: *postgres
     environment:

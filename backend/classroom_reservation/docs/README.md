@@ -10,9 +10,9 @@
 docker compose -f compose.yaml -f compose.academic.yaml up -d --build lks
 ```
 
-Создайте аудиторию через POST /api/v1/admin/directory/rooms, зарегистрируйте её через PUT /api/v1/admin/scheduling/rooms/{id} и загрузите актуальные занятия. Используйте [команды Scheduling](../../scheduling/docs/commands.md). До загрузки занятий календарь отражает зарегистрированные в Scheduling интервалы. Войдите в личный кабинет под преподавателем или администратором и выберите «Университет → Бронирование аудиторий».
+Создайте аудиторию через POST /api/v1/admin/academic/rooms, зарегистрируйте её через PUT /api/v1/admin/scheduling/rooms/{id} и загрузите актуальные занятия. Используйте [команды Scheduling](../../scheduling/docs/commands.md). До загрузки занятий календарь отражает зарегистрированные в Scheduling интервалы. Войдите в личный кабинет под преподавателем или администратором и выберите «Университет → Бронирование аудиторий».
 
-Сервис слушает 8080 в сети Compose. Setting `Scheduling__BaseUrl` задаёт доверенный HTTP(S) origin Scheduling. GET /health/ready проверяет готовность владельца расписания. Локально можно запустить `dotnet run --project src/ClassroomReservation.csproj` из каталога сервиса с заданным Scheduling__BaseUrl.
+Сервис слушает 8080 в сети Compose. Переменная `Scheduling__BaseUrl` задаёт доверенный HTTP(S) origin Scheduling. GET /health/ready проверяет готовность владельца расписания. Локально можно запустить `dotnet run --project src/ClassroomReservation.csproj` из каталога сервиса с заданным Scheduling__BaseUrl.
 
 ## Проверки
 
