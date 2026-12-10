@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, type ScrollView, View } from "react-native";
-import { Paperclip, Plus, Send } from "lucide-react-native";
+import { Paperclip, Plus, Send, Sparkles } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
@@ -208,22 +208,36 @@ export function Assistant({ history, addReply }: { history: AssistantTurn[]; add
       });
     } else navigate({ name: "calendar" });
   }
-  return <Page>
-    <Card title={t("Расписание и учебные материалы", "Schedule and study materials")}>
-      <Field label={t("Задать вопрос", "Ask a question")} value={input} onChangeText={setInput} multiline
-        editable={!action.busy} maxLength={2000} />
-      <Button primary label={t("Отправить", "Send")} disabled={!input.trim() || action.busy} onPress={() => void ask(input.trim())} />
-      <ActionState action={action} />
-    </Card>
-    <ActionState action={sourceAction} />
-    {history.slice().reverse().map(({ id, question, answer }) => <Card title={question} key={id}>
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  return <View style={{ flex: 1 }}>
+    <Page scrollRef={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+    {!history.length && <Card icon={Sparkles} title={t("Чем помочь сегодня?", "How can I help today?")}>
+      {([
+        ["Во сколько начинается следующая пара?", "When is my next class?"],
+        ["Распредели мою учебную нагрузку на неделю", "Plan my workload for this week"],
+        ["Добавь тренировку завтра с 18:00 до 19:00", "Add training tomorrow from 18:00 to 19:00"],
+      ] as const).map(([ru, en]) => <Button key={en} label={t(ru, en)} disabled={action.busy} onPress={() => setInput(t(ru, en))} />)}
+    </Card>}
+    {history.map(({ id, question, answer }) => <Card title={question} key={id}>
       <View accessibilityLiveRegion="polite"><Label>{answer.text}</Label></View>
-      {!!answer.sources.length && <Row>{answer.sources.filter((src) => src.kind !== "book" || Boolean(src.href)).map((src) => <Button key={`${src.kind}:${src.id}`}
-        label={src.label ?? t("Открыть источник", "Open source")} onPress={() => source(src)} />)}</Row>}
-      {!!answer.action && <Button label={t("Проверить черновик обращения", "Review ticket draft")}
+      {!!answer.sources.length && <Row>{answer.sources.filter(src => src.kind !== "book" || Boolean(src.href)).map(src =>
+        <Button key={src.kind + src.id} label={src.label ?? t("Открыть источник", "Open source")} onPress={() => source(src)} />)}</Row>}
+      {answer.intent && <Button icon={Sparkles} label={answer.intent === "create_event" ? t("Перейти к событию", "Continue to event")
+        : t("Открыть планировщик", "Open planner")} onPress={() => navigate(answer.intent === "create_event"
+          ? { name: "event", day: today(), prompt: question } : { name: "planner", prompt: answer.intent === "workload_plan" ? question : undefined,
+            compose: answer.intent === "workload_plan" })} />}
+      {answer.action && <Button label={t("Проверить черновик обращения", "Review ticket draft")}
         onPress={() => navigate({ name: "tickets", draft: answer.action! })} />}
     </Card>)}
-  </Page>;
+    <ActionState action={sourceAction} />
+    </Page>
+    <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><Card>
+      <Field label={t("Задать вопрос", "Ask a question")} value={input} onChangeText={setInput} multiline
+        editable={!action.busy} maxLength={300} />
+      <Button primary icon={Send} label={t("Отправить", "Send")} disabled={!input.trim() || action.busy} onPress={() => void ask(input.trim())} />
+      <ActionState action={action} />
+    </Card></View>
+  </View>;
 }
 
 type TicketDraft = { service: string; location: string; description: string };

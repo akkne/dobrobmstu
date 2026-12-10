@@ -53,7 +53,7 @@ export const preferences = z.object({
   startTime: text, endTime: text, timeZone: text, weekends: z.boolean(),
 });
 export const assistant = z.object({
-  text,
+  text, intent: z.enum(["workload_plan", "create_event", "feature_help"]).nullish(),
   sources: z.array(z.object({ id, kind: text, label: text.nullish(), groupId: id.nullish(), startsAt: text.nullish(), href: text.nullish() })),
   action: z.object({ kind: z.literal("create_ticket"), service: text, location: text, description: text }).nullish(),
 });
