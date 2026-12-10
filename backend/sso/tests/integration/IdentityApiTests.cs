@@ -98,7 +98,10 @@ public sealed class IdentityApiTests
         using var client = await app.StartAsync();
         var result = await client.PostAsJsonAsync("users", new
         {
-            email = Email, displayName = "Петров Пётр", password = Password, role
+            email = Email,
+            displayName = "Петров Пётр",
+            password = Password,
+            role
         });
 
         Assert.Equal(status, result.StatusCode);
