@@ -413,6 +413,10 @@ export function CampusNavigationView() {
         }
       />
 
+      <p className="text-sm text-ink-secondary">
+        {tr(lang, "Демонстрационная карта. Планы и маршруты схематичны.", "Demo map. Floor plans and routes are schematic.")}
+      </p>
+
       <div className="grid min-w-0 gap-4 xl:grid-cols-[226px_minmax(0,1fr)_276px]">
         <GlassPanel as="aside" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 xl:h-[min(760px,calc(100dvh-120px))] xl:grid-rows-[auto_minmax(0,1fr)_auto]">
           <div className="grid min-w-0 gap-2">
