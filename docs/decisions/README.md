@@ -76,5 +76,6 @@
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
 | [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
 | [Дедлайны и календарь на «Обзоре»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
+| [Лобби и управление звонком Burmalstu](0078-calling-workspace.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

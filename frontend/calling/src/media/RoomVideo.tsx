@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ScreenIcon, VideoIcon } from "../ui/icons";
 import { json, record, roomPath, type Request } from "../conference/api";
 import s from "../conference/room.module.css";
 import type { Language } from "../lectures/copy";
@@ -22,6 +24,7 @@ const labels = {
     retry: "Повторить подключение видео",
     camera: {
       title: "Камера",
+      button: "Камера",
       preview: "Предпросмотр камеры",
       picture: "Видео ведущего",
       enable: "Включить камеру",
@@ -31,6 +34,7 @@ const labels = {
     },
     screen: {
       title: "Демонстрация экрана",
+      button: "Экран",
       preview: "Предпросмотр экрана",
       picture: "Экран ведущего",
       enable: "Показать экран",
@@ -48,6 +52,7 @@ const labels = {
     retry: "Retry video connection",
     camera: {
       title: "Camera",
+      button: "Camera",
       preview: "Camera preview",
       picture: "Presenter video",
       enable: "Turn on camera",
@@ -57,6 +62,7 @@ const labels = {
     },
     screen: {
       title: "Screen sharing",
+      button: "Screen",
       preview: "Screen preview",
       picture: "Presenter screen",
       enable: "Share screen",
@@ -72,11 +78,13 @@ export function RoomVideo({
   language,
   request,
   roomId,
+  controls,
 }: {
   host: boolean;
   language: Language;
   request: Request;
   roomId: string;
+  controls: HTMLDivElement | null;
 }) {
   const copy = labels[language];
   const path = roomPath(roomId) + "/video";
@@ -113,7 +121,7 @@ export function RoomVideo({
   return (
     <section aria-label={copy.title} className={s.videoGrid}>
       {!host && !published.camera && !published.screen && (
-        <p role={error ? "alert" : "status"}>{error ? copy.error : copy.waiting}</p>
+        <p className={s.videoNotice} role={error ? "alert" : "status"}>{error ? copy.error : copy.waiting}</p>
       )}
       {sources.filter((source) => host || published[source]).map((source) => (
         <VideoFeed
@@ -123,6 +131,7 @@ export function RoomVideo({
           path={path + "/" + source}
           request={request}
           language={language}
+          controls={controls}
         />
       ))}
     </section>
@@ -135,15 +144,18 @@ function VideoFeed({
   path,
   request,
   language,
+  controls,
 }: {
   host: boolean;
   source: Source;
   path: string;
   request: Request;
   language: Language;
+  controls: HTMLDivElement | null;
 }) {
   const copy = labels[language];
   const text = copy[source];
+  const Icon = source === "camera" ? VideoIcon : ScreenIcon;
   const [state, setState] = useState<State>(host ? "off" : "connecting");
   const [visible, setVisible] = useState(false);
   const element = useRef<HTMLVideoElement>(null);
@@ -259,7 +271,7 @@ function VideoFeed({
   }
 
   return (
-    <section className={s.videoPod} aria-label={text.title}>
+    <section className={s.videoPod} aria-label={text.title} data-source={source}>
       <video
         ref={element}
         className={s.videoSurface}
@@ -270,23 +282,35 @@ function VideoFeed({
         aria-label={host ? text.preview : text.picture}
         onPlaying={() => { if (!host) setState("on"); }}
       />
-      {state === "connecting" && <p role="status">{copy.connecting}</p>}
-      {state === "error" && <p role="alert">{copy.error}</p>}
-      {(state === "permission" || state === "unsupported") && <p role="alert">{text[state]}</p>}
-      {host && (
-        <button type="button" className={s.audioBtn} onClick={active ? stop : () => void start()}>
-          {active ? text.disable : text.enable}
-        </button>
-      )}
-      {!host && state === "error" && (
-        <button type="button" className={s.audioBtn} onClick={() => void start()}>
-          {copy.retry}
-        </button>
-      )}
-      {!host && state === "play" && (
-        <button type="button" className={s.audioBtn} onClick={() => void element.current?.play().catch(() => {})}>
-          {copy.play}
-        </button>
+      {visible && <span className={s.feedLabel}>{host ? text.title : text.picture}</span>}
+      <div className={s.feedNotice}>
+        {state === "connecting" && <p role="status">{copy.connecting}</p>}
+        {state === "error" && <p role="alert">{copy.error}</p>}
+        {(state === "permission" || state === "unsupported") && <p role="alert">{text[state]}</p>}
+        {!host && state === "error" && (
+          <button type="button" className={s.dockBtn} onClick={() => void start()}>
+            {copy.retry}
+          </button>
+        )}
+        {!host && state === "play" && (
+          <button type="button" className={s.dockBtn} onClick={() => void element.current?.play().catch(() => {})}>
+            {copy.play}
+          </button>
+        )}
+      </div>
+      {host && controls && createPortal(
+        <button
+          type="button"
+          className={s.dockBtn}
+          aria-label={active ? text.disable : text.enable}
+          title={active ? text.disable : text.enable}
+          aria-pressed={active}
+          onClick={active ? stop : () => void start()}
+        >
+          <Icon />
+          <span>{text.button}</span>
+        </button>,
+        controls,
       )}
     </section>
   );

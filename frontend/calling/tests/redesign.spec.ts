@@ -16,9 +16,15 @@ const student = {
 
 const roomId = "cd139300-35d6-4f71-9998-48ad74857e5d";
 
-test("theme toggle persists across reload and Telemost call panels fit desktop and mobile without overflow", async ({
+test("room controls, permission errors and side panels stay usable in RU and EN", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException("Test camera permission denied", "NotAllowedError");
+    };
+  });
+
   const activeRoom = {
     id: roomId,
     title: "Введение в оптику",
@@ -88,7 +94,14 @@ test("theme toggle persists across reload and Telemost call panels fit desktop a
     page.getByRole("heading", { name: "Введение в оптику", level: 1 }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Участники (2)" }).click();
+  await expect(page.getByRole("button", { name: "Включить микрофон" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Показать экран" })).toBeVisible();
+  await page.getByRole("button", { name: "Включить камеру" }).click();
+  await expect(page.getByRole("region", { name: "Камера", exact: true }).getByRole("alert"))
+    .toContainText("Проверьте разрешение");
+
+  const participants = page.getByRole("button", { name: "Участники (2)" });
+  await participants.click();
   await expect(page.getByRole("list").getByText(student.displayName)).toBeVisible();
   expect(
     await page.evaluate(
@@ -96,22 +109,50 @@ test("theme toggle persists across reload and Telemost call panels fit desktop a
     ),
   ).toBe(true);
 
-  const navInert = await page
-    .locator("nav")
-    .evaluate((el) => el.hasAttribute("inert"));
-  if (navInert) {
-    await page.getByRole("button", { name: "Назад", exact: true }).click();
-  }
+  const close = page.getByRole("button", { name: "Назад", exact: true });
+  await expect(close).toBeFocused();
+  await close.press("Escape");
+  await expect(participants).toBeFocused();
+
   await page.getByRole("button", { name: /^Чат/ }).click();
   await expect(page.getByText(message.text)).toBeVisible();
+  await page.getByRole("textbox").fill("Следующий вопрос");
 
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Chat", level: 2 }),
   ).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveValue("Следующий вопрос");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Turn on camera" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Camera", exact: true }).getByRole("alert"))
+    .toContainText("Check camera permissions");
+
+  await page.evaluate(() => {
+    function preview(): Promise<MediaStream> {
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")?.fillRect(0, 0, canvas.width, canvas.height);
+      return Promise.resolve(canvas.captureStream());
+    }
+    navigator.mediaDevices.getUserMedia = preview;
+    navigator.mediaDevices.getDisplayMedia = preview;
+  });
+  const camera = page.getByLabel("Camera preview", { exact: true });
+  const screen = page.getByLabel("Screen preview", { exact: true });
+  await page.getByRole("button", { name: "Turn on camera" }).click();
+  await expect(camera).toBeVisible();
+  const cameraOnly = await camera.boundingBox();
+  await page.getByRole("button", { name: "Share screen", exact: true }).click();
+  await expect(screen).toBeVisible();
+  expect((await screen.boundingBox())?.width).toBe(cameraOnly?.width);
+  expect((await camera.boundingBox())?.width).toBeLessThan((cameraOnly?.width ?? 0) / 2);
+  await page.getByRole("button", { name: "Stop sharing screen" }).click();
+  await expect(screen).toBeHidden();
+  expect((await camera.boundingBox())?.width).toBe(cameraOnly?.width);
 });
