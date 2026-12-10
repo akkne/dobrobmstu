@@ -42,7 +42,7 @@ type handler struct {
 	limits   limiter
 }
 
-func NewHandler(c Config, store RoomService, now func() time.Time, media ...MediaRoutes) http.Handler {
+func NewHandler(c Config, store RoomService, media MediaRoutes, now func() time.Time) http.Handler {
 	h := &handler{
 		mux: http.NewServeMux(), store: store,
 		identity: identity{origin: c.SSO, portal: c.Portal, client: isolatedClient(5 * time.Second)},
@@ -90,8 +90,8 @@ func NewHandler(c Config, store RoomService, now func() time.Time, media ...Medi
 			reply(w, 200, access)
 		})
 	}
-	for _, routes := range media {
-		routes.Mount(h.mux, h.requireMedia, failure)
+	if media != nil {
+		media.Mount(h.mux, h.require, failure)
 	}
 	return h
 }
@@ -99,21 +99,6 @@ func NewHandler(c Config, store RoomService, now func() time.Time, media ...Medi
 func (h *handler) require(r *http.Request, roomID string) (contracts.Access, error) {
 	p := r.Context().Value(profileKey{}).(contracts.Profile)
 	return h.store.Require(r.Context(), p, strings.ToLower(roomID), strings.Join(r.Header.Values(admissionHeader), ","))
-}
-
-func (h *handler) requireMedia(r *http.Request, roomID string) (contracts.Access, error) {
-	if _, ok := r.Context().Value(profileKey{}).(contracts.Profile); ok {
-		return h.require(r, roomID)
-	}
-	// A detached media session must recheck both the SSO session and admission.
-	if !h.store.Ready() {
-		return contracts.Access{}, &contracts.Error{Status: 503, Code: "database_unavailable"}
-	}
-	p, err := h.identity.read(r)
-	if err != nil {
-		return contracts.Access{}, err
-	}
-	return h.require(r.WithContext(context.WithValue(r.Context(), profileKey{}, p)), roomID)
 }
 
 func scoped(path, scope string) bool { return path == scope || strings.HasPrefix(path, scope+"/") }
@@ -127,6 +112,11 @@ func validIDs(path string) bool {
 	}
 	if len(parts) > 2 {
 		switch parts[1] {
+		case "video":
+			if len(parts) > 4 && parts[3] == "connections" {
+				_, ok := uuid(parts[4])
+				return ok
+			}
 		case "admissions", "connections", "participants", "removals":
 			_, ok := uuid(parts[2])
 			return ok

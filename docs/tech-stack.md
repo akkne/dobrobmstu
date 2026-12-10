@@ -9,7 +9,7 @@
 | Транспорт событий | Apache Kafka (`apache/kafka:latest`, одноузловой KRaft). Сервис уведомлений — .NET 10, EF Core, PostgreSQL и Confluent.Kafka |
 | Учебные данные и планировщик | `academic_directory`, `scheduling` и `planner` используют собственные базы PostgreSQL, каждый кэширует чтение в Redis и публикует события через Kafka. [Инфраструктура и потоки](portal-events.md) |
 | Потребители учебных событий | AI Context читает Kafka и хранит историю и проекции в PostgreSQL, поисковый индекс — в Elasticsearch. Notifications хранит ленту и задания доставки в своей PostgreSQL. [Решение по AI Context](decisions/0026-ai-context-storage.md) |
-| Звонки (действующие) | Контроллер live_lectures на Go, pgx и PostgreSQL 17, отдельный chat_service на Go с MongoDB replica set и закрытым S3-хранилищем MinIO, Janus VideoRoom, coturn, Caddy с HTTP/3 и WebTransport для камеры. [Запуск](live-lectures/RUN.md) |
+| Звонки (действующие) | Контроллер live_lectures на Go, pgx и PostgreSQL 17, отдельный chat_service на Go с MongoDB replica set и закрытым S3-хранилищем MinIO, Janus VideoRoom и coturn для WebRTC, Caddy с HTTP/3 для API. [Запуск](live-lectures/RUN.md) |
 | Звонки и чат (цель) | Обмен событиями через общую Kafka запланирован. Сейчас Go-контроллер и Go-чат проверяют доступ и подтверждают отзыв по внутреннему HTTP API |
 | Новости (цель) | News на .NET с PostgreSQL, Redis и S3 |
 | Messenger | .NET 10, Kafka, отдельная MongoDB 8 в режиме replica set и Redis для истории. [Запуск](../backend/messenger/docs/README.md) |

@@ -74,6 +74,7 @@
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
 | [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
-| [Дедлайны и календарь на «Обзоре»](0072-overview-deadlines-calendar.md) | 2026-12-10 |
+| [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
+| [Дедлайны и календарь на «Обзоре»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   MediaFailure,
-  mediaPut,
-  negotiate,
+  connectMedia,
+  mediaAccessEnded,
   type MediaRequest,
 } from "./transport";
 import {
@@ -200,94 +200,33 @@ export function RoomAudio({
     }
     const call: MediaRequest = (path, init) => api.current(path, init);
     while (!signal.aborted) {
-      const id = crypto.randomUUID();
-      const path = "/api/v1/live-rooms/" + roomId + "/connections/" + id;
-      const attempt = new AbortController();
-      const abort = () => attempt.abort();
-      signal.addEventListener("abort", abort, { once: true });
-      let lease: ReturnType<typeof setTimeout> | undefined;
-      const owned: { pc?: RTCPeerConnection } = {};
-      let reason = "";
       setStatus("connecting");
-      try {
-        await negotiate(
-          call,
-          path,
-          attempt.signal,
-          local.current,
-          (pc, expiry) => {
-            owned.pc = pc;
-            peer.current = pc;
-            const renew = async () => {
-              try {
-                if (Date.now() > expiry - 60000) {
-                  abort();
-                  return;
-                }
-                await mediaPut(call, path + "/lease", attempt.signal);
-                if (!attempt.signal.aborted) lease = setTimeout(renew, 10000);
-              } catch (e) {
-                reason = e instanceof MediaFailure ? e.code : "";
-                abort();
-              }
-            };
-            lease = setTimeout(renew, 10000);
-            pc.onconnectionstatechange = () => {
-              if (pc.connectionState === "connected" && !attempt.signal.aborted)
-                setStatus((previous) =>
-                  previous === "play" ? previous : "on",
-                );
-              if (
-                pc.connectionState === "failed" ||
-                pc.connectionState === "disconnected"
-              )
-                abort();
-            };
-            pc.ontrack = (event) => {
-              const audio = el.current;
-              if (audio) {
-                audio.srcObject = new MediaStream([event.track]);
-                void audio.play().catch(() => {
-                  if (!attempt.signal.aborted) setStatus("play");
-                });
-              }
-              event.track.onended = abort;
-            };
-          },
-        );
-        if (!attempt.signal.aborted)
-          await new Promise<void>((resolve) =>
-            attempt.signal.addEventListener("abort", () => resolve(), {
-              once: true,
-            }),
-          );
-      } catch (e) {
-        if (e instanceof MediaFailure) reason = e.code;
-      } finally {
-        attempt.abort();
-        clearTimeout(lease);
-        signal.removeEventListener("abort", abort);
-        owned.pc?.close();
-        if (peer.current === owned.pc) {
-          peer.current = null;
-          if (el.current) el.current.srcObject = null;
-        }
-        await call(path, {
-          method: "DELETE",
-          signal: AbortSignal.timeout(4000),
-        }).catch(() => {});
-      }
+      const reason = await connectMedia({
+        request: call,
+        mediaPath: "/api/v1/live-rooms/" + roomId,
+        signal,
+        track: local.current,
+        onPeer: (pc) => {
+          peer.current = pc;
+        },
+        onConnected: () => setStatus((prev) => (prev === "play" ? prev : "on")),
+        onTrack: (track, attempt) => {
+          const audio = el.current;
+          if (!audio) return;
+          audio.srcObject = new MediaStream([track]);
+          void audio.play().catch(() => {
+            if (!attempt.aborted) setStatus("play");
+          });
+        },
+        onClosed: (pc) => {
+          if (peer.current === pc) {
+            peer.current = null;
+            if (el.current) el.current.srcObject = null;
+          }
+        },
+      });
       if (signal.aborted) return;
-      if (
-        [
-          "unauthorized",
-          "forbidden",
-          "participant_removed",
-          "room_closed",
-          "admission_expired",
-          "unsupported_media",
-        ].includes(reason)
-      ) {
+      if (mediaAccessEnded(reason)) {
         stop();
         setStatus("error");
         return;

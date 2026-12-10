@@ -15,7 +15,7 @@ type Description struct {
 
 func failure(status int, code string) error { return &contracts.Error{Status: status, Code: code} }
 
-func (d Description) Validate(publish bool) error {
+func (d Description) Validate(publish bool, source Source) error {
 	typ, dir := "answer", "a=recvonly"
 	if publish {
 		typ, dir = "offer", "a=sendonly"
@@ -32,14 +32,22 @@ func (d Description) Validate(publish bool) error {
 		return failure(400, "invalid_input")
 	}
 	unsupported := failure(400, "unsupported_media")
+	media := "m=audio"
+	codecs := []string{"opus/48000/2"}
+	video := source != Audio
+	if video {
+		media = "m=video"
+		codecs = []string{"h264/90000", "vp8/90000"}
+	}
 	var payloads []string
-	var source string
-	var opus, direction, msid bool
+	var sources []string
+	var rtxGroup []string
+	var codec, rtx, direction, msid bool
 	for _, line := range lines {
 		switch {
 		case strings.HasPrefix(line, "m="):
 			profile := strings.Fields(line)
-			if payloads != nil || len(profile) < 4 || profile[0] != "m=audio" || profile[2] != "UDP/TLS/RTP/SAVPF" {
+			if payloads != nil || len(profile) < 4 || profile[0] != media || profile[2] != "UDP/TLS/RTP/SAVPF" {
 				return unsupported
 			}
 			port, err := strconv.ParseUint(profile[1], 10, 16)
@@ -54,15 +62,26 @@ func (d Description) Validate(publish bool) error {
 			direction = true
 		case strings.HasPrefix(line, "a=rtpmap:") && payloads != nil:
 			c := strings.Fields(strings.TrimPrefix(line, "a=rtpmap:"))
-			if len(c) == 2 && slices.Contains(payloads, c[0]) && strings.EqualFold(c[1], "opus/48000/2") {
-				opus = true
+			if len(c) == 2 && slices.Contains(payloads, c[0]) {
+				format := strings.ToLower(c[1])
+				codec = codec || slices.Contains(codecs, format)
+				rtx = rtx || format == "rtx/90000"
 			}
 		case strings.HasPrefix(line, "a=ssrc:"):
-			id, _, _ := strings.Cut(line, " ")
-			if source != "" && source != id {
+			id, _, _ := strings.Cut(strings.TrimPrefix(line, "a=ssrc:"), " ")
+			if !validSSRC(id) {
 				return unsupported
 			}
-			source = id
+			if !slices.Contains(sources, id) {
+				sources = append(sources, id)
+			}
+		case strings.HasPrefix(line, "a=ssrc-group:"):
+			group := strings.Fields(strings.TrimPrefix(line, "a=ssrc-group:"))
+			if !video || rtxGroup != nil || len(group) != 3 || group[0] != "FID" ||
+				group[1] == group[2] || !validSSRC(group[1]) || !validSSRC(group[2]) {
+				return unsupported
+			}
+			rtxGroup = group[1:]
 		case strings.HasPrefix(line, "a=msid:"):
 			if msid {
 				return unsupported
@@ -72,8 +91,20 @@ func (d Description) Validate(publish bool) error {
 			return unsupported
 		}
 	}
-	if !direction || !opus {
+	if !direction || !codec || (rtxGroup == nil && len(sources) > 1) || (rtxGroup != nil && !rtx) {
 		return unsupported
 	}
+	if rtxGroup != nil {
+		for _, id := range sources {
+			if !slices.Contains(rtxGroup, id) {
+				return unsupported
+			}
+		}
+	}
 	return nil
+}
+
+func validSSRC(id string) bool {
+	_, err := strconv.ParseUint(id, 10, 32)
+	return err == nil
 }
