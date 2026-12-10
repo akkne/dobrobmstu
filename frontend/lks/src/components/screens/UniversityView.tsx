@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Building2,
@@ -113,6 +114,7 @@ const DEMO_GRADES: GradeCard[] = [
 ];
 
 export function UniversityView() {
+  const router = useRouter();
   const { lang, authMode, ssoUser, openDialog } = usePortal();
   const [liveNews, setLiveNews] = useState<NewsCard[] | null>(null);
   const [liveGrades, setLiveGrades] = useState<GradeCard[] | null>(null);
@@ -184,7 +186,14 @@ export function UniversityView() {
               dotGrid
               accent={accent}
               padded={false}
-              onClick={() => openDialog("university-widget", widget.id)}
+              onClick={() => {
+                if (widget.id === "campus-map") {
+                  router.push("/navigation");
+                  return;
+                }
+                openDialog("university-widget", widget.id);
+              }}
+              aria-label={tr(lang, `${widget.title[0]}: ${widget.description[0]}`, `${widget.title[1]}: ${widget.description[1]}`)}
               className="group h-full w-full p-[clamp(16px,2vw,22px)] flex flex-col justify-between gap-4"
             >
               <div className="flex items-start justify-between gap-2 w-full">

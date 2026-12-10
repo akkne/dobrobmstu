@@ -253,6 +253,21 @@
   --shadow-cta: var(--shadow-cta);
 }
 
+@keyframes campus-route-flow {
+  to { stroke-dashoffset: -44; }
+}
+
+.campus-route-path {
+  stroke-dasharray: 12 10;
+  animation: campus-route-flow 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campus-route-path {
+    animation: none;
+  }
+}
+
 @keyframes glow-drift {
   0%,
   100% {

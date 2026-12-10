@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Accessibility, Building2, CalendarPlus, List, Map as MapIcon, MapPin, Search } from "lucide-react";
+import { Accessibility, Building2, CalendarPlus, List, Map as MapIcon, MapPin, Navigation, Search } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -130,6 +130,10 @@ export function RoomsView() {
         )}
         actions={
           <>
+            <Link href="/navigation" className="btn-glass-pill">
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Навигация по кампусу", "Campus navigation")}</span>
+            </Link>
             <SegmentedControl
               layoutId="rooms-display-mode"
               ariaLabel={tr(lang, "Режим отображения аудиторий", "Rooms display mode")}

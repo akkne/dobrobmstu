@@ -22,6 +22,8 @@
 
 [Support Service](../backend/support_service/docs/README.md) — обращения в службы, документы AI Context и Kafka. [Метрики](../backend/support_service/docs/metrics.md).
 
+[Навигация по кампусу в LKS](../frontend/lks/docs/campus-navigation.md) — источники, статус планов корпусов и построение маршрута.
+
 | Документ | Когда обновлять |
 | --- | --- |
 | [План бэкенда](backend-plan.md) | Границы 15 сервисов, текущий и целевой стек, владельцы данных и этапы |
