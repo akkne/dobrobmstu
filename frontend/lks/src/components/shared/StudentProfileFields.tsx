@@ -1,9 +1,11 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { GroupPicker } from "./GroupPicker";
+import { fetchStudyGroups } from "@/lib/api/portal";
 import { studyModes, type StudentProfile, type StudentProfileDraft } from "@/lib/api/sso";
 import { tr } from "@/lib/i18n/dictionaries";
-import type { Language } from "@/lib/schemas/portal";
+import type { GroupOption, Language } from "@/lib/schemas/portal";
 
 export const emptyStudentProfile: StudentProfileDraft = {
   fullName: "", group: "", studentIdNumber: "", studyMode: "",
@@ -41,7 +43,16 @@ export function StudentProfileFields({
   disabled: boolean;
   groupErrorId?: string;
 }) {
-  const hintId = useId();
+  const [catalog, setCatalog] = useState<GroupOption[] | "loading" | "error">("loading");
+  const [retry, setRetry] = useState(0);
+  const load = useEffectEvent((signal: AbortSignal) => fetchStudyGroups(lang, signal));
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).then(({ groups }) => {
+      if (!controller.signal.aborted) setCatalog(groups);
+    }).catch(() => { if (!controller.signal.aborted) setCatalog("error"); });
+    return () => controller.abort();
+  }, [retry]);
   const labels = studentProfileLabels(lang);
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-3">
@@ -50,16 +61,16 @@ export function StudentProfileFields({
         <input name="fullName" autoComplete="name" required maxLength={100} className={inputClass}
           value={value.fullName} onChange={(event) => onChange({ ...value, fullName: event.target.value })} />
       </label>
-      <label className="grid gap-1 text-[13px] text-ink-secondary">
-        {labels.group}
-        <input name="group" autoComplete="off" spellCheck={false} required maxLength={128}
-          className={inputClass} aria-invalid={Boolean(groupErrorId)}
-          aria-describedby={groupErrorId ? `${hintId} ${groupErrorId}` : hintId}
-          value={value.group} onChange={(event) => onChange({ ...value, group: event.target.value })} />
-      </label>
-      <p id={hintId} className="-mt-2 text-[12px] text-ink-muted">
-        {tr(lang, "Введите название группы как в расписании.", "Enter the group name from your timetable.")}
-      </p>
+      <GroupPicker lang={lang} groups={Array.isArray(catalog) ? catalog : []} value={value.group} required
+        groupLabel={labels.group} errorId={groupErrorId} onChange={(group) => onChange({ ...value, group })} />
+      {catalog === "loading" && <p role="status">{tr(lang, "Загрузка групп…", "Loading groups…")}</p>}
+      {catalog === "error" && <div role="alert">
+        {tr(lang, "Справочник групп недоступен.", "The study group catalog is unavailable.")}{" "}
+        <button type="button" onClick={() => { setCatalog("loading"); setRetry(retry + 1); }}>
+          {tr(lang, "Повторить", "Retry")}
+        </button>
+      </div>}
+      {Array.isArray(catalog) && !catalog.length && <p role="status">{tr(lang, "Нет доступных групп", "No groups available")}</p>}
       <label className="grid gap-1 text-[13px] text-ink-secondary">
         {labels.studentIdNumber}
         <input name="studentIdNumber" autoComplete="off" spellCheck={false} required maxLength={64}

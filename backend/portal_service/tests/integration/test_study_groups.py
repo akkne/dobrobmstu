@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -23,13 +26,47 @@ def _client(tmp_path: Path, schedule_file: Path | None = None) -> TestClient:
     return TestClient(create_app(settings=settings))
 
 
-def test_resolve_group_without_export_uses_known_names(tmp_path: Path) -> None:
+def test_missing_server_export_fails_closed(tmp_path: Path) -> None:
     with _client(tmp_path) as client:
-        response = client.post(_ROUTE, json={"group": " ак1 – 11 / 6 "})
-        assert response.status_code == 200
-        assert response.json() == {"id": "АК1-11/6", "name": "АК1-11/6"}
-        assert client.post(_ROUTE, json={"group": "АК1-11"}).status_code == 204
-        assert client.post(_ROUTE, json={"group": "НЕИЗВЕСТНАЯ-999"}).status_code == 204
+        for response in (
+            client.get("/api/v1/study-groups"),
+            client.post(_ROUTE, json={"group": "АК1-11/6"}),
+        ):
+            assert response.status_code == 503
+            assert response.json()["code"] == "study_group_catalog_unavailable"
+
+
+def test_public_options_match_converter_and_resolver(tmp_path: Path) -> None:
+    names = ["ИУ5И-12/4", "БМТ-11Б", "особая", "ИУ5И-12/4"]
+    path = tmp_path / "groups.txt"
+    path.write_text("\n".join(names), encoding="utf-8")
+    converted = subprocess.check_output(
+        [sys.executable, "-m", "portal_service.infrastructure.study_groups", str(path)],
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")},
+    )
+    export = tmp_path / "schedule.json"
+    export.write_bytes(converted)
+    assert json.loads(
+        subprocess.check_output(
+            [sys.executable, "-m", "portal_service.infrastructure.study_groups"],
+            env={
+                **os.environ,
+                "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+                "PORTAL_SCHEDULE_FILE": str(export),
+            },
+        )
+    ) == json.loads(converted)
+    with _client(tmp_path, export) as client:
+        options = client.get("/api/v1/study-groups").json()
+        assert options == json.loads(converted)
+        assert [(g["name"], g["faculty"], g["department"]) for g in options["groups"]] == [
+            ("БМТ-11Б", "БМТ", None),
+            ("ИУ5И-12/4", "ИУ", "ИУ5"),
+            ("особая", None, None),
+        ]
+        for option in options["groups"]:
+            assert client.post(_ROUTE, json={"group": option["id"]}).json()["id"] == option["id"]
+        assert client.post(_ROUTE, json={"group": "АК1-11/6"}).status_code == 204
 
 
 def test_resolve_group_uses_configured_export_and_rejects_ambiguous_names(tmp_path: Path) -> None:

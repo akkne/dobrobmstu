@@ -21,7 +21,7 @@ function toDraft(profile: StudentProfile | null): StudentProfileDraft {
   if (!profile) return emptyStudentProfile;
   return {
     fullName: profile.fullName,
-    group: profile.groupName,
+    group: profile.groupId,
     studentIdNumber: profile.studentIdNumber,
     studyMode: profile.studyMode,
   };
