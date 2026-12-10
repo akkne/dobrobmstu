@@ -98,11 +98,8 @@ export type DeadlineUrgency = "overdue" | "today" | "soon" | "upcoming";
 
 export function deadlineRemainingMinutes(day: string | null | undefined, now = new Date()): number | null {
   if (!day || !validDate(day.slice(0, 10))) return null;
-  const [year, month, date] = day.slice(0, 10).split("-").map(Number);
-  const currentDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const deadlineDay = Date.UTC(year, month - 1, date);
-  const dayDiff = Math.round((deadlineDay - currentDay) / 86_400_000);
-  return (dayDiff + 1) * 1440 - now.getHours() * 60 - now.getMinutes();
+  const instant = day.length === 10 ? Date.parse(portalTime(addDays(day, 1))) : Date.parse(day);
+  return Number.isFinite(instant) ? Math.ceil((instant - now.getTime()) / 60_000) : null;
 }
 
 export function formatRemainingTime(remainingMinutes: number, lang: Language): string {

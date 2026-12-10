@@ -75,7 +75,7 @@ export class Gateway {
     const request = new AbortController();
     const abort = () => request.abort();
     scope.addEventListener("abort", abort);
-    const timeout = setTimeout(abort, 15000);
+    const timeout = setTimeout(abort, path.startsWith("/assistant/") ? 120_000 : 15_000);
     try {
       const response = await fetch(`${origin}/api/v1${path}`, {
         method: options.method ?? "GET",

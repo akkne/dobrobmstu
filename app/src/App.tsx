@@ -12,7 +12,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { ApiError, Gateway, type Language, type User } from "./api/client";
-import { academic } from "./api/contracts";
+import { academic, groupList, studentProfileEnvelope } from "./api/contracts";
 import { allowed, titles, type Route } from "./navigation";
 import { resumePushUpdates, unlinkPush, usePush } from "./push";
 import { Groups, Profile, Settings } from "./screens/Account";
@@ -21,11 +21,14 @@ import { Auth } from "./screens/Auth";
 import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type AssistantTurn } from "./screens/Communications";
 import { Exchange } from "./screens/Exchange";
 import { ClassroomReservation } from "./screens/ClassroomReservation";
-import { CampusNavigation } from "./screens/CampusNavigation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
-import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
-import { Calendar, EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
-import { BookingForm, Calling, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
+import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks, WorkloadView } from "./screens/Productivity";
+import { Calendar, EventEditor } from "./screens/Calendar";
+import { today, weekStart } from "./dates";
+import { Grades } from "./screens/Grades";
+import { Overview } from "./screens/Overview";
+import { Curriculum, EventForm, LessonDetail, Retakes, Study } from "./screens/Study";
+import { BookingForm, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
 import { PortalContext, SettingsContext, errorText, usePortal, useResource, useSettings, type Settings as AppSettings } from "./state";
 import { Button, Card, Data, Entry, ErrorState, Label, Page, PaletteContext, palettes, usePalette } from "./ui";
 
@@ -36,7 +39,7 @@ const dock = [
   ["study", GraduationCap, "Учёба", "Study"],
   ["ai", Sparkles, "ИИ", "AI"],
   ["messages", MessageCircle, "Чаты", "Chats"],
-  ["university", Building2, "Кампус", "Campus"],
+  ["university", Building2, "Вуз", "University"],
 ] as const;
 type Tab = (typeof dock)[number][0];
 
@@ -130,7 +133,7 @@ export function App() {
                 void api.clear().then(restore.retry).catch(setSessionMessage);
               }} />}
               {sessionMessage != null && <ErrorState error={sessionMessage} />}
-            </Card></Page> : user && user.role !== "admin"
+            </Card></Page> : user
               ? <Portal key={user.id} user={user} setUser={setUser} signOut={signOut} />
               : <View style={{ flex: 1 }}>
                 {sessionMessage != null && <View style={{ padding: 16 }}>
@@ -158,8 +161,24 @@ function Portal({ user, setUser, signOut }: {
   const [menu, setMenu] = useState(false);
   const [version, setVersion] = useState(0);
   const [history, setHistory] = useState<AssistantTurn[]>([]);
-  const academicInfo = useResource(() => api.request("/academic/me", academic), `${user.id}:${lang}`);
-  const group = academicInfo.data?.selectedGroupId ?? null;
+  const groupKey = `burmalstu.mobile.group.${user.id}`;
+  const academicInfo = useResource(async () => {
+    const [available, profile, student, preference] = await Promise.all([
+      api.request("/groups?limit=2000", groupList),
+      api.request("/academic/me", academic),
+      user.role === "student" || user.role === "lead" ? api.request("/users/me/student-profile", studentProfileEnvelope) : null,
+      AsyncStorage.getItem(groupKey),
+    ]);
+    const preferred = [preference, profile.selectedGroupId, user.leadGroupId, student?.studentProfile?.groupId,
+      ...profile.groups.map(g => typeof g === "string" ? g : g.id)];
+    const own = student?.studentProfile;
+    const groups = own && !available.items.some(g => g.id === own.groupId)
+      ? [...available.items, { id: own.groupId, name: own.groupName }] : available.items;
+    const id = preferred.find(value => value && groups.some(g => g.id === value));
+    return groups.find(g => g.id === id) ?? (groups.length === 1 ? groups[0] : null);
+  }, `${user.id}:${lang}`);
+  const group = academicInfo.data?.id ?? null;
+  const groupName = academicInfo.data?.name ?? null;
   const route = stack[stack.length - 1];
   const feed = useNoticeFeed();
   const unread = feed.resource.data?.some((item) => !item.readAt);
@@ -168,6 +187,15 @@ function Portal({ user, setUser, signOut }: {
     setHistory([]);
     academicInfo.retry();
   }, [academicInfo.retry]);
+  const chooseGroup = useCallback(async (id: string) => {
+    try {
+      await api.command("/academic/me/group", { method: "PUT", body: { groupId: id } });
+    } catch (error) {
+      if (!(error instanceof ApiError) || ![404, 405].includes(error.status)) throw error;
+    }
+    await AsyncStorage.setItem(groupKey, id);
+    refreshAcademic();
+  }, [api, groupKey, refreshAcademic]);
   const navigate = useCallback((next: Route) => {
     if (!allowed(user.role, next)) return;
     setMenu(false);
@@ -185,8 +213,8 @@ function Portal({ user, setUser, signOut }: {
     setVersion((value) => value + 1);
   }, []);
   const portal = useMemo(() => ({
-    user, setUser, group, refreshAcademic, navigate, back, signOut,
-  }), [user, setUser, group, refreshAcademic, navigate, back, signOut]);
+    user, setUser, group, groupName, chooseGroup, refreshAcademic, navigate, back, signOut,
+  }), [user, setUser, group, groupName, chooseGroup, refreshAcademic, navigate, back, signOut]);
 
   useEffect(() => {
     const handle = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -216,7 +244,7 @@ function Portal({ user, setUser, signOut }: {
     void feed.markRead(entry).catch(() => undefined);
     navigate(routeForNotice(entry));
   }, () => navigate({ name: "notifications" }));
-  const activeTab = route.name === "lesson" ? "study" : route.name === "chat" ? "messages" : route.name;
+  const activeTab = dock.some(([tab]) => tab === route.name) ? route.name : stack[0].name;
   return <PortalContext.Provider value={portal}>
     <View style={[styles.top, { backgroundColor: p.glass, borderBottomColor: p.edge }]}>
       {stack.length > 1 && <IconButton title={t("Назад", "Back")} onPress={back} icon={ArrowLeft} />}
@@ -254,7 +282,7 @@ function Portal({ user, setUser, signOut }: {
         {academicInfo.error != null && <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <ErrorState error={academicInfo.error} retry={academicInfo.retry} />
         </View>}
-        {allowed(user.role, route) && <ScreenContent key={version} route={route} feed={feed} pushError={pushError} history={history}
+        {allowed(user.role, route) && <ScreenContent key={version} replaceRoute={next => setStack(s => [...s.slice(0, -1), next])} route={route} feed={feed} pushError={pushError} history={history}
           addReply={(turn) => setHistory((previous) => [...previous.slice(-19), turn])} />}
       </>}
     </View>
@@ -293,29 +321,32 @@ function IconButton({ icon: Icon, title, onPress, dot }: {
   </Pressable>;
 }
 
-function ScreenContent({ route, feed, pushError, history, addReply }: {
+function ScreenContent({ route, replaceRoute, feed, pushError, history, addReply }: {
+  replaceRoute: (next: Route) => void;
   route: Route; feed: NoticeFeed; pushError: unknown; history: AssistantTurn[]; addReply: (turn: AssistantTurn) => void;
 }) {
   switch (route.name) {
-    case "overview": return <Overview />;
+    case "overview": return <Overview feed={feed} />;
     case "portalPages": return <PortalPages />;
-    case "calendar": return <Calendar initialDay={route.day} />;
+    case "calendar": return <Calendar day={route.day ?? today()} mode={route.mode ?? (route.day ? "day" : "week")} select={(day, mode) => replaceRoute({ name: "calendar", day, mode })} />;
     case "study": return <Study />;
+    case "grades": return <Grades />;
+    case "workload": return <WorkloadView week={route.week ?? weekStart(today())} setWeek={week => replaceRoute({ name: "workload", week })} />;
+    case "curriculum": return <Curriculum day={route.week ?? today()} setDay={week => replaceRoute({ name: "curriculum", week })} />;
     case "lesson": return <LessonDetail lesson={route.lesson} />;
-    case "event": return <EventForm initial={route.day} groupEvent={route.groupEvent} />;
+    case "event": return route.groupEvent ? <EventForm initial={route.day} groupEvent /> : <EventEditor day={route.day} id={route.id} prompt={route.prompt} />;
     case "retakes": return <Retakes />;
     case "tasks": return <Tasks />;
-    case "task": return <TaskForm record={route.task} groupTask={route.groupTask} />;
-    case "planner": return <Planner />;
+    case "task": return <TaskForm day={route.day} record={route.task} groupTask={route.groupTask} />;
+    case "planner": return <Planner initialText={route.prompt} week={route.week} compose={route.compose} />;
     case "notes": return <Notes />;
     case "note": return <NoteForm record={route.note} />;
     case "messages": return <Messages />;
-    case "chat": return <Chat id={route.id} title={route.title} legacy={route.legacy} />;
+    case "chat": return <Chat id={route.id} title={route.title} legacy={route.legacy} peer={route.peer} />;
     case "ai": return <Assistant history={history} addReply={addReply} />;
     case "notifications": return <NoticeList feed={feed} />;
     case "noticeSettings": return <NoticeSettings pushError={pushError} />;
     case "university": return <University />;
-    case "campusNavigation": return <CampusNavigation />;
     case "rooms": return <Rooms transfer={route.transfer} />;
     case "classroomReservation": return <ClassroomReservation />;
     case "room": return <RoomDetail id={route.id} />;
@@ -327,7 +358,6 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
     case "teams": return <Teams />;
     case "tickets": return <Tickets draft={route.draft} />;
     case "lead": return <Lead />;
-    case "calling": return <Calling />;
     case "search": return <PortalSearch />;
     case "groups": return <Groups />;
     case "settings": return <Settings />;

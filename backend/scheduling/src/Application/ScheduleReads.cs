@@ -111,6 +111,14 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
         };
     }
 
+    public async Task<object> OwnRequestsAsync(Actor actor, int skip, int limit, CancellationToken ct)
+    {
+        var rows = await db.Requests.AsNoTracking().Where(x => x.AuthorId == actor.Id)
+            .OrderByDescending(x => x.CreatedAt.HasValue).ThenByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+            .Skip(skip).Take(limit + 1).ToListAsync(ct);
+        return new { items = rows.Take(limit).Select(RequestView.From), nextCursor = rows.Count > limit ? (skip + limit).ToString() : null };
+    }
+
     public async Task<RequestView> RequestAsync(Actor actor, Guid id, CancellationToken ct)
     {
         var row = await db.Requests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (x.AuthorId == actor.Id || actor.IsAdmin), ct);

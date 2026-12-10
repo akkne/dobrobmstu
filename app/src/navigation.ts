@@ -1,22 +1,25 @@
+import type { Recipient } from "./api/messenger";
 import type { Lesson, Room, Task, Note } from "./api/contracts";
 import type { User } from "./api/client";
 
 export type Route =
   | { name: "overview" | "study" | "ai" | "messages" | "university" |
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
-    "notes" | "tasks" | "planner" | "requests" | "retakes" | "lead" |
-    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "calling" | "campusNavigation" | "portalPages" }
-  | { name: "calendar"; day?: string }
+    "notes" | "tasks" | "grades" | "requests" | "retakes" | "lead" |
+    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "portalPages" }
+  | { name: "workload" | "curriculum"; week?: string }
+  | { name: "planner"; prompt?: string; week?: string; compose?: boolean }
+  | { name: "calendar"; day?: string; mode?: "day" | "week" | "month" | "year" }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
   | { name: "rooms"; transfer?: Lesson }
-  | { name: "chat"; id: string; title: string; legacy?: boolean }
-  | { name: "task"; task?: Task; groupTask?: boolean }
+  | { name: "chat"; id: string; title: string; legacy?: boolean; peer?: Recipient }
+  | { name: "task"; task?: Task; day?: string; groupTask?: boolean }
   | { name: "note"; note?: Note }
-  | { name: "event"; day: string; groupEvent?: boolean }
+  | { name: "event"; day: string; id?: string; prompt?: string; groupEvent?: boolean }
   | { name: "booking"; room: Room; day: string; start: string; end: string; lessonId?: string }
   | { name: "tickets"; draft?: { service: string; location: string; description: string } }
-  | { name: "teacher"; teacher: { displayName: string; disciplines: string[]; department?: string; officeRoomId?: string | null } };
+  | { name: "teacher"; teacher: { id: string; displayName: string; disciplines: string[]; department?: string; officeRoomId?: string | null } };
 
 export type Screen = Route["name"];
 export const titles: Record<Screen, [string, string]> = {
@@ -26,7 +29,8 @@ export const titles: Record<Screen, [string, string]> = {
   profile: ["Профиль", "Profile"], settings: ["Настройки", "Settings"],
   groups: ["Учебная группа", "Study group"], notifications: ["Уведомления", "Notifications"],
   noticeSettings: ["Настройки уведомлений", "Notification preferences"], search: ["Поиск", "Search"],
-  notes: ["Заметки", "Notes"], tasks: ["Задачи и нагрузка", "Tasks and workload"],
+  notes: ["Заметки", "Notes"], tasks: ["Задачи", "Tasks"], grades: ["Успеваемость", "Academic progress"],
+  curriculum: ["Учебный план", "Curriculum"], workload: ["Распределение нагрузки", "Workload distribution"],
   planner: ["Планировщик", "Planner"], rooms: ["Аудитории", "Rooms"],
   requests: ["Мои заявки", "My requests"], retakes: ["Пересдачи", "Retakes"],
   lead: ["Старосте", "Group representative"], teachers: ["Преподаватели", "Instructors"],
@@ -36,9 +40,7 @@ export const titles: Record<Screen, [string, string]> = {
   room: ["Аудитория", "Room"], chat: ["Диалог", "Conversation"],
   task: ["Задача", "Task"], note: ["Заметка", "Note"], event: ["Событие", "Event"],
   booking: ["Заявка на аудиторию", "Room request"], teacher: ["Преподаватель", "Instructor"],
-  calling: ["Онлайн-лекции", "Live lectures"],
   portalPages: ["Все разделы сайта", "All website sections"],
-  campusNavigation: ["Навигация по кампусу", "Campus navigation"],
   classroomReservation: ["Быстрое бронирование", "Instant classroom reservation"],
 };
 

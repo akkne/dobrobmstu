@@ -8,7 +8,7 @@ import { Button, Data } from "../ui";
 type Group = z.infer<typeof group>;
 const catalog = z.object({ groups: z.array(group) });
 
-async function loadGroups(api: Gateway, restricted: boolean): Promise<Group[]> {
+async function loadGroups(api: Gateway, restricted: boolean, selected?: string): Promise<Group[]> {
   const request = api.request("/study-groups", catalog, { public: true });
   if (!restricted) return (await request).groups;
   const [hierarchy, available] = await Promise.all([
@@ -16,7 +16,9 @@ async function loadGroups(api: Gateway, restricted: boolean): Promise<Group[]> {
     api.request("/groups?limit=2000", z.union([z.array(group), items(group).transform((r) => r.items)])),
   ]);
   const byName = new Map(hierarchy?.groups.map((g) => [g.name, g]));
-  return available.map((g) => {
+  const own = selected && hierarchy?.groups.find(g => g.id === selected);
+  const groups = own && !available.some(g => g.id === own.id) ? [...available, own] : available;
+  return groups.map((g) => {
     const entry = byName.get(g.name);
     return { ...g, faculty: entry?.faculty, department: entry?.department };
   });
@@ -26,7 +28,7 @@ type Props = { value: string; disabled: boolean; onChange: (id: string) => void 
 
 export function GroupPicker({ restricted = false, ...props }: Props & { restricted?: boolean }) {
   const { t, api } = useSettings();
-  const resource = useResource(() => loadGroups(api, restricted), String(restricted));
+  const resource = useResource(() => loadGroups(api, restricted, props.value), restricted ? "restricted:" + props.value : "public");
   return <Data resource={resource} empty={t("Нет доступных групп", "No groups available")}>
     {(groups) => <GroupFields groups={groups} {...props} />}
   </Data>;
