@@ -20,9 +20,11 @@
 
 [Academic Directory](../backend/academic_directory/docs/README.md), [Scheduling](../backend/scheduling/docs/README.md), [Personal Planner](../backend/planner/docs/README.md) и [AI Context](../backend/ai_context/docs/README.md) — запуск, HTTP API, миграции и обработка учебных событий Kafka.
 
+[Support Service](../backend/support_service/docs/README.md) — обращения в службы, документы AI Context и Kafka. [Метрики](../backend/support_service/docs/metrics.md).
+
 | Документ | Когда обновлять |
 | --- | --- |
-| [План бэкенда](backend-plan.md) | Границы 14 сервисов, текущий и целевой стек, владельцы данных и этапы |
+| [План бэкенда](backend-plan.md) | Границы 15 сервисов, текущий и целевой стек, владельцы данных и этапы |
 | [Метрики бэкенда](metrics.md) | При выборе показателей для администратора и эксплуатации и при добавлении измерений в сервис |
 | [Функции](features-description.md), [карта экранов](screens.md), [план](roadmap.md) | При изменении пользовательского сценария или объёма этапа |
 | [Архитектура](architecture.md), [стек](tech-stack.md) | При выборе границ, зависимостей и технологий |

@@ -51,6 +51,7 @@ export function monthTitle(day: string, lang: Language): string {
 }
 
 export function dateShort(day: string, lang: Language): string {
+  if (!validDate(day)) return "—";
   return formatDay(day, lang, { day: "numeric", month: "short" }).replace(/\.$/, "");
 }
 

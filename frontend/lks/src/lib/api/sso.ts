@@ -136,7 +136,7 @@ export async function listAdminUsers(lang: Language): Promise<SsoUser[]> {
 }
 
 export async function createAdminUser(
-  input: { email: string; displayName: string; password: string; role: SsoRole },
+  input: { email: string; displayName: string; password: string; role: SsoRole; leadGroupId?: string },
   lang: Language,
 ): Promise<SsoUser> {
   return apiJson("/api/v1/admin/users", SsoUserSchema, {
@@ -148,12 +148,25 @@ export async function createAdminUser(
 
 export async function updateAdminUserAccess(
   userId: string,
-  patch: { role?: SsoRole; disabled?: boolean },
+  patch: { role?: SsoRole; disabled?: boolean; leadGroupId?: string },
   lang: Language,
 ): Promise<SsoUser> {
   return apiJson(`/api/v1/admin/users/${encodeURIComponent(userId)}`, SsoUserSchema, {
     method: "PATCH",
     body: patch,
     lang,
+  });
+}
+
+
+const ProfileDetailsSchema = z.object({ contactEmail: z.string().nullable(), avatar: z.string().nullable() });
+
+export function fetchProfileDetails(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/users/me/details", ProfileDetailsSchema, { lang, signal });
+}
+
+export function updateProfileDetails(contactEmail: string, avatar: string, lang: Language) {
+  return apiJson("/api/v1/users/me/details", ProfileDetailsSchema, {
+    lang, method: "PATCH", body: { contactEmail, avatar },
   });
 }

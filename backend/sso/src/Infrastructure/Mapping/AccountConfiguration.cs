@@ -12,5 +12,8 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         account.Property(a => a.Email).HasMaxLength(AccountLimits.EmailLength);
         account.Property(a => a.DisplayName).HasMaxLength(AccountLimits.DisplayNameLength);
         account.Property(a => a.Role).HasConversion<string>();
+        account.Property(a => a.LeadGroupId).HasMaxLength(AccountLimits.GroupIdLength);
+        account.Property(a => a.ContactEmail).HasMaxLength(AccountLimits.EmailLength);
+        account.Property(a => a.Avatar).HasMaxLength(AccountLimits.AvatarLength);
     }
 }

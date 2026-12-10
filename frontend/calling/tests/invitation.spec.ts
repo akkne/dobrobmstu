@@ -6,7 +6,7 @@ const token = "test-invitation-token";
 const translations = [
   {
     language: "RU",
-    start: "Аудиолекции",
+    start: "Звонки",
     invitation: "Ссылка-приглашение",
     invalidLink: "Введите полную ссылку-приглашение с этого портала.",
     open: "Открыть приглашение",
@@ -19,7 +19,7 @@ const translations = [
   },
   {
     language: "EN",
-    start: "Audio lectures",
+    start: "Calls",
     invitation: "Invitation link",
     invalidLink: "Enter a full invitation link from this portal.",
     open: "Open invitation",

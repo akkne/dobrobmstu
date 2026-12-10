@@ -355,8 +355,15 @@ class PortalRepository(Protocol):
         text: str,
         sent_at: str,
         attachment_name: str | None,
+        attachment: bytes | None = None,
     ) -> tuple[MessageRecord, str]:
         """Idempotently store message and return (message, command_id)."""
+        ...
+
+    def get_message_attachment(
+        self, user_id: str, conversation_id: str, message_id: str
+    ) -> tuple[str, bytes]:
+        """Read an attachment from the caller's conversation."""
         ...
 
     def mark_conversation_read(self, user_id: str, conversation_id: str) -> None:

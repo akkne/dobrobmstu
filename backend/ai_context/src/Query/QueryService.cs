@@ -1,11 +1,12 @@
 using AiContext.Events;
+using AiContext.Library;
 using AiContext.Search;
 using AiContext.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace AiContext.Query;
 
-public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex index, TimeProvider clock)
+public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex index, TimeProvider clock, LibraryCatalog library)
 {
     public async Task<object> ExecuteAsync(QueryRequest request, SessionHeaders session, CancellationToken ct)
     {
@@ -23,20 +24,33 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 if (current == null || !await InGroupAsync(current, request.GroupId, session, ct)) throw new QueryFailure(404, "hidden");
                 facts.Add(current);
                 break;
-            case "nextLesson":
+            case "groupAccess":
                 if (request.GroupId == null) throw Invalid();
+                await owners.VerifyGroupAsync(request.GroupId, session, ct);
+                break;
+            case "nextLesson":
+            case "nextLessonTeacher":
+            case "scheduleOnDate":
+                if (request.GroupId == null || request.Intent == "scheduleOnDate" && (request.From == null || request.To == null))
+                    throw Invalid();
                 var start = request.From ?? clock.GetUtcNow();
                 var end = request.To ?? ShiftDays(start, 7);
                 ValidateWindow(start, end);
+                if (request.Intent == "scheduleOnDate" && end - start > TimeSpan.FromDays(1)) throw Invalid();
                 await foreach (var entry in owners.ScheduleAsync(request.GroupId, start, end, session, ct))
                 {
                     var lesson = await owners.ReadAsync("scheduling", "lesson", entry.Id, session, ct);
-                    if (lesson == null) continue;
+                    if (lesson == null) throw new QueryFailure(503, "incomplete_schedule");
                     // The group list authorizes this revision and subgroup. A move requires another list read.
                     if (lesson.EntityVersion != entry.Revision || !lesson.Data.TryGetProperty("startsAt", out var field) ||
                         !field.TryGetDateTimeOffset(out var at) || at != entry.StartsAt) throw new QueryFailure(503, "incomplete_schedule");
                     if (Cancelled(lesson)) continue;
                     facts.Add(lesson);
+                    if (facts.Count > 100) throw new QueryFailure(503, "too_many_results");
+                    if (request.Intent == "scheduleOnDate") continue;
+                    if (request.Intent == "nextLessonTeacher" &&
+                        await owners.LessonTeacherAsync(lesson.EntityId, lesson.EntityVersion, session, ct) is { } teacher)
+                        facts.Add(teacher);
                     break;
                 }
                 break;
@@ -58,6 +72,10 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                     hasGaps |= change.MissingVersions > 0;
                 }
                 break;
+            case "librarySearch":
+                if (request.GroupId != null || string.IsNullOrWhiteSpace(request.Query) || request.Query.Length > 256) throw Invalid();
+                facts.AddRange(await library.SearchAsync(request.Query.Trim(), ct));
+                break;
             case "search":
                 if (string.IsNullOrWhiteSpace(request.Query) || request.Query.Length > 256) throw Invalid();
                 IReadOnlyList<Candidate> hits;
@@ -70,6 +88,8 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 catch (HttpRequestException) { throw new QueryFailure(503, "search_unavailable"); }
                 foreach (var hit in hits)
                 {
+                    if (!await db.Projections.AnyAsync(p => p.Source == hit.Source && p.EntityType == hit.EntityType &&
+                        p.EntityId == hit.EntityId && p.EntityVersion == hit.EntityVersion && !p.Suppressed, ct)) continue;
                     var fact = await owners.ReadAsync(hit.Source, hit.EntityType, hit.EntityId, session, ct);
                     if (fact?.EntityVersion == hit.EntityVersion && SafeFacts.Matches(fact, request.Query) && await InGroupAsync(fact, request.GroupId, session, ct)) facts.Add(fact);
                 }
@@ -79,10 +99,11 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
         return new
         {
             facts,
-            sources = facts.Select(f => new { source = f.Source, kind = f.EntityType, id = f.EntityId, version = f.EntityVersion, href = $"/internal/v1/context/{f.EntityType}/{f.EntityId}" }),
+            sources = facts.Select(f => new { source = f.Source, kind = f.EntityType, id = f.EntityId, version = f.EntityVersion, href = f.Source == LibraryCatalog.Source ? f.Data.GetProperty("sourceUrl").GetString()
+                : $"/internal/v1/context/{f.EntityType}/{f.EntityId}" }),
             completeness = new
             {
-                mode = request.Intent is "current" or "nextLesson" ? "owner" : "observedCurrentVersions",
+                mode = request.Intent is "current" or "nextLesson" or "nextLessonTeacher" or "scheduleOnDate" or "groupAccess" ? "owner" : request.Intent == "librarySearch" ? "catalog" : "observedCurrentVersions",
                 historyComplete = false,
                 hasVersionGaps = hasGaps,
                 observedFrom = facts.Select(x => x.OccurredAt).Min()

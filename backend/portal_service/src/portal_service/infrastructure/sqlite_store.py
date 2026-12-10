@@ -171,6 +171,11 @@ CREATE TABLE IF NOT EXISTS messages (
     UNIQUE (user_id, conversation_id, client_message_id)
 );
 
+CREATE TABLE IF NOT EXISTS message_attachments (
+    message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    content BLOB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tickets (
     id TEXT PRIMARY KEY,
     author_user_id TEXT NOT NULL,
@@ -414,7 +419,7 @@ class SqlitePortalRepository:
                 """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
                    unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (cid, user_id, tru, ten, iru, ien, unread, pru, pen, time_ru, time_en),
+                (f"{user_id}:{cid}", user_id, tru, ten, iru, ien, unread, pru, pen, time_ru, time_en),
             )
         seed_msgs = [
             (
@@ -463,7 +468,7 @@ class SqlitePortalRepository:
                 """INSERT INTO messages (id, conversation_id, user_id, seq, client_message_id,
                    author_user_id, author_name, text, sent_at, own)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (str(uuid.uuid4()), cid, user_id, seq, cmid, aid, aname, txt, sat, own),
+                (str(uuid.uuid4()), f"{user_id}:{cid}", user_id, seq, cmid, aid, aname, txt, sat, own),
             )
 
     def get_selected_group(self, user_id: str) -> str:
@@ -1439,6 +1444,7 @@ class SqlitePortalRepository:
         text: str,
         sent_at: str,
         attachment_name: str | None,
+        attachment: bytes | None = None,
     ) -> tuple[MessageRecord, str]:
         with self._tx(immediate=True) as conn:
             self._ensure_user_seeds(conn, user_id)
@@ -1453,11 +1459,16 @@ class SqlitePortalRepository:
                 (user_id, conversation_id, client_message_id),
             ).fetchone()
             if existing is not None:
-                if str(existing["text"]) != text:
+                saved_file = conn.execute(
+                    "SELECT content FROM message_attachments WHERE message_id = ?", (existing["id"],)
+                ).fetchone()
+                saved_content = bytes(saved_file["content"]) if saved_file else None
+                if (str(existing["text"]) != text or existing["attachment_name"] != attachment_name
+                        or saved_content != attachment):
                     raise ConflictError(
                         "message_conflict",
-                        "Идентификатор сообщения использован с другим текстом.",
-                        "clientMessageId was already used with different text.",
+                        "Идентификатор сообщения использован с другим содержимым.",
+                        "clientMessageId was already used with different content.",
                     )
                 msg = MessageRecord(
                     id=str(existing["id"]),
@@ -1498,6 +1509,10 @@ class SqlitePortalRepository:
                     attachment_name,
                 ),
             )
+            if attachment is not None:
+                conn.execute(
+                    "INSERT INTO message_attachments (message_id, content) VALUES (?, ?)", (mid, attachment)
+                )
             short_time = sent_at[11:16] if len(sent_at) >= 16 else "12:00"
             preview = text or (attachment_name or "")
             conn.execute(
@@ -1517,6 +1532,20 @@ class SqlitePortalRepository:
                 attachment_name=attachment_name,
             )
             return msg, f"cmd-{mid}"
+
+    def get_message_attachment(
+        self, user_id: str, conversation_id: str, message_id: str
+    ) -> tuple[str, bytes]:
+        with self._tx() as conn:
+            row = conn.execute(
+                """SELECT m.attachment_name, a.content FROM messages m
+                   JOIN message_attachments a ON a.message_id = m.id
+                   WHERE m.user_id = ? AND m.conversation_id = ? AND m.id = ?""",
+                (user_id, conversation_id, message_id),
+            ).fetchone()
+            if row is None:
+                raise NotFoundError()
+            return str(row["attachment_name"]), bytes(row["content"])
 
     def mark_conversation_read(self, user_id: str, conversation_id: str) -> None:
         with self._tx(immediate=True) as conn:

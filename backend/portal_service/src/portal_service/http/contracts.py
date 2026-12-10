@@ -139,8 +139,9 @@ class NotePatchInput(StrictModel):
 class MessageSendInput(StrictModel):
     """Send messenger message."""
 
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(default="", max_length=2000)
     attachmentName: str | None = Field(default=None, max_length=255)
+    attachmentBase64: str | None = Field(default=None, max_length=349528)
 
 
 class TicketCreateInput(StrictModel):

@@ -1,0 +1,105 @@
+name: AI Context acceptance
+
+on:
+  push:
+    branches: [feat/ai-context-integration, feat/ai-personal-planning]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ai_call_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      AI_TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/ai_call_test
+      AI_CONTEXT_TEST_DATABASE: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      AI002_DISPOSABLE_STACK: "1"
+      # The acceptance test sends two concurrent commands to the same endpoint.
+      LLM_MAX_CONCURRENT_REQUESTS: "2"
+      LLM_QUEUE_TIMEOUT_MS: "1000"
+      SSO_DB_PASSWORD: sso-ci-only
+      AI_DB_PASSWORD: ai-ci-only
+      ACADEMIC_DIRECTORY_DB_PASSWORD: directory-ci-only
+      SCHEDULING_DB_PASSWORD: schedule-ci-only
+      PLANNER_DB_PASSWORD: planner-ci-only
+      AI_CONTEXT_DB_PASSWORD: context-ci-only
+      CONTEXT_SERVICE_KEY: integration-test-only-internal-context-key
+      SSO_ADMIN_EMAIL: academic-smoke-admin@example.test
+      SSO_ADMIN_PASSWORD: academic-smoke-password-ci
+      COMPOSE_PROJECT_NAME: ai002-ci
+      COMPOSE_FILE: compose.yaml:compose.ai.yaml:compose.academic.yaml:compose.ai-context.yaml:tests/academic/compose.yaml:tests/academic/compose.assistant.yaml
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify four deployment layers
+        run: docker compose -f compose.yaml -f compose.ai.yaml -f compose.academic.yaml -f compose.ai-context.yaml config --quiet
+      - name: Check Python service
+        working-directory: backend/ai_call_service
+        run: |
+          pip install -r requirements-dev.txt
+          ruff check src tests
+          ruff format --check src tests
+          mypy src
+          pytest -q
+      - name: Check .NET context migrations and integration tests
+        run: |
+          dotnet restore backend/ai_context/AiContext.slnx
+          dotnet build backend/ai_context/AiContext.slnx --no-restore
+          dotnet test backend/ai_context/AiContext.slnx --no-build
+      - name: Check .NET Planner migrations and integration tests
+        if: github.ref_name == 'feat/ai-personal-planning'
+        env:
+          PGPASSWORD: ci-only
+          ConnectionStrings__Database: Host=localhost;Username=postgres;Password=ci-only;Database=ai003_planner_test
+        run: |
+          createdb -h localhost -U postgres ai003_planner_test
+          dotnet restore backend/planner/PersonalPlanner.slnx
+          dotnet build backend/planner/PersonalPlanner.slnx --no-restore
+          dotnet test backend/planner/PersonalPlanner.slnx --no-build
+      - name: Build and start isolated stack
+        run: |
+          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service classroom-reservation
+          docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+          docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json
+          docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json | grep 'imported: 0'
+      - name: Verify live Gateway, identity, owners, Kafka and Elasticsearch
+        run: |
+          python tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)" --assistant
+          python tests/academic/kafka_replay.py
+      - name: Verify personal planning through the gateway
+        if: github.ref_name == 'feat/ai-personal-planning'
+        run: PYTHONPATH=tests python tests/academic/ai_personal_planning.py
+      - uses: actions/setup-node@v6
+        if: github.ref_name == 'feat/ai-personal-planning'
+        with:
+          node-version-file: frontend/lks/.nvmrc
+      - name: Verify AI-003 in the real browser and portal
+        if: github.ref_name == 'feat/ai-personal-planning'
+        run: |
+          docker compose up -d --build lks
+          timeout 90s bash -c 'until curl -fsS --max-time 3 http://127.0.0.1:3000/auth >/dev/null; do sleep 2; done'
+          cd frontend/lks
+          npm ci
+          npx playwright install --with-deps chromium
+          LKS_AI_LIVE_URL=http://127.0.0.1:3000 npx playwright test tests/ai-planning-live.spec.ts --project desktop
+      - name: Show isolated container state
+        if: failure()
+        run: docker compose ps --all
+  portal:
+    uses: ./.github/workflows/lks.yml

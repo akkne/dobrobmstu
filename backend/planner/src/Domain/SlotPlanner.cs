@@ -11,7 +11,7 @@ public sealed class SlotPlanner(PlanningRules rules, List<Period> busy, List<Per
             // Keep returned times on minute boundaries even when the horizon starts mid-minute.
             if (next.Ticks % TimeSpan.TicksPerMinute != 0)
                 next = next.AddTicks(TimeSpan.TicksPerMinute - next.Ticks % TimeSpan.TicksPerMinute);
-            var remainingDaily = rules.Daily - rules.UsedMinutes(next, study);
+            var remainingDaily = rules.DailyOn(next) - rules.UsedMinutes(next, study);
             while (next < window.End && minutes > 0 && result.Count < limit)
             {
                 var wanted = Math.Min(Math.Min(minutes, rules.Preferred), remainingDaily);

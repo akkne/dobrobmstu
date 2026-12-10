@@ -138,7 +138,7 @@ export function TeacherDesk({
   const lessons = rooms.filter((row) => row.state === "prepared");
 
   return (
-    <section className="glass-inset grid gap-4 rounded-[20px] p-4 sm:p-5">
+    <section className="glass-panel grid min-w-0 content-start gap-4 p-5 sm:p-6">
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden="true"

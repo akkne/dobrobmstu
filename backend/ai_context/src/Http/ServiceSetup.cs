@@ -1,4 +1,5 @@
 using AiContext.Events;
+using AiContext.Library;
 using AiContext.Query;
 using AiContext.Search;
 using AiContext.Storage;
@@ -20,7 +21,9 @@ public static class ServiceSetup
         services.AddSingleton<RejectionArchive>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IndexMetrics>();
-        services.AddScoped<ISearchIndex, ElasticIndex>();
+        services.AddScoped<ElasticIndex>();
+        services.AddScoped<ISearchIndex>(provider => provider.GetRequiredService<ElasticIndex>());
+        services.AddScoped<LibraryCatalog>();
         services.AddScoped<IndexQueue>();
         services.AddScoped<IEventSink, EventSink>();
         services.AddScoped<IOwners, OwnerClient>();

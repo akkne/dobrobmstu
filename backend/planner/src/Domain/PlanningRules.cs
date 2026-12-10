@@ -5,6 +5,18 @@ namespace PersonalPlanner;
 
 public sealed record PlanningRules(TimeZoneInfo Zone, WeeklyWindow[] Windows, int Preferred, int Minimum, int Break, int Daily)
 {
+    public IReadOnlyList<Period> TemporaryWindows { get; init; } = [];
+    public IReadOnlyDictionary<DateOnly, int> TemporaryDaily { get; init; } = new Dictionary<DateOnly, int>();
+    public int? TemporaryDefaultDaily { get; init; }
+
+    public int DailyOn(DateTimeOffset instant)
+    {
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Zone).DateTime);
+        return Math.Min(Math.Min(Daily, TemporaryDefaultDaily ?? Daily), TemporaryDaily.GetValueOrDefault(date, Daily));
+    }
+
+    public bool Allows(Period slot) => Slots(slot).Any(window => window == slot);
+
     public static JsonObject Defaults() => Input.Json(new
     {
         timeZone = "UTC",
@@ -46,7 +58,15 @@ public sealed record PlanningRules(TimeZoneInfo Zone, WeeklyWindow[] Windows, in
                 var start = Input.Local(day, window.Start, Zone);
                 var end = Input.Local(day, window.End, Zone);
                 var clipped = new Period(start > range.Start ? start : range.Start, end < range.End ? end : range.End);
-                if (clipped.Start < clipped.End) yield return clipped;
+                if (clipped.Start >= clipped.End) continue;
+                if (TemporaryWindows.Count == 0)
+                {
+                    yield return clipped;
+                    continue;
+                }
+                foreach (var allowed in TemporaryWindows.Where(x => x.Intersects(clipped)))
+                    yield return new(allowed.Start > clipped.Start ? allowed.Start : clipped.Start,
+                        allowed.End < clipped.End ? allowed.End : clipped.End);
             }
         }
     }

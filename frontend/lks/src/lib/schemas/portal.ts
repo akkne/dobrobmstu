@@ -9,7 +9,7 @@ export type Theme = z.infer<typeof ThemeSchema>;
 export const RoleSchema = z.enum(["student", "lead", "teacher", "admin"]);
 export type DemoRole = z.infer<typeof RoleSchema>;
 
-export const SsoRoleSchema = z.enum(["student", "teacher", "admin"]);
+export const SsoRoleSchema = RoleSchema;
 export type SsoRole = z.infer<typeof SsoRoleSchema>;
 
 export const SsoUserSchema = z.object({
@@ -17,6 +17,7 @@ export const SsoUserSchema = z.object({
   email: z.string(),
   displayName: z.string(),
   role: SsoRoleSchema,
+  leadGroupId: z.string().nullish(),
   emailVerified: z.boolean().optional().default(true),
   disabled: z.boolean().optional().default(false),
 });
@@ -136,6 +137,7 @@ export const ChatMessageSchema = z.object({
   own: z.boolean().optional(),
   preview: z.string().optional(),
   file: AttachmentSchema.optional(),
+  attachmentName: z.string().optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 
@@ -239,6 +241,7 @@ export const AssistantSourceSchema = z.object({
   id: z.string(),
   groupId: z.string().nullable().optional(),
   startsAt: z.string().nullable().optional(),
+  href: z.string().nullable().optional(),
   label: z.string().nullable().optional(),
 });
 export type AssistantSource = z.infer<typeof AssistantSourceSchema>;
