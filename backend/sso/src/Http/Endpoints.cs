@@ -44,6 +44,9 @@ public static class Endpoints
 
         var member = api.MapGroup("");
         member.AddEndpointFilter<AuthenticationFilter>();
+        member.MapGet(ApiRoutes.Users + "/directory", async (string? query, [FromQuery] Guid[] id, Caller caller,
+            IAccountService service, CancellationToken ct) =>
+            new { items = await service.FindDirectoryEntriesAsync(caller.Account.Id, query, id, ct) });
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
         member.MapGet(ApiRoutes.MyStudentProfile, (Caller caller) =>

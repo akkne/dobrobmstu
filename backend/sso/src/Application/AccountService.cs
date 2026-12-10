@@ -84,6 +84,22 @@ public sealed class AccountService(IAccounts store, IPasswords passwords, IAccou
         return new(items, accounts.Count > limit ? items[^1].Id : null);
     }
 
+    public async Task<IReadOnlyList<DirectoryEntry>> FindDirectoryEntriesAsync(Guid callerId, string? query, Guid[] ids, CancellationToken ct)
+    {
+        if (query is null)
+        {
+            if (ids.Length is < 1 or > AccountLimits.MaximumPageSize || ids.Contains(Guid.Empty))
+                throw new AccountError(Failure.InvalidInput);
+            return await store.FindDirectoryEntriesAsync(callerId, [], ids, ids.Length, ct);
+        }
+
+        if (ids.Length != 0) throw new AccountError(Failure.InvalidInput);
+        var name = Rules.RequiredText(query, AccountLimits.DisplayNameLength);
+        if (name.Length < 2) throw new AccountError(Failure.InvalidInput);
+        var terms = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return await store.FindDirectoryEntriesAsync(callerId, terms, [], 20, ct);
+    }
+
     public async Task<Account> GetUserAsync(Guid id, CancellationToken ct) =>
         await store.FindByIdAsync(id, ct) ?? throw new AccountError(Failure.NotFound);
 
