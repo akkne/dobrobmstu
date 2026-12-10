@@ -17,8 +17,9 @@ import {
   readGroupPreference,
 } from "@/lib/api/portal";
 import { fetchProfileDetails, fetchStudentProfile, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
+import { subscribeMessenger } from "@/lib/api/messenger-events";
 import {
-  conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads,
+  type ThreadPreview, conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads,
 } from "@/lib/api/messages";
 import {
   changeRetake,
@@ -540,6 +541,12 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [runWorkspace, ssoUserId]);
 
   const messengerActor = ssoUser?.id;
+  const [messengerEvents] = useState(() => new EventTarget());
+  useEffect(() => {
+    if (!messengerActor || !canStartConversation) return;
+    return subscribeMessenger(lang, () => messengerEvents.dispatchEvent(new Event("changed")));
+  }, [messengerActor, canStartConversation, lang, messengerEvents]);
+
   const liveThread = contacts.find((item) => item.id === selectedContactId);
   const liveThreadSelected = Boolean(liveThread);
   const textOnlyThread = Boolean(liveThread?.memberIds);
@@ -547,8 +554,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!messengerActor) return;
     let active = true;
+    const previews = new Map<string, ThreadPreview>();
     const refresh = () => {
-      void runWorkspace("threads", (options) => readThreads(messengerActor, options), ({ threads, canStartConversation }) => {
+      void runWorkspace("threads", (options) => readThreads(messengerActor, options, previews), ({ threads, canStartConversation }) => {
         if (!active) return;
         setCanStartConversation(canStartConversation);
         setContacts((previous) => threads.map((item) => ({
@@ -562,8 +570,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       ? window.setInterval(() => { if (!document.hidden) refresh(); }, 12000)
       : undefined;
     window.addEventListener("focus", refresh);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [messengerActor, pathname, runWorkspace]);
+    messengerEvents.addEventListener("changed", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      messengerEvents.removeEventListener("changed", refresh);
+    };
+  }, [messengerEvents, messengerActor, pathname, runWorkspace]);
 
   useEffect(() => {
     if (!messengerActor || !selectedContactId || !liveThreadSelected) return;
@@ -576,8 +590,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     refresh();
     const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 12000);
     window.addEventListener("focus", refresh);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [messengerActor, selectedContactId, textOnlyThread, runWorkspace, liveThreadSelected]);
+    messengerEvents.addEventListener("changed", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      messengerEvents.removeEventListener("changed", refresh);
+    };
+  }, [messengerEvents, messengerActor, selectedContactId, textOnlyThread, runWorkspace, liveThreadSelected]);
 
   useEffect(() => {
     if (!ssoUserId) return;
@@ -969,9 +989,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           messages: item.messages.some((row) => row.id === message.id) ? item.messages : [...item.messages, message],
         }));
         announce(tr(lang, "Сообщение отправлено", "Message sent"));
-      });
+      }).finally(() => messengerEvents.dispatchEvent(new Event("changed")));
     },
-    [messengerActor, runWorkspace, lang, announce],
+    [messengerActor, messengerEvents, runWorkspace, lang, announce],
   );
 
   const startDirectChat = useCallback(

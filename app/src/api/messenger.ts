@@ -126,6 +126,19 @@ export async function readHistory(api: Gateway, id: string, legacy: boolean, bef
   return result.items;
 }
 
+export async function readNewMessages(api: Gateway, id: string, after: number): Promise<Message[]> {
+  const page = messagePage.extend({ nextCursor: z.number().int().positive().nullable() });
+  const messages: Message[] = [];
+  let cursor = after;
+  for (;;) {
+    const result = await api.request(query(`${chatPath(id)}/messages`, { cursor, limit: 100 }), page);
+    messages.push(...result.items);
+    if (result.nextCursor === null) return messages;
+    if (result.nextCursor <= cursor) throw new ApiError(502, "bad_response");
+    cursor = result.nextCursor;
+  }
+}
+
 export async function postMessage(api: Gateway, id: string, messageId: string, body: {
   text: string; attachmentName?: string; attachmentBase64?: string;
 }) {

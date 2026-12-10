@@ -15,7 +15,7 @@ const facadeThread = z.object({
   unread: item.unread, preview: [item.lastPreviewRu, item.lastPreviewEn],
   time: [item.lastTimeRu, item.lastTimeEn], peer: item.peer, messages: [],
 }));
-const conversation = z.object({ id: z.string(), memberIds: z.array(z.string()) });
+const conversation = z.object({ id: z.string(), memberIds: z.array(z.string()), lastSeq: z.number().int().nonnegative().default(0) });
 
 const recipients = z.object({ items: z.array(DirectoryPersonSchema) });
 
@@ -45,7 +45,9 @@ export function conversationThread(threadId: string, memberIds: string[], member
   };
 }
 
-export async function readThreads(actorId: string, options: WorkspaceOptions): Promise<{
+export type ThreadPreview = { seq: number; message: ChatMessage };
+
+export async function readThreads(actorId: string, options: WorkspaceOptions, previews: Map<string, ThreadPreview>): Promise<{
   threads: ContactThread[];
   canStartConversation: boolean;
 }> {
@@ -61,8 +63,21 @@ export async function readThreads(actorId: string, options: WorkspaceOptions): P
   }
   const people = new Map((await Promise.all(requests)).flatMap(({ items }) =>
     items.map((item) => [item.id, item] as const)));
-  const threads = items.map((item) => "messages" in item ? item : conversationThread(item.id, item.memberIds,
-    item.memberIds.flatMap((member) => people.get(member) ?? [])));
+  const direct = items.filter(item => "lastSeq" in item);
+  const updated = direct.filter(item => item.lastSeq > 0 && previews.get(item.id)?.seq !== item.lastSeq);
+  for (let offset = 0; offset < updated.length; offset += 8) {
+    await Promise.all(updated.slice(offset, offset + 8).map(async item => {
+      const page = await apiJson(`${base}/${id(item.id)}/messages?tail=true&limit=1`,
+        z.object({ items: z.array(message) }), options);
+      if (page.items[0]) previews.set(item.id, { seq: item.lastSeq, message: toMessage(page.items[0], actorId) });
+    }));
+  }
+  const threads = items.map(item => {
+    if ("messages" in item) return item;
+    const thread = conversationThread(item.id, item.memberIds, item.memberIds.flatMap(member => people.get(member) ?? []));
+    const latest = previews.get(item.id)?.message;
+    return { ...thread, preview: latest?.preview ?? "", time: latest?.time ?? "" };
+  });
   return { threads, canStartConversation };
 }
 

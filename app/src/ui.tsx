@@ -31,11 +31,11 @@ export function Label({ children, kind = "body" }: { children: ReactNode; kind?:
     style={[styles[kind], { color }]}>{children}</Text>;
 }
 
-export function Page({ children, scrollRef, onContentSizeChange }: {
-  children: ReactNode; scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>; onContentSizeChange?: () => void;
+export function Page({ children, scrollRef, onScroll, onContentSizeChange }: {
+  children: ReactNode; scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>; onScroll?: React.ComponentProps<typeof ScrollView>["onScroll"]; onContentSizeChange?: () => void;
 }) {
   return <ScrollView ref={scrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
-    onContentSizeChange={onContentSizeChange} contentContainerStyle={styles.page}>{children}</ScrollView>;
+    onScroll={onScroll} onContentSizeChange={onContentSizeChange} contentContainerStyle={styles.page}>{children}</ScrollView>;
 }
 
 export function Card({ children, title, icon: Icon }: { children: ReactNode; title?: string; icon?: LucideIcon }) {

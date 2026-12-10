@@ -15,6 +15,8 @@ internal static class MessengerEndpoints
     {
         var group = endpoints.MapGroup("/api/v1/messenger").AddEndpointFilter<SessionFilter>();
         group.MapGet("/conversations", ListAsync);
+        group.MapPost("/events/ticket", MessengerSocket.IssueTicketAsync);
+        endpoints.MapMethods("/api/v1/messenger/events", ["GET", "CONNECT"], MessengerSocket.ConnectAsync);
         group.MapGet("/conversations/{id}/messages", HistoryAsync);
         group.MapGet("/commands/{id}", StatusAsync);
         endpoints.MapGet("/health/ready", ReadyAsync);

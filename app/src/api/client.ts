@@ -181,6 +181,13 @@ export class Gateway {
     return parsed.data;
   }
 
+  async messengerTicket(): Promise<{ url: string; ticket: string }> {
+    if (!origin) throw new ApiError(0, "api_configuration");
+    const { ticket } = await this.request("/messenger/events/ticket",
+      z.object({ ticket: z.string().regex(/^[a-f0-9]{64}$/i) }), { method: "POST" });
+    return { url: origin.replace(/^http/, "ws") + "/api/v1/messenger/events", ticket };
+  }
+
   async command(path: string, options: Options) {
     await this.request(path, z.unknown(), options);
   }
