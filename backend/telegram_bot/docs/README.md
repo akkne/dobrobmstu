@@ -19,7 +19,7 @@ docker compose -f compose.yaml -f compose.academic.yaml -f compose.ai.yaml \
 
 ## Проверки
 
-Из `backend/telegram_bot` с Python 3.12:
+Выполните из `backend/telegram_bot` с Python 3.12.
 
 ```sh
 python -m venv .venv

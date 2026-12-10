@@ -173,6 +173,10 @@ services:
         condition: service_completed_successfully
       planner:
         condition: service_started
+      scheduling:
+        condition: service_started
+      academic-directory:
+        condition: service_started
 
   api-gateway:
     environment:
