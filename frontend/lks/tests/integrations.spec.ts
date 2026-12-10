@@ -76,6 +76,7 @@ test("manages a calendar connection and localizes the form and errors", async ({
   await page.goto("/settings");
   await page.getByRole("link", { name: "Интеграции календарей" }).click();
   await expect(page.getByRole("heading", { name: "Интеграции календарей" })).toBeVisible();
+  await expect(page.getByText("Подключение Google Calendar и iCloud временно недоступно. Для подключения требуется верификация портала со стороны Google и Apple.", { exact: true })).toBeVisible();
   await expect(page.getByText("Не настроено")).toBeVisible();
   await page.getByRole("button", { name: "Подключить · Календарь iCloud" }).click();
   await page.getByLabel("Почта Apple Account").fill("fixture@icloud.example");
@@ -85,6 +86,7 @@ test("manages a calendar connection and localizes the form and errors", async ({
 
   await switchLanguage(page, "en");
   await expect(page.getByRole("heading", { name: "Calendar integrations" })).toBeVisible();
+  await expect(page.getByText("Google Calendar and iCloud connections are temporarily unavailable. Google and Apple need to verify the portal first.", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Check your Apple Account email" })).toBeVisible();
   await expect(page.getByLabel("Apple Account email")).toHaveValue("fixture@icloud.example");
   await page.getByRole("button", { name: "Verify and connect" }).click();
