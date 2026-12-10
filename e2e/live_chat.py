@@ -35,9 +35,13 @@ def authenticate(base, email, password):
     return {"Authorization": "Bearer " + session["accessToken"]}
 
 
-COMPOSE = ["docker", "compose"]
+COMPOSE = ["docker", "compose", "--project-directory", "."]
 if not os.environ.get("COMPOSE_FILE"):
-    COMPOSE += ["-f", "compose.yaml", "-f", "compose.live.yaml", "-f", "compose.media.yaml"]
+    COMPOSE += [
+        "-f", "infra/compose/compose.yaml",
+        "-f", "infra/compose/compose.live.yaml",
+        "-f", "infra/compose/compose.media.yaml",
+    ]
 
 
 def check_backup(room_id, count):

@@ -3,7 +3,7 @@
 Из корня репозитория подготовьте `.env` по [.env.example](../../../.env.example), задайте `SSO_DB_PASSWORD` для локального PostgreSQL и запустите шлюз вместе с зависимостями.
 
 ```bash
-docker compose up -d --build api-gateway
+docker compose --project-directory . -f infra/compose/compose.yaml up -d --build api-gateway
 curl -f http://localhost:8000/health/ready
 ```
 
@@ -24,7 +24,7 @@ dotnet restore backend/api_gateway/ApiGateway.slnx
 dotnet format backend/api_gateway/ApiGateway.slnx --no-restore --verify-no-changes
 dotnet build backend/api_gateway/ApiGateway.slnx --no-restore
 dotnet test backend/api_gateway/ApiGateway.slnx --no-build
-docker compose config --quiet
+docker compose --project-directory . -f infra/compose/compose.yaml config --quiet
 ```
 
 После запуска с тестовой БД и отключённой почтой выполните `python3 tests/gateway_sso.py http://localhost:8000`. Проверка создаёт временного студента и удаляет его в конце. [Сквозные проверки](../../../tests/README.md)

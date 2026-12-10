@@ -4,17 +4,17 @@ Next.js 16 обслуживает лендинг на `/`, каталог `/news
 
 Язык и тема сохраняются в отдельных cookie. Содержимое публикаций остаётся в авторском виде. Inter загружается из локальных файлов. Редактор собирается отдельно для административного маршрута. Публичные вложения идут по контролируемым ссылкам News Service.
 
-[Регламент развёртывания на volga-stand-02](../../infra/news-volga-stand-02.md).
+[Регламент развёртывания на volga-stand-02](../../infra/runbooks/news/news-volga-stand-02.md).
 
 ## Запуск
 
 Создайте отдельные реквизиты `NEWS_*` по `.env.example`. Для локального запуска задайте `NEWS_PORTAL_ORIGIN=http://localhost:8008`. Для опубликованного сервера задайте внешний HTTPS origin и направьте TLS reverse proxy на loopback `PORTAL_PAGES_PORT`. В Caddy API идёт напрямую к Gateway, поэтому большие загрузки не проходят через Next.js.
 
 ```sh
-export COMPOSE_FILE=compose.yaml:compose.news.yaml:compose.portal-pages.yaml
-docker compose up -d --build --wait news-service
-docker compose up -d --build --no-deps api-gateway portal-pages
-docker compose up -d --no-deps portal-edge
+export COMPOSE_FILE=infra/compose/compose.yaml:infra/compose/compose.news.yaml:infra/compose/compose.portal-pages.yaml
+docker compose --project-directory . up -d --build --wait news-service
+docker compose --project-directory . up -d --build --no-deps api-gateway portal-pages
+docker compose --project-directory . up -d --no-deps portal-edge
 curl --fail http://localhost:8008/health/news/ready
 ```
 

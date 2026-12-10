@@ -7,7 +7,7 @@ Messenger обслуживает текстовые диалоги участн�
 В корневом `.env` задайте `SSO_DB_PASSWORD` и два отдельных случайных hex-пароля `MESSENGER_MONGO_ADMIN_PASSWORD` и `MESSENGER_DB_PASSWORD`. Из корня репозитория выполните
 
 ```bash
-docker compose -f compose.yaml -f compose.messenger.yaml up -d --build api-gateway
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.messenger.yaml up -d --build api-gateway
 ```
 
 Шлюз принимает запросы на http://localhost:8000/api/v1/messenger/conversations. Каждый запрос требует действующей сессии SSO. Конфигурация Compose создаёт replica set и топик. При запуске сервис применяет индексы. Внутренний `GET /health/ready` проверяет MongoDB и наличие партиций топика Kafka.

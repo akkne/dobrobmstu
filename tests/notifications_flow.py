@@ -1,4 +1,4 @@
-"""Run only on the disposable stack with tests/notifications/compose.yaml."""
+"""Run only on the disposable stack with infra/compose/tests/notifications/compose.yaml."""
 
 import json
 import secrets
@@ -152,6 +152,7 @@ def run():
             [
                 "docker",
                 "compose",
+                "--project-directory", ".",
                 "exec",
                 "-T",
                 "kafka",

@@ -7,10 +7,10 @@
 В корневом .env заполните SSO_DB_PASSWORD, ACADEMIC_DIRECTORY_DB_PASSWORD и SCHEDULING_DB_PASSWORD из .env.example. Для основного локального портала подключите оверлей бронирования.
 
 ```bash
-docker compose -f compose.yaml -f compose.classroom.yaml up -d --build lks
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.classroom.yaml up -d --build lks
 ```
 
-Если портал уже работает с compose.academic.yaml, используйте его вместо compose.classroom.yaml.
+Если портал уже работает с `infra/compose/compose.academic.yaml`, используйте его вместо `infra/compose/compose.classroom.yaml`.
 
 Создайте аудиторию через POST /api/v1/admin/academic/rooms, зарегистрируйте её через PUT /api/v1/admin/scheduling/rooms/{id} и загрузите актуальные занятия. Используйте [команды Scheduling](../../scheduling/docs/commands.md). До загрузки занятий календарь отражает зарегистрированные в Scheduling интервалы. Войдите в личный кабинет под преподавателем или администратором и выберите «Университет → Бронирование аудиторий».
 

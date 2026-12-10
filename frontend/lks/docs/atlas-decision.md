@@ -1,6 +1,6 @@
 # Дизайн-решение Burmalstu — Academic Liquid Glass (`web-design-atlas`)
 
-Документ фиксирует 7 обязательных решений по методологии `web-design-atlas` и опирается на [`DESIGN.md`](../../../DESIGN.md) и [первоначальный прототип в истории Git](https://github.com/akkne/dobrobmstu/blob/e35ec5b19b0c8dc79d2390dc7b4a6f80c85f371b/frontend/index.html).
+Документ фиксирует 7 обязательных решений по методологии `web-design-atlas` и опирается на [`DESIGN.md`](../../../docs/DESIGN.md) и [первоначальный прототип в истории Git](https://github.com/akkne/dobrobmstu/blob/e35ec5b19b0c8dc79d2390dc7b4a6f80c85f371b/frontend/index.html).
 
 ## 1. Тон, аудитория и якорь идеи
 

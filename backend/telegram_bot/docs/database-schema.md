@@ -8,7 +8,7 @@ Telegram работает без собственной БД. [Привязка 
 umask 077
 docker exec <старый-контейнер-telegram-db> psql -U telegram -d telegram -At -F "$(printf '\t')" \
   -c "SELECT portal_id,chat_id,language FROM bot_users WHERE portal_id IS NOT NULL" > telegram-links.tsv
-docker compose run --rm -T sso import-telegram-links < telegram-links.tsv
+docker compose --project-directory . -f infra/compose/compose.yaml run --rm -T sso import-telegram-links < telegram-links.tsv
 ```
 
 Импорт проверяет существование UUID в SSO и уникальность чата. Повторный запуск пропускает уже перенесённые связи. После сверки количества удалите приватную выгрузку. При отсутствии выгрузки подключите чат снова в веб-разделе уведомлений. Старые незавершённые ссылки, настройки автономных подписок и ключи персонального монитора баллов истекают при переходе. Веб-настройки Notifications сохраняются.

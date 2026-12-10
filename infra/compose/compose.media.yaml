@@ -12,8 +12,7 @@ services:
     environment:
       LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
     build:
-      context: ./infra/live-lectures
-      dockerfile: Dockerfile.janus
+      context: ./infra/images/janus
     command: ["--configs-folder=/etc/janus", "--nat-1-1=${LIVE_MEDIA_IP:-127.0.0.1}", "--keep-private-host", "--rtp-port-range=20000-20511", "--session-timeout=12"]
     ports:
       - "20000-20511:20000-20511/udp"
@@ -23,8 +22,7 @@ services:
   coturn:
     restart: unless-stopped
     build:
-      context: ./infra/live-lectures
-      dockerfile: Dockerfile.turn
+      context: ./infra/images/coturn
     user: "65534:65534"
     depends_on:
       turn-certificate:
@@ -92,8 +90,7 @@ services:
     restart: unless-stopped
     depends_on: [lks, calling]
     build:
-      context: ./infra/live-lectures
-      dockerfile: Dockerfile.edge
+      context: ./infra/images/caddy
     environment:
       LIVE_PUBLIC_HOST: ${LIVE_PUBLIC_HOST:-localhost}
       LIVE_HTTPS_PORT: ${LIVE_HTTPS_PORT:-8443}

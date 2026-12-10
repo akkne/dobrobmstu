@@ -20,8 +20,8 @@ nvidia-smi
 ## Обновление
 
 ```bash
-base=(docker compose -f compose.yaml -f compose.ai.yaml -f compose.academic.yaml)
-ai=( "${base[@]}" -f compose.ai-context.yaml )
+base=(docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.academic.yaml)
+ai=( "${base[@]}" -f infra/compose/compose.ai-context.yaml )
 "${ai[@]}" config --quiet
 "${ai[@]}" ps --all
 "${ai[@]}" up -d --no-recreate kafka context-search academic-directory scheduling planner ai-context
@@ -45,7 +45,7 @@ docker stats --no-stream
 
 ## Возврат к PostgreSQL AI Call
 
-Уберите `compose.ai-context.yaml` из текущего набора файлов. Для сохранения нового образа используйте команды ниже. Для полного возврата к предыдущему выпуску используйте сохранённые SHA и Compose-файлы. Точные ответы старого адаптера зависят от состояния прежних проекций.
+Уберите `infra/compose/compose.ai-context.yaml` из текущего набора файлов. Для сохранения нового образа используйте команды ниже. Для полного возврата к предыдущему выпуску используйте сохранённые SHA и Compose-файлы. Точные ответы старого адаптера зависят от состояния прежних проекций.
 
 ```bash
 "${base[@]}" config --quiet
@@ -61,4 +61,4 @@ curl -fsS http://127.0.0.1:8000/health/assistant/ready
 
 Workflow **AI Context acceptance** использует настоящие SSO, Scheduling, Directory, PostgreSQL, Kafka и Elasticsearch. Планировщик Ollama заменён явной тестовой фикстурой. В двух тестовых overlay порты Context и Kafka доступны только на loopback тестового runner. Перезапуск поиска, удаление тестовых индексов и отзыв записи выполняются только в одноразовой среде CI.
 
-Индексы, созданные после обновления, используют русский анализатор текста. Существующий академический индекс сохраняет своё отображение. Для перехода на новый физический индекс оператор может установить `AI_CONTEXT_ACADEMIC_INDEX` и выполнить [переиндексацию](../backend/ai_context/docs/database-schema.md#восстановление-поиска) в согласованное окно.
+Индексы, созданные после обновления, используют русский анализатор текста. Существующий академический индекс сохраняет своё отображение. Для перехода на новый физический индекс оператор может установить `AI_CONTEXT_ACADEMIC_INDEX` и выполнить [переиндексацию](../../../backend/ai_context/docs/database-schema.md#восстановление-поиска) в согласованное окно.

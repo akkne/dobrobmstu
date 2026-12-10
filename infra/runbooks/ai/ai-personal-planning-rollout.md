@@ -8,7 +8,7 @@
 
 ```bash
 set -euo pipefail
-ai=(docker compose -f compose.yaml -f compose.ai.yaml -f compose.academic.yaml -f compose.ai-context.yaml)
+ai=(docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai-context.yaml)
 gateway=${AI_GATEWAY_URL:-http://127.0.0.1:8000}
 "${ai[@]}" config --quiet
 
@@ -61,7 +61,7 @@ planner_ready
 check_portal
 ```
 
-При тайм-ауте завершите обновление до запуска миграции. Проверьте `docker compose ps` и логи соответствующей зависимости с текущим набором Compose-файлов. Статус процессов дополняет проверка реальным тестовым запросом к календарю `GET /api/v1/me/calendar?from=...&to=...` через Gateway. Ответ должен содержать ожидаемую запись и статусы `available` для Scheduling и Directory.
+При тайм-ауте завершите обновление до запуска миграции. Проверьте `"${ai[@]}" ps` и логи соответствующей зависимости. Статус процессов дополняет проверка реальным тестовым запросом к календарю `GET /api/v1/me/calendar?from=...&to=...` через Gateway. Ответ должен содержать ожидаемую запись и статусы `available` для Scheduling и Directory.
 
 ## Резервная копия Planner
 

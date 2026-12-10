@@ -204,7 +204,7 @@ def verify_assistant(gateway, api, context, key, student, other, group, lesson, 
           "owner-verified academic search by ID")
 
     def compose(*args):
-        subprocess.run(["docker", "compose", *args], check=True, timeout=90)
+        subprocess.run(["docker", "compose", "--project-directory", ".", *args], check=True, timeout=90)
 
     # Fault injection is only used in the isolated stack started by the workflow.
     compose("stop", "context-search")
@@ -229,7 +229,7 @@ def verify_assistant(gateway, api, context, key, student, other, group, lesson, 
     # The canonical withdrawal must be visible immediately, regardless of refresh lag.
     replacement = json.loads(Path("backend/ai_context/catalog/bmstu-demo.json").read_text(encoding="utf-8"))[0]
     replacement.update(version=2, withdrawn=True)
-    subprocess.run(["docker", "compose", "exec", "-T", "ai-context", "sh", "-c",
+    subprocess.run(["docker", "compose", "--project-directory", ".", "exec", "-T", "ai-context", "sh", "-c",
                     "cat > /tmp/withdraw.json && dotnet AiContext.dll import-library /tmp/withdraw.json"],
                    input=json.dumps([replacement]), text=True, check=True, timeout=30)
     assert ask("ISBN: 978-5-7038-6184-4")["sources"] == []
