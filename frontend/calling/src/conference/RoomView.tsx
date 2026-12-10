@@ -106,9 +106,9 @@ export function RoomView({
     return () => width.removeEventListener("change", update);
   }, []);
 
-  const live = current?.state === "live";
+  const activeForReporting = current?.state === "live";
   useEffect(() => {
-    if (!live) return;
+    if (!activeForReporting) return;
     const controller = new AbortController();
     void authRequest(lang.current)("/api/v1/portal-activity", {
       method: "POST",
@@ -117,7 +117,7 @@ export function RoomView({
       signal: controller.signal,
     }).catch(() => undefined);
     return () => controller.abort();
-  }, [live, roomId, user.id]);
+  }, [activeForReporting, roomId, user.id]);
 
   const loaded = current !== null;
   useEffect(() => {
