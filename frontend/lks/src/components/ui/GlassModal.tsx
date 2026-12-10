@@ -89,7 +89,7 @@ export function GlassModal({
           }}
           className={
             popover
-              ? "fixed inset-0 z-50 grid justify-items-end items-start px-[clamp(14px,2.4vw,26px)] pt-[62px] pb-4 overflow-y-auto"
+              ? "fixed inset-0 z-50 grid grid-cols-1 justify-items-end items-start px-[clamp(14px,2.4vw,26px)] pt-[62px] pb-4 overflow-y-auto"
               : "fixed inset-0 z-50 grid justify-items-center items-start bg-scrim backdrop-blur-[6px] px-3.5 pt-[clamp(16px,9vh,85px)] pb-6 overflow-y-auto overscroll-contain"
           }
         >
@@ -103,7 +103,7 @@ export function GlassModal({
             exit={{ opacity: 0, y: popover ? -6 : 10, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 440, damping: 32 }}
             className={`glass-strong w-full rounded-[24px] p-[clamp(16px,2.2vw,22px)] grid gap-3.5 ${
-              popover ? "max-w-[316px]" : wide ? "max-w-[540px]" : "max-w-[440px]"
+              popover ? "max-w-[316px] grid-cols-1" : wide ? "max-w-[540px]" : "max-w-[440px]"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
