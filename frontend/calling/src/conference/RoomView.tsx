@@ -8,7 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import { RoomAudio } from "../media/RoomAudio";
-import { RoomCamera } from "../media/RoomCamera";
+import { RoomVideo } from "../media/RoomVideo";
 import {
   authRequest,
   json,
@@ -34,6 +34,7 @@ import {
   PhoneOffIcon,
   RadioIcon,
   UsersIcon,
+  VideoIcon,
 } from "../ui/icons";
 import { trackPointerSheen } from "../ui/pointerSheen";
 import s from "./room.module.css";
@@ -74,7 +75,9 @@ export function RoomView({
   const [presenceError, setPresenceError] = useState(false);
   const [panel, setPanel] = useState<"participants" | "chat" | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [videoControls, setVideoControls] = useState<HTMLDivElement | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const sidebarClose = useRef<HTMLButtonElement>(null);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const [narrow, setNarrow] = useState(false);
@@ -86,6 +89,11 @@ export function RoomView({
     width.addEventListener("change", update);
     return () => width.removeEventListener("change", update);
   }, []);
+
+  const loaded = current !== null;
+  useEffect(() => {
+    if (loaded) titleRef.current?.focus();
+  }, [loaded]);
 
   useEffect(() => {
     if (panel) sidebarClose.current?.focus();
@@ -279,23 +287,21 @@ export function RoomView({
 
   return (
     <main className={s.room}>
-      <div
-        className={`glass-panel glass-panel-interactive ${s.roomHead}`}
-        onPointerMove={trackPointerSheen}
-      >
+      <header className={s.roomHead}>
         <div className={s.roomTitleWrap}>
-          <h1>{current.title}</h1>
+          <span className={s.roomIcon}><VideoIcon /></span>
+          <h1 ref={titleRef} tabIndex={-1}>{current.title}</h1>
         </div>
         <div className={s.roomMeta}>
-          <span className={s.livePill}>
+          <span className={s.livePill} data-live={live}>
             <span aria-hidden="true" className={s.liveDot} />
             {live ? t.live : t.ending}
           </span>
-          <span aria-hidden="true" className={`glass-inset ${s.timerChip}`}>
+          <span aria-hidden="true" className={s.timerChip}>
             {formatClock(elapsed)}
           </span>
         </div>
-      </div>
+      </header>
 
       {fault && (
         <p role="alert" className={s.bannerAlert}>
@@ -312,42 +318,26 @@ export function RoomView({
 
       <div className={s.layout}>
         <div className={s.stage} inert={narrow && !!panel}>
-          <div className="w-full" aria-hidden="true" />
           <div className={s.speaker}>
-            <div className={s.haloWrap} style={haloStyle}>
-              <span
-                aria-hidden="true"
-                className={`${s.haloRing} ${s.haloRingOuter}`}
-              />
-              <span aria-hidden="true" className={s.haloRing} />
-              <span
-                aria-hidden="true"
-                className={`${s.haloRing} ${s.haloRingInner}`}
-              />
+            <div className={s.avatarFrame} style={haloStyle}>
+              <span className={s.voiceHalo} aria-hidden="true" />
               <div className={s.avatar} aria-hidden="true">
-                {hostInitials || "П"}
+                {hostInitials || "·"}
               </div>
             </div>
-            <h2>{current.host.displayName}</h2>
-            <span className={s.roleBadge}>{t.host}</span>
-            {live && (
-              <RoomCamera
-                key={roomId}
-                roomId={roomId}
-                host={host}
-                language={language}
-                request={request}
-              />
-            )}
+            <div className={s.speakerName}>
+              <h2>{current.host.displayName}</h2>
+              <span>{t.host}</span>
+            </div>
           </div>
-
           {live && (
-            <RoomAudio
+            <RoomVideo
+              key={roomId + (host ? ":host" : ":listener")}
               roomId={roomId}
-              role={host ? "host" : "listener"}
+              host={host}
               language={language}
               request={request}
-              onLevel={setAudioLevel}
+              controls={videoControls}
             />
           )}
         </div>
@@ -411,66 +401,68 @@ export function RoomView({
         )}
       </div>
 
-      <div className={s.dockWrap}>
-        <nav
-          inert={narrow && !!panel}
-          className={`glass-dock ${s.bar}`}
-          aria-label={t.details}
-        >
-          <button
-            type="button"
-            disabled={!live}
-            aria-pressed={panel === "participants"}
-            onClick={(e) => togglePanel("participants", e.currentTarget)}
-            className={s.dockBtn}
-          >
-            <UsersIcon className="h-4 w-4" />
-            <span>
-              {t.participants} ({members.length})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!live}
-            aria-pressed={panel === "chat"}
-            onClick={(e) => togglePanel("chat", e.currentTarget)}
-            className={s.dockBtn}
-          >
-            <ChatIcon className="h-4 w-4" />
-            <span>
-              {t.chat}
-              {unread > 0 && " (" + unread + ")"}
-            </span>
-            {unread > 0 && (
-              <span aria-hidden="true" className={s.unreadDot} />
-            )}
-          </button>
-
-          <span aria-hidden="true" className={s.dockDivider} />
-
-          <button
-            type="button"
-            disabled={closing}
-            onClick={() => setConfirm("leave")}
-            className={s.dockBtn}
-          >
-            <LogOutIcon className="h-4 w-4" />
-            <span>{t.leave}</span>
-          </button>
-
-          {host && (
+      <div className={s.dockWrap} inert={narrow && !!panel}>
+        <div className={`glass-dock ${s.dock}`}>
+          {live && (
+            <div className={s.mediaControls}>
+              <RoomAudio
+                roomId={roomId}
+                role={host ? "host" : "listener"}
+                language={language}
+                request={request}
+                onLevel={setAudioLevel}
+              />
+              {host && <div ref={setVideoControls} className={s.videoControls} />}
+            </div>
+          )}
+          <nav className={s.bar} aria-label={t.details}>
             <button
               type="button"
-              className="btn-danger-solid"
-              disabled={closing}
-              onClick={() => setConfirm("end")}
+              disabled={!live}
+              aria-pressed={panel === "participants"}
+              onClick={(e) => togglePanel("participants", e.currentTarget)}
+              className={s.dockBtn}
             >
-              <PhoneOffIcon className="h-4 w-4" />
-              <span>{t.end}</span>
+              <UsersIcon />
+              <span>{t.participants} ({members.length})</span>
             </button>
-          )}
-        </nav>
+            <button
+              type="button"
+              disabled={!live}
+              aria-pressed={panel === "chat"}
+              onClick={(e) => togglePanel("chat", e.currentTarget)}
+              className={s.dockBtn}
+            >
+              <ChatIcon />
+              <span>{t.chat}{unread > 0 && ` (${unread})`}</span>
+              {unread > 0 && <span aria-hidden="true" className={s.unreadDot} />}
+            </button>
+            <button
+              type="button"
+              disabled={closing}
+              onClick={() => setConfirm("leave")}
+              className={`${s.dockBtn} ${!host ? s.endBtn : ""}`}
+              aria-label={t.leave}
+              title={t.leave}
+            >
+              {host ? <LogOutIcon /> : <PhoneOffIcon />}
+              <span>{t.leaveShort}</span>
+            </button>
+            {host && (
+              <button
+                type="button"
+                className={`${s.dockBtn} ${s.endBtn}`}
+                disabled={closing}
+                onClick={() => setConfirm("end")}
+                aria-label={t.end}
+                title={t.end}
+              >
+                <PhoneOffIcon />
+                <span>{t.endShort}</span>
+              </button>
+            )}
+          </nav>
+        </div>
       </div>
 
       <dialog

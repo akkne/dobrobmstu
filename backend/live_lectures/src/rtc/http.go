@@ -45,13 +45,22 @@ func readDescription(w http.ResponseWriter, r *http.Request) (*Description, erro
 }
 
 func (s *Service) Mount(mux *http.ServeMux, require func(*http.Request, string) (contracts.Access, error), fail func(http.ResponseWriter, *http.Request, error)) {
-	const route = "/api/v1/live-rooms/{roomId}/connections/{connectionId}"
+	const roomRoute = "/api/v1/live-rooms/{roomId}"
 	handle := func(op string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 			defer cancel()
 			r = r.WithContext(ctx)
 			roomID, id := strings.ToLower(r.PathValue("roomId")), strings.ToLower(r.PathValue("connectionId"))
+			source := Source(r.PathValue("source"))
+			switch source {
+			case "":
+				source = Audio
+			case Camera, Screen:
+			default:
+				fail(w, r, failure(404, "not_found"))
+				return
+			}
 			owner, err := require(r, roomID)
 			if err != nil {
 				fail(w, r, err)
@@ -65,7 +74,7 @@ func (s *Service) Mount(mux *http.ServeMux, require func(*http.Request, string) 
 					return
 				}
 			}
-			status, body, err := s.run(ctx, op, id, owner, d, func() error {
+			status, body, err := s.run(ctx, op, id, source, owner, d, func() error {
 				current, err := require(r, roomID)
 				if err != nil {
 					return err
@@ -86,7 +95,11 @@ func (s *Service) Mount(mux *http.ServeMux, require func(*http.Request, string) 
 				return
 			}
 			if status == http.StatusCreated {
-				w.Header().Set("Location", "/api/v1/live-rooms/"+roomID+"/connections/"+id)
+				path := "/api/v1/live-rooms/" + roomID
+				if source != Audio {
+					path += "/video/" + string(source)
+				}
+				w.Header().Set("Location", path+"/connections/"+id)
 			}
 			if body != nil {
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -97,8 +110,31 @@ func (s *Service) Mount(mux *http.ServeMux, require func(*http.Request, string) 
 			}
 		}
 	}
-	mux.HandleFunc("PUT "+route, handle("reserve"))
-	mux.HandleFunc("PUT "+route+"/description", handle("description"))
-	mux.HandleFunc("PUT "+route+"/lease", handle("lease"))
-	mux.HandleFunc("DELETE "+route, handle("delete"))
+	for _, path := range [...]string{roomRoute, roomRoute + "/video/{source}"} {
+		route := path + "/connections/{connectionId}"
+		mux.HandleFunc("PUT "+route, handle("reserve"))
+		mux.HandleFunc("PUT "+route+"/description", handle("description"))
+		mux.HandleFunc("PUT "+route+"/lease", handle("lease"))
+		mux.HandleFunc("DELETE "+route, handle("delete"))
+	}
+	mux.HandleFunc("GET "+roomRoute+"/video", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		roomID := strings.ToLower(r.PathValue("roomId"))
+		if _, err := require(r.WithContext(ctx), roomID); err != nil {
+			fail(w, r, err)
+			return
+		}
+		sources := make(map[Source]bool, 2)
+		for _, source := range [...]Source{Camera, Screen} {
+			published, err := s.published(ctx, roomKey{roomID, source})
+			if err != nil {
+				fail(w, r, failure(503, "media_unavailable"))
+				return
+			}
+			sources[source] = published
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(sources)
+	})
 }

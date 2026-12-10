@@ -73,7 +73,7 @@ func (s *Service) Maintain(ctx context.Context) {
 			return
 		case <-ticker.C:
 			s.mu.Lock()
-			ids := make([]string, 0, len(s.rooms))
+			ids := make([]roomKey, 0, len(s.rooms))
 			for id := range s.rooms {
 				ids = append(ids, id)
 			}
@@ -84,7 +84,7 @@ func (s *Service) Maintain(ctx context.Context) {
 				go func() {
 					defer wg.Done()
 					if err := s.maintainRoom(ctx, id); err != nil && ctx.Err() == nil {
-						slog.Warn("media maintenance pending", "room", id)
+						slog.Warn("media maintenance pending", "room", id.id, "source", id.source)
 					}
 				}()
 			}
@@ -93,7 +93,7 @@ func (s *Service) Maintain(ctx context.Context) {
 	}
 }
 
-func (s *Service) maintainRoom(parent context.Context, id string) error {
+func (s *Service) maintainRoom(parent context.Context, id roomKey) error {
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	r, release, err := s.acquire(ctx, id, false)

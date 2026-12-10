@@ -24,6 +24,7 @@ from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
 from ai_call_service.http.request_slots import RequestSlots
+from ai_call_service.http.support import map_support
 from ai_call_service.infrastructure.ai_context import ContextProjections, ContextSession
 from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
@@ -192,6 +193,13 @@ def build_app(
                 user, body.groupId, body.question, language(request), now
             )
             return output(answer)
+
+    if (
+        settings.support_api_key
+        and isinstance(planner, OllamaPlanner)
+        and planner_client is not None
+    ):
+        map_support(app, settings, planner_client, planner, slots)
 
     @app.get("/health/ready")
     async def ready() -> dict[str, str]:

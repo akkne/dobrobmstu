@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!admin/
+!admin/**
+!static-pages/
+!static-pages/**
+**/node_modules/
+**/.next/
+**/test-results/
+**/*.tsbuildinfo

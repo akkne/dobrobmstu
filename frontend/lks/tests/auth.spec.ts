@@ -107,7 +107,7 @@ test("login prevents duplicate submission, translates errors, and opens schedule
     route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/login");
   await expect(page).toHaveURL(/\/auth$/);
@@ -289,7 +289,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
     });
   });
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/calendar");
   await expect(page.getByRole("link", { name: /Лекция Алисы/ }).first()).toBeVisible();
@@ -352,7 +352,7 @@ test("supports keyboard navigation on sign-in and schedule controls", async ({ p
     route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/auth");
   await page.getByLabel("Email").focus();

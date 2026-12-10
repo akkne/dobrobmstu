@@ -60,3 +60,7 @@ curl -sS -X POST http://ai-context:8080/internal/v1/context/query \
 ## Поиск литературы
 
 `{"intent":"librarySearch","query":"линейная алгебра"}` требует действующую SSO-сессию и ключ Context. Учебная группа не передаётся. Длина запроса от 1 до 256 символов. Ответ с `completeness.mode: "catalog"` содержит до восьми фактов `source: "library"`, `entityType: "book"` и соответствующие ссылки `sources[].href` на карточки НТБ. При отсутствии совпадений массивы пусты. При недоступности индекса с импортированными записями запрос завершается HTTP 503.
+
+## Документы для обращений
+
+`GET /internal/v1/context/support-documents/{service}` принимает `X-Support-Documents-Key` и возвращает `{documents}`. Службы — `academic`, `it`, `facilities`, `library`. В каждом документе есть `id`, `version`, `service`, `titleRu`, `titleEn`, `textRu`, `textEn`. Без действующего ключа ответ `401`, без документов для заданной службы `404`. В Gateway маршрут отсутствует. API включается при установке `SupportDocuments__ApiKey`.

@@ -51,6 +51,9 @@ class Settings:
     context_key: str = field(default="", repr=False)
     context_timeout_seconds: int = 32
     planning_output_tokens: int = 1024
+    support_api_key: str = ""
+    support_context_key: str = ""
+    support_context_url: str = "http://ai-context:8080"
 
     @classmethod
     def load(cls) -> "Settings":
@@ -92,6 +95,13 @@ class Settings:
         keep_alive = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
         if not re.fullmatch(r"(?:-1|0|[1-9][0-9]{0,4}[smh])", keep_alive):
             raise ValueError("OLLAMA_KEEP_ALIVE")
+        support_key = os.getenv("AI_SUPPORT_API_KEY", "")
+        documents_key = os.getenv("AI_SUPPORT_CONTEXT_KEY", "")
+        if (support_key or documents_key) and not all(
+            re.fullmatch(r"[A-Za-z0-9_-]{32,}", support_value)
+            for support_value in (support_key, documents_key)
+        ):
+            raise ValueError("AI_SUPPORT_API_KEY / AI_SUPPORT_CONTEXT_KEY")
         return cls(
             database,
             origin(os.getenv("AI_SSO_URL", "http://sso:8080"), "AI_SSO_URL"),
@@ -114,6 +124,12 @@ class Settings:
             key,
             integer("AI_CONTEXT_TIMEOUT_SECONDS", 32, 60),
             integer("LLM_PLANNING_OUTPUT_TOKENS", 1024, 2048, minimum=128),
+            support_key,
+            documents_key,
+            origin(
+                os.getenv("AI_SUPPORT_CONTEXT_URL", "http://ai-context:8080"),
+                "AI_SUPPORT_CONTEXT_URL",
+            ),
         )
 
     @staticmethod
