@@ -62,10 +62,14 @@ export const room = z.object({
   equipment: z.array(text), accessible: z.boolean(),
 });
 export type Room = z.infer<typeof room>;
-export const booking = z.object({
+const portalBooking = z.object({
   id, authorUserId: id, title: text, roomId: id, startsAt: text, endsAt: text,
   status: text, revision: z.number(), decisionReason: text.nullish(), kind: z.enum(["booking", "transfer"]),
 });
+export const booking = z.union([portalBooking, z.object({
+  id, authorId: id, roomId: id, startsAt: text, endsAt: text, kind: z.enum(["booking", "transfer"]),
+  lessonId: id.nullish(), status: text, revision: z.number(), reason: text.nullish(),
+}).transform(row => ({ ...row, authorUserId: row.authorId, title: row.lessonId || row.roomId, decisionReason: row.reason }))]);
 export const roomDetail = room.extend({ lessons: z.array(lesson), bookings: z.array(booking) });
 export const ticket = z.object({
   id, service: text, location: text, description: text, status: text, createdAt: text,

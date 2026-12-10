@@ -230,7 +230,8 @@ export function Requests() {
   const { api, t, lang } = useSettings();
   const { user, navigate } = usePortal();
   const [selected, setSelected] = useState<string>();
-  const resource = useResource(() => api.request("/requests", items(booking)).then((r) => r.items), lang);
+  const [cursor, setCursor] = useState<string>();
+  const resource = useResource(() => api.request(query("/requests", { cursor, limit: 50 }), items(booking)), `${lang}:${cursor}`);
   const detail = useResource(() => api.request(`/requests/${segment(selected!)}`, booking), `${selected}:${lang}`, Boolean(selected));
   const action = useAction();
   const confirm = useConfirm();
@@ -243,8 +244,11 @@ export function Requests() {
       {(user.role === "teacher" || user.role === "lead") && <Button primary label={t("Подобрать аудиторию", "Find a room")} onPress={() => navigate({ name: "rooms" })} />}
       <Button label={t("Обновить заявки", "Refresh requests")} onPress={resource.retry} />
     </Row>
-    <Card><Data resource={resource}>{(list) => list.map((item) => <Entry key={item.id} title={item.title}
+    <Card><Data resource={{ ...resource, data: resource.data?.items }}>{(list) => list.map((item) => <Entry key={item.id} title={item.title}
       detail={statuses[item.status] ?? item.status} onPress={() => setSelected(item.id)} />)}</Data></Card>
+    <Row>{cursor && <Button label={t("Сначала", "First page")} onPress={() => setCursor(undefined)} />}
+      {resource.data?.nextCursor && <Button label={t("Следующая страница", "Next page")} onPress={() => setCursor(resource.data?.nextCursor ?? undefined)} />}
+      <Button label={t("Пересдачи", "Retakes")} onPress={() => navigate({ name: "retakes" })} /></Row>
     {selected && <Card><Data resource={detail}>{(item) => <>
       <Label kind="heading">{item.title}</Label>
       <Label>{statuses[item.status] ?? item.status} · {item.roomId}</Label>
