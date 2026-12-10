@@ -144,6 +144,7 @@ def run():
         until(lambda: book()["record"]["version"] == 2, "owner can update during Kafka outage")
         assert report()["pending"] == 1
         compose("restart", "library-service")
+        library = address("library-service")
         until(lambda: book()["record"]["version"] == 2, "catalog survived service restart")
         assert report()["pending"] == 1
         assert call(library, "/books/bmstu-981004")["record"]["id"] == "bmstu-981004"
@@ -171,6 +172,7 @@ def run():
     assert assistant_search("ISBN: 9780000011011") == []
     put(directory, "late.json", original)
     compose("restart", "library-service")
+    library = address("library-service")
     until(lambda: call(library, "/ready"), "owner restart after revocation")
     final_report = report()
     assert final_report["imported"] == 3 and final_report["withdrawn"] == 1 and final_report["pending"] == 0
