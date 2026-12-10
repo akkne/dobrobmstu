@@ -54,3 +54,28 @@ async def test_real_candidate_extracts_local_event_with_exact_evidence(
         "startsAt": starts_at,
         "endsAt": ends_at,
     }
+
+
+@pytest.mark.parametrize(
+    ("lang", "text"),
+    [
+        ("ru", "Создай задачу «Подготовка к экзамену по физике» на 45 минут, срок завтра."),
+        (
+            "en",
+            "Create a new exam preparation task named Physics exam review. It takes 45 minutes and is due tomorrow.",
+        ),
+    ],
+)
+async def test_real_candidate_classifies_exam_preparation(settings, lang, text):
+    url = os.getenv("AI_LIVE_OLLAMA_URL")
+    if not url:
+        pytest.skip("Set AI_LIVE_OLLAMA_URL to explicitly evaluate a local candidate")
+    settings = replace(settings, llm_url=url, model=os.getenv("LLM_MODEL", "qwen3.5:4b"))
+    zone = ZoneInfo("Europe/Moscow")
+    now = datetime(2026, 12, 10, 12, tzinfo=zone)
+    async with httpx.AsyncClient(trust_env=False) as client:
+        draft = await PlanningNlp(OllamaPlanner(client, settings)).proposal(text, now, zone, lang)
+    assert not draft.clarifications
+    assert len(draft.newTasks) == 1
+    assert draft.newTasks[0].category == "prep"
+    assert draft.newTasks[0].estimatedMinutes == 45
