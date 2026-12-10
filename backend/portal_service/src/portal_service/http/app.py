@@ -35,7 +35,6 @@ from portal_service.http.contracts import (
     BookingCancelInput,
     BookingDecisionInput,
     BookingRequestInput,
-    DirectConversationInput,
     EventCreateInput,
     GroupPostCreateInput,
     GroupSelectionInput,
@@ -696,43 +695,6 @@ def create_app(
                 for c in convs
             ],
             "nextCursor": None,
-        }
-
-    @app.post("/api/v1/messenger/conversations/direct")
-    def open_direct_conversation(
-        body: DirectConversationInput, caller: CallerDep
-    ) -> dict[str, object]:
-        peer_payload: dict[str, object] = {
-            "id": body.peerId.strip(),
-            "fullName": body.fullName.strip(),
-            "role": body.role,
-            "groupId": body.groupId,
-            "groupName": body.groupName,
-            "leadGroupId": body.leadGroupId,
-            "studyMode": body.studyMode,
-            "faculty": body.faculty,
-            "department": body.department,
-            "officeRoom": body.officeRoom,
-            "disciplines": list(body.disciplines),
-            "contactEmail": body.contactEmail,
-            "avatar": body.avatar,
-            "scheduleTeacherId": body.scheduleTeacherId,
-        }
-        conv = store.open_direct_conversation(
-            user_id=caller.id, peer=peer_payload, now_iso=clk.now().isoformat()
-        )
-        return {
-            "id": conv.id,
-            "titleRu": conv.title_ru,
-            "titleEn": conv.title_en,
-            "initialsRu": conv.initials_ru,
-            "initialsEn": conv.initials_en,
-            "unread": conv.unread,
-            "lastPreviewRu": conv.last_preview_ru,
-            "lastPreviewEn": conv.last_preview_en,
-            "lastTimeRu": conv.last_time_ru,
-            "lastTimeEn": conv.last_time_en,
-            "peer": conv.peer,
         }
 
     @app.get("/api/v1/messenger/conversations/{conversation_id}/messages")

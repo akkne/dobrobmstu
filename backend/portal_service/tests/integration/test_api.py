@@ -26,6 +26,13 @@ class FakeIdentityClient:
             display_name="Тестовый студент",
             role="student",
         ),
+        "lead-token": Caller(
+            id="44444444-4444-4444-4444-444444444444",
+            email="lead@example.test",
+            display_name="Староста",
+            role="lead",
+            lead_group_id="ИУ5-12/4",
+        ),
         "teacher-token": Caller(
             id="22222222-2222-2222-2222-222222222222",
             email="teacher@example.test",
@@ -318,47 +325,41 @@ def test_attachment_is_private_and_idempotent(tmp_path: Path) -> None:
     )
 
 
-def test_direct_conversation_open_is_idempotent_and_isolated(tmp_path: Path) -> None:
+def test_archived_conversations_do_not_recreate_client_supplied_peers(tmp_path: Path) -> None:
     client = _build_client(tmp_path)
+    headers = {"Authorization": "Bearer student-token"}
+    response = client.post(
+        "/api/v1/messenger/conversations/direct",
+        json={"peerId": "client-supplied-id", "fullName": "Данные запроса"},
+        headers=headers,
+    )
+    assert response.status_code == 404
+    assert client.get("/api/v1/messenger/conversations", headers=headers).json()["items"] == []
+
+
+def test_group_events_are_server_persisted_and_only_representative_can_publish(
+    tmp_path: Path,
+) -> None:
+    client = _build_client(tmp_path)
+    route = "/api/v1/group-events"
+    group = "ИУ5-12/4"
     student = {"Authorization": "Bearer student-token"}
-    teacher = {"Authorization": "Bearer teacher-token"}
-    payload = {
-        "peerId": "lead-morozova",
-        "fullName": "Морозова Екатерина Сергеевна",
-        "role": "lead",
-        "groupId": "ИУ5-12/4",
-        "groupName": "ИУ5-12/4",
-        "leadGroupId": "ИУ5-12/4",
-        "studyMode": "fullTime",
-        "faculty": "ИУ",
-        "disciplines": [],
+    lead = {"Authorization": "Bearer lead-token"}
+    body = {
+        "groupId": group,
+        "title": "Собрание группы",
+        "day": "2026-12-10",
+        "start": "13:00",
+        "end": "13:30",
     }
-    first = client.post("/api/v1/messenger/conversations/direct", json=payload, headers=student)
-    assert first.status_code == 200
-    conv = first.json()
-    assert conv["titleRu"] == "Морозова Екатерина Сергеевна"
-    assert conv["initialsRu"] == "МЕ"
-    assert conv["peer"]["role"] == "lead"
-    assert conv["peer"]["leadGroupId"] == "ИУ5-12/4"
-
-    again = client.post("/api/v1/messenger/conversations/direct", json=payload, headers=student)
-    assert again.status_code == 200
-    assert again.json()["id"] == conv["id"]
-
-    listed = client.get("/api/v1/messenger/conversations", headers=student).json()["items"]
-    assert sum(1 for item in listed if item["id"] == conv["id"]) == 1
-
-    msg = client.put(
-        f"/api/v1/messenger/conversations/{conv['id']}/messages/dm-msg-1",
-        json={"text": "Привет, староста!"},
-        headers=student,
-    )
-    assert msg.status_code == 200
-    assert msg.json()["message"]["text"] == "Привет, староста!"
-
-    assert (
-        client.get(
-            f"/api/v1/messenger/conversations/{conv['id']}/messages", headers=teacher
-        ).status_code
-        == 404
-    )
+    assert client.post(route, json=body, headers=student).status_code == 403
+    created = client.post(route, json=body, headers=lead)
+    assert created.status_code == 201
+    assert created.json()["kind"] == "groupEvent"
+    assert client.get(route, params={"groupId": group}, headers=student).json()["items"] == [
+        created.json()
+    ]
+    path = f"{route}/{created.json()['id']}"
+    assert client.delete(path, headers=student).status_code == 404
+    assert client.delete(path, headers=lead).status_code == 204
+    assert client.get(route, params={"groupId": group}, headers=lead).json()["items"] == []

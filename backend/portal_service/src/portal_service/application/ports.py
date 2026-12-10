@@ -340,12 +340,6 @@ class PortalRepository(Protocol):
         """List user's conversations."""
         ...
 
-    def open_direct_conversation(
-        self, *, user_id: str, peer: dict[str, object], now_iso: str
-    ) -> ConversationRecord:
-        """Open or reuse a direct conversation with peer metadata."""
-        ...
-
     def list_messages(self, user_id: str, conversation_id: str) -> list[MessageRecord]:
         """List messages inside conversation."""
         ...
