@@ -182,9 +182,13 @@ def ensure_account(env: dict[str, str], prefix: str, role: str, admin_token: str
 
 def start(env: dict[str, str]) -> None:
     compose("config", "--quiet")
-    print("Запускаем Ollama и загружаем модель.")
+    print("Запускаем Ollama и проверяем наличие модели.")
     compose("up", "--detach", "--wait", "--wait-timeout", "120", "ollama")
-    compose("exec", "-T", "ollama", "ollama", "pull", env["LLM_MODEL"])
+    compose(
+        "exec", "-T", "ollama", "sh", "-ec",
+        'ollama show "$1" >/dev/null 2>&1 || exec ollama pull "$1"',
+        "--", env["LLM_MODEL"],
+    )
 
     print("Собираем и запускаем сервисы портала.")
     compose("up", "--detach", "--build", "--wait", "--wait-timeout", "300")
