@@ -5,6 +5,7 @@ import Link from "next/link";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RoutingDirections, type Directions } from "@/components/shared/RoutingDirections";
+import { DistrictMap } from "@/components/campus/DistrictMap";
 import { RoutingMapView } from "@/components/shared/RoutingMapView";
 import { RoutingSearch } from "@/components/shared/RoutingSearch";
 import {
@@ -81,6 +82,10 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
   const floor = building?.floors.find((item) => item.id === floorId);
   const mapId = floor ? floor.mapId : campus.mapId;
   const map = useRoutingQuery(mapId, (signal, id) => getRoutingMap(campus, id, signal));
+
+  const geographicOverview = campus.slug === "bauman" && !floor && map.status === "ready" &&
+    map.value.kind === "campus" && map.value.quality === "schematic" &&
+    !(directions.status === "ready" && directions.path.segments.some(segment => segment.kind === "line" && segment.mapId === mapId));
 
   const showBuilding = (id: string) => {
     setBuildingId(id);
@@ -161,7 +166,15 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
         {!mapId && <p role="status" className="text-sm text-ink-muted">{tr(lang, "План пока не опубликован.", "This map has not been published yet.")}</p>}
         {mapId && map.status === "loading" && <p role="status" className="text-sm text-ink-muted">{tr(lang, "Загружаем план…", "Loading the map…")}</p>}
         {mapId && map.status === "error" && <RoutingAlert error={map.error} lang={lang} onRefresh={onRefresh} />}
-        {mapId && map.status === "ready" && (
+        {geographicOverview && <DistrictMap lang={lang} selectableCodes={campus.buildings.map(item => item.code)}
+          onChoose={code => {
+            const item = campus.buildings.find(candidate => candidate.code === code);
+            if (item) {
+              showBuilding(item.id);
+              setFloorId(item.floors[0]?.id ?? "");
+            }
+          }} />}
+        {!geographicOverview && mapId && map.status === "ready" && (
           <RoutingMapView map={map.value} lang={lang} onBuilding={showBuilding} onPlace={showPlace}
             buildingId={buildingId} placeId={place?.id}
             path={directions.status === "ready" ? directions.path : undefined}
