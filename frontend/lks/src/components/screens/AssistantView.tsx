@@ -147,7 +147,6 @@ function AssistantSessionView() {
   const [asking, setAsking] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (logRef.current) {
@@ -173,16 +172,6 @@ function AssistantSessionView() {
     if (!question.trim() || asking) return;
     void send(question);
     setQuestion("");
-  };
-
-  const insertCatalogPrefix = () => {
-    const prefix = tr(lang, "Каталог: ", "Library: ");
-    setQuestion((prev) => {
-      const trimmed = prev.trimStart();
-      if (/^(?:Каталог|Library):/i.test(trimmed)) return prev;
-      return `${prefix}${trimmed}`;
-    });
-    inputRef.current?.focus();
   };
 
   const firstName = ssoUser?.displayName?.trim().split(/\s+/)[0] ?? "";
@@ -407,7 +396,6 @@ function AssistantSessionView() {
               {tr(lang, "Спросить помощника", "Ask the assistant")}
             </label>
             <input
-              ref={inputRef}
               id="burmalstu-ai-input"
               type="text"
               maxLength={300}
@@ -431,17 +419,6 @@ function AssistantSessionView() {
               <span className="hidden sm:inline">{tr(lang, "Спросить", "Ask")}</span>
             </PrimaryPill>
           </form>
-
-          <p className="text-center text-[11.5px] text-ink-muted">
-            {tr(lang, "Поиск по библиотеке НТБ — начните запрос с ", "Library search — start your query with ")}
-            <button
-              type="button"
-              onClick={insertCatalogPrefix}
-              className="font-semibold text-accent-text hover:underline cursor-pointer"
-            >
-              {tr(lang, "«Каталог:»", "“Library:”")}
-            </button>
-          </p>
         </div>
       </div>
     </InteractiveCard>

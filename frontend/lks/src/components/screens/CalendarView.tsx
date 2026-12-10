@@ -3,20 +3,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, LogOut, Plus, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Sparkles } from "lucide-react";
 import { IntegrationDayEvents } from "@/components/integrations/IntegrationEvents";
 import { LiveCalendarAgenda } from "@/components/shared/LiveCalendarAgenda";
 import { LiveTeacherAgenda } from "@/components/shared/LiveTeacherAgenda";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
-import { Chip } from "@/components/ui/Badges";
-import { DangerPill, GlassPill, RoundButton } from "@/components/ui/Buttons";
+import { GlassPill, RoundButton } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { fetchTeachers } from "@/lib/api/portal";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
 import { localDate } from "@/lib/domain/personal-calendar";
@@ -65,7 +63,6 @@ export function CalendarView() {
     scheduleLoading,
     scheduleError,
     retrySchedule,
-    signOut,
   } = usePortal();
 
   const live = authMode === "live" && ssoUser !== null;
@@ -261,25 +258,10 @@ export function CalendarView() {
         title={title}
         subtitle={calendarMode === "teacher" ? [activeTeacherName, subtitle].filter(Boolean).join(" · ") || undefined : subtitle || undefined}
         actions={
-          <>
-            {authMode === "live" && ssoUser && (
-              <>
-                <Chip neutral className="max-w-[220px] truncate">{ssoUser.displayName}</Chip>
-                <DangerPill
-                  onClick={() => {
-                    void signOut().then(() => openAuthAfterSignOut(lang));
-                  }}
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  <span>{tr(lang, "Выйти", "Sign out")}</span>
-                </DangerPill>
-              </>
-            )}
-            <GlassPill onClick={() => openDialog("personal-event")}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {tr(lang, "Добавить событие", "Add event")}
-            </GlassPill>
-          </>
+          <GlassPill onClick={() => openDialog("personal-event")}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {tr(lang, "Добавить событие", "Add event")}
+          </GlassPill>
         }
       />
 

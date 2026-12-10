@@ -10,21 +10,22 @@ const light = {
   canvas: "#F5F8FD", glass: "rgba(255,255,255,.80)", dock: "rgba(255,255,255,.82)",
   edge: "rgba(186,206,235,.60)", inset: "rgba(241,246,253,.92)", ink: "#0F172A",
   muted: "#5B677A", accent: "#0558CC", cta: "#0B74FF", selected: "#E3EEFF",
-  glow: "rgba(166,204,255,.55)", danger: "#8F2639", dark: false,
+  glow: "rgba(166,204,255,.55)", danger: "#8F2639", warning: "#9A5B00", dark: false,
 };
 const dark = {
   canvas: "#070C18", glass: "rgba(23,34,58,.88)", dock: "rgba(20,30,52,.88)",
   edge: "rgba(148,180,235,.22)", inset: "rgba(10,16,30,.74)", ink: "#F1F5F9",
   muted: "#94A3B8", accent: "#8EC0FF", cta: "#1B72F5", selected: "rgba(59,142,255,.18)",
-  glow: "rgba(28,100,242,.23)", danger: "#FFACB9", dark: true,
+  glow: "rgba(28,100,242,.23)", danger: "#FFACB9", warning: "#FCD34D", dark: true,
 };
 export const palettes = { light, dark };
 export const PaletteContext = createContext(light);
 export const usePalette = () => useContext(PaletteContext);
 
-export function Label({ children, kind = "body" }: { children: ReactNode; kind?: "body" | "muted" | "accent" | "title" | "heading" | "metric" }) {
+export function Label({ children, kind = "body" }: { children: ReactNode; kind?: "body" | "muted" | "accent" | "warning" | "danger" | "title" | "heading" | "metric" }) {
   const p = usePalette();
-  const color = kind === "muted" ? p.muted : kind === "accent" ? p.accent : p.ink;
+  const color = kind === "muted" ? p.muted : kind === "accent" ? p.accent
+    : kind === "warning" ? p.warning : kind === "danger" ? p.danger : p.ink;
   return <Text accessibilityRole={kind === "title" || kind === "heading" ? "header" : undefined}
     style={[styles[kind], { color }]}>{children}</Text>;
 }
@@ -143,5 +144,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 21, fontVariant: ["tabular-nums"] },
   muted: { fontSize: 13, lineHeight: 18, fontVariant: ["tabular-nums"] },
   accent: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  warning: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  danger: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
   metric: { fontSize: 29, fontWeight: "700", fontVariant: ["tabular-nums"], letterSpacing: -0.9 },
 });

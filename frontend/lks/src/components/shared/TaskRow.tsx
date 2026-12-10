@@ -29,28 +29,31 @@ export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdi
   const nextSlot = deadline?.nextSlot;
   const highPriority = !task.done && task.priority === "high";
   const description = [task.subject, task.description].filter(Boolean).join(" · ");
+  const TaskDetails = deadline ? "div" : "label";
 
   return (
     <div className={deadline ? "deadline-task grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 rounded-xl border pr-1.5" : "flex min-w-0 items-center gap-1"}>
-      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 ${
-        deadline ? "pt-2" : "min-h-[49px] py-2.5 transition-colors hover:bg-inset"
+      <TaskDetails className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl ${
+        deadline ? "px-3 pt-2" : "min-h-[49px] cursor-pointer px-2 py-2.5 transition-colors hover:bg-inset"
       }`}>
-        <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
-          <input
-            type="checkbox"
-            checked={task.done}
-            disabled={pending}
-            onChange={(e) => onToggle ? onToggle(e.target.checked) : toggleTask(task.id, e.target.checked)}
-            aria-label={task.title}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className="grid h-[19px] w-[19px] place-items-center rounded-full border-[1.5px] border-placeholder bg-transparent transition-all duration-200 peer-checked:scale-105 peer-checked:border-accent-cta peer-checked:bg-accent-cta peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
-          >
-            {task.done && <Check className="h-3 w-3 text-accent-cta-ink stroke-[2.6]" />}
+        {!deadline && (
+          <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
+            <input
+              type="checkbox"
+              checked={task.done}
+              disabled={pending}
+              onChange={(e) => onToggle ? onToggle(e.target.checked) : toggleTask(task.id, e.target.checked)}
+              aria-label={task.title}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className="grid h-[19px] w-[19px] place-items-center rounded-full border-[1.5px] border-placeholder bg-transparent transition-all duration-200 peer-checked:scale-105 peer-checked:border-accent-cta peer-checked:bg-accent-cta peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
+            >
+              {task.done && <Check className="h-3 w-3 text-accent-cta-ink stroke-[2.6]" />}
+            </span>
           </span>
-        </span>
+        )}
         <span className="min-w-0 flex-1 wrap-anywhere">
           <span className="flex items-center gap-1.5 min-w-0">
             {highPriority && !groupedByDate && (
@@ -92,7 +95,7 @@ export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdi
             {task.priority === "high" ? ` · ${tr(lang, "Высокий приоритет", "High priority")}` : ""}
           </span>
         )}
-      </label>
+      </TaskDetails>
       {canEdit && (
         <RoundButton
           ghost
@@ -109,7 +112,7 @@ export function TaskRow({ task, groupedByDate = false, deadline, onToggle, onEdi
         </RoundButton>
       )}
       {deadline && (
-        <div className="col-start-1 row-start-2 mb-1.5 ml-[2.375rem] flex min-h-6 flex-wrap items-center gap-x-2 gap-y-0.5 pr-1 text-[11px] text-accent-text">
+        <div className="col-start-1 row-start-2 mb-1.5 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-0.5 px-3 text-[11px] text-accent-text">
           <span className="tabular-num">
             <time dateTime={task.date} className="font-semibold">{date}</time>
             {" · "}{duration}

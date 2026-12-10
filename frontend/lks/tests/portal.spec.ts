@@ -100,6 +100,8 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     const deadlines = page.getByRole("region", { name: "Ближайшие дедлайны" });
     const calendar = page.getByRole("region", { name: "Календарь", exact: true });
     await expect(deadlines.getByRole("listitem")).toHaveCount(3);
+    await expect(deadlines.getByRole("checkbox", { includeHidden: true })).toHaveCount(0);
+    await expect(deadlines.getByRole("link", { name: "Все задачи" })).toHaveAttribute("href", "/study");
     await expect(calendar).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Заметки", exact: true })).toHaveCount(0);
     const inbox = page.getByRole("region", { name: "Входящие" });
@@ -136,6 +138,8 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     const deadlinesEn = page.getByRole("region", { name: "Upcoming deadlines" });
     const calendarEn = page.getByRole("region", { name: "Calendar", exact: true });
     const inboxEn = page.getByRole("region", { name: "Inbox" });
+    await expect(deadlinesEn.getByRole("checkbox", { includeHidden: true })).toHaveCount(0);
+    await expect(deadlinesEn.getByRole("link", { name: "All tasks" })).toHaveAttribute("href", "/study");
     await expect(inboxEn.getByRole("searchbox", { name: "Search messages" })).toBeVisible();
     await expect(inboxEn.getByRole("button", { name: "Documents", exact: true })).toHaveCount(0);
     await expect(deadlinesEn.getByRole("button", { name: /Planned.*\d{2}:\d{2}/ }).first()).toBeVisible();
@@ -366,6 +370,25 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await page.locator('form button[type="submit"]').click();
 
     await expect(page.getByText("Добрый день! Вопрос по практике.").last()).toBeVisible();
+  });
+
+  test("room details are available from the campus map in both languages", async ({ page }) => {
+    await page.goto("/rooms");
+
+    const views = [
+      { lang: "ru", details: "Карточка", map: "Карта кампуса", open: "Открыть карточку", list: "Список" },
+      { lang: "en", details: "Details", map: "Campus map", open: "Open room details", list: "List" },
+    ] as const;
+
+    for (const { lang, details, map, open, list } of views) {
+      await switchLanguage(page, lang);
+      await expect(page.getByRole("heading", { name: "637к", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: details, exact: true })).toHaveCount(0);
+
+      await page.getByRole("button", { name: map, exact: true }).click();
+      await expect(page.getByRole("link", { name: open, exact: true })).toHaveAttribute("href", "/room/637k");
+      await page.getByRole("button", { name: list, exact: true }).click();
+    }
   });
 
   test("university widgets QR, teacher room booking and admin approval", async ({ page }) => {

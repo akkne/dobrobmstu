@@ -5,7 +5,7 @@ export type Route =
   | { name: "overview" | "study" | "ai" | "messages" | "university" |
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
     "notes" | "tasks" | "planner" | "requests" | "retakes" | "lead" |
-    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "calling" }
+    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "calling" | "campusNavigation" }
   | { name: "calendar"; day?: string }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
@@ -37,6 +37,7 @@ export const titles: Record<Screen, [string, string]> = {
   task: ["Задача", "Task"], note: ["Заметка", "Note"], event: ["Событие", "Event"],
   booking: ["Заявка на аудиторию", "Room request"], teacher: ["Преподаватель", "Instructor"],
   calling: ["Онлайн-лекции", "Live lectures"],
+  campusNavigation: ["Навигация по кампусу", "Campus navigation"],
   classroomReservation: ["Быстрое бронирование", "Instant classroom reservation"],
 };
 

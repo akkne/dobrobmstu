@@ -294,6 +294,10 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
 
   await page.goto("/calendar?date=2026-12-09");
   await expect(page.getByText("Загрузка календаря…")).toBeVisible();
+  const calendarContent = page.getByRole("main");
+  await expect(calendarContent.getByRole("button", { name: "Добавить событие", exact: true })).toBeVisible();
+  await expect(calendarContent.getByText(account.displayName, { exact: true })).toHaveCount(0);
+  await expect(calendarContent.getByRole("button", { name: "Выйти", exact: true })).toHaveCount(0);
   gate.resolve();
   const early = page.getByRole("link", { name: /Линейная алгебра/ }).first();
   const late = page.getByRole("link", { name: /Базы данных/ }).first();
@@ -311,6 +315,9 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await switchLanguage(page, "en");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-11");
   await expect(early).toBeVisible();
+  await expect(calendarContent.getByRole("button", { name: "Add event", exact: true })).toBeVisible();
+  await expect(calendarContent.getByText(account.displayName, { exact: true })).toHaveCount(0);
+  await expect(calendarContent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
 });
 
 test("assistant quick and typed questions use the gateway and localize service errors", async ({ page }) => {
@@ -333,9 +340,8 @@ test("assistant quick and typed questions use the gateway and localize service e
   await page.goto("/ai");
   await expect(page.getByText("Спросите о расписании или книгах НТБ")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Чем помочь сегодня, Student\?/ })).toBeVisible();
-  await page.getByRole("button", { name: "«Каталог:»" }).click();
-  await expect(page.locator("#burmalstu-ai-input")).toHaveValue("Каталог: ");
-  await page.locator("#burmalstu-ai-input").clear();
+  await expect(page.getByText(/Поиск по библиотеке НТБ — начните запрос/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "«Каталог:»", exact: true })).toHaveCount(0);
 
   const quickQuestion = page.getByRole("button", { name: "Во сколько начинается следующая пара?" });
   await quickQuestion.click();
@@ -345,6 +351,8 @@ test("assistant quick and typed questions use the gateway and localize service e
   await expect(page.getByText("Ответ из API")).toBeVisible();
 
   await switchLanguage(page, "en");
+  await expect(page.getByText(/Library search — start your query/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "“Library:”", exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Ask the assistant" }).fill("Who teaches my next class?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const error = page.getByRole("alert").filter({ hasText: "The model is temporarily unavailable." });
@@ -472,7 +480,8 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.getByRole("link", { name: /Календарь/ }).click();
   await expect(page).toHaveURL(/\/calendar$/);
 
-  await page.getByRole("button", { name: "Выйти", exact: true }).click();
+  await page.getByRole("button", { name: /Профиль:/ }).click();
+  await page.getByRole("dialog", { name: "Аккаунт" }).getByRole("button", { name: "Выйти", exact: true }).click();
   // Release Account A's delayed assistant response while sign-out is completing
   lateAssistantGate.resolve();
   logoutGate.resolve();
