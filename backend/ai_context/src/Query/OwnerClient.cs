@@ -49,7 +49,7 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
     }
 
     public async Task<IReadOnlyList<CatalogLesson>?> CatalogLessonsAsync(string group, DateTimeOffset from, DateTimeOffset to, bool firstOnly,
-        SessionHeaders session, CancellationToken ct)
+        SessionHeaders session, CancellationToken ct, bool includeOngoing = false)
     {
         var url = $"/api/v1/schedule-catalog/groups/schedule?group={Uri.EscapeDataString(group)}&from={ScheduleInstant(from)}&to={ScheduleInstant(to)}";
         var page = await GetAsync("scheduling", url, session, ct);
@@ -58,7 +58,7 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
         foreach (var item in page.Value.GetProperty("items").EnumerateArray())
         {
             if (!item.GetProperty("startsAt").TryGetDateTimeOffset(out var start)) throw new QueryFailure(503, "incomplete_schedule");
-            if (start < from || start >= to) continue;
+            if (!includeOngoing && start < from || start >= to) continue;
             var id = item.GetProperty("id").GetString();
             var title = item.GetProperty("title").GetString();
             if (!item.GetProperty("endsAt").TryGetDateTimeOffset(out var end)) throw new QueryFailure(503, "incomplete_schedule");
@@ -69,6 +69,15 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
             if (lessons.Count > 100) throw new QueryFailure(503, "too_many_results");
         }
         return lessons;
+    }
+
+    public async Task<JsonElement> TimeAdviceAsync(DateTimeOffset from, DateTimeOffset to, IReadOnlyList<CatalogLesson> lessons, SessionHeaders session, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/internal/v1/planner/time-advice")
+        {
+            Content = JsonContent.Create(new { from, to, busy = lessons.Select(l => new { l.StartsAt, l.EndsAt }) })
+        };
+        return await SendAsync("planner", request, session, ct) ?? throw new QueryFailure(503, "owner_unavailable");
     }
 
     public async Task<CurrentFact?> ReadAsync(string source, string kind, string id, SessionHeaders session, CancellationToken ct)
@@ -134,6 +143,11 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
     private async Task<JsonElement?> GetAsync(string owner, string path, SessionHeaders session, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        return await SendAsync(owner, request, session, ct);
+    }
+
+    private async Task<JsonElement?> SendAsync(string owner, HttpRequestMessage request, SessionHeaders session, CancellationToken ct)
+    {
         session.Apply(request);
         using var client = factory.CreateClient(owner);
         using var response = await client.SendAsync(request, ct);

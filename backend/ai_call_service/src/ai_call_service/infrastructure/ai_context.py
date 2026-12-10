@@ -12,6 +12,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, V
 
 from ai_call_service.domain.errors import ServiceError
 from ai_call_service.domain.models import Book, Lesson, Operation, Plan, Snapshot, Teacher
+from ai_call_service.domain.time_advice import TimeAdvice
 from ai_call_service.infrastructure.sso import SSO_COOKIE
 
 ScheduleIntent = Literal["nextLesson", "nextLessonTeacher", "scheduleOnDate"]
@@ -37,7 +38,12 @@ class Contract(BaseModel):
 
 class ContextQuery(Contract):
     intent: Literal[
-        "groupAccess", "nextLesson", "nextLessonTeacher", "scheduleOnDate", "librarySearch"
+        "groupAccess",
+        "nextLesson",
+        "nextLessonTeacher",
+        "scheduleOnDate",
+        "librarySearch",
+        "timeAdvice",
     ]
     groupId: str | None = None
     query: str | None = None
@@ -205,6 +211,13 @@ class ContextSession:
         except (httpx.HTTPError, TimeoutError, ValueError):
             pass
         raise ServiceError("context_unavailable")
+
+    async def time_advice(self, group_id: str | None) -> TimeAdvice:
+        body = await self._post(ContextQuery(intent="timeAdvice", groupId=group_id))
+        try:
+            return TimeAdvice.model_validate_json(body)
+        except ValidationError:
+            raise ServiceError("context_unavailable") from None
 
     async def authorize(self, user_id: UUID, group_id: str, now: datetime) -> None:
         await self._query(ContextQuery(intent="groupAccess", groupId=group_id))

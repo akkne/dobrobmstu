@@ -12,7 +12,7 @@ class QuestionInput(BaseModel):
 
 
 class SourceOutput(BaseModel):
-    kind: Literal["lesson", "teacher", "book"]
+    kind: Literal["lesson", "teacher", "book", "planner"]
     id: str
     groupId: str | None
     startsAt: datetime | None = None

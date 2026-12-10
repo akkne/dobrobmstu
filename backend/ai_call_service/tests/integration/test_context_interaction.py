@@ -184,3 +184,58 @@ async def test_profile_group_schedule_without_browser_group(settings):
         assert response.status_code == 200
         assert "Иванов" in response.json()["text"]
         assert response.json()["sources"][0]["groupId"] == "ИУ5-12/4"
+
+
+async def test_time_management_question_answers_from_session_context(settings):
+    start = NOW + timedelta(hours=1)
+
+    def peer(request):
+        assert request.headers["Authorization"] == "Bearer learner"
+        assert json.loads(request.content) == {"intent": "timeAdvice"}
+        return httpx.Response(
+            200,
+            json={
+                "from": NOW.isoformat(),
+                "to": (NOW + timedelta(days=2)).isoformat(),
+                "groupName": "МТ2-91",
+                "advice": {
+                    "timeZone": "Europe/Moscow",
+                    "taskCount": 1,
+                    "breakMinutes": 10,
+                    "nearestDueAt": None,
+                    "remainingMinutes": 0,
+                    "suggestions": [
+                        {
+                            "title": "Подготовить доклад",
+                            "startsAt": start.isoformat(),
+                            "endsAt": (start + timedelta(minutes=45)).isoformat(),
+                        }
+                    ],
+                },
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(peer)) as peers:
+        context = ContextProjections(peers, "http://context", "test-secret", 1, settings.timezone)
+        app = build_app(settings, _Authenticated(), context, None, lambda: NOW)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://ai"
+        ) as client:
+            for lang, question in [
+                ("ru", "Как мне лучше распределить время?"),
+                ("en", "How should I manage my time?"),
+            ]:
+                response = await client.post(
+                    "/api/v1/assistant/questions",
+                    json={"question": question},
+                    headers={"Authorization": "Bearer learner", "Accept-Language": lang},
+                )
+                assert response.status_code == 200
+                reply = response.json()
+                assert reply["intent"] == "workload_plan"
+                assert reply["sources"][0]["kind"] == "planner"
+                assert response.headers["X-Portal-Answer-Source"] == "with_source"
+                assert all(
+                    value in reply["text"]
+                    for value in ("МТ2-91", "Подготовить доклад", "13:00–13:45")
+                )

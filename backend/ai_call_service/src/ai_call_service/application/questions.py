@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from ai_call_service.application.ports import Planner, Projections, QuestionContext
 from ai_call_service.domain.errors import ServiceError
 from ai_call_service.domain.models import Answer, Operation, Plan, Source
+from ai_call_service.domain.time_advice import TimeAdvice
 
 
 def local(language: str, ru: str, en: str) -> str:
@@ -66,6 +67,8 @@ class Questions:
                 raise ServiceError("model_invalid_response")
             return await self.library_answer(self.context, plan.query.strip(), language)
         if plan.operation == Operation.WORKLOAD_PLAN:
+            if self.context is not None:
+                return self.advice_answer(await self.context.time_advice(group_id), language)
             return Answer(
                 local(
                     language,
@@ -191,12 +194,109 @@ class Questions:
         return Answer("\n".join(lines), tuple(sources.values()), schedule_date=answer_day)
 
     @staticmethod
+    def advice_answer(context: TimeAdvice, language: str) -> Answer:
+        advice = context.advice
+        zone = ZoneInfo(advice.time_zone)
+        lines = [
+            local(language, "План на ближайшие 48 часов", "Plan for the next 48 hours")
+            + f" ({zone.key})"
+        ]
+        if context.group_name:
+            lines.append(
+                local(
+                    language,
+                    f"Учтены пары группы {context.group_name} и ваш личный календарь.",
+                    f"I checked the timetable for {context.group_name} and your personal calendar.",
+                )
+            )
+        else:
+            lines.append(
+                local(
+                    language,
+                    "Расчёт по личному календарю. Учебная группа не выбрана.",
+                    "Based on your personal calendar. No study group is selected.",
+                )
+            )
+        if advice.task_count:
+            lines.append(
+                local(
+                    language,
+                    f"Задач, которым ещё нужно время: {advice.task_count}.",
+                    f"Tasks that still need time: {advice.task_count}.",
+                )
+            )
+            if advice.nearest_due_at:
+                due = advice.nearest_due_at.astimezone(zone)
+                lines.append(
+                    local(
+                        language,
+                        f"Ближайший срок среди них — {due:%d.%m %H:%M}.",
+                        f"The earliest deadline is {due:%Y-%m-%d %H:%M}.",
+                    )
+                )
+        else:
+            lines.append(
+                local(
+                    language,
+                    "Задач, для которых нужно выделить время, пока нет.",
+                    "There are no tasks that still need a study block.",
+                )
+            )
+        for slot in advice.suggestions:
+            start = slot.starts_at.astimezone(zone)
+            end = slot.ends_at.astimezone(zone)
+            activity = slot.title or local(
+                language,
+                "повторите материал последней пары",
+                "review the material from your last class",
+            )
+            lines.append(f"• {start:%d.%m %H:%M}–{end:%H:%M} — {activity}.")
+        if not advice.suggestions:
+            lines.append(
+                local(
+                    language,
+                    "Подходящего блока в пределах выбранных часов и сроков нет. Проверьте ближайший срок и доступные часы в планировщике.",
+                    "No block fits your study hours and deadlines. Review your next deadline and availability in the planner.",
+                )
+            )
+        elif advice.break_minutes:
+            lines.append(
+                local(
+                    language,
+                    f"Между учебными блоками оставляйте {advice.break_minutes} мин на перерыв.",
+                    f"Leave {advice.break_minutes} min between study blocks.",
+                )
+            )
+        if advice.remaining_minutes:
+            lines.append(
+                local(
+                    language,
+                    f"В этот период не поместилось ещё {advice.remaining_minutes} мин работы.",
+                    f"Another {advice.remaining_minutes} min of work did not fit in this period.",
+                )
+            )
+        source = Source(
+            "planner",
+            "time-advice",
+            None,
+            href="/planner",
+            label=local(language, "Открыть планировщик", "Open planner"),
+        )
+        return Answer("\n".join(lines), (source,), intent="workload_plan")
+
+    @staticmethod
     def select_group(language: str) -> Answer:
         return Answer(local(language, "Выберите учебную группу.", "Select a study group."))
 
     async def plan(self, question: str, now: datetime, language: str) -> Plan:
         normalized = " ".join(question.casefold().replace("ё", "е").split()).rstrip("?!.")
 
+        if re.fullmatch(
+            r"как (?:мне )?(?:лучше )?(?:распределить|распланировать|организовать) (?:сво[её] )?время|"
+            r"how (?:can|should|do) i (?:best |better )?(?:manage|plan|organize|allocate) my time",
+            normalized,
+        ):
+            return Plan(Operation.WORKLOAD_PLAN)
         dated = re.fullmatch(
             r"(?:(?:что|че) (?:там )?(?:у меня )?(?:по парам|с (?:парами|расписанием))|(?:какие|все) (?:у меня )?(?:пары|занятия)|расписание|"
             r"(?:покажи|перечисли) (?:мне )?(?:все )?(?:пары|расписание)) (?:у меня )?(?:на )?(сегодня|завтра|зватра)|"

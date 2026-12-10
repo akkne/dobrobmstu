@@ -106,7 +106,7 @@ class OllamaPlanner:
             "Otherwise choose: next_lesson (next class time or room), "
             "next_lesson_teacher, schedule_on_date (today, tomorrow, or one clear date), "
             f"{catalog_instructions}"
-            "workload_plan (draft study tasks around deadlines, timetable and free time), "
+            "workload_plan (personal time management advice or scheduling study tasks around deadlines and free time), "
             "create_event (explicitly add a personal calendar event), and feature_help (questions "
             "specifically about using the study planner). Other, unclear or mixed "
             "requests are unsupported. Set day=null except for schedule_on_date (YYYY-MM-DD). "

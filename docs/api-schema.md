@@ -74,7 +74,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 | --- | --- | --- |
 | GET /groups | Вошедший пользователь | 200, список доступных групп с id и name |
 | GET /groups/{groupId}/schedule | Доступ к группе. Параметры from и to задают интервал | 200, занятия с id, title, startsAt, endsAt, room. Пустой список допустим |
-| POST /assistant/questions | Активная сессия. Обязательное поле question, необязательное groupId. AI Context проверяет выбранную группу либо определяет её из серверного выбора, SSO и учебного членства | 200, text, sources, action и intent. Намерения workload_plan, create_event и feature_help открывают планировщик по действию пользователя |
+| POST /assistant/questions | Активная сессия. Обязательное поле question, необязательное groupId. AI Context проверяет выбранную группу либо определяет её из серверного выбора, SSO и учебного членства | 200, text, sources, action и intent. Для workload_plan AI Context возвращает персональный расчёт на 48 часов. Намерения workload_plan, create_event и feature_help открывают планировщик по действию пользователя |
 
 Пример вопроса при выбранной учебной группе и ответ до начала занятия:
 

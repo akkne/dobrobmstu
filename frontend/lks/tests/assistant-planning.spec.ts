@@ -162,9 +162,12 @@ test("uses the student's profile group when the directory has no membership", as
   await page.route("**/api/v1/users/me/student-profile", route => route.fulfill({ json: {
     studentProfile: { fullName: "Student", groupId: name, groupName: name, studentIdNumber: "123", studyMode: "fullTime" },
   } }));
+  let turns = 0;
   await page.route("**/api/v1/assistant/questions", route => {
-    expect(route.request().postDataJSON().groupId).toBe(name);
-    return route.fulfill({ json: { text: "Алгебра 10:00", sources: [], action: null } });
+    const body = route.request().postDataJSON();
+    expect(body.groupId).toBe(name);
+    expect(body.previousScheduleDate).toBe(turns++ === 0 ? undefined : "2026-12-11");
+    return route.fulfill({ json: { text: "Алгебра 10:00", scheduleDate: "2026-12-11", sources: [], action: null } });
   });
   await page.goto("/ai");
   for (const [label, input, button] of [
@@ -172,7 +175,7 @@ test("uses the student's profile group when the directory has no membership", as
     [`Academic group: ${name}. Change`, "Ask the assistant", "Ask"],
   ]) {
     await expect(page.getByRole("button", { name: label })).toBeVisible();
-    await page.getByRole("textbox", { name: input }).fill("Расписание на завтра?");
+    await page.getByRole("textbox", { name: input }).fill(button === "Спросить" ? "Расписание на завтра?" : "List all classes");
     await page.getByRole("button", { name: button, exact: true }).click();
     await expect(page.getByText("Алгебра 10:00").last()).toBeVisible();
     if (button === "Спросить") {
@@ -181,4 +184,5 @@ test("uses the student's profile group when the directory has no membership", as
       await page.keyboard.press("Escape");
     }
   }
+  await expect.poll(() => turns).toBe(2);
 });

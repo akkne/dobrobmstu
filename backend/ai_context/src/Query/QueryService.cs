@@ -12,7 +12,7 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
     {
         var user = await owners.VerifyUserAsync(session, ct);
         var schedule = request.Intent is "nextLesson" or "nextLessonTeacher" or "scheduleOnDate";
-        if (request.GroupId != null && !(schedule ? ScheduleGroup.ValidName(request.GroupId) : Streams.Identifier(request.GroupId))) throw Invalid();
+        if (request.GroupId != null && !((schedule || request.Intent == "timeAdvice") ? ScheduleGroup.ValidName(request.GroupId) : Streams.Identifier(request.GroupId))) throw Invalid();
         if (request.GroupId != null && request.Intent is "changes" or "current" or "search")
             await owners.VerifyGroupAsync(request.GroupId, session, ct);
         var facts = new List<CurrentFact>();
@@ -26,6 +26,20 @@ public sealed class QueryService(ContextDb db, IOwners owners, ISearchIndex inde
                 if (current == null || !await InGroupAsync(current, request.GroupId, session, ct)) throw new QueryFailure(404, "hidden");
                 facts.Add(current);
                 break;
+            case "timeAdvice":
+                var from = clock.GetUtcNow();
+                var until = from.AddDays(2);
+                ScheduleGroup? adviceGroup = null;
+                try { adviceGroup = await owners.ScheduleGroupAsync(request.GroupId, user, session, ct); }
+                catch (QueryFailure failure) when (failure.Code == "group_required") { }
+                IReadOnlyList<CatalogLesson>? published = null;
+                if (adviceGroup != null)
+                {
+                    published = await owners.CatalogLessonsAsync(adviceGroup.Name, from, until, false, session, ct, includeOngoing: true);
+                    if (published == null && !adviceGroup.FromDirectory) throw new QueryFailure(503, "incomplete_schedule");
+                }
+                var advice = await owners.TimeAdviceAsync(from, until, published ?? [], session, ct);
+                return new { from, to = until, groupName = adviceGroup?.Name, advice };
             case "groupAccess":
                 if (request.GroupId == null) throw Invalid();
                 await owners.VerifyGroupAsync(request.GroupId, session, ct);

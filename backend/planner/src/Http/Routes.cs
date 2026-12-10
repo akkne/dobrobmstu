@@ -68,6 +68,8 @@ public static class Routes
         planner.MapPost("/study-blocks", async (HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => Created(await calendar.BlockAsync(User(h), null, body, ct), "study-blocks"));
         planner.MapPatch("/study-blocks/{id:guid}", (Guid id, HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => calendar.BlockAsync(User(h), id, body, ct));
 
+        authenticated.MapPost("/internal/v1/planner/time-advice", (HttpContext http, JsonObject body, Proposals proposals, CancellationToken ct) =>
+            proposals.AdviseAsync(User(http), body, ct));
         planner.MapGet("/preferences", (HttpContext h, Preferences prefs, CancellationToken ct) => prefs.ViewAsync(User(h), ct));
         planner.MapPut("/preferences", (HttpContext h, JsonObject body, Preferences prefs, CancellationToken ct) => prefs.SaveAsync(User(h), body, ct));
         planner.MapPost("/proposals", async (HttpContext h, JsonObject body, Proposals proposals, CancellationToken ct) => Created(await proposals.CreateAsync(User(h), body, ct), "proposals"));

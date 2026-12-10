@@ -70,3 +70,7 @@ curl -sS -X POST http://ai-context:8080/internal/v1/context/query \
 `GET /internal/v1/context/support-documents/{service}` принимает `X-Support-Documents-Key` и возвращает `{documents}`. Службы — `academic`, `it`, `facilities`, `library`. В каждом документе есть `id`, `version`, `service`, `titleRu`, `titleEn`, `textRu`, `textEn`. Без действующего ключа ответ `401`, без документов для заданной службы `404`. В Gateway маршрут отсутствует. API включается при установке `SupportDocuments__ApiKey`.
 
 `GET /internal/v1/operations/overview` предназначен для внутренней сети и возвращает `{updatedAt,pending,retrying,oldestPendingAt,rejected,lastEventAt}`. Публичный доступ проходит через административный маршрут Gateway.
+
+## Распределение времени
+
+`{"intent":"timeAdvice"}` принимает необязательную `groupId`. Горизонт задают серверные часы, от текущего момента до конца следующих 48 часов. AI Context разрешает группу тем же способом, что для расписания, и передаёт опубликованные интервалы, включая уже начавшиеся пары, в [Planner](../../planner/docs/api-schema.md#совет-о-времени-для-ai-context). Ответ имеет поля `from, to, groupName, advice`. Без определённой группы `groupName` равен null, а Planner учитывает личный календарь и доступные ему учебные назначения. Ошибка чтения обязательного источника даёт 503.

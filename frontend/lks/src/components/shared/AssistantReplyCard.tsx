@@ -48,6 +48,14 @@ export function AssistantReplyCard({
         {reply.sources.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {reply.sources.map((src) => {
+              if (src.kind === "planner" && reply.intent === "workload_plan") {
+                return (
+                  <Link key="planner" className="btn-glass-pill" href="/planner"
+                    onClick={() => setAssistantHandoff({ intent: "workload_plan", text: question })}>
+                    {tr(lang, "Открыть планировщик", "Open planner")}
+                  </Link>
+                );
+              }
               if (src.kind === "teacher" && src.href && /^\/api\/v1\/teachers\/[A-Za-z0-9_.-]+$/.test(src.href)) {
                 return (
                   <Link key={`teacher-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px] min-w-0 max-w-full">
@@ -103,7 +111,7 @@ export function AssistantReplyCard({
           </div>
         )}
 
-        {reply.intent && (
+        {reply.intent && !reply.sources.some((source) => source.kind === "planner") && (
           <div>
             <Link
               className="btn-glass-pill"

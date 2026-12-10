@@ -48,9 +48,15 @@ public sealed class QueryHttpTests
         });
         builder.AddContextService();
         builder.Services.RemoveAll<IHostedService>();
-        foreach (var name in new[] { "sso", "scheduling", "elastic", "academic_directory", "portal" })
+        foreach (var name in new[] { "sso", "scheduling", "elastic", "academic_directory", "portal", "planner" })
             builder.Services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new PeerHandler(request =>
             {
+                if (name == "planner")
+                {
+                    Assert.Equal("/internal/v1/planner/time-advice", request.RequestUri!.AbsolutePath);
+                    Assert.Equal(HttpMethod.Post, request.Method);
+                    return Json(new { taskCount = 1 });
+                }
                 if (name == "portal")
                 {
                     Assert.Equal("/api/v1/academic/me/group", request.RequestUri!.AbsolutePath);
@@ -182,6 +188,9 @@ public sealed class QueryHttpTests
         var byProfile = await Query(implicitGroup);
         Assert.Equal("ИУ5-12/4", byProfile.GetProperty("groupId").GetString());
         Assert.Equal("Ivanov", byProfile.GetProperty("catalogLessons")[0].GetProperty("teacher").GetString());
+        var advice = await Query(new { intent = "timeAdvice" });
+        Assert.Equal("ИУ5-12/4", advice.GetProperty("groupName").GetString());
+        Assert.Equal(1, advice.GetProperty("advice").GetProperty("taskCount").GetInt32());
         selected = "ИУ6-13";
         Assert.Equal(selected, (await Query(implicitGroup)).GetProperty("groupId").GetString());
         await Query(new { next.intent, next.from, next.to, groupId = "unknown" }, HttpStatusCode.NotFound);

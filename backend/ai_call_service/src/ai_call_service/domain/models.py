@@ -60,7 +60,7 @@ class Book:
 
 @dataclass(frozen=True)
 class Source:
-    kind: Literal["lesson", "teacher", "book"]
+    kind: Literal["lesson", "teacher", "book", "planner"]
     id: str
     group_id: str | None
     starts_at: datetime | None = None
