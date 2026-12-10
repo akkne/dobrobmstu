@@ -5,7 +5,7 @@
 | Группа | Маршруты | Особенности контракта |
 | --- | --- | --- |
 | Готовность | `GET /health/ready` | Проверяет доступность SQLite и возвращает `{"status":"ready"}` |
-| Справочник | `GET /academic/me`, `PUT /academic/me/group`, `GET /academic/me/grades`, `GET /groups`, `GET /groups/{id}`, `GET /teachers`, `GET /directory/rooms/{id}` | Группы из настроенной выгрузки, эталонные группы и оценки |
+| Справочник | `GET /academic/me`, `PUT /academic/me/group`, `GET /groups`, `GET /groups/{id}`, `GET /teachers`, `GET /directory/rooms/{id}` | Группы из настроенной выгрузки, эталонные группы |
 | Расписание и брони | `GET /groups/{id}/schedule`, `GET /rooms`, `GET/POST /requests`, `GET /requests/{id}`, `POST /requests/{id}/decision`, `POST /requests/{id}/cancel` | `Idempotency-Key`, `revision`, `409 room_unavailable` и `409 concurrent_update` |
 | Планировщик | `GET/POST /planner/tasks`, `PATCH/DELETE /planner/tasks/{id}`, `PUT /planner/tasks/{id}/reminder`, `GET/POST /planner/events`, `DELETE /planner/events/{id}`, `GET/PUT /planner/preferences`, `GET/DELETE /planner/study-blocks`, `POST /planner/proposals`, `POST /planner/proposals/{id}/confirm` | Оптимистичная блокировка `revision` и `Idempotency-Key` при подтверждении плана |
 | Мессенджер | `GET /messenger/conversations`, `GET /messenger/conversations/{id}/messages`, `PUT /messenger/conversations/{id}/messages/{clientMessageId}`, `POST /messenger/conversations/{id}/read` | Идемпотентная отправка по `clientMessageId`, `409 message_conflict` при изменении текста |

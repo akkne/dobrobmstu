@@ -67,6 +67,8 @@ public sealed class GatewayTests
     }
 
     [Theory]
+    [InlineData("/api/v1/academic/me/grades", "academic-grades", "academic-directory")]
+    [InlineData("/api/v1/academic/gradebook/lessons/lesson-a", "academic-gradebook", "academic-directory")]
     [InlineData("/api/v1/groups", "portal-groups", "academic-directory")]
     [InlineData("/api/v1/groups/group-a/schedule", "group-schedule", "scheduling")]
     [InlineData("/api/v1/me/calendar", "me-calendar", "planner")]

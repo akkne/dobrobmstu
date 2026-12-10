@@ -22,6 +22,8 @@
 
 [Academic Directory](../backend/academic_directory/docs/README.md), [Scheduling](../backend/scheduling/docs/README.md), [Personal Planner](../backend/planner/docs/README.md) и [AI Context](../backend/ai_context/docs/README.md) — запуск, HTTP API, миграции и обработка учебных событий Kafka.
 
+[Журнал успеваемости](gradebook.md) — личные оценки, журнал пары и порядок проверки доступа.
+
 [Панель администратора](admin-workspace.md) — сводка, обращение от поступления до решения, очередь бронирования и управление аккаунтами.
 
 [Support Service](../backend/support_service/docs/README.md) — обращения в службы, документы AI Context и Kafka. [Метрики](../backend/support_service/docs/metrics.md).

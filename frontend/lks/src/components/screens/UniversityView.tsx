@@ -21,16 +21,10 @@ import {
 import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { fetchCampusNews, fetchStudentGrades } from "@/lib/api/portal";
+import { fetchCampusNews } from "@/lib/api/portal";
+import { usePersonalGrades } from "@/lib/api/usePersonalGrades";
 import { UNIVERSITY_WIDGETS } from "@/lib/domain/demo-data";
-import {
-  computeGradesSummary,
-  controlTypeLabel,
-  DEMO_SUBJECT_GRADES,
-  mergeLiveGrades,
-  subjectTitle,
-  type SubjectGrade,
-} from "@/lib/domain/grades-data";
+import { academicDate, assessmentLabel, gradeValueLabel } from "@/lib/domain/grades";
 import {
   DEMO_NEWS_ARTICLES,
   mergeLiveNews,
@@ -70,7 +64,7 @@ export function UniversityView() {
   const router = useRouter();
   const { lang, authMode, ssoUser, openDialog } = usePortal();
   const [liveNews, setLiveNews] = useState<CampusNewsArticle[] | null>(null);
-  const [liveGrades, setLiveGrades] = useState<SubjectGrade[] | null>(null);
+  const grades = usePersonalGrades();
 
   useEffect(() => {
     if (authMode !== "live" || !ssoUser) return;
@@ -82,13 +76,6 @@ export function UniversityView() {
       .catch(() => {
         // Keep demo fallback items if news endpoint is offline
       });
-    void fetchStudentGrades(lang)
-      .then((res) => {
-        if (active && res.items.length > 0) setLiveGrades(mergeLiveGrades(res.items));
-      })
-      .catch(() => {
-        // Keep demo fallback grades
-      });
     return () => {
       active = false;
     };
@@ -98,16 +85,6 @@ export function UniversityView() {
     () => (authMode === "live" && liveNews ? liveNews : DEMO_NEWS_ARTICLES).slice(0, 3),
     [authMode, liveNews],
   );
-  const gradesPool = useMemo(
-    () =>
-      authMode === "live" && liveGrades
-        ? liveGrades
-        : DEMO_SUBJECT_GRADES.filter((g) => g.semester === "fall-2026"),
-    [authMode, liveGrades],
-  );
-  const gradesSummary = useMemo(() => computeGradesSummary(gradesPool), [gradesPool]);
-  const topGrades = gradesPool.slice(0, 3);
-
   const campusMapWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "campus-map");
   const bookingWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "booking");
   const secondaryWidgets = UNIVERSITY_WIDGETS.filter(
@@ -395,52 +372,27 @@ export function UniversityView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="glass-inset rounded-[14px] px-3 py-2">
-                <span className="block text-[11px] text-ink-muted">
-                  {tr(lang, "Средний балл (GPA)", "GPA")}
-                </span>
-                <strong className="tabular-num text-[18px] font-bold text-ink">
-                  {gradesSummary.gpa > 0 ? gradesSummary.gpa.toFixed(2) : "—"} / 5.0
-                </strong>
-              </div>
-              <div className="glass-inset rounded-[14px] px-3 py-2">
-                <span className="block text-[11px] text-ink-muted">
-                  {tr(lang, "Средний рейтинг БРС", "Average BRS")}
-                </span>
-                <strong className="tabular-num text-[18px] font-bold text-ink">
-                  {gradesSummary.avgScore} / 100
-                </strong>
-              </div>
-            </div>
-
-            <div className="grid divide-y divide-hairline">
-              {topGrades.map((g) => (
-                <Link
-                  key={g.id}
-                  href={`/grades?subject=${encodeURIComponent(g.id)}`}
-                  className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-hover"
-                >
-                  <div className="min-w-0 flex-1 grid gap-1">
-                    <strong className="block truncate text-[14px] text-ink group-hover:text-accent-text transition-colors">
-                      {subjectTitle(g, lang)}
-                    </strong>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[12px] text-ink-muted tabular-nums">
-                        {controlTypeLabel(g.controlType, lang)}
+            {grades.state === "ready" && grades.items.length > 0 && (
+              <div className="grid divide-y divide-hairline">
+                {grades.items.slice(0, 3).map(grade => (
+                  <Link key={grade.gradeId} href={`/grades?subject=${encodeURIComponent(grade.offeringId)}`}
+                    className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-hover">
+                    <div className="min-w-0">
+                      <strong className="block truncate text-sm">{grade.subject}</strong>
+                      <span className="text-xs text-ink-muted">
+                        {grade.assessmentKind ? assessmentLabel(lang, grade.assessmentKind) : grade.assessmentId}
+                        {" · "}{academicDate(lang, grade.assessedAt)}
                       </span>
-                      <div className="h-1.5 flex-1 max-w-[110px] overflow-hidden rounded-full bg-selected" aria-hidden="true">
-                        <span
-                          style={{ width: `${g.score}%` }}
-                          className="block h-full rounded-full bg-accent"
-                        />
-                      </div>
                     </div>
-                  </div>
-                  <Chip className="tabular-num shrink-0">{g.score} / 100</Chip>
-                </Link>
-              ))}
-            </div>
+                    <Chip className="shrink-0 tabular-nums">{gradeValueLabel(lang, grade)}</Chip>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {grades.state === "ready" && grades.items.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Оценок пока нет.", "No grades yet.")}</p>}
+            {grades.state === "loading" && <p role="status" className="text-sm text-ink-muted">{tr(lang, "Загрузка оценок…", "Loading grades…")}</p>}
+            {grades.state === "error" && <p role="alert" className="text-sm text-ink-muted">{tr(lang, "Не удалось загрузить оценки.", "Could not load grades.")}</p>}
+            {grades.state === "signed-out" && <p className="text-sm text-ink-muted">{tr(lang, "Войдите, чтобы посмотреть свои оценки.", "Sign in to see your grades.")}</p>}
           </div>
 
           <Link

@@ -117,6 +117,7 @@ export async function apiFetch(
     body?: unknown;
     lang: Language;
     idempotencyKey?: string;
+    ifMatch?: string;
     signal?: AbortSignal;
   },
 ): Promise<Response> {
@@ -133,6 +134,7 @@ export async function apiFetch(
     if (options.idempotencyKey) {
       headers.set("Idempotency-Key", options.idempotencyKey);
     }
+    if (options.ifMatch) headers.set("If-Match", options.ifMatch);
     if (tokens.access) {
       headers.set("Authorization", `Bearer ${tokens.access}`);
     }
@@ -215,6 +217,7 @@ export async function apiVoid(
     body?: unknown;
     lang: Language;
     idempotencyKey?: string;
+    ifMatch?: string;
     signal?: AbortSignal;
   },
 ): Promise<void> {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, CalendarDays, LayoutDashboard, Send, Ticket, UsersRound } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, LayoutDashboard, Send, Ticket, UsersRound } from "lucide-react";
 import { GlassPill } from "@/components/ui/Buttons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { readBookingOverview, readWorkOverview, readWorkPage, type WorkOverview } from "@/lib/api/admin";
@@ -10,6 +10,7 @@ import { serviceName, supportServices } from "@/lib/api/support";
 import type { Language } from "@/lib/schemas/portal";
 import { AdminView } from "@/components/screens/AdminView";
 import { BookingDesk } from "./BookingDesk";
+import { GradebookDesk } from "./GradebookDesk";
 import { DeliveryDesk } from "./DeliveryDesk";
 import { AccountSummary, OperationsDesk } from "./OperationsDesk";
 import { QueueRow, SupportDesk, type SupportFilter } from "./SupportDesk";
@@ -20,6 +21,7 @@ const sections = [
   { id: "overview", title: ["Обзор", "Overview"], icon: LayoutDashboard },
   { id: "support", title: ["Обращения", "Support"], icon: Ticket },
   { id: "bookings", title: ["Брони и переносы", "Bookings and transfers"], icon: CalendarDays },
+  { id: "gradebook", title: ["Расписание и оценки", "Schedule and grades"], icon: BookOpen },
   { id: "delivery", title: ["Доставка", "Delivery"], icon: Send },
   { id: "operations", title: ["Сервисы и аналитика", "Services and analytics"], icon: Activity },
   { id: "accounts", title: ["Аккаунты", "Accounts"], icon: UsersRound },
@@ -125,6 +127,7 @@ export function AdminWorkspace({ lang, actor, newsEditorUrl }: { lang: Language;
     </>}
     {section === "support" && <SupportDesk lang={lang} actor={actor} filter={filter} setFilter={setFilter} refresh={version} changed={reload} initialSelected={selected} />}
     {section === "bookings" && <BookingDesk lang={lang} refresh={version} changed={reload} />}
+    {section === "gradebook" && <GradebookDesk lang={lang} refresh={version} retry={reload} />}
     {section === "delivery" && <DeliveryDesk key={days} lang={lang} days={days} refresh={version} changed={reload}
       links={account?.telegramLinks ?? null} />}
     {section === "operations" && <OperationsDesk lang={lang} days={days} refresh={version} changed={reload}

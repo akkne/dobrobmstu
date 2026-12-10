@@ -27,6 +27,16 @@ public static class DirectoryRoutes
         api.MapGet("/directory/rooms/{id}", (string id, DirectoryQueries q, CancellationToken ct) => q.RoomAsync(id, ct));
         api.MapGet("/academic/me/grades", (string? offeringId, GradeRegister grades, CancellationToken ct) => grades.MineAsync(offeringId, ct));
 
+        var gradebook = api.MapGroup("/academic/gradebook/lessons/{lessonId}");
+        gradebook.MapGet("/", (string lessonId, LessonGradebook grades, CancellationToken ct) => grades.ReadAsync(lessonId, ct));
+        gradebook.MapPut("/students/{studentId}/assessments/{kind}", (string lessonId, string studentId, string kind,
+            LessonGradeInput input, LessonGradebook grades, CancellationToken ct) => grades.SaveAsync(lessonId, studentId, kind, input, ct));
+        gradebook.MapDelete("/grades/{id}", async (string lessonId, string id, long lessonRevision, HttpRequest http, LessonGradebook grades, CancellationToken ct) =>
+        {
+            await grades.DeleteAsync(lessonId, id, lessonRevision, Revision(http), ct);
+            return Results.NoContent();
+        });
+
         var admin = api.MapGroup("/admin/academic");
         admin.MapPost("/groups", async (GroupInput input, CatalogCommands commands, CancellationToken ct) =>
             Created(await commands.CreateGroupAsync(input, ct)));
@@ -80,14 +90,16 @@ public static class DirectoryRoutes
         admin.MapPatch("/grades/{id}", (string id, GradePatch patch, GradeRegister grades, CancellationToken ct) => grades.PatchAsync(id, patch, ct));
         admin.MapDelete("/grades/{id}", async (string id, HttpRequest request, GradeRegister grades, CancellationToken ct) =>
         {
-            if (!int.TryParse(request.Headers.IfMatch.ToString().Trim('"'), out var revision) || revision < 1)
-                throw DirectoryError.Invalid("If-Match");
-            await grades.DeleteAsync(id, revision, ct);
+            await grades.DeleteAsync(id, Revision(request), ct);
             return Results.NoContent();
         });
         admin.MapGet("/grades/import/overview", GradeImportOverview.ReadAsync);
         admin.MapPost("/grades/import", (HttpContext http, GradeRegister grades, CancellationToken ct) => grades.ImportAsync(http, ct));
     }
+
+    private static int Revision(HttpRequest request) =>
+        int.TryParse(request.Headers.IfMatch.ToString().Trim('"'), out var revision) && revision > 0
+            ? revision : throw DirectoryError.Invalid("If-Match");
 
     private static IResult Created(string id) => Results.Json(new { id }, statusCode: 201);
 }
