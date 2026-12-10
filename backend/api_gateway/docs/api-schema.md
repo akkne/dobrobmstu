@@ -24,6 +24,8 @@
 
 ## Учебные сервисы
 
+Маршруты `/api/v1/planner/teaching/{**rest}` направляются в Planner. [Кабинет преподавателя](../../planner/docs/api-schema.md#календарь-преподавателя)
+
 В базовом Compose публичные маршруты ЛКС обслуживает фасад portal-service. При подключении infra/compose/compose.academic.yaml шлюз выбирает владельцев из таблицы.
 
 | Путь под /api/v1 | Сервис |

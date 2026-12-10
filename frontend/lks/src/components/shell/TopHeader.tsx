@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Menu, Moon, Search, Sun, Users } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Moon, Search, Sun, Users } from "lucide-react";
+import { openAuthAfterSignOut, teacherHome } from "@/lib/auth-navigation";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
 import { BurmalstuLogo } from "@/components/ui/BurmalstuLogo";
@@ -21,7 +22,8 @@ function resolveScreenKey(pathname: string, searchView?: string | null): string 
   return SCREEN_TITLES[seg] ? seg : "overview";
 }
 
-export function TopHeader({ searchView }: { searchView?: string | null }) {
+export function TopHeader({ searchView, teacher = false }: { searchView?: string | null; teacher?: boolean }) {
+  const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
   const {
     authMode,
@@ -34,37 +36,40 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
     displayName,
     profileInfo,
     selectedGroupName,
+    signOut,
   } = usePortal();
 
   const screenKey = resolveScreenKey(pathname, searchView);
   const crumb = word(lang, SCREEN_TITLES[screenKey] ?? SCREEN_TITLES.overview);
   const brand = word(lang, BRAND_NAME);
   const isAuth = pathname === "/auth";
+  const showStudentControls = !isAuth && !teacher;
+  const sectionName = teacher ? tr(lang, "Кабинет преподавателя", "Teacher workspace") : crumb;
 
   return (
     <header className={`sticky top-0 z-30 min-h-[56px] px-[clamp(14px,2.4vw,26px)] py-2 flex items-center gap-3 ${isAuth ? "justify-end" : "glass-topbar justify-between"}`}>
       {!isAuth && (
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
-            href="/"
-            aria-label={`${brand}, ${word(lang, SCREEN_TITLES.overview)}`}
+            href={teacher ? teacherHome : "/"}
+            aria-label={`${brand}, ${teacher ? sectionName : word(lang, SCREEN_TITLES.overview)}`}
             className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
           >
             <BurmalstuLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
           </Link>
           <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
-            {crumb}
+            {sectionName}
           </span>
         </div>
       )}
 
       <div className="flex items-center gap-1.5 sm:gap-2">
-        {!isAuth && (
+        {showStudentControls && (
           <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
         )}
 
-        {!isAuth && selectedGroupName && (
+        {showStudentControls && selectedGroupName && (
           <button
             type="button"
             onClick={() => openDialog("group")}
@@ -100,7 +105,22 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
           )}
         </RoundButton>
 
-        {!isAuth && (
+        {teacher && (
+          <RoundButton
+            ghost
+            disabled={signingOut}
+            onClick={async () => {
+              setSigningOut(true);
+              await signOut();
+              openAuthAfterSignOut(lang);
+            }}
+            aria-label={tr(lang, "Выйти", "Sign out")}
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+          </RoundButton>
+        )}
+
+        {showStudentControls && (
           <>
             <button
               type="button"

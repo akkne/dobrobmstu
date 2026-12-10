@@ -48,6 +48,11 @@ export function LiveCalendarAgenda({ account, day, week }: { account: string; da
     studyBlock: tr(lang, "Блок подготовки", "Study block"),
     deadline: tr(lang, "Срок", "Deadline"),
   };
+  const fields = {
+    topic: tr(lang, "Тема занятия", "Class topic"),
+    description: tr(lang, "Описание занятия", "Class description"),
+    homework: tr(lang, "Домашнее задание", "Homework"),
+  };
 
   return <div className="mt-3 grid gap-3">
     {load.partial && <p role="status" className="p-2 text-ink-muted">{tr(lang, "Часть учебного расписания временно недоступна.", "Part of the academic schedule is temporarily unavailable.")}</p>}
@@ -63,7 +68,19 @@ export function LiveCalendarAgenda({ account, day, week }: { account: string; da
           const contents = <><strong>{item.title || labels[item.kind]}</strong><span className="text-sm text-ink-muted">{labels[item.kind]} · {meta}{item.room ? ` · ${item.room}` : ""}{item.conflict ? tr(lang, " · конфликт", " · conflict") : ""}</span></>;
           const style = "glass-inset rounded-lg px-3 py-2 grid text-left";
           if (item.kind === "personalEvent") return <button key={item.sourceId} type="button" className={style} onClick={() => openDialog("event-details", item.sourceId)}>{contents}</button>;
-          if (item.kind === "lesson") return <Link key={item.sourceId} className={style} href={`/lesson/${encodeURIComponent(item.sourceId)}`}>{contents}</Link>;
+          if (item.kind === "lesson") return (
+            <div key={item.sourceId} className={style}>
+              <Link className="grid" href={`/lesson/${encodeURIComponent(item.sourceId)}`}>{contents}</Link>
+              {item.materials && <dl className="grid gap-2 text-sm">
+                {(["topic", "description", "homework"] as const).map(field => item.materials?.[field] && (
+                  <div key={field} className="mt-2">
+                    <dt className="font-semibold">{fields[field]}</dt>
+                    <dd className="whitespace-pre-wrap break-words">{item.materials[field]}</dd>
+                  </div>
+                ))}
+              </dl>}
+            </div>
+          );
           return <div key={item.sourceId} className={style}>{contents}</div>;
         })}
       </section>;

@@ -9,6 +9,7 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : DbContext(o
     public DbSet<EventReceipt> EventReceipts => Set<EventReceipt>();
     public DbSet<Confirmation> Confirmations => Set<Confirmation>();
     public DbSet<TransactionGate> Gates => Set<TransactionGate>();
+    public DbSet<LessonMaterials> LessonMaterials => Set<LessonMaterials>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -30,6 +31,13 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : DbContext(o
         receipt.HasKey(r => new { r.OwnerId, r.Operation, r.Key });
         receipt.Property(r => r.Result).HasColumnType("jsonb");
         model.Entity<Confirmation>().HasKey(c => new { c.OwnerId, c.Key });
+        var materials = model.Entity<LessonMaterials>();
+        materials.HasKey(x => x.LessonId);
+        materials.Property(x => x.LessonId).HasMaxLength(128);
+        materials.Property(x => x.Topic).HasMaxLength(200);
+        materials.Property(x => x.Description).HasMaxLength(4000);
+        materials.Property(x => x.Homework).HasMaxLength(4000);
+        materials.Property(x => x.Revision).IsConcurrencyToken();
         model.Entity<TransactionGate>().HasData(new TransactionGate { Id = 1 }, new TransactionGate { Id = 2 });
     }
 }

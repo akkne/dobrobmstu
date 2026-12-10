@@ -27,6 +27,47 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
     }
 
     [Fact]
+    public async Task TeachingCalendar_PublishesMaterialsOnlyForCurrentTeacherAndVisibleClass()
+    {
+        var id = Guid.NewGuid().ToString();
+        const string period = "?from=2026-12-10T00:00:00Z&to=2026-12-11T00:00:00Z";
+        var teaching = Api + "/teaching/calendar" + period;
+        var materials = Api + $"/teaching/lessons/{id}/materials";
+        var lesson = Input.Json(new { id, title = "Discrete mathematics", startsAt = "2026-12-10T10:00:00Z", endsAt = "2026-12-10T11:00:00Z", groupIds = new[] { Owners.Group } });
+        Owners.Lessons = [lesson];
+        Owners.TeachingLessons = [lesson];
+        try
+        {
+            var before = (await SendAsync(HttpMethod.Get, teaching, Owners.CourseTeacher)).Array("items", 1)[0]!.AsObject();
+            Assert.Equal("ИУ7-31Б", (string?)before["groups"]![0]!["name"]);
+            Assert.Equal(0L, (long?)before.Object("materials")["revision"]);
+            await SendAsync(HttpMethod.Get, teaching, Owners.Student, expected: HttpStatusCode.Forbidden);
+            Assert.Empty((await SendAsync(HttpMethod.Get, teaching, Owners.OtherTeacher)).Array("items", 1));
+            var body = new { revision = 0, topic = "Graphs", description = "Trees and paths", homework = "Exercises 2–5" };
+            await SendAsync(HttpMethod.Put, materials, Owners.OtherTeacher, body, HttpStatusCode.NotFound);
+            await SendAsync(HttpMethod.Put, materials, Owners.Student, body, HttpStatusCode.Forbidden);
+            var saved = await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body);
+            Assert.Equal(1L, (long?)saved["revision"]);
+            Assert.True(JsonNode.DeepEquals(saved, await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body)));
+            await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body with { homework = "Stale edit" }, HttpStatusCode.Conflict);
+            var after = (await SendAsync(HttpMethod.Get, teaching, Owners.CourseTeacher)).Array("items", 1)[0]!.AsObject();
+            Assert.Equal(before.Uuid("conferenceId"), after.Uuid("conferenceId"));
+            Assert.True(JsonNode.DeepEquals(saved, after.Object("materials")));
+            var calendar = "/api/v1/me/calendar" + period;
+            var visible = (await SendAsync(HttpMethod.Get, calendar, Owners.Student)).Array("items", 1)[0]!.AsObject();
+            Assert.Equal(body.homework, visible.Object("materials").Text("homework"));
+            Assert.Empty((await SendAsync(HttpMethod.Get, calendar, Owners.Stranger)).Array("items", 1));
+            Owners.TeachingLessons = [];
+            await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body, HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            Owners.TeachingLessons = [];
+            Owners.Lessons = [];
+        }
+    }
+
+    [Fact]
     public async Task Tasks_EnforceOwnerRevisionsAndDeletion_PublishStableMinimalEvents()
     {
         var user = Guid.NewGuid();

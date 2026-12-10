@@ -1,24 +1,37 @@
 "use client";
 
 import React, { Suspense, useEffect } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion, MotionConfig } from "framer-motion";
 import { TopHeader } from "@/components/shell/TopHeader";
 import { FloatingDock } from "@/components/shell/FloatingDock";
 import { GlobalModals } from "@/components/shell/GlobalModals";
 import { ToastRegion } from "@/components/ui/ToastRegion";
 import { tr } from "@/lib/i18n/dictionaries";
+import { openAuth, teacherHome } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const params = useSearchParams();
   const view = params.get("view");
   const isAuth = pathname === "/auth";
-  const { lang, openDialog, dialog } = usePortal();
+  const isTeacherPage = pathname === teacherHome;
+  const { lang, openDialog, dialog, hydrated, authChecking, ssoUser } = usePortal();
+  const isTeacher = ssoUser?.role === "teacher";
+  const pending = !isAuth && (!hydrated || authChecking);
+  const blocked = !isAuth && isTeacher !== isTeacherPage;
 
   useEffect(() => {
-    if (isAuth) return;
+    if (pending || !blocked) return;
+    if (isTeacher) router.replace(teacherHome);
+    else if (ssoUser) router.replace("/calendar");
+    else openAuth();
+  }, [pending, blocked, isTeacher, ssoUser, router]);
+
+  useEffect(() => {
+    if (isAuth || isTeacherPage || pending || blocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && (e.code === "KeyK" || e.key.toLowerCase() === "k")) {
         const target = e.target as HTMLElement | null;
@@ -35,7 +48,11 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isAuth, openDialog, dialog]);
+  }, [isAuth, isTeacherPage, pending, blocked, openDialog, dialog]);
+
+  if (pending || blocked) {
+    return <div className="app-canvas min-h-dvh" />;
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -47,7 +64,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
         >
           {tr(lang, "К содержимому", "Skip to content")}
         </a>
-        <TopHeader searchView={view} />
+        <TopHeader searchView={view} teacher={isTeacherPage} />
         <main
           id="burmalstu-main"
           tabIndex={-1}
@@ -67,7 +84,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
             {children}
           </motion.div>
         </main>
-        {!isAuth && (
+        {!isAuth && !isTeacherPage && (
           <>
             <FloatingDock searchView={view} />
             <GlobalModals />

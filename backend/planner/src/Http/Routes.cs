@@ -24,6 +24,10 @@ public static class Routes
             return await services.GetRequiredService<IPlannerTransaction>().WriteAsync(() => next(context).AsTask(), ct);
         });
         var planner = authenticated.MapGroup("/api/v1/planner");
+        planner.MapGet("/teaching/calendar", (string from, string to, HttpContext h, TeachingCalendar calendar, CancellationToken ct) =>
+            calendar.ReadAsync(User(h), Input.Range(Input.Instant(from, "from"), Input.Instant(to, "to"), 31), ct));
+        planner.MapPut("/teaching/lessons/{id}/materials", (string id, JsonObject body, TeachingCalendar calendar, CancellationToken ct) =>
+            calendar.SaveAsync(id, body, ct));
         planner.MapGet("/tasks", (HttpContext h, Lists lists, CancellationToken ct) => lists.TasksAsync(User(h), h.Request.Query, ct));
         planner.MapPost("/tasks", async (HttpContext h, JsonObject body, WorkItems work, CancellationToken ct) => Created(await work.SaveTaskAsync(User(h), null, body, ct), "tasks"));
         planner.MapGet("/tasks/{id:guid}", async (Guid id, HttpContext h, PlannerStore store, Access access, CancellationToken ct) =>

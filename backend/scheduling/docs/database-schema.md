@@ -4,7 +4,7 @@
 
 | Таблица | Данные и ограничения |
 | --- | --- |
-| Lessons | Текстовый PK Id, необязательные SeriesId и RecurrenceAt с уникальным составным индексом, OfferingId, TeacherAccountId, GroupIds и SubgroupIds (text[]), Title, RoomId и Room, StartsAt и EndsAt (timestamptz), Status, Revision. GIN-индекс групп, индекс интервалов помещения |
+| Lessons | Текстовый PK Id, необязательные SeriesId и RecurrenceAt с уникальным составным индексом, OfferingId, TeacherAccountId, GroupIds и SubgroupIds (text[]), Title, RoomId и Room, StartsAt и EndsAt (timestamptz), Status, Revision. GIN-индекс групп, индекс интервалов помещения и индекс календаря преподавателя (TeacherAccountId, Status, StartsAt, Id) |
 | Rooms | PK Id, Label, Capacity и Equipment (text[]). Локальная копия карточки зарегистрированной аудитории |
 | Requests | UUID PK Id, AuthorId, Kind, LessonId и LessonRevision для переноса, интервал и RoomId, Status и Revision, Reason, DecidedBy, DecidedAt. Подтверждённая самостоятельная заявка является бронью с тем же ID |
 | Receipts | PK (Actor, Key), Fingerprint SHA-256 метода, пути и типизированного тела, статус и JSON результата или машинный код зафиксированного конфликта |

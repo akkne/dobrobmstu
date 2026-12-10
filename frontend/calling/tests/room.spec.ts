@@ -13,6 +13,37 @@ const student = {
   audio: "waiting",
 };
 const author = { userId: account.id, displayName: account.displayName };
+
+for (const language of ["ru", "en"]) {
+  test(`teacher opens an existing conference from their calendar in ${language}`, async ({ page }) => {
+    const roomId = "d23fb3bd-2cac-82e4-9564-4a5955d33dd3";
+    const path = `/api/v1/live-rooms/${roomId}`;
+    const room = { id: roomId, title: "Algorithms", host: { id: account.id, displayName: account.displayName }, state: "live" };
+    await page.route("**/api/v1/**", route => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      if (pathname === "/api/v1/users/me") return route.fulfill({ json: account });
+      if (pathname === path) {
+        expect(request.method()).toBe("GET");
+        return route.fulfill({ json: room });
+      }
+      if (pathname === path + "/presence") return route.fulfill({ json: { expiresAt: "2099-01-01T10:00:00Z" } });
+      if (pathname === path + "/participants") return route.fulfill({ json: { count: 1, items: [{ ...student, ...author, role: "host" }] } });
+      if (pathname === path + "/chat/messages") return route.fulfill({ json: { items: [], hasMore: false } });
+      if (pathname === path + "/end") return route.fulfill({ json: { ...room, state: "ended" } });
+      return route.fulfill({ status: 404, json: { code: "not_found" } });
+    });
+
+    await page.goto(`/live/join/${roomId}?from=teacher&lang=${language}`);
+    await expect(page.getByRole("heading", { name: room.title })).toBeVisible();
+    const end = language === "ru" ? "Завершить для всех" : "End for everyone";
+    await page.getByRole("button", { name: end }).click();
+    await page.getByRole("dialog").getByRole("button", { name: end, exact: true }).click();
+    const back = language === "ru" ? "К расписанию преподавателя" : "Back to teaching schedule";
+    await expect(page.getByRole("link", { name: back })).toHaveAttribute("href", "/teacher");
+  });
+}
+
 const labels = [
   {
     lang: "RU",
