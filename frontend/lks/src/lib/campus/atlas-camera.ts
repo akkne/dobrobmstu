@@ -287,6 +287,8 @@ export class AtlasCamera {
       const occupied: { x: number; y: number; width: number }[] = [];
       const interior = this.active !== this.city;
       const published = this.view.code === "A1" ? gukPlans[this.view.floor]?.rooms : undefined;
+      const labelOffsets = [0];
+      for(let d=22;d<h;d+=22) labelOffsets.push(-d,d);
       // Source-plan rooms come first in the model. Reserve space for their labels,
       // then fill the remaining screen space with the other room numbers.
       this.active.labels.forEach(({ anchor, id }, i) => {
@@ -299,8 +301,8 @@ export class AtlasCamera {
         if (visible && interior) {
           const width = 10 + id.length * 7;
           const preferred = published?.some(([n]) => n === id) || id === this.view.room;
-          const offsets = preferred ? [0, -19, 19, -38, 38, -57, 57] : [0];
-          const offset = offsets.find((d) =>
+          const offsets = preferred ? labelOffsets : [0];
+          const offset = offsets.find((d) => y+d>=18 && y+d<h-8 &&
             occupied.every(
               (p) => Math.abs(p.y - y - d) > 19 || Math.abs(p.x - x) > (width + p.width) / 2 + 1,
             ),
