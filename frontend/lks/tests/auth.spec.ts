@@ -322,7 +322,7 @@ test("assistant quick and typed questions use the gateway and localize service e
   const answer = createDeferred();
   await page.route("**/api/v1/assistant/questions", async (route) => {
     if (route.request().headers()["accept-language"] === "ru") {
-      expect(route.request().postDataJSON()).toEqual({ question: "Когда у меня ближайшая пара?" });
+      expect(route.request().postDataJSON()).toEqual({ question: "Во сколько начинается следующая пара?" });
       await answer.promise;
       return route.fulfill({ json: { text: "Ответ из API", sources: [], action: null } });
     }
@@ -331,7 +331,7 @@ test("assistant quick and typed questions use the gateway and localize service e
   });
 
   await page.goto("/ai");
-  const quickQuestion = page.getByRole("button", { name: "Когда у меня ближайшая пара?" });
+  const quickQuestion = page.getByRole("button", { name: "Во сколько начинается следующая пара?" });
   await quickQuestion.click();
   await expect(quickQuestion).toBeDisabled();
   await expect(page.getByText("Помощник готовит ответ...")).toBeVisible();

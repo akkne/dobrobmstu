@@ -15,7 +15,7 @@ import { mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const LIVE_PROMPTS: [string, string][] = [
-  ["Когда у меня ближайшая пара?", "When is my next class?"],
+  ["Во сколько начинается следующая пара?", "When is my next class?"],
   ["Кто ведёт ближайшую пару?", "Who teaches my next class?"],
   ["Какое расписание на завтра?", "What is tomorrow’s schedule?"],
   ["Каталог: линейная алгебра", "Library: линейная алгебра"],
