@@ -55,6 +55,11 @@ def until(verify, label, timeout=90):
 
 
 def run(gateway, context, assistant=False):
+    if assistant and (
+        os.environ.get("AI002_DISPOSABLE_STACK") != "1"
+        or os.environ.get("COMPOSE_PROJECT_NAME") != "ai002-ci"
+    ):
+        raise RuntimeError("--assistant runs destructive search tests only in the ai002-ci disposable project")
     prefix = uuid4().hex[:12]
     key = os.environ["CONTEXT_SERVICE_KEY"]
     api = gateway.rstrip("/") + "/api/v1"

@@ -91,6 +91,14 @@ export function AssistantReplyCard({
         {liveSources && liveSources.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {liveSources.map((src) => {
+              if (src.kind === "teacher" && src.href && /^\/api\/v1\/teachers\/[A-Za-z0-9_.-]+$/.test(src.href)) {
+                return (
+                  <Link key={`teacher-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px]">
+                    {src.label || tr(lang, "Карточка преподавателя", "Teacher record")}
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                );
+              }
               if (src.kind === "book") {
                 if (!src.href || !/^https:\/\/library\.bmstu\.ru\/Catalog\/Details\/(?:[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_-]+$/.test(src.href)) return null;
                 return (
@@ -100,14 +108,16 @@ export function AssistantReplyCard({
                   </Link>
                 );
               }
-              return <GlassPill
-                key={`${src.kind}-${src.id}`}
-                className="!min-h-[30px] !px-3 !text-[12px] bg-accent-soft text-accent-text"
-                onClick={() => handleSourceClick(src)}
-              >
-                {src.label || src.id}
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </GlassPill>;
+              return (
+                <GlassPill
+                  key={`${src.kind}-${src.id}`}
+                  className="!min-h-[30px] !px-3 !text-[12px] bg-accent-soft text-accent-text"
+                  onClick={() => handleSourceClick(src)}
+                >
+                  {src.label || src.id}
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </GlassPill>
+              );
             })}
           </div>
         )}

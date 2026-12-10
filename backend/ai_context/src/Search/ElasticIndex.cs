@@ -57,11 +57,14 @@ public sealed class ElasticIndex(IHttpClientFactory factory, IConfiguration conf
     private static object Keyword() => new { type = "keyword" };
     private static object Russian() => new { type = "text", analyzer = "russian" };
     private static string NormalizeText(string text) => text.Replace("C++", "cpp", StringComparison.OrdinalIgnoreCase)
-        .Replace("C#", "csharp", StringComparison.OrdinalIgnoreCase);
+        .Replace("С++", "cpp", StringComparison.OrdinalIgnoreCase)
+        .Replace("C#", "csharp", StringComparison.OrdinalIgnoreCase)
+        .Replace("С#", "csharp", StringComparison.OrdinalIgnoreCase);
 
     private static async Task EnsureIndexAsync(HttpClient client, string index, object properties, CancellationToken ct)
     {
-        using var head = await client.SendAsync(new(HttpMethod.Head, index), ct);
+        using var request = new HttpRequestMessage(HttpMethod.Head, index);
+        using var head = await client.SendAsync(request, ct);
         if (head.IsSuccessStatusCode) return;
         if (head.StatusCode != HttpStatusCode.NotFound) head.EnsureSuccessStatusCode();
         using var create = await client.PutAsJsonAsync(index, new

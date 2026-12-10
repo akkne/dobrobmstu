@@ -381,7 +381,16 @@ test("sign-out and account switch isolate schedule and AI history and discard la
     assistantCalls += 1;
     if (assistantCalls === 1) {
       return route.fulfill({
-        json: { text: "Ответ для Алисы", sources: [], action: null },
+        json: {
+          text: "Ответ для Алисы",
+          sources: [{
+            kind: "book",
+            id: "bmstu-81323",
+            label: "Линейная алгебра",
+            href: "https://library.bmstu.ru/Catalog/Details/81323",
+          }],
+          action: null,
+        },
       });
     }
     await lateAssistantGate.promise;
@@ -400,6 +409,9 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.locator("#burmalstu-ai-input").fill("Вопрос Алисы");
   await page.getByRole("button", { name: "Спросить" }).click();
   await expect(page.getByText("Ответ для Алисы")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Линейная алгебра" })).toHaveAttribute(
+    "href", "https://library.bmstu.ru/Catalog/Details/81323",
+  );
 
   // Trigger a second AI request that stays in flight across sign-out
   await page.locator("#burmalstu-ai-input").fill("Поздний вопрос Алисы");

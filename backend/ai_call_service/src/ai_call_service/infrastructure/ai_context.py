@@ -27,7 +27,7 @@ _ERRORS = {
     "search_unavailable": (503, "library_unavailable"),
     "too_many_results": (503, "too_many_results"),
 }
-_ID = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")
+_ID = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")
 
 
 class Contract(BaseModel):

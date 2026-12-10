@@ -83,7 +83,13 @@ class Questions:
             line = (
                 f"{lesson.title}: {start:%Y-%m-%d %H:%M}–{end:%H:%M} ({self.timezone.key}), {room}."
             )
-            sources[("lesson", lesson.id)] = Source("lesson", lesson.id, group_id, lesson.starts_at)
+            sources[("lesson", lesson.id)] = Source(
+                "lesson",
+                lesson.id,
+                group_id,
+                lesson.starts_at,
+                label=lesson.title if self.library is not None else None,
+            )
             if plan.operation == Operation.NEXT_LESSON_TEACHER:
                 teacher = teachers.get(lesson.teacher_id or "")
                 if teacher:
@@ -92,7 +98,13 @@ class Questions:
                         + teacher.display_name
                         + "."
                     )
-                    sources[("teacher", teacher.id)] = Source("teacher", teacher.id, group_id)
+                    sources[("teacher", teacher.id)] = Source(
+                        "teacher",
+                        teacher.id,
+                        group_id,
+                        href=f"/api/v1/teachers/{teacher.id}" if self.library is not None else None,
+                        label=teacher.display_name if self.library is not None else None,
+                    )
                 else:
                     line += local(language, " Преподаватель не указан.", " Teacher not specified.")
             lines.append(line)

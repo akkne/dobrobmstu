@@ -12,7 +12,19 @@ jobs:
   assistant:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ai_call_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
     env:
+      AI_TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/ai_call_test
+      AI_CONTEXT_TEST_DATABASE: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      AI002_DISPOSABLE_STACK: "1"
       SSO_DB_PASSWORD: sso-ci-only
       AI_DB_PASSWORD: ai-ci-only
       ACADEMIC_DIRECTORY_DB_PASSWORD: directory-ci-only
@@ -42,6 +54,11 @@ jobs:
           ruff format --check src tests
           mypy src
           pytest -q
+      - name: Check .NET context migrations and integration tests
+        run: |
+          dotnet restore backend/ai_context/AiContext.slnx
+          dotnet build backend/ai_context/AiContext.slnx --no-restore
+          dotnet test backend/ai_context/AiContext.slnx --no-build
       - name: Build and start isolated stack
         run: |
           docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service

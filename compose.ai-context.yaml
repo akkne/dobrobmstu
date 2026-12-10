@@ -3,6 +3,7 @@ services:
   ai-context:
     networks: [ai-context-api]
     environment:
+      Elasticsearch__Index: ${AI_CONTEXT_ACADEMIC_INDEX:-ai-context-v1}
       Elasticsearch__LibraryIndex: ${AI_CONTEXT_LIBRARY_INDEX:-ai-library-v1}
   ai-call-service:
     networks: !override [sso-api, ai-model, ai-context-api]

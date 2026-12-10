@@ -18,6 +18,13 @@ import { QUICK_PROMPTS } from "@/lib/domain/demo-data";
 import { tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
+const LIVE_PROMPTS: [string, string][] = [
+  ["Когда у меня ближайшая пара?", "When is my next class?"],
+  ["Кто ведёт ближайшую пару?", "Who teaches my next class?"],
+  ["Какое расписание на завтра?", "What is tomorrow’s schedule?"],
+  ["Каталог: линейная алгебра", "Library: линейная алгебра"],
+];
+
 export function AssistantView() {
   const { authMode, ssoUser } = usePortal();
   const sessionKey = `${authMode}:${ssoUser?.id ?? "anon"}`;
@@ -103,14 +110,7 @@ function AssistantSessionView() {
             </h2>
           </div>
           <div className="grid gap-2.5">
-            {(authMode === "live"
-              ? [
-                  ["Когда у меня ближайшая пара?", "When is my next class?"] as [string, string],
-                  ["Кто ведёт ближайшую пару?", "Who teaches my next class?"] as [string, string],
-                  ["Какое расписание на завтра?", "What is tomorrow’s schedule?"] as [string, string],
-                  ["Каталог: линейная алгебра", "Library: линейная алгебра"] as [string, string],
-                ]
-              : QUICK_PROMPTS).map((pair, idx) => (
+            {(authMode === "live" ? LIVE_PROMPTS : QUICK_PROMPTS).map((pair, idx) => (
               <InteractiveCard
                 key={pair[1]}
                 as="button"
