@@ -9,8 +9,5 @@ export const metadata: Metadata = {
 
 export default async function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { locale, theme } = await preferences();
-  return <html lang={locale} data-theme={theme}><body>
-    <a className="skip" href="#main">{locale === "ru" ? "Перейти к содержимому" : "Skip to content"}</a>
-    {children}
-  </body></html>;
+  return <html lang={locale} data-theme={theme}><body>{children}</body></html>;
 }

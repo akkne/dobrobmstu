@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Waves } from "../components/brand";
 import { Preferences } from "../components/preferences";
+import { SkipLink } from "../components/skip-link";
 import { accountUrl } from "../lib/config";
 import type { Locale } from "../../admin/src/contracts";
 import { landing, type LandingCopy } from "./copy";
@@ -23,18 +24,21 @@ function AccountAction({ text, compact = false }: { text: LandingCopy; compact?:
 
 export function LandingHeader({ locale, theme }: { locale: Locale; theme: "light" | "dark" }) {
   const text = landing[locale];
-  return <header className="site-header landing-header"><div className="shell header-inner">
-    <Link href="/" className="brand"><Waves />{text.brand}</Link>
-    <div className="desktop-nav"><Navigation locale={locale} text={text} /></div>
-    <div className="header-actions">
-      <Preferences locale={locale} theme={theme} />
-      <AccountAction text={text} compact />
-      <details className="mobile-nav">
-        <summary aria-label={text.menu}><span /><span /></summary>
-        <Navigation locale={locale} text={text} />
-      </details>
-    </div>
-  </div></header>;
+  return <>
+    <SkipLink locale={locale} />
+    <header className="site-header landing-header"><div className="shell header-inner">
+      <Link href="/" className="brand"><Waves />{text.brand}</Link>
+      <div className="desktop-nav"><Navigation locale={locale} text={text} /></div>
+      <div className="header-actions">
+        <Preferences locale={locale} theme={theme} />
+        <AccountAction text={text} compact />
+        <details className="mobile-nav">
+          <summary aria-label={text.menu}><span /><span /></summary>
+          <Navigation locale={locale} text={text} />
+        </details>
+      </div>
+    </div></header>
+  </>;
 }
 
 export function LandingFooter({ locale }: { locale: Locale }) {

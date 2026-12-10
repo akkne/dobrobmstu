@@ -54,6 +54,8 @@ button:hover, .button:hover { background: var(--selected); }
 .theme-control { font-size: 1.35rem; padding-block: 0; }
 .panel { background: var(--glass); border: 1px solid var(--rim); border-radius: var(--radius); box-shadow: var(--shadow); }
 .section-pad { padding-block: clamp(2rem, 6vw, 5rem); }
+.not-found { min-block-size: 100dvh; display: grid; place-items: center; text-align: center; }
+.not-found h1 { margin: 0; }
 .muted { color: var(--muted); }
 .notice { padding: .8rem 1rem; background: var(--inset); border: 1px solid var(--line); border-radius: 12px; }
 .error { color: var(--danger); }
