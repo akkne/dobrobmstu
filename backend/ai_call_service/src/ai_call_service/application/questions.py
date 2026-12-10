@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -115,6 +116,26 @@ class Questions:
         return Answer(local(language, "Выберите учебную группу.", "Select a study group."))
 
     async def plan(self, question: str, now: datetime, language: str) -> Plan:
+        normalized = " ".join(
+            question.casefold().replace("ё", "е").split()
+        ).rstrip("?!.")
+
+        if re.fullmatch(
+            r"(?:когда|какая|во сколько|где) "
+            r"(?:(?:у меня|моя) )?"
+            r"(?:ближайшая|следующая|предстоящая) пара",
+            normalized,
+        ):
+            return Plan(Operation.NEXT_LESSON)
+
+        if re.fullmatch(
+            r"кто (?:ведет|будет вести) "
+            r"(?:(?:у меня|мою) )?"
+            r"(?:ближайшую|следующую|предстоящую) пару",
+            normalized,
+        ):
+            return Plan(Operation.NEXT_LESSON_TEACHER)
+
         if self.library is not None:
             prefix, _, terms = question.strip().partition(":")
             if prefix.casefold() in {"каталог", "library", "isbn"}:
