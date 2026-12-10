@@ -70,5 +70,6 @@
 | [Операции комнат и режим транзакций PostgreSQL](0064-lecture-room-operation-dispatch.md) | 2026-12-10 |
 | [Привязка Telegram и учебный контекст портала](0065-telegram-portal-context.md) | 2026-12-10 |
 | [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
+| [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
