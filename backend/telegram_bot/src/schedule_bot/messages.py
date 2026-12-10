@@ -13,6 +13,10 @@ QUESTION_PROMPT = (
     "Ответьте на это сообщение вопросом о занятиях вашей группы.",
     "Reply to this message with a question about your group's classes.",
 )
+GROUP_PROMPT = (
+    "Ответьте на это сообщение полным номером или названием группы.",
+    "Reply to this message with the full group code or name.",
+)
 
 
 @dataclass(frozen=True)

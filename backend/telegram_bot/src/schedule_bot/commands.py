@@ -2,8 +2,10 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Protocol
+from urllib.parse import urlencode
 
 from .messages import (
+    GROUP_PROMPT,
     QUESTION_PROMPT,
     Button,
     Keyboard,
@@ -14,7 +16,7 @@ from .messages import (
     timetable,
     tomorrow,
 )
-from .portal import Language, Lesson, Portal, PortalError
+from .portal import Identity, Language, Lesson, Portal, PortalError
 from .telegram import IncomingMessage
 
 logger = logging.getLogger(__name__)
@@ -46,6 +48,7 @@ class Commands:
                 ),
                 Button("✨ AI Copilot", f"copilot:{language}"),
             ],
+            [Button(local(language, "Группа расписания", "Timetable group"), f"group:{language}")],
             [
                 Button(
                     local(language, "⚙️ Настройки уведомлений", "⚙️ Notification settings"),
@@ -100,12 +103,23 @@ class Commands:
         if message.callback_id is not None:
             await self.messenger.answer_callback(message.callback_id)
             action, _, locale = text.partition(":")
-            if action not in {"menu", "help", "tomorrow", "copilot"} or locale not in {"ru", "en"}:
+            if action not in {
+                "menu",
+                "help",
+                "tomorrow",
+                "copilot",
+                "group",
+                "find-group",
+                "continue",
+                "language",
+            } or locale not in {"ru", "en"}:
                 return
             language = language_of(locale)
         elif self.is_question(message):
             action, value = "question", text
             language = "en" if message.reply_prompt == QUESTION_PROMPT[1] else "ru"
+        elif message.reply_prompt in GROUP_PROMPT and not text.startswith("/"):
+            action, value = "select-group", text
         elif text and text.startswith("/"):
             raw, _, value = text.partition(" ")
             action = raw[1:].split("@", 1)[0].lower()
@@ -121,57 +135,159 @@ class Commands:
             logger.warning("Telegram action %s failed (%d)", action, error.status)
             await self.unavailable(message.chat_id, language, error.code == "busy")
 
-    async def _execute(self, chat: int, action: str, value: str, language: Language) -> None:
-        if action == "start" and value:
-            linked = await self.portal.redeem(value, chat, language)
-            text = (
-                local(
-                    language,
-                    "Telegram подключён к личному кабинету.",
-                    "Telegram is linked to your portal account.",
-                )
-                if linked
-                else local(
-                    language,
-                    "Ссылка недействительна. Создайте новую в личном кабинете.",
-                    "This link is invalid. Create a new one in the portal.",
-                )
+    async def connect(self, chat: int, language: Language, invalid: bool) -> None:
+        target = urlencode({"returnTo": f"/notifications?lang={language}"})
+        url = f"{self.web_url}/auth?mode=signin&lang={language}#{target}"
+        text = local(
+            language,
+            "Войдите в личный кабинет и нажмите «Подключить Telegram» в уведомлениях.",
+            "Sign in to the portal and select “Connect Telegram” in Notifications.",
+        )
+        if invalid:
+            text = local(language, "Ссылка недействительна.", "This link is invalid.") + f"\n{text}"
+        await self.messenger.send(
+            chat,
+            text,
+            keyboard=[
+                [
+                    Button(
+                        local(language, "Войти в личный кабинет", "Sign in to the portal"),
+                        url,
+                        is_url=True,
+                    )
+                ]
+            ],
+        )
+
+    async def default_group(self, identity: Identity) -> str | None:
+        if identity.scheduleGroupId is not None:
+            return identity.scheduleGroupId
+        groups = await self.portal.groups(identity)
+        return groups[0] if groups else None
+
+    async def show_group(self, identity: Identity) -> None:
+        language = identity.language
+        group_id = await self.default_group(identity)
+        keyboard = []
+        if group_id is not None:
+            matches = await self.portal.schedule_groups(identity, group_id)
+            name = next((group.name for group in matches if group.id == group_id), group_id)
+            text = local(language, "Выбрана группа", "Selected group") + f"\n{name}"
+            keyboard.append(
+                [Button(local(language, "Продолжить", "Continue"), f"continue:{language}")]
             )
-            await self.reply(chat, text, language)
-            return
-        if action in {"start", "menu", "help"}:
-            text = (
-                local(
-                    language,
-                    "Подключите этот чат в настройках уведомлений. Кнопки открывают расписание "
-                    "и Copilot. Типы уведомлений и время напоминаний настраиваются в личном кабинете.",
-                    "Link this chat in notification settings. Use the buttons to view your timetable "
-                    "or ask Copilot. Manage notification types and reminder times in the portal.",
-                )
-                if action == "help"
-                else local(
-                    language,
-                    "Учебное расписание и уведомления",
-                    "Class schedules and notifications",
-                )
+        else:
+            text = local(
+                language, "Выберите группу для расписания.", "Choose a group for the timetable."
             )
-            await self.reply(chat, text, language)
+        keyboard.append(
+            [
+                Button(
+                    local(
+                        language,
+                        "Выбрать другую группу" if group_id else "Выбрать группу",
+                        "Choose another group" if group_id else "Choose group",
+                    ),
+                    f"find-group:{language}",
+                )
+            ]
+        )
+        await self.messenger.send(identity.chatId, text, keyboard=keyboard)
+
+    async def select_group(self, identity: Identity, query: str) -> None:
+        matches = (
+            await self.portal.schedule_groups(identity, query) if 0 < len(query) <= 200 else []
+        )
+        exact = next((group for group in matches if group.id.casefold() == query.casefold()), None)
+        if exact is None and len(matches) == 1:
+            exact = matches[0]
+        if exact is not None:
+            await self.show_group(await self.portal.preference(identity, "group", exact.id))
             return
 
-        identity = await self.portal.resolve(chat)
-        if identity is None:
-            await self.reply(
-                chat,
+        language = identity.language
+        if matches:
+            codes = "\n".join(group.id for group in matches)
+            await self.messenger.send(
+                identity.chatId,
                 local(
                     language,
-                    "Подключите Telegram в настройках уведомлений личного кабинета.",
-                    "Link Telegram in the portal’s notification settings.",
-                ),
-                language,
+                    "Найдено несколько групп. Укажите код.",
+                    "More than one group found. Enter its code.",
+                )
+                + f"\n{codes}",
             )
+        else:
+            await self.messenger.send(
+                identity.chatId, local(language, "Группа не найдена.", "Group not found.")
+            )
+        await self.messenger.send(identity.chatId, local(language, *GROUP_PROMPT), prompt=True)
+
+    async def _execute(self, chat: int, action: str, value: str, language: Language) -> None:
+        invalid_link = (
+            action == "start"
+            and bool(value)
+            and not await self.portal.redeem(value, chat, language)
+        )
+        identity = await self.portal.resolve(chat)
+        if identity is None:
+            await self.connect(chat, language, invalid_link)
+            return
+        if action in {"language", "menu"}:
+            identity = await self.portal.preference(identity, "language", language)
+        language = identity.language
+        if identity.setupStep == "language":
+            await self.messenger.send(
+                chat,
+                "Выберите язык / Choose your language",
+                keyboard=[[Button("Русский", "language:ru"), Button("English", "language:en")]],
+            )
+            return
+        if action == "find-group":
+            await self.messenger.send(chat, local(language, *GROUP_PROMPT), prompt=True)
+            return
+        if action == "select-group":
+            await self.select_group(identity, value)
+            return
+        if action == "continue" and identity.setupStep == "group":
+            group_id = await self.default_group(identity)
+            if group_id is not None:
+                identity = await self.portal.preference(identity, "continue", group_id)
+        if action == "group" or identity.setupStep == "group":
+            await self.show_group(identity)
+            return
+        if action in {"start", "menu", "language", "continue", "help"}:
+            text = local(
+                language, "Учебное расписание и уведомления", "Class schedules and notifications"
+            )
+            if action == "help":
+                text = local(
+                    language,
+                    "В боте доступны расписание и Copilot. Типы уведомлений и время напоминаний настраиваются в личном кабинете.",
+                    "Use the bot to view timetables or ask Copilot. Manage notification types and reminder times in the portal.",
+                )
+            await self.reply(chat, text, language)
             return
 
         groups = await self.portal.groups(identity)
+        selected = identity.scheduleGroupId
+        if action == "tomorrow" and (groups or selected is not None):
+            day = tomorrow(self.clock())
+            start, end = day_start(day), day_start(day + timedelta(days=1))
+            lessons: dict[str, Lesson] = {}
+            if selected is not None and selected not in groups:
+                lessons = {
+                    lesson.id: lesson
+                    for lesson in await self.portal.group_timetable(identity, selected, start, end)
+                }
+            else:
+                for group in [selected] if selected is not None else groups:
+                    for lesson in await self.portal.lessons(identity, group, start, end):
+                        lessons[lesson.id] = lesson
+            text = timetable(day, sorted(lessons.values(), key=lambda row: row.startsAt), language)
+            await self.reply(chat, text, language)
+            return
+
         if not groups:
             await self.reply(
                 chat,
@@ -182,17 +298,6 @@ class Commands:
                 ),
                 language,
             )
-            return
-
-        if action == "tomorrow":
-            day = tomorrow(self.clock())
-            start, end = day_start(day), day_start(day + timedelta(days=1))
-            lessons: dict[str, Lesson] = {}
-            for group in groups:
-                for lesson in await self.portal.lessons(identity, group, start, end):
-                    lessons[lesson.id] = lesson
-            text = timetable(day, sorted(lessons.values(), key=lambda row: row.startsAt), language)
-            await self.reply(chat, text, language)
             return
 
         if len(groups) != 1:

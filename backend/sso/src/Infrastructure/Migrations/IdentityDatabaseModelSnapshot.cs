@@ -164,6 +164,14 @@ namespace Sso.Infrastructure.Migrations
                     b.Property<Guid>("LinkId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ScheduleGroupId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("SetupStep")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.HasKey("AccountId");
 
                     b.HasIndex("ChallengeHash")

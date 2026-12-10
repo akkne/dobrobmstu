@@ -87,6 +87,41 @@ public sealed class SchedulingTests
     }
 
     [Fact]
+    public async Task TelegramSchedule_WhenGroupIsOutsideProfile_ReturnsOnlyWholeGroupLessons()
+    {
+        await using var app = new SchedulingApp(useRedis: false);
+        using var client = app.CreateClient();
+        var api = new Api(client);
+        var group = "g-" + Guid.NewGuid().ToString("N");
+        var lecture = group + "-lecture";
+        const string lessons = "/api/v1/admin/scheduling/lessons/";
+        object Lesson(string title, string[] subgroups) => new
+        {
+            title,
+            groupIds = new[] { group },
+            subgroupIds = subgroups,
+            teacherAccountId = app.Owner.Teacher,
+            startsAt = Start,
+            endsAt = End
+        };
+        await api.CallAsync(HttpMethod.Put, lessons + lecture, "admin", 201, Lesson("Lecture", []));
+        await api.CallAsync(HttpMethod.Put, lessons + group + "-lab", "admin", 201, Lesson("Lab", ["lab"]));
+        app.Owner.Visible = false;
+        await api.CallAsync(HttpMethod.Get, "/api/v1/groups/" + group + "/schedule" + Period, "student", 404);
+
+        var path = "/internal/v1/telegram/schedule-groups/" + group + "/schedule" + Period;
+        await api.CallAsync(HttpMethod.Get, path, "student", 401);
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new("Telegram", "student");
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        using var timetable = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var row = Assert.Single(timetable.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(lecture, row.GetProperty("id").GetString());
+        Assert.False(row.TryGetProperty("revision", out _));
+    }
+
+    [Fact]
     public async Task Booking_CompetingApprovals_CommitOneWinnerAndReplayBothResults()
     {
         await using var app = new SchedulingApp(useRedis: false);
