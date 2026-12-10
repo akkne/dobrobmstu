@@ -7,7 +7,7 @@ import { LessonRow } from "@/components/shared/LessonRow";
 import { TaskRow } from "@/components/shared/TaskRow";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { classStatus } from "@/lib/domain/calendar";
@@ -75,7 +75,7 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
       />
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,30%)_minmax(0,1fr)] gap-4 items-stretch">
-        <GlassPanel className="grid content-start gap-3.5 min-h-[340px]">
+        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid content-start gap-3.5 min-h-[340px]">
           <div>
             <h2 className="text-[19px] font-bold tracking-tight text-ink">
               {tr(lang, "Занятия", "Classes")}
@@ -87,9 +87,9 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
               <LessonRow key={entry.id} lesson={entry} selected={entry.id === item.id} />
             ))}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid content-start gap-4 min-h-[340px]">
+        <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid content-start gap-4 min-h-[340px]">
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight text-ink wrap-anywhere">
               {item.title}
@@ -166,7 +166,7 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
               </div>
             </>
           )}
-        </GlassPanel>
+        </InteractiveCard>
       </div>
     </div>
   );

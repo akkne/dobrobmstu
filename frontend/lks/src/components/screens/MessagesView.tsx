@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Download, Paperclip, Search, Send, X } from "lucide-react";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
@@ -28,6 +29,9 @@ export function MessagesView() {
     announce,
   } = usePortal();
 
+  const searchParams = useSearchParams();
+  const urlContactId = searchParams.get("id");
+  const [pickedForUrl, setPickedForUrl] = useState<{ base: string | null; id: string } | null>(null);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
@@ -43,8 +47,13 @@ export function MessagesView() {
     ),
   );
 
+  const manualForUrl = pickedForUrl && pickedForUrl.base === urlContactId ? pickedForUrl.id : null;
+  const preferredId = manualForUrl ?? urlContactId ?? selectedContactId;
   const activeContact =
-    contacts.find((c) => c.id === selectedContactId) ?? filteredContacts[0] ?? contacts[0];
+    contacts.find((c) => c.id === preferredId) ??
+    contacts.find((c) => c.id === selectedContactId) ??
+    filteredContacts[0] ??
+    contacts[0];
 
   useEffect(() => {
     if (streamRef.current) {
@@ -286,7 +295,10 @@ export function MessagesView() {
                     key={contact.id}
                     type="button"
                     aria-current={selected ? "true" : undefined}
-                    onClick={() => setSelectedContactId(contact.id)}
+                    onClick={() => {
+                      setPickedForUrl({ base: urlContactId, id: contact.id });
+                      setSelectedContactId(contact.id);
+                    }}
                     className={`relative flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
                       selected
                         ? "bg-selected"

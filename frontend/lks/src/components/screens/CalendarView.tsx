@@ -94,22 +94,8 @@ export function CalendarView() {
 
   const isWeek = view === "week";
   const wStart = weekStart(day);
-  const weekend = [addDays(wStart, 5), addDays(wStart, 6)];
-  const includeWeekend =
-    weekend.includes(day) ||
-    weekend.some(
-      (d) =>
-        computeCalendarEventsForDay({
-          day: d,
-          lessons,
-          events,
-          retakes,
-          placed,
-          group,
-        }).length > 0,
-    );
   const columns = isWeek
-    ? Array.from({ length: includeWeekend ? 7 : 5 }, (_, idx) => addDays(wStart, idx))
+    ? Array.from({ length: 7 }, (_, idx) => addDays(wStart, idx))
     : [day];
 
   const handleEventClick = (item: CalendarTimelineItem) => {
@@ -458,9 +444,10 @@ export function CalendarView() {
                   className="grid border-b border-hairline"
                 >
                   <span className="self-end pb-2 text-[10px] text-ink-muted">UTC+3</span>
-                  {columns.map((colDay) => {
+                  {columns.map((colDay, colIdx) => {
                     const isToday = colDay === TODAY;
                     const isSelected = colDay === day;
+                    const isWeekend = isWeek && colIdx >= 5;
                     return (
                       <button
                         key={colDay}
@@ -476,7 +463,9 @@ export function CalendarView() {
                             ? "bg-selected/60 text-ink"
                             : isToday
                               ? "bg-selected/35 text-ink"
-                              : "text-ink-muted"
+                              : isWeekend
+                                ? "bg-inset/50 text-ink-muted"
+                                : "text-ink-muted"
                         }`}
                       >
                         <span>
@@ -514,7 +503,7 @@ export function CalendarView() {
                     ))}
                   </div>
 
-                  {columns.map((colDay) => {
+                  {columns.map((colDay, colIdx) => {
                     const dayItems = computeCalendarEventsForDay({
                       day: colDay,
                       lessons,
@@ -524,12 +513,13 @@ export function CalendarView() {
                       group,
                     });
                     const isToday = colDay === TODAY;
+                    const isWeekend = isWeek && colIdx >= 5;
                     return (
                       <div
                         key={colDay}
                         aria-label={dateLabel(colDay, lang)}
                         className={`cal-track relative border-l border-hairline last:border-r ${
-                          isToday ? "bg-selected/35" : ""
+                          isToday ? "bg-selected/35" : isWeekend ? "bg-inset/35" : ""
                         }`}
                       >
                         {dayItems.map((item) => renderEventButton(item, false))}

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Building2,
   CalendarPlus,
+  ChevronRight,
   Compass,
   GraduationCap,
   Map as MapIcon,
@@ -16,13 +17,28 @@ import {
   Search,
   Sparkles,
   User,
-  Users,
 } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fetchCampusNews, fetchStudentGrades } from "@/lib/api/portal";
 import { UNIVERSITY_WIDGETS } from "@/lib/domain/demo-data";
+import {
+  computeGradesSummary,
+  controlTypeLabel,
+  DEMO_SUBJECT_GRADES,
+  mergeLiveGrades,
+  subjectTitle,
+  type SubjectGrade,
+} from "@/lib/domain/grades-data";
+import {
+  DEMO_NEWS_ARTICLES,
+  mergeLiveNews,
+  NEWS_CATEGORY_META,
+  newsSummary,
+  newsTitle,
+  type CampusNewsArticle,
+} from "@/lib/domain/news-data";
 import { tr, word } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -32,7 +48,6 @@ const WIDGET_ACCENTS: Record<string, CardAccent> = {
   booking: "teal",
   faculty: "violet",
   "qr-codes": "amber",
-  teams: "emerald",
 };
 
 function WidgetIcon({ icon, large = false }: { icon: string; large?: boolean }) {
@@ -46,85 +61,30 @@ function WidgetIcon({ icon, large = false }: { icon: string; large?: boolean }) 
       return <User className={cls} aria-hidden="true" />;
     case "qr-code":
       return <QrCode className={cls} aria-hidden="true" />;
-    case "users":
-      return <Users className={cls} aria-hidden="true" />;
     default:
       return <Sparkles className={cls} aria-hidden="true" />;
   }
 }
 
-interface NewsCard {
-  id: string;
-  titleRu: string;
-  titleEn: string;
-  bodyRu: string;
-  bodyEn: string;
-  publishedAt: string;
-}
-
-interface GradeCard {
-  gradeId: string;
-  subject: string;
-  value: string;
-  scale: string;
-  assessedAt: string;
-}
-
-const DEMO_NEWS: NewsCard[] = [
-  {
-    id: "demo-news-1",
-    titleRu: "Оформление кампусных пропусков",
-    titleEn: "Campus pass issuance",
-    bodyRu: "Студенческий офис принимает заявки в Главном корпусе по будням 10:00–17:00.",
-    bodyEn: "Student office accepts applications in the Main Building on weekdays 10:00–17:00.",
-    publishedAt: "2026-12-09T09:00:00+03:00",
-  },
-  {
-    id: "demo-news-2",
-    titleRu: "Зимняя сессия и пересдачи",
-    titleEn: "Winter exams and retake slots",
-    bodyRu: "Предварительные слоты пересдач открыты в разделе «Учёба».",
-    bodyEn: "Preliminary retake windows are open inside the Study workspace.",
-    publishedAt: "2026-12-08T15:30:00+03:00",
-  },
-];
-
-const DEMO_GRADES: GradeCard[] = [
-  {
-    gradeId: "demo-grade-1",
-    subject: "Математический анализ",
-    value: "5 (отлично)",
-    scale: "РК-1",
-    assessedAt: "2026-12-04",
-  },
-  {
-    gradeId: "demo-grade-2",
-    subject: "Алгоритмизация и программирование",
-    value: "48 / 50",
-    scale: "Лаб. практикум",
-    assessedAt: "2026-12-06",
-  },
-];
-
 export function UniversityView() {
   const router = useRouter();
   const { lang, authMode, ssoUser, openDialog } = usePortal();
-  const [liveNews, setLiveNews] = useState<NewsCard[] | null>(null);
-  const [liveGrades, setLiveGrades] = useState<GradeCard[] | null>(null);
+  const [liveNews, setLiveNews] = useState<CampusNewsArticle[] | null>(null);
+  const [liveGrades, setLiveGrades] = useState<SubjectGrade[] | null>(null);
 
   useEffect(() => {
     if (authMode !== "live" || !ssoUser) return;
     let active = true;
     void fetchCampusNews(lang)
       .then((res) => {
-        if (active && res.items.length > 0) setLiveNews(res.items);
+        if (active && res.items.length > 0) setLiveNews(mergeLiveNews(res.items));
       })
       .catch(() => {
         // Keep demo fallback items if news endpoint is offline
       });
     void fetchStudentGrades(lang)
       .then((res) => {
-        if (active && res.items.length > 0) setLiveGrades(res.items);
+        if (active && res.items.length > 0) setLiveGrades(mergeLiveGrades(res.items));
       })
       .catch(() => {
         // Keep demo fallback grades
@@ -134,8 +94,19 @@ export function UniversityView() {
     };
   }, [authMode, ssoUser, lang]);
 
-  const news = authMode === "live" && liveNews ? liveNews : DEMO_NEWS;
-  const grades = authMode === "live" && liveGrades ? liveGrades : DEMO_GRADES;
+  const news = useMemo(
+    () => (authMode === "live" && liveNews ? liveNews : DEMO_NEWS_ARTICLES).slice(0, 3),
+    [authMode, liveNews],
+  );
+  const gradesPool = useMemo(
+    () =>
+      authMode === "live" && liveGrades
+        ? liveGrades
+        : DEMO_SUBJECT_GRADES.filter((g) => g.semester === "fall-2026"),
+    [authMode, liveGrades],
+  );
+  const gradesSummary = useMemo(() => computeGradesSummary(gradesPool), [gradesPool]);
+  const topGrades = gradesPool.slice(0, 3);
 
   const campusMapWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "campus-map");
   const bookingWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "booking");
@@ -149,8 +120,8 @@ export function UniversityView() {
         title={tr(lang, "Университет", "University")}
         subtitle={tr(
           lang,
-          "Сервисы кампуса, аудитории, навигация и команды",
-          "Campus services, classrooms, navigation and teams",
+          "Сервисы кампуса, аудитории, навигация и новости",
+          "Campus services, classrooms, navigation and news",
         )}
         actions={
           <>
@@ -284,7 +255,7 @@ export function UniversityView() {
         )}
       </div>
 
-      <div className="overview-reveal grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="overview-reveal grid grid-cols-1 sm:grid-cols-2 gap-4">
         {secondaryWidgets.map((widget) => {
           const accent = WIDGET_ACCENTS[widget.id] ?? "blue";
           return (
@@ -324,7 +295,7 @@ export function UniversityView() {
         })}
       </div>
 
-      <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         <InteractiveCard
           as="section"
           aria-labelledby="university-news-heading"
@@ -332,44 +303,78 @@ export function UniversityView() {
           dotGrid
           tilt={false}
           accent="blue"
-          className="grid gap-3 content-start"
+          className="flex flex-col justify-between gap-3.5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
-                <Newspaper className="size-[18px]" aria-hidden="true" />
-              </span>
-              <h2 id="university-news-heading" className="text-[18px] font-bold tracking-tight text-ink">
-                {tr(lang, "Новости кампуса", "Campus news")}
-              </h2>
+          <div className="grid gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
+                  <Newspaper className="size-[18px]" aria-hidden="true" />
+                </span>
+                <h2 id="university-news-heading" className="text-[18px] font-bold tracking-tight text-ink">
+                  {tr(lang, "Новости кампуса", "Campus news")}
+                </h2>
+              </div>
+              <Chip neutral>
+                {authMode === "live" && liveNews ? tr(lang, "Сервис", "Live") : tr(lang, "Демо", "Demo")}
+              </Chip>
             </div>
-            <Chip neutral>
-              {authMode === "live" ? tr(lang, "Сервис", "Live") : tr(lang, "Демо", "Demo")}
-            </Chip>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="glass-inset rounded-[14px] px-3 py-2">
+                <span className="block text-[11px] text-ink-muted">
+                  {tr(lang, "Событий и заметок", "Stories")}
+                </span>
+                <strong className="tabular-num text-[18px] font-bold text-ink">
+                  {DEMO_NEWS_ARTICLES.length}
+                </strong>
+              </div>
+              <div className="glass-inset rounded-[14px] px-3 py-2">
+                <span className="block text-[11px] text-ink-muted">
+                  {tr(lang, "Важных обновлений", "Pinned")}
+                </span>
+                <strong className="tabular-num text-[18px] font-bold text-ink">
+                  {DEMO_NEWS_ARTICLES.filter((a) => a.pinned).length}
+                </strong>
+              </div>
+            </div>
+
+            <div className="grid divide-y divide-hairline">
+              {news.map((item) => {
+                const cat = NEWS_CATEGORY_META[item.category];
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/news?id=${encodeURIComponent(item.id)}`}
+                    className="group rounded-xl px-2.5 py-2.5 grid gap-1 transition-colors hover:bg-hover"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-[14px] font-semibold text-ink group-hover:text-accent-text transition-colors">
+                        {newsTitle(item, lang)}
+                      </h3>
+                      <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums shrink-0">
+                        {formatDay(item.publishedAt.slice(0, 10), lang, {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </span>
+                    </div>
+                    <p className="line-clamp-1 text-[12px] text-ink-muted">
+                      {lang === "en" ? cat.labelEn : cat.labelRu} · {newsSummary(item, lang)}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
-          <div className="grid divide-y divide-hairline">
-            {news.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-xl px-2.5 py-2.5 grid gap-1.5 transition-colors hover:bg-hover"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-[14px] font-semibold text-ink">
-                    {lang === "en" ? item.titleEn : item.titleRu}
-                  </h3>
-                  <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums shrink-0">
-                    {formatDay(item.publishedAt.slice(0, 10), lang, {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </span>
-                </div>
-                <p className="text-[13px] text-ink-muted">
-                  {lang === "en" ? item.bodyEn : item.bodyRu}
-                </p>
-              </article>
-            ))}
-          </div>
+
+          <Link
+            href="/news"
+            className="group mt-auto inline-flex min-h-[36px] items-center gap-1.5 self-start rounded-md text-[13px] font-semibold text-accent-text"
+          >
+            <span>{tr(lang, "Все новости кампуса", "All campus news")}</span>
+            <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
         </InteractiveCard>
 
         <InteractiveCard
@@ -379,41 +384,78 @@ export function UniversityView() {
           dotGrid
           tilt={false}
           accent="emerald"
-          className="grid gap-3 content-start"
+          className="flex flex-col justify-between gap-3.5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
-                <GraduationCap className="size-[18px]" aria-hidden="true" />
-              </span>
-              <h2 id="university-grades-heading" className="text-[18px] font-bold tracking-tight text-ink">
-                {tr(lang, "Успеваемость", "Academic progress")}
-              </h2>
-            </div>
-            <Chip neutral>
-              {authMode === "live" ? tr(lang, "Сервис", "Live") : tr(lang, "Демо", "Demo")}
-            </Chip>
-          </div>
-          <div className="grid divide-y divide-hairline">
-            {grades.map((g) => (
-              <div
-                key={g.gradeId}
-                className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-hover"
-              >
-                <div className="min-w-0">
-                  <strong className="block truncate text-[14px] text-ink">{g.subject}</strong>
-                  <span className="text-[12px] text-ink-muted tabular-nums">
-                    {g.scale} ·{" "}
-                    {formatDay(g.assessedAt.slice(0, 10), lang, {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </span>
-                </div>
-                <Chip>{g.value}</Chip>
+          <div className="grid gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
+                  <GraduationCap className="size-[18px]" aria-hidden="true" />
+                </span>
+                <h2 id="university-grades-heading" className="text-[18px] font-bold tracking-tight text-ink">
+                  {tr(lang, "Успеваемость", "Academic progress")}
+                </h2>
               </div>
-            ))}
+              <Chip neutral>
+                {authMode === "live" && liveGrades ? tr(lang, "Сервис", "Live") : tr(lang, "Демо", "Demo")}
+              </Chip>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="glass-inset rounded-[14px] px-3 py-2">
+                <span className="block text-[11px] text-ink-muted">
+                  {tr(lang, "Средний балл (GPA)", "GPA")}
+                </span>
+                <strong className="tabular-num text-[18px] font-bold text-ink">
+                  {gradesSummary.gpa > 0 ? gradesSummary.gpa.toFixed(2) : "—"} / 5.0
+                </strong>
+              </div>
+              <div className="glass-inset rounded-[14px] px-3 py-2">
+                <span className="block text-[11px] text-ink-muted">
+                  {tr(lang, "Средний рейтинг БРС", "Average BRS")}
+                </span>
+                <strong className="tabular-num text-[18px] font-bold text-ink">
+                  {gradesSummary.avgScore} / 100
+                </strong>
+              </div>
+            </div>
+
+            <div className="grid divide-y divide-hairline">
+              {topGrades.map((g) => (
+                <Link
+                  key={g.id}
+                  href={`/grades?subject=${encodeURIComponent(g.id)}`}
+                  className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-hover"
+                >
+                  <div className="min-w-0 flex-1 grid gap-1">
+                    <strong className="block truncate text-[14px] text-ink group-hover:text-accent-text transition-colors">
+                      {subjectTitle(g, lang)}
+                    </strong>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12px] text-ink-muted tabular-nums">
+                        {controlTypeLabel(g.controlType, lang)}
+                      </span>
+                      <div className="h-1.5 flex-1 max-w-[110px] overflow-hidden rounded-full bg-selected" aria-hidden="true">
+                        <span
+                          style={{ width: `${g.score}%` }}
+                          className="block h-full rounded-full bg-accent"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <Chip className="tabular-num shrink-0">{g.score} / 100</Chip>
+                </Link>
+              ))}
+            </div>
           </div>
+
+          <Link
+            href="/grades"
+            className="group mt-auto inline-flex min-h-[36px] items-center gap-1.5 self-start rounded-md text-[13px] font-semibold text-accent-text"
+          >
+            <span>{tr(lang, "Вся успеваемость", "Full academic progress")}</span>
+            <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
         </InteractiveCard>
       </div>
     </div>

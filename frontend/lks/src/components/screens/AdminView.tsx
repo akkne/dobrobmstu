@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CalendarPlus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { PortalApiError } from "@/lib/api/client";
@@ -135,7 +135,7 @@ export function AdminView() {
       />
 
       {effectiveRole !== "admin" ? (
-        <GlassPanel className="grid gap-3 max-w-[600px]">
+        <InteractiveCard rim dotGrid tilt={false} accent="amber" className="grid gap-3 max-w-[600px]">
           <div className="flex items-center gap-2 font-semibold text-ink">
             <ShieldCheck className="h-5 w-5 text-accent" aria-hidden="true" />
             <span>{tr(lang, "Требуются права администратора", "Administrator access required")}</span>
@@ -157,9 +157,9 @@ export function AdminView() {
               </GlassPill>
             </div>
           )}
-        </GlassPanel>
+        </InteractiveCard>
       ) : authMode !== "live" || !ssoUser ? (
-        <GlassPanel className="grid gap-3 max-w-[680px]">
+        <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid gap-3 max-w-[680px]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-ink">
               {tr(lang, "Режим администратора (Демо)", "Administrator mode (Demo)")}
@@ -181,10 +181,10 @@ export function AdminView() {
               {tr(lang, "Войти через SSO", "Sign in via SSO")}
             </GlassPill>
           </div>
-        </GlassPanel>
+        </InteractiveCard>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
-          <GlassPanel className="grid gap-3">
+          <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[17px] font-semibold text-ink">
                 {tr(lang, "Пользователи SSO", "SSO Users")}
@@ -255,9 +255,9 @@ export function AdminView() {
                 </div>
               ))}
             </div>
-          </GlassPanel>
+          </InteractiveCard>
 
-          <GlassPanel className="grid gap-3">
+          <InteractiveCard rim dotGrid tilt={false} accent="emerald" className="grid gap-3">
             <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
               <UserPlus className="h-4 w-4 text-accent" aria-hidden="true" />
               <span>{tr(lang, "Создать пользователя", "Create user")}</span>
@@ -315,7 +315,7 @@ export function AdminView() {
                 </PrimaryPill>
               </div>
             </form>
-          </GlassPanel>
+          </InteractiveCard>
         </div>
       )}
     </div>

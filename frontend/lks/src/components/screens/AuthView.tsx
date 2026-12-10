@@ -201,22 +201,6 @@ export function AuthView() {
         )}
       </div>
 
-      {mode !== "confirm" && !detailsStep && (
-        <div className="flex justify-center">
-          <SegmentedControl<"signin" | "register" | "recovery">
-            layoutId="auth-mode"
-            ariaLabel={tr(lang, "Режим входа", "Authentication mode")}
-            value={mode}
-            onChange={switchMode}
-            options={[
-              { value: "signin", label: tr(lang, "Вход", "Sign in") },
-              { value: "register", label: tr(lang, "Регистрация", "Register") },
-              { value: "recovery", label: tr(lang, "Забыли пароль", "Forgot password") },
-            ]}
-          />
-        </div>
-      )}
-
       {mode === "recovery" ? (
         <PasswordRecovery lang={lang} fieldClass={fieldClass} onReset={() => {
           switchMode("signin");
@@ -307,13 +291,40 @@ export function AuthView() {
         </form>
       )}
 
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-hairline pt-3">
+      <div className="grid justify-items-center gap-3 border-t border-hairline pt-4">
+        {mode !== "confirm" && !detailsStep && (
+          <div className="grid justify-items-center gap-2">
+            <SegmentedControl<AuthMode>
+              layoutId="auth-mode"
+              ariaLabel={tr(lang, "Режим входа", "Authentication mode")}
+              value={mode}
+              onChange={switchMode}
+              options={[
+                { value: "signin", label: tr(lang, "Вход", "Sign in") },
+                { value: "register", label: tr(lang, "Регистрация", "Register") },
+              ]}
+            />
+            <button
+              type="button"
+              disabled={submitting}
+              aria-pressed={mode === "recovery"}
+              onClick={() => switchMode("recovery")}
+              className={`min-h-8 rounded-full px-3 text-[13px] font-semibold transition-colors cursor-pointer ${
+                mode === "recovery"
+                  ? "bg-selected text-accent-text shadow-xs"
+                  : "text-accent-text hover:underline"
+              }`}
+            >
+              {tr(lang, "Забыли пароль", "Forgot password")}
+            </button>
+          </div>
+        )}
         {mode === "confirm" && (
           <button
             type="button"
             disabled={submitting}
             onClick={() => switchMode("signin")}
-            className="min-h-8 text-[13px] font-semibold text-accent-text hover:underline"
+            className="min-h-8 text-[13px] font-semibold text-accent-text hover:underline cursor-pointer"
           >
             {tr(lang, "Вернуться ко входу", "Back to sign in")}
           </button>
@@ -322,7 +333,7 @@ export function AuthView() {
           type="button"
           disabled={submitting}
           onClick={() => { enterDemoMode(); router.push("/"); }}
-          className="min-h-8 text-[13px] text-ink-muted hover:underline"
+          className="min-h-8 text-[13px] text-ink-muted hover:underline cursor-pointer"
         >
           {tr(lang, "Деморежим портала", "Portal demo mode")}
         </button>

@@ -3,8 +3,8 @@ import type { SsoRole } from "@/lib/schemas/portal";
 export const teacherHome = "/teacher";
 
 const portalPages = new Set([
-  "/", "/admin", "/ai", "/calendar", "/lead", "/messages", "/notes",
-  "/planner", "/profile", "/requests", "/rooms", "/schedule", "/search",
+  "/", "/admin", "/ai", "/calendar", "/curriculum", "/grades", "/lead", "/messages", "/news",
+  "/navigation", "/planner", "/profile", "/requests", "/rooms", "/schedule", "/search",
   "/settings", "/settings/integrations", "/study", "/tickets", "/university",
 ]);
 const detailPage = /^\/(?:lesson|room)\/[^/]+$/;
