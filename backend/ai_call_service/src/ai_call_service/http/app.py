@@ -24,6 +24,8 @@ from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
 from ai_call_service.http.request_slots import RequestSlots
+from ai_call_service.http.support import map_support
+from ai_call_service.infrastructure.ai_context import ContextProjections, ContextSession
 from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
@@ -42,13 +44,12 @@ def language(request: Request) -> str:
 def build_app(
     settings: Settings,
     sessions: Sessions,
-    projections: ReadyProjections,
+    projections: ReadyProjections | ContextProjections,
     planner: Planner,
     clock: Callable[[], datetime],
     lifespan: Lifespan[FastAPI] | None = None,
     planner_client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
-    questions = Questions(projections, planner, settings.timezone)
     slots = RequestSlots(
         settings.max_concurrent_requests, settings.max_queued_requests, settings.queue_timeout_ms
     )
@@ -119,16 +120,24 @@ def build_app(
 
     @app.post("/api/v1/assistant/questions", response_model=AnswerOutput)
     async def ask(body: QuestionInput, request: Request) -> AnswerOutput:
-        user = await sessions.authenticate(
-            request.headers.get("Authorization"), request.cookies.get(SSO_COOKIE)
+        authorization = request.headers.get("Authorization")
+        cookie = request.cookies.get(SSO_COOKIE)
+        user = await sessions.authenticate(authorization, cookie)
+        lang = language(request)
+        owner = (
+            projections.for_session(authorization, cookie, lang)
+            if isinstance(projections, ContextProjections)
+            else projections
         )
         async with slots.acquire():
-            if body.groupId is not None:
-                # Reject unauthorized groups before capability probes or planning.
-                await projections.authorize(user, body.groupId, clock())
+            now = clock()
+            if body.groupId is not None and not isinstance(projections, ContextProjections):
+                # The legacy adapter rejects unauthorized groups before probing the model.
+                await owner.authorize(user, body.groupId, now)
                 await check_model()
-            answer = await questions.ask(
-                user, body.groupId, body.question, language(request), clock()
+            library = owner if isinstance(owner, ContextSession) else None
+            answer = await Questions(owner, planner, settings.timezone, library).ask(
+                user, body.groupId, body.question, lang, now
             )
             return output(answer)
 
@@ -154,6 +163,13 @@ def build_app(
             )
             return output(answer)
 
+    if (
+        settings.support_api_key
+        and isinstance(planner, OllamaPlanner)
+        and planner_client is not None
+    ):
+        map_support(app, settings, planner_client, planner, slots)
+
     @app.get("/health/ready")
     async def ready() -> dict[str, str]:
         await projections.ready()
@@ -168,7 +184,14 @@ def output(answer: Answer) -> AnswerOutput:
     return AnswerOutput(
         text=answer.text,
         sources=[
-            SourceOutput(kind=s.kind, id=s.id, groupId=s.group_id, startsAt=s.starts_at)
+            SourceOutput(
+                kind=s.kind,
+                id=s.id,
+                groupId=s.group_id,
+                startsAt=s.starts_at,
+                href=s.href,
+                label=s.label,
+            )
             for s in answer.sources
         ],
     )
@@ -176,18 +199,33 @@ def output(answer: Answer) -> AnswerOutput:
 
 def create_app() -> FastAPI:
     settings = Settings.load()
-    engine = create_async_engine(
-        settings.database_url,
-        isolation_level="REPEATABLE READ",
-        connect_args={
-            "server_settings": {"default_transaction_read_only": "on"},
-            "timeout": 5,
-            "command_timeout": 10,
-        },
-        pool_size=5,
-        max_overflow=0,
-        hide_parameters=True,
-    )
+    context_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    projections: ReadyProjections | ContextProjections
+    engine = None
+    if settings.context_provider == "context":
+        projections = ContextProjections(
+            context_client,
+            settings.context_url,
+            settings.context_key,
+            settings.context_timeout_seconds,
+            settings.timezone,
+        )
+    else:
+        engine = create_async_engine(
+            settings.database_url,
+            isolation_level="REPEATABLE READ",
+            connect_args={
+                "server_settings": {"default_transaction_read_only": "on"},
+                "timeout": 5,
+                "command_timeout": 10,
+            },
+            pool_size=5,
+            max_overflow=0,
+            hide_parameters=True,
+        )
+        projections = PostgresProjections(
+            async_sessionmaker(engine), settings.timezone, settings.freshness_seconds
+        )
     sso_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
     model_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
     planner_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
@@ -200,14 +238,14 @@ def create_app() -> FastAPI:
             await sso_client.aclose()
             await model_client.aclose()
             await planner_client.aclose()
-            await engine.dispose()
+            await context_client.aclose()
+            if engine is not None:
+                await engine.dispose()
 
     return build_app(
         settings,
         SsoSessions(sso_client, settings.sso_url),
-        PostgresProjections(
-            async_sessionmaker(engine), settings.timezone, settings.freshness_seconds
-        ),
+        projections,
         OllamaPlanner(model_client, settings),
         lambda: datetime.now(UTC),
         lifespan,

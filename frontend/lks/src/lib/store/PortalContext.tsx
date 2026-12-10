@@ -7,13 +7,11 @@ import {
   askLiveAssistant,
   cancelBookingRequestApi,
   createBookingRequestApi,
-  createTicketApi,
   decideBookingRequestApi,
   fetchBookingRequestApi,
   fetchGroupSchedule,
   fetchGroups,
   listBookingRequests,
-  listTicketsApi,
   selectAcademicGroup,
 } from "@/lib/api/portal";
 import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
@@ -22,6 +20,7 @@ import {
   bookmarkNote, markTask, readEvents, readNotes, readTasks, removeWorkspaceRecord,
   writeEvent, writeNote, writeTask, type WorkspaceOptions,
 } from "@/lib/api/workspace";
+import { listSupportTickets, serviceName } from "@/lib/api/support";
 import {
   ALTERNATIVE_LESSONS,
   DEMO_GROUPS,
@@ -228,7 +227,7 @@ export interface PortalStateValue {
   addGroupPost: (title: string) => void;
   saveMeeting: (lessonId: string, url: string) => void;
   toggleMeetingStarted: (lessonId: string, started: boolean) => void;
-  submitTicket: (input: { service: string; location: string; description: string }) => Promise<void>;
+  refreshSupportSummary: () => void;
   setTeamFilter: (filter: { skill: string; interest: string; field: string }) => void;
   // Profile / Exchange / Auth
   saveProfileInfo: (info: ProfileInfo) => void;
@@ -776,7 +775,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authMode, ssoUserId, groupsState.status, group, day, view, scheduleRetryToken, loadLiveSchedule]);
 
-  // Sync bookings and tickets in live mode
+  // Sync bookings in live mode.
   useEffect(() => {
     if (authMode !== "live" || !ssoUserId) return;
     const epoch = sessionEpochRef.current;
@@ -802,17 +801,35 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
-    listTicketsApi(langRef.current, ctrl.signal)
-      .then((res) => {
-        if (epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
-        setTickets(res.items);
-      })
-      .catch(() => {});
-
     return () => {
       ctrl.abort();
     };
   }, [authMode, ssoUserId]);
+
+  const [supportSummaryVersion, setSupportSummaryVersion] = useState(0);
+  const refreshSupportSummary = useCallback(() => setSupportSummaryVersion((value) => value + 1), []);
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId) return;
+    const epoch = sessionEpochRef.current;
+    const ctrl = new AbortController();
+    listSupportTickets(lang, null, ctrl.signal)
+      .then(({ items }) => {
+        if (epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
+        setTickets(items.flatMap((item) => item.status === "kept" ? [{
+          id: item.id,
+          service: serviceName(item.service, lang),
+          location: item.location ?? "",
+          description: item.description ?? "",
+          createdAt: item.createdAt,
+          status: "pending" as const,
+        }] : []));
+      })
+      .catch(() => {
+        if (epoch === sessionEpochRef.current && !ctrl.signal.aborted) setTickets([]);
+      });
+    return () => ctrl.abort();
+  }, [authMode, ssoUserId, lang, supportSummaryVersion]);
 
   const scheduleLoading =
     authChecking ||
@@ -1303,7 +1320,20 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           ) {
             return;
           }
-          // Fall back to deterministic contextual engine only for the active session
+          const message = err instanceof PortalApiError
+            ? mapApiErrorMessage(err.code, langRef.current, err.message)
+            : tr(langRef.current, "Помощник недоступен. Повторите запрос.", "The assistant is unavailable. Try again.");
+          setAiHistory((prev) => [
+            ...prev.slice(-19),
+            {
+              id: `ai-${Date.now()}`,
+              question: clean,
+              promptIndex: 4,
+              liveReply: { text: message, sources: [], action: null },
+            },
+          ]);
+          announce(message);
+          return;
         }
       }
       setAiHistory((prev) => [
@@ -1650,34 +1680,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [lang, announce],
   );
 
-  const submitTicket = useCallback(
-    async (input: { service: string; location: string; description: string }) => {
-      if (authMode === "live" && ssoUser) {
-        try {
-          const created = await createTicketApi(input, lang);
-          setTickets((prev) => [created, ...prev]);
-          announce(tr(lang, "Обращение отправлено", "Support request submitted"));
-          return;
-        } catch {
-          // fallback to local if portal service unavailable
-        }
-      }
-      setTickets((prev) => [
-        {
-          id: `tkt-${Date.now()}`,
-          service: input.service,
-          location: input.location,
-          description: input.description,
-          status: "pending",
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      announce(tr(lang, "Обращение отправлено", "Support request submitted"));
-    },
-    [authMode, ssoUser, lang, announce],
-  );
-
   const saveProfileInfo = useCallback(
     (info: ProfileInfo) => {
       const success = () => {
@@ -1930,7 +1932,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     addGroupPost,
     saveMeeting,
     toggleMeetingStarted,
-    submitTicket,
+    refreshSupportSummary,
     setTeamFilter,
     saveProfileInfo,
     importTasksBatch,

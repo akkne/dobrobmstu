@@ -241,6 +241,7 @@ export const AssistantSourceSchema = z.object({
   id: z.string(),
   groupId: z.string().nullable().optional(),
   startsAt: z.string().nullable().optional(),
+  href: z.string().nullable().optional(),
   label: z.string().nullable().optional(),
 });
 export type AssistantSource = z.infer<typeof AssistantSourceSchema>;

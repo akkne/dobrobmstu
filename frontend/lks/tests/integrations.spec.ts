@@ -15,7 +15,7 @@ test("manages a calendar connection and localizes the form and errors", async ({
   await page.addInitScript(() => sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "fixture", refresh: "" })));
   await page.route("**/api/v1/groups**", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.route("**/api/v1/users/me", (route) => route.fulfill({
     json: { id: account, email: "fixture@example.invalid", displayName: "Fixture", role: "student" },
   }));

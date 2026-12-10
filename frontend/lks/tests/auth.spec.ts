@@ -105,7 +105,7 @@ test("login prevents duplicate submission, translates errors, and opens schedule
     route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/login");
   await expect(page).toHaveURL(/\/auth$/);
@@ -162,7 +162,7 @@ test("schedule handles group/date changes, start-time ordering, loading/empty/er
     route.fulfill({ json: { selectedGroupId: "group-b" } }),
   );
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.route("**/api/v1/groups/*/schedule**", async (route) => {
     const url = new URL(route.request().url());
@@ -381,7 +381,16 @@ test("sign-out and account switch isolate schedule and AI history and discard la
     assistantCalls += 1;
     if (assistantCalls === 1) {
       return route.fulfill({
-        json: { text: "Ответ для Алисы", sources: [], action: null },
+        json: {
+          text: "Ответ для Алисы",
+          sources: [{
+            kind: "book",
+            id: "bmstu-81323",
+            label: "Линейная алгебра",
+            href: "https://library.bmstu.ru/Catalog/Details/81323",
+          }],
+          action: null,
+        },
       });
     }
     await lateAssistantGate.promise;
@@ -390,7 +399,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
     });
   });
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/calendar");
   await expect(page.getByRole("button", { name: /Лекция Алисы/ }).first()).toBeVisible();
@@ -400,6 +409,9 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.locator("#burmalstu-ai-input").fill("Вопрос Алисы");
   await page.getByRole("button", { name: "Спросить" }).click();
   await expect(page.getByText("Ответ для Алисы")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Линейная алгебра" })).toHaveAttribute(
+    "href", "https://library.bmstu.ru/Catalog/Details/81323",
+  );
 
   // Trigger a second AI request that stays in flight across sign-out
   await page.locator("#burmalstu-ai-input").fill("Поздний вопрос Алисы");
@@ -450,7 +462,7 @@ test("supports keyboard navigation on sign-in and schedule controls", async ({ p
     route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.route("**/api/v1/requests", (route) => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/v1/tickets", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/auth");
   await page.getByLabel("Email").focus();

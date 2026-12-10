@@ -1,68 +1,43 @@
 "use client";
 
-import React, { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Bell,
   Building2,
   CalendarDays,
   CheckSquare,
   ChevronRight,
-  Clock,
-  Loader2,
-  MapPin,
   MessageCircle,
-  Notebook,
   Search,
-  Sparkles,
   Ticket,
   Users,
-  Video,
 } from "lucide-react";
-import { LessonRow } from "@/components/shared/LessonRow";
-import { MiniCalendar } from "@/components/shared/MiniCalendar";
+import { TaskRow } from "@/components/shared/TaskRow";
 import { Chip } from "@/components/ui/Badges";
 import { AccentLinkButton } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
-import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
-import {
-  addDays,
-  capitalize,
-  clock,
-  dateLabel,
-  dateShort,
-  dayNum,
-  formatDay,
-  mins,
-  weekLabel,
-  weekStart,
-} from "@/lib/i18n/format";
+import { TODAY } from "@/lib/domain/demo-data";
+import { TICKET_STATUS, tr, word, WORKFLOW_STATUS } from "@/lib/i18n/dictionaries";
+import { capitalize, dateShort, formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
+import { OverviewCalendar } from "./OverviewCalendar";
 
 export function OverviewView() {
   const router = useRouter();
   const {
     lang,
     displayName,
-    day,
-    selectDay,
-    setView,
-    overviewView,
-    setOverviewView,
     lessons,
     pendingTasks,
-    scheduleLoading,
-    scheduleError,
-    retrySchedule,
     plan,
     groupPosts,
     group,
+    selectedGroupName,
     contacts,
     setSelectedContactId,
     openDialog,
@@ -73,28 +48,44 @@ export function OverviewView() {
 
   const [contactQuery, setContactQuery] = useState("");
 
-  const todayLessons = lessons
-    .filter((item) => item.day === TODAY)
-    .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id));
-  const nowMinutes = mins(DEMO_NOW_CLOCK);
-  const activeOrNextLesson =
-    todayLessons.find((item) => mins(item.end) > nowMinutes) ?? todayLessons[0];
-  const isOngoing = Boolean(
-    activeOrNextLesson &&
-      mins(activeOrNextLesson.start) <= nowMinutes &&
-      mins(activeOrNextLesson.end) > nowMinutes,
+  const upcomingTasks = useMemo(
+    () => [...pendingTasks]
+      .sort((a, b) => a.date.localeCompare(b.date) || Number(b.priority === "high") - Number(a.priority === "high"))
+      .slice(0, 3)
+      .map((task) => ({
+        task,
+        nextSlot: plan.slots.find((slot) => slot.task.id === task.id),
+        hasUnscheduledTime: plan.missed.some((item) => item.task.id === task.id && item.minutes > 0),
+      })),
+    [pendingTasks, plan],
   );
-  const upcomingPlanSlots = (() => {
-    const picked: typeof plan.slots = [];
-    for (const slot of plan.slots) {
-      if (picked.some((p) => p.task.id === slot.task.id)) continue;
-      picked.push(slot);
-      if (picked.length === 3) break;
-    }
-    return picked;
-  })();
 
   const postsForGroup = groupPosts.filter((p) => p.group === group).slice(0, 2);
+  const importantItems = useMemo(
+    () => [
+      ...lessons.filter((lesson) => lesson.status === "moved" || lesson.status === "cancelled").map((lesson) => ({
+        id: `lesson-${lesson.id}`,
+        text: lesson.status === "moved"
+          ? tr(lang, `«${lesson.title}» перенесена: ${lesson.previousTime ?? ""} → ${lesson.start}–${lesson.end}${lesson.room ? `, ${lesson.room}` : ""}`, `“${lesson.title}” moved: ${lesson.previousTime ?? ""} → ${lesson.start}–${lesson.end}${lesson.room ? `, ${lesson.room}` : ""}`)
+          : tr(lang, `«${lesson.title}» отменена`, `“${lesson.title}” was cancelled`),
+        meta: `${dateShort(lesson.day, lang)} · ${lesson.start}–${lesson.end}`,
+        href: `/lesson/${encodeURIComponent(lesson.id)}`,
+      })),
+      ...bookings.filter((booking) => booking.status === "approved" || booking.status === "rejected" || booking.status === "conflict").map((booking) => ({
+        id: `booking-${booking.id}`,
+        text: `${word(lang, WORKFLOW_STATUS[booking.status])}: ${booking.title} · ${booking.room}`,
+        meta: `${dateShort(booking.day, lang)} · ${booking.start}–${booking.end}`,
+        href: "/requests",
+      })),
+      ...tickets.filter((ticket) => ticket.status === "resolved" || ticket.status === "in_progress").map((ticket) => ({
+        id: `ticket-${ticket.id}`,
+        text: `${ticket.service} · ${word(lang, TICKET_STATUS[ticket.status])}: ${ticket.description}`,
+        meta: ticket.location,
+        href: "/tickets",
+      })),
+    ].slice(0, 3),
+    [lessons, bookings, tickets, lang],
+  );
   const unreadCount = contacts.filter((c) => c.unread).length;
 
   const needle = contactQuery.trim().toLowerCase();
@@ -104,209 +95,67 @@ export function OverviewView() {
     ),
   );
 
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart(day), i));
-
   return (
     <div className="grid gap-5">
       <PageHeader
         title={tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
-        subtitle={`${capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" }))} · ${group}`}
+        subtitle={[
+          capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" })),
+          selectedGroupName,
+        ].filter(Boolean).join(" · ")}
         actions={
-          <>
-            <Link href="/lead" className="btn-glass-pill">
-              <Users className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Режим старосты", "Group representative")}</span>
-            </Link>
-            <Link href="/notes" className="btn-glass-pill">
-              <Notebook className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Заметки", "Notes")}</span>
-            </Link>
-          </>
+          <Link href="/lead" className="btn-glass-pill">
+            <Users className="h-4 w-4" aria-hidden="true" />
+            <span>{tr(lang, "Режим старосты", "Group representative")}</span>
+          </Link>
         }
       />
 
-      {/* Hero Pulse Strip: Live class spotlight + 3 compact KPI cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 items-stretch">
+      <div className="overview-reveal grid gap-4 md:grid-cols-2">
         <InteractiveCard
+          as="section"
+          aria-labelledby="overview-deadlines"
           rim
           dotGrid
-          accent="blue"
-          className="flex flex-col justify-between gap-4 bg-gradient-to-br from-glass-strong via-glass to-accent-soft/45"
+          tilt={false}
+          className="flex flex-col gap-3 bg-linear-to-br from-glass-strong to-accent-soft/35"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Chip>
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${isOngoing ? "bg-success" : "bg-accent"}`}
-                />
-                <span>
-                  {activeOrNextLesson
-                    ? isOngoing
-                      ? tr(lang, "Идёт сейчас", "In progress")
-                      : tr(lang, "Ближайшая пара", "Next class")
-                    : tr(lang, "Свободный день", "Open day")}
-                </span>
-              </Chip>
-              {activeOrNextLesson && (
-                <Chip neutral>{word(lang, KIND_LABELS[activeOrNextLesson.kind])}</Chip>
-              )}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
+                <CheckSquare className="size-[18px]" aria-hidden="true" />
+              </span>
+              <h2 id="overview-deadlines" className="text-[19px] font-bold leading-tight tracking-tight text-ink">
+                {tr(lang, "Ближайшие дедлайны", "Upcoming deadlines")}
+              </h2>
             </div>
-            <span className="tabular-num inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
-              <Clock className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              {DEMO_NOW_CLOCK} MSK
-            </span>
+            <Chip>{pendingTasks.length} {tr(lang, "открыто", "open")}</Chip>
           </div>
 
-          {activeOrNextLesson ? (
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3.5 items-end">
-              <div className="grid gap-1.5 min-w-0">
-                <h2 className="text-[20px] sm:text-[23px] font-bold leading-[1.2] tracking-tight text-ink wrap-anywhere">
-                  {activeOrNextLesson.title}
-                </h2>
-                <p className="text-[13px] text-ink-secondary wrap-anywhere">
-                  {activeOrNextLesson.teacher || tr(lang, "Кафедральный курс", "Department course")}
-                  {activeOrNextLesson.topic ? ` · ${activeOrNextLesson.topic}` : ""}
-                </p>
-                <div className="pt-1.5 flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/lesson/${encodeURIComponent(activeOrNextLesson.id)}`}
-                    className="btn-primary-pill !min-h-[36px] !px-4 !text-[13px]"
-                  >
-                    <span>{tr(lang, "Открыть пару", "Open class")}</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                  <Link href="/ai" className="btn-glass-pill !min-h-[36px] !px-3.5 !text-[13px]">
-                    <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    <span>{tr(lang, "Спросить AI", "Ask AI")}</span>
-                  </Link>
-                </div>
-              </div>
-
-              <div className="glass-subpanel rounded-[16px] px-3.5 py-3 grid gap-1.5 min-w-[175px]">
-                <div className="tabular-num text-[16px] font-bold text-ink">
-                  {activeOrNextLesson.start}–{activeOrNextLesson.end}
-                </div>
-                <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink-secondary">
-                  {activeOrNextLesson.room === null ? (
-                    <>
-                      <Video className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
-                      <span>{tr(lang, "Онлайн-лекция", "Online session")}</span>
-                    </>
-                  ) : (
-                    <>
-                      <MapPin className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
-                      <span>{activeOrNextLesson.room}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
+          {upcomingTasks.length ? (
+            <ul className="grid gap-2">
+              {upcomingTasks.map(({ task, nextSlot, hasUnscheduledTime }) => (
+                <li key={task.id}>
+                  <TaskRow task={task} deadline={{ nextSlot, hasUnscheduledTime }} />
+                </li>
+              ))}
+            </ul>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[14px] text-ink-secondary">
-                {tr(
-                  lang,
-                  "На сегодня пары не запланированы — можно заняться задачами или планом.",
-                  "No classes scheduled for today — great time for study tasks or planning.",
-                )}
-              </p>
-              <Link href="/calendar" className="btn-primary-pill !min-h-[36px] !px-4 !text-[13px]">
-                <span>{tr(lang, "Открыть календарь", "Open calendar")}</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
+            <StateBlock variant="empty" message={tr(lang, "Все учебные задачи выполнены", "All study tasks are complete")} />
           )}
+
+          <Link href="/study" className="group mt-auto inline-flex min-h-[36px] items-center gap-1.5 self-start rounded-md text-[13px] font-semibold text-accent-text">
+            <span>{tr(lang, "Все задачи", "All tasks")}</span>
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0" aria-hidden="true" />
+          </Link>
         </InteractiveCard>
-
-        <div className="grid grid-cols-3 lg:grid-cols-1 gap-3">
-          <Link href="/calendar" className="block group">
-            <InteractiveCard
-              rim
-              accent="teal"
-              padded={false}
-              className="h-full px-4 py-3.5 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
-                  <CalendarDays className="h-4.5 w-4.5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block truncate text-[12px] text-ink-muted">
-                    {tr(lang, "Пар сегодня", "Today’s classes")}
-                  </span>
-                  <strong className="tabular-num block text-[18px] font-bold text-ink">
-                    {todayLessons.length}
-                  </strong>
-                </div>
-              </div>
-              <ChevronRight
-                className="hidden sm:block h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </InteractiveCard>
-          </Link>
-
-          <Link href="/study" className="block group">
-            <InteractiveCard
-              rim
-              accent="violet"
-              padded={false}
-              className="h-full px-4 py-3.5 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
-                  <CheckSquare className="h-4.5 w-4.5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block truncate text-[12px] text-ink-muted">
-                    {tr(lang, "Открытых задач", "Open tasks")}
-                  </span>
-                  <strong className="tabular-num block text-[18px] font-bold text-ink">
-                    {pendingTasks.length}
-                  </strong>
-                </div>
-              </div>
-              <ChevronRight
-                className="hidden sm:block h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </InteractiveCard>
-          </Link>
-
-          <Link href="/messages" className="block group">
-            <InteractiveCard
-              rim
-              accent="amber"
-              padded={false}
-              className="h-full px-4 py-3.5 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
-                  <MessageCircle className="h-4.5 w-4.5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block truncate text-[12px] text-ink-muted">
-                    {tr(lang, "Непрочитано", "Unread chats")}
-                  </span>
-                  <strong className="tabular-num block text-[18px] font-bold text-ink">
-                    {unreadCount}
-                  </strong>
-                </div>
-              </div>
-              <ChevronRight
-                className="hidden sm:block h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </InteractiveCard>
-          </Link>
-        </div>
+        <OverviewCalendar />
       </div>
 
       {(effectiveRole === "teacher" || effectiveRole === "admin") && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Link href="/rooms" className="block group">
-            <InteractiveCard accent="blue" className="flex items-center justify-between gap-3 py-3.5">
+            <InteractiveCard rim accent="blue" className="flex h-full items-center justify-between gap-3 py-3.5">
               <div className="flex items-center gap-2.5">
                 <Building2 className="h-5 w-5 text-accent" aria-hidden="true" />
                 <div>
@@ -325,7 +174,7 @@ export function OverviewView() {
             </InteractiveCard>
           </Link>
           <Link href="/requests" className="block group">
-            <InteractiveCard accent="teal" className="flex items-center justify-between gap-3 py-3.5">
+            <InteractiveCard rim accent="teal" className="flex h-full items-center justify-between gap-3 py-3.5">
               <div className="flex items-center gap-2.5">
                 <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
                 <div>
@@ -345,7 +194,7 @@ export function OverviewView() {
             </InteractiveCard>
           </Link>
           <Link href="/tickets" className="block group">
-            <InteractiveCard accent="violet" className="flex items-center justify-between gap-3 py-3.5">
+            <InteractiveCard rim accent="violet" className="flex h-full items-center justify-between gap-3 py-3.5">
               <div className="flex items-center gap-2.5">
                 <Ticket className="h-5 w-5 text-accent" aria-hidden="true" />
                 <div>
@@ -366,182 +215,47 @@ export function OverviewView() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.28fr)_minmax(0,1.04fr)] gap-4 items-start">
-        {/* Left column: Mini Calendar */}
-        <GlassPanel className="grid gap-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[19px] font-bold tracking-tight text-ink">
-              {tr(lang, "Календарь", "Calendar")}
-            </h2>
-            <SegmentedControl
-              layoutId="overview-cal-switch"
-              ariaLabel={tr(lang, "Вид мини-календаря", "Mini calendar view")}
-              value={overviewView}
-              onChange={setOverviewView}
-              compact
-              options={[
-                { value: "week", label: tr(lang, "Неделя", "Week") },
-                { value: "month", label: tr(lang, "Месяц", "Month") },
-              ]}
-            />
-          </div>
-
-          {overviewView === "month" ? (
-            <MiniCalendar
-              onSelectDay={(d) => {
-                selectDay(d);
-                setView("day");
-                router.push("/calendar");
-              }}
-            />
-          ) : (
-            <div className="grid gap-2">
-              <h3 className="text-[15px] font-semibold text-ink">{weekLabel(day, lang)}</h3>
-              <div className="grid grid-cols-7 gap-0.5 text-center">
-                {weekDays.map((wd) => (
-                  <button
-                    key={wd}
-                    type="button"
-                    aria-pressed={wd === day}
-                    aria-label={dateLabel(wd, lang)}
-                    onClick={() => {
-                      selectDay(wd);
-                      setView("day");
-                      router.push("/calendar");
-                    }}
-                    className={`grid place-items-center gap-0.5 rounded-[10px] py-1.5 text-[13px] tabular-num cursor-pointer transition-colors ${
-                      wd === day
-                        ? "bg-selected font-bold text-accent-text"
-                        : "hover:bg-selected/50"
-                    }`}
-                  >
-                    <span className="text-[11px] font-semibold text-ink-muted">
-                      {capitalize(formatDay(wd, lang, { weekday: "short" })).replace(/\.$/, "")}
-                    </span>
-                    <b className="font-semibold">{dayNum(wd)}</b>
-                  </button>
-                ))}
-              </div>
+      <div className="overview-reveal overview-reveal-secondary grid items-start gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4">
+          <InteractiveCard as="section" aria-labelledby="overview-important" rim dotGrid tilt={false} accent="violet" className="grid gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
+                <Bell className="size-[18px]" aria-hidden="true" />
+              </span>
+              <h2 id="overview-important" className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Важное", "Important")}</h2>
             </div>
-          )}
-        </GlassPanel>
-
-        {/* Center column: Upcoming classes + AI Plan Tasks + Group announcements */}
-        <div className="grid gap-4 min-w-0">
-          <GlassPanel aria-labelledby="burmalstu-overview-classes" className="grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="burmalstu-overview-classes" className="text-[19px] font-bold tracking-tight text-ink">
-                {tr(lang, "Ближайшие занятия", "Upcoming classes")}
-              </h2>
-              <Link
-                href="/calendar"
-                className="inline-flex min-h-[33px] items-center gap-1 text-[13px] font-semibold text-accent-text hover:opacity-80"
-              >
-                <span>{tr(lang, "Календарь", "Calendar")}</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-
-            {scheduleLoading ? (
-              <div role="status" aria-live="polite" className="flex items-center gap-2 text-[13px] text-ink-muted">
-                <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
-                <span>{tr(lang, "Загрузка расписания…", "Loading schedule…")}</span>
-              </div>
-            ) : scheduleError ? (
-              <StateBlock
-                variant="error"
-                message={scheduleError.message}
-                requestId={scheduleError.requestId}
-                retryLabel={tr(lang, "Повторить", "Retry")}
-                onRetry={retrySchedule}
-              />
-            ) : todayLessons.length > 0 ? (
+            {importantItems.length ? (
               <div className="grid divide-y divide-hairline">
-                {todayLessons.map((item) => (
-                  <LessonRow key={item.id} lesson={item} />
+                {importantItems.map((item) => (
+                  <Link key={item.id} href={item.href} className="grid gap-1 rounded-lg px-2 py-2 text-[13px] text-ink transition-colors hover:bg-selected hover:text-accent-text">
+                    <span className="wrap-anywhere">{item.text}</span>
+                    <small className="text-ink-muted">{item.meta}</small>
+                  </Link>
                 ))}
               </div>
-            ) : (
-              <StateBlock
-                variant="empty"
-                message={tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
-              />
-            )}
-          </GlassPanel>
-
-          <GlassPanel aria-labelledby="burmalstu-overview-plan" className="grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-[18px] w-[18px] text-accent shrink-0" aria-hidden="true" />
-                <h2 id="burmalstu-overview-plan" className="text-[19px] font-bold tracking-tight text-ink">
-                  {tr(lang, "Задачи из AI-плана", "Tasks from the AI plan")}
-                </h2>
-              </div>
-              <Link
-                href="/study"
-                className="inline-flex min-h-[33px] items-center gap-1 text-[13px] font-semibold text-accent-text hover:opacity-80"
-              >
-                <span>{tr(lang, "Все задачи", "All tasks")}</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-
-            {upcomingPlanSlots.length > 0 ? (
-              <div className="grid border-t border-hairline">
-                {upcomingPlanSlots.map((slot, idx) => (
-                  <button
-                    key={`${slot.task.id}-${idx}`}
-                    type="button"
-                    onClick={() => openDialog("plan-task", slot.task.id)}
-                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-1.5 py-2.5 text-left transition-colors hover:bg-inset rounded-[10px] cursor-pointer"
-                  >
-                    <span>
-                      <span className="tabular-num mb-0.5 block text-[11px] text-ink-muted">
-                        {dateShort(slot.day, lang)} · {clock(slot.start)}–{clock(slot.end)}
-                      </span>
-                      <strong className="block font-semibold text-ink wrap-anywhere">
-                        {slot.task.title}
-                      </strong>
-                    </span>
-                    <ChevronRight
-                      className="h-3.5 w-3.5 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <StateBlock
-                variant="empty"
-                message={
-                  plan.missed.length > 0
-                    ? tr(lang, "До дедлайнов нет свободных окон", "No free slots before the deadlines")
-                    : tr(lang, "Все задачи выполнены", "All tasks are complete")
-                }
-              />
-            )}
-          </GlassPanel>
-
+            ) : <StateBlock variant="empty" message={tr(lang, "Нет важных обновлений", "No important updates")} />}
+          </InteractiveCard>
           {postsForGroup.length > 0 && (
-            <GlassPanel className="grid gap-2">
-              <h2 className="text-[19px] font-bold tracking-tight text-ink">
-                {tr(lang, "Объявления группы", "Group announcements")}
-              </h2>
-              <div className="grid divide-y divide-hairline">
-                {postsForGroup.map((post, idx) => (
-                  <p key={post.id ?? idx} className="py-2 text-ink wrap-anywhere">
-                    {post.title}
-                  </p>
-                ))}
+            <InteractiveCard as="section" aria-labelledby="overview-announcements" rim dotGrid tilt={false} accent="emerald" className="grid gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
+                  <Users className="size-[18px]" aria-hidden="true" />
+                </span>
+                <h2 id="overview-announcements" className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Объявления группы", "Group announcements")}</h2>
               </div>
-            </GlassPanel>
+              <div className="grid divide-y divide-hairline">
+                {postsForGroup.map((post, idx) => <p key={post.id ?? idx} className="py-2 text-ink wrap-anywhere">{post.title}</p>)}
+              </div>
+            </InteractiveCard>
           )}
         </div>
 
-        {/* Right column: Inbox */}
-        <GlassPanel className="md:col-span-2 lg:col-span-1 grid gap-3">
+        <InteractiveCard as="section" aria-labelledby="overview-inbox" rim dotGrid tilt={false} accent="amber" className="grid gap-3">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[19px] font-bold tracking-tight text-ink">
+            <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
+              <MessageCircle className="size-[18px]" aria-hidden="true" />
+            </span>
+            <h2 id="overview-inbox" className="text-[19px] font-bold tracking-tight text-ink">
               {tr(lang, "Входящие", "Inbox")}
             </h2>
             <Chip>{unreadCount}</Chip>
@@ -614,7 +328,7 @@ export function OverviewView() {
             <span>{tr(lang, "Документы", "Documents")}</span>
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </AccentLinkButton>
-        </GlassPanel>
+        </InteractiveCard>
       </div>
     </div>
   );

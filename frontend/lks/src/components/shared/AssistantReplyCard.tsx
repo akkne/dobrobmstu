@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Sparkles, Ticket } from "lucide-react";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
@@ -21,7 +22,7 @@ export function AssistantReplyCard({
   liveAction?: AssistantAction | null;
 }) {
   const router = useRouter();
-  const { lang, openDialog, submitTicket } = usePortal();
+  const { lang, openDialog } = usePortal();
 
   const handleOfflineAction = () => {
     if (!reply) return;
@@ -84,21 +85,40 @@ export function AssistantReplyCard({
             )}
           </>
         ) : (
-          <strong className="font-semibold text-ink wrap-anywhere">{liveText}</strong>
+          <strong className="font-semibold text-ink whitespace-pre-line wrap-anywhere">{liveText}</strong>
         )}
 
         {liveSources && liveSources.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {liveSources.map((src) => (
-              <GlassPill
-                key={`${src.kind}-${src.id}`}
-                className="!min-h-[30px] !px-3 !text-[12px] bg-accent-soft text-accent-text"
-                onClick={() => handleSourceClick(src)}
-              >
-                {src.label || src.id}
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </GlassPill>
-            ))}
+            {liveSources.map((src) => {
+              if (src.kind === "teacher" && src.href && /^\/api\/v1\/teachers\/[A-Za-z0-9_.-]+$/.test(src.href)) {
+                return (
+                  <Link key={`teacher-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px]">
+                    {src.label || tr(lang, "Карточка преподавателя", "Teacher record")}
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                );
+              }
+              if (src.kind === "book") {
+                if (!src.href || !/^https:\/\/library\.bmstu\.ru\/Catalog\/Details\/(?:[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_-]+$/.test(src.href)) return null;
+                return (
+                  <Link key={`book-${src.id}`} href={src.href} target="_blank" rel="noopener noreferrer" className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px]">
+                    {src.label || tr(lang, "Карточка НТБ", "Library record")}
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                );
+              }
+              return (
+                <GlassPill
+                  key={`${src.kind}-${src.id}`}
+                  className="!min-h-[30px] !px-3 !text-[12px] bg-accent-soft text-accent-text"
+                  onClick={() => handleSourceClick(src)}
+                >
+                  {src.label || src.id}
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </GlassPill>
+              );
+            })}
           </div>
         )}
 
@@ -115,15 +135,9 @@ export function AssistantReplyCard({
             <div>
               <PrimaryPill
                 className="!min-h-[34px] !text-[12px]"
-                onClick={() => {
-                  void submitTicket({
-                    service: activeAction.service,
-                    location: activeAction.location,
-                    description: activeAction.description,
-                  }).then(() => router.push("/tickets"));
-                }}
+                onClick={() => router.push("/tickets")}
               >
-                {tr(lang, "Подтвердить отправку", "Confirm & submit")}
+                {tr(lang, "Открыть обращения", "Open support tickets")}
               </PrimaryPill>
             </div>
           </div>

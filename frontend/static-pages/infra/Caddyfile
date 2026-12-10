@@ -1,0 +1,10 @@
+:8080 {
+	header X-Content-Type-Options nosniff
+	@api path /api/v1/* /health/*
+	handle @api {
+		reverse_proxy api-gateway:8080
+	}
+	handle {
+		reverse_proxy portal-pages:3000
+	}
+}

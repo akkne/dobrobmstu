@@ -1,0 +1,147 @@
+import json
+from dataclasses import replace
+
+import httpx
+from conftest import NOW
+
+from ai_call_service.domain.models import Operation, Plan
+from ai_call_service.http.app import build_app
+from ai_call_service.infrastructure.ai_context import ContextProjections
+from ai_call_service.infrastructure.ollama import OllamaPlanner
+from ai_call_service.infrastructure.sso import SsoSessions
+
+RECORD = "https://library.bmstu.ru/Catalog/Details/81323"
+
+
+async def test_library_without_group_and_independent_questions(settings):
+    asked = []
+
+    class Planner:
+        async def plan(self, question, now, language):
+            asked.append(question)
+            return Plan(Operation.UNSUPPORTED)
+
+        async def check(self):
+            return None
+
+    def peer(request):
+        assert request.headers["Authorization"] == "Bearer user"
+        if request.url.host == "sso":
+            return httpx.Response(
+                200,
+                json={
+                    "id": "4f02444b-4f4a-4c44-8000-000000000000",
+                    "role": "student",
+                    "disabled": False,
+                },
+            )
+        payload = json.loads(request.content)
+        assert "groupId" not in payload and payload["intent"] == "librarySearch"
+        assert request.headers["X-Context-Key"] == "test-secret"
+        assert request.headers["Accept-Language"] == "en"
+        found = payload["query"] == "linear algebra"
+        return httpx.Response(
+            200,
+            json={
+                "facts": [
+                    {
+                        "source": "library",
+                        "entityType": "book",
+                        "entityId": "bmstu-81323",
+                        "entityVersion": 1,
+                        "data": {
+                            "id": "bmstu-81323",
+                            "title": "Линейная алгебра",
+                            "authors": ["Козак А. В.", "Пилиди В. С."],
+                            "year": 2001,
+                            "isbn": "5895221297",
+                            "publisher": "Вузовская книга",
+                            "subjects": ["математика"],
+                            "sourceUrl": RECORD,
+                            "accessType": "catalog",
+                            "provenance": "test",
+                            "retrievedAt": NOW.isoformat(),
+                            "version": 1,
+                            "withdrawn": False,
+                        },
+                    }
+                ]
+                if found
+                else [],
+                "sources": [
+                    {
+                        "source": "library",
+                        "kind": "book",
+                        "id": "bmstu-81323",
+                        "version": 1,
+                        "href": RECORD,
+                    }
+                ]
+                if found
+                else [],
+                "completeness": {
+                    "mode": "catalog",
+                    "historyComplete": False,
+                    "hasVersionGaps": False,
+                    "observedFrom": None,
+                },
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(peer)) as peers:
+        context = ContextProjections(peers, "http://context", "test-secret", 1, settings.timezone)
+        app = build_app(settings, SsoSessions(peers, "http://sso"), context, Planner(), lambda: NOW)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://ai"
+        ) as client:
+            for question in ("Library: linear algebra", "Library: no result", "What about it?"):
+                answer = await client.post(
+                    "/api/v1/assistant/questions",
+                    json={"question": question},
+                    headers={"Authorization": "Bearer user", "Accept-Language": "en"},
+                )
+                assert answer.status_code == 200, answer.text
+                body = answer.json()
+                if question == "Library: linear algebra":
+                    source = body["sources"][0]
+                    assert source["href"] == RECORD and source["groupId"] is None
+                else:
+                    assert body["sources"] == [] and "Линейная алгебра" not in body["text"]
+            assert asked == ["What about it?"]
+
+
+async def test_long_multibyte_question_is_rejected_before_generation(settings):
+    def peer(request):
+        assert request.url.path == "/api/show"
+        return httpx.Response(
+            200,
+            json={
+                "model_info": {"general.parameter_count": 4_000_000_000},
+                "capabilities": ["completion", "tools"],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(peer)) as peers:
+        app = build_app(
+            settings,
+            _Authenticated(),
+            ContextProjections(peers, "http://context", "test-secret", 1, settings.timezone),
+            OllamaPlanner(peers, replace(settings, context_provider="context")),
+            lambda: NOW,
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://ai"
+        ) as client:
+            response = await client.post(
+                "/api/v1/assistant/questions",
+                json={"question": "Длинный запрос " * 100},
+            )
+            assert response.status_code == 400
+            assert response.json()["code"] == "question_too_long"
+
+
+class _Authenticated:
+    async def authenticate(self, authorization, cookie):
+        from uuid import UUID
+
+        return UUID(int=1)

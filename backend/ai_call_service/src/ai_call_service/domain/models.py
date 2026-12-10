@@ -8,6 +8,7 @@ class Operation(StrEnum):
     NEXT_LESSON = "next_lesson"
     NEXT_LESSON_TEACHER = "next_lesson_teacher"
     SCHEDULE_ON_DATE = "schedule_on_date"
+    LIBRARY_SEARCH = "library_search"
     UNSUPPORTED = "unsupported"
 
 
@@ -15,6 +16,7 @@ class Operation(StrEnum):
 class Plan:
     operation: Operation
     day: date | None = None
+    query: str | None = None
 
 
 @dataclass(frozen=True)
@@ -42,11 +44,23 @@ class Snapshot:
 
 
 @dataclass(frozen=True)
-class Source:
-    kind: Literal["lesson", "teacher"]
+class Book:
     id: str
-    group_id: str
+    title: str
+    authors: tuple[str, ...]
+    year: int | None
+    isbn: str | None
+    url: str
+
+
+@dataclass(frozen=True)
+class Source:
+    kind: Literal["lesson", "teacher", "book"]
+    id: str
+    group_id: str | None
     starts_at: datetime | None = None
+    href: str | None = None
+    label: str | None = None
 
 
 @dataclass(frozen=True)

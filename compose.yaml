@@ -1,5 +1,6 @@
 services:
   kafka:
+    restart: unless-stopped
     image: apache/kafka:latest
     environment:
       KAFKA_NODE_ID: 1
@@ -20,6 +21,7 @@ services:
       start_period: 30s
       retries: 5
   notifications-topic:
+    restart: "no"
     image: apache/kafka:latest
     entrypoint: ["/bin/bash", "-ec"]
     command:
@@ -77,8 +79,9 @@ services:
       sso:
         condition: service_started
   sso-db:
+    restart: unless-stopped
     networks: [sso-data]
-    image: postgres:17
+    image: ${POSTGRES_IMAGE:-postgres:17}
     environment:
       POSTGRES_DB: ${SSO_DB_NAME:-sso}
       POSTGRES_USER: ${SSO_DB_USER:-sso}
@@ -91,6 +94,7 @@ services:
       timeout: 3s
       retries: 20
   sso-migrate:
+    restart: "no"
     networks: [sso-data]
     image: burmalstu-sso:local
     environment:
@@ -106,6 +110,7 @@ services:
       sso-db:
         condition: service_healthy
   sso:
+    restart: unless-stopped
     image: burmalstu-sso:local
     build: ./backend/sso
     environment:
@@ -193,6 +198,7 @@ services:
       sso:
         condition: service_started
   api-gateway:
+    restart: unless-stopped
     build: ./backend/api_gateway
     environment:
       ReverseProxy__Clusters__notifications__Destinations__notifications__Address: http://notifications:8080

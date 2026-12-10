@@ -15,8 +15,9 @@
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | Учебный профиль, группы, помещения, преподаватели, ведомость и импорт CSV. Методы под /academic, /admin/academic, /groups, /directory, /offerings, /teachers | Расширение интеграций CRM |
 | [Scheduling](../backend/scheduling/docs/api-schema.md) | Расписание группы, загрузка занятия, проверка помещений, заявки и решения. Публичные пути под /groups/{groupId}/schedule, /admin/scheduling, /rooms и /requests | Загрузка производственной выгрузки |
 | [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания и календарь под /planner и /me/calendar | Интеграции внешних календарей |
-| [News](../backend/news/docs/api-schema.md) | — | Публичные `GET /news` и `GET /news/{id}`; администратор читает, создаёт, редактирует и удаляет материалы и вложения через `/admin/news` |
+| [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
 | [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
+| [Support Service](../backend/support_service/docs/api-schema.md) | В оверлее Support — история и создание под `/support/tickets`, решение под `/support/tickets/{id}/decision`, очередь под `/support/staff/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
@@ -33,6 +34,7 @@
 | `academic-directory.events.v1`, `scheduling.events.v1`, `planner.events.v1` | Три владельца → AI Context в группе `ai-context-v1` | Действует. Формат v1 включает ID события, источник, версию объекта, время и данные изменения. Потребитель подтверждает offset после фиксации результата в своей PostgreSQL |
 | `calling.room-access.v1` | Calling → Chat | Предложенное имя. Применяется ревизия комнаты, повтор и запоздалый отзыв учитывают конкретный допуск |
 | `messenger.commands.v1` | Gateway → Messenger | Действует в конфигурации Messenger. Команды диалога поступают в одну партицию. Повтор commandId сохраняет одну запись |
+| `support.advice-requested.v1`, `support.ticket-kept.v1` | Support Service → Kafka | Задания AI и события подтверждения с ID обращения. [Контракт](../backend/support_service/docs/api-schema.md#сообщения-kafka) |
 | Производные события контекста | AI Context → Kafka → Notifications | Проект. Выбор типов и связь с исходным eventId открыты |
 
 Учебные события, команды и технические пробы используют общий брокер и отдельные контракты. [Формат предметного события, порядок, восстановление и повтор](portal-events.md)
@@ -43,7 +45,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 
 ## Онлайн-лекции
 
-Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Приглашения, состав участников, модерация, общий чат, согласование звука и операции доступа к камере описаны в [контракте API онлайн-лекций](live-lectures/API.md).
+Преподаватель может заранее подготовить урок (`PUT /api/v1/live-rooms/{roomId}/prepare`), получить приглашение и позже запустить тот же урок. Приглашения, состав участников, модерация, общий чат, согласование звука, камеры и демонстрации экрана описаны в [контракте API онлайн-лекций](live-lectures/API.md).
 
 ## Расписание и помощник
 
@@ -96,7 +98,7 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 {"code":"room_unavailable","message":"Аудитория занята в выбранное время.","requestId":"trace-7","fields":{"roomId":"unavailable"}}
 ```
 
-Для обращений, документов и истории автоматизации ожидаемые результаты описаны в [задачах пользователей](features-description.md). Детали HTTP добавляются при выборе профильных сценариев.
+Для остальных документов и истории автоматизации ожидаемые результаты описаны в [задачах пользователей](features-description.md). Детали HTTP добавляются при выборе профильных сценариев.
 
 ## Интеграции календарей
 
@@ -105,3 +107,5 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 ### Classroom Reservation
 
 Подбор, прямая бронь и календарь доступны через /api/v1/classroom-reservations. [HTTP-контракт](../backend/classroom_reservation/docs/api-schema.md)
+
+Помощник поддерживает поиск по подключённой подборке НТБ с действующей сессией без группы. Источники книг добавляют вид `book` и HTTPS-ссылку карточки. [Контракт помощника](../backend/ai_call_service/docs/api-schema.md).
