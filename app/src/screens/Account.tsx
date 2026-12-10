@@ -98,9 +98,12 @@ function ProfileSummary() {
 }
 
 export function Groups() {
-  const { group: selected, chooseGroup, back } = usePortal();
+  const { t } = useSettings();
+  const { group: selected, chooseGroup, back, user, navigate } = usePortal();
   const action = useAction();
   return <Page><Card>
+    {!selected && (user.role === "student" || user.role === "lead") && <Entry title={t("Указать группу в личном кабинете", "Set study group in my account")}
+      onPress={() => navigate({ name: "profile" })} />}
     <GroupPicker restricted value={selected ?? ""} disabled={action.busy} onChange={(id) => {
       if (!id) return;
       void action.run(async () => {

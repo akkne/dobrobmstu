@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   studyModes, studentProfile, studentProfileEnvelope, type StudentProfile, type StudentProfileDraft,
 } from "../api/contracts";
-import { useAction, useResource, useSettings } from "../state";
+import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Field, Label } from "../ui";
 
 const path = "/users/me/student-profile";
@@ -49,6 +49,7 @@ function draftFrom(profile: StudentProfile | null): StudentProfileDraft {
 
 function StudentProfileEditor({ initial }: { initial: StudentProfile | null }) {
   const { t, api } = useSettings();
+  const { refreshAcademic } = usePortal();
   const [draft, setDraft] = useState(() => draftFrom(initial));
   const [saved, setSaved] = useState(false);
   const action = useAction();
@@ -61,6 +62,7 @@ function StudentProfileEditor({ initial }: { initial: StudentProfile | null }) {
       disabled={action.busy || !studentProfileComplete(draft)}
       onPress={() => void action.run(async () => {
         const updated = await api.request(path, studentProfile, { method: "PATCH", body: draft });
+        refreshAcademic();
         setDraft(draftFrom(updated));
         setSaved(true);
       })} />

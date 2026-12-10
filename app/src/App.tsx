@@ -171,8 +171,11 @@ function Portal({ user, setUser, signOut }: {
     ]);
     const preferred = [preference, profile.selectedGroupId, user.leadGroupId, student?.studentProfile?.groupId,
       ...profile.groups.map(g => typeof g === "string" ? g : g.id)];
-    const id = preferred.find(value => value && available.items.some(g => g.id === value));
-    return available.items.find(g => g.id === id) ?? (available.items.length === 1 ? available.items[0] : null);
+    const own = student?.studentProfile;
+    const groups = own && !available.items.some(g => g.id === own.groupId)
+      ? [...available.items, { id: own.groupId, name: own.groupName }] : available.items;
+    const id = preferred.find(value => value && groups.some(g => g.id === value));
+    return groups.find(g => g.id === id) ?? (groups.length === 1 ? groups[0] : null);
   }, `${user.id}:${lang}`);
   const group = academicInfo.data?.id ?? null;
   const groupName = academicInfo.data?.name ?? null;
