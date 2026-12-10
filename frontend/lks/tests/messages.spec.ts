@@ -14,8 +14,8 @@ const student = {
 };
 const threadId = "b89fb572-284e-44af-9499-2b7cc8e7c883";
 
-test("a teacher can find a student by full name and open a confirmed conversation", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("a teacher can find a student by full name and open a confirmed conversation", async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
   let created = false;
   let submissions = 0;
   let receiptReads = 0;
@@ -23,7 +23,7 @@ test("a teacher can find a student by full name and open a confirmed conversatio
   await page.addInitScript(() => {
     sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
   });
-  await page.route("**/api/v1/teachers", route => route.fulfill({ status: 503 }));
+  await page.route("**/api/v1/schedule-catalog/teachers", route => route.fulfill({ status: 503 }));
   await page.route("**/api/v1/users/me", route => route.fulfill({ json: caller }));
   await page.route("**/api/v1/users/directory?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
@@ -74,7 +74,7 @@ test("a teacher can find a student by full name and open a confirmed conversatio
   await page.getByRole("button", { name: /Иванов Иван Иванович.*Student/ }).click();
   const profile = page.getByRole("article", { name: student.fullName });
   await expect(profile.getByText(student.groupName, { exact: true })).toBeVisible();
-  await profile.getByRole("button", { name: "Send message" }).click();
+  await profile.getByRole("button", { name: "Open chat" }).click();
   await expect(page.getByRole("heading", { name: student.fullName, level: 2 })).toBeVisible();
   await expect.poll(() => receiptReads).toBe(2);
 
@@ -88,5 +88,46 @@ test("a teacher can find a student by full name and open a confirmed conversatio
   await expect(page.getByRole("heading", { name: student.fullName, level: 2 })).toBeVisible();
   const composerAfterReload = page.getByRole("textbox", { name: "Message", exact: true });
   await expect(composerAfterReload).toBeVisible();
+  await page.getByRole("button", { name: "Switch interface language" }).click();
+  await page.getByRole("button", { name: "Найти человека" }).click();
+  await page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" }).fill("Иванов Иван");
+  await page.getByRole("complementary").getByRole("button", { name: /Иванов Иван Иванович.*Студент/ }).click();
+  await profile.getByRole("button", { name: "Написать в чат" }).click();
+  await expect(page.getByRole("textbox", { name: "Сообщение", exact: true })).toBeFocused();
+  await expect(page.getByText("Здравствуйте!", { exact: true }).first()).toBeVisible();
   expect(submissions).toBe(1);
+});
+
+test("a timetable-only profile explains chat availability in both languages", async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+  const name = "Крылова Анна Петровна";
+  await page.addInitScript(() => {
+    sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access" }));
+  });
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: caller }));
+  await page.route("**/api/v1/users/directory?**", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/schedule-catalog/teachers", route => route.fulfill({ json: {
+    items: [{ id: "catalog-teacher", displayName: name, department: "", officeRoomId: null, disciplines: [] }],
+  } }));
+  await page.route("**/api/v1/messenger/conversations", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { items: [], canStartConversation: true } });
+  });
+
+  await page.goto("/messages");
+  await page.getByRole("button", { name: "Найти человека" }).click();
+  await page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" }).fill("Крылова");
+  const row = page.getByRole("button", { name: new RegExp(name) });
+  await row.click();
+  const profile = page.getByRole("article", { name });
+  const action = profile.getByRole("button", { name: "Написать в чат" });
+  await expect(action).toBeDisabled();
+  await expect(action).toHaveAccessibleDescription(/Для переписки нужен аккаунт на портале/);
+  if (isMobile) await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Переключить язык интерфейса" }).click();
+  await row.click();
+  const englishAction = profile.getByRole("button", { name: "Open chat" });
+  await expect(englishAction).toBeDisabled();
+  await expect(englishAction).toHaveAccessibleDescription(/Messaging requires a portal account/);
+  await expect(profile.getByRole("button", { name: "Schedule" })).toBeEnabled();
 });

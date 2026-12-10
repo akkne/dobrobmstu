@@ -34,7 +34,7 @@
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | [GET/POST/DELETE /users/me/telegram-link в SSO](../backend/sso/docs/api-schema.md#привязка-telegram), личные /start, /help и /reset_password, выбор языка и группы, расписание, Copilot, Kafka-задания | — |
 
-В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом, а личные диалоги по результатам поиска в справочнике создаются через `POST /api/v1/messenger/conversations/direct` с сохранением карточки собеседника (`peer`). [Контракт Portal Service](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
+В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом. Для нового личного диалога ЛКС использует `POST /api/v1/messenger/conversations` с UUID собеседника из SSO, когда Messenger сообщает `canStartConversation: true`. [Контракт Portal Service](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
 
 ## Асинхронный обмен
 
