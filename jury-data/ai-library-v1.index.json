@@ -1,0 +1,55 @@
+{
+  "aliases": {},
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "authors": {
+        "type": "text",
+        "analyzer": "russian"
+      },
+      "entityId": {
+        "type": "keyword"
+      },
+      "entityType": {
+        "type": "keyword"
+      },
+      "entityVersion": {
+        "type": "long"
+      },
+      "isbn": {
+        "type": "keyword"
+      },
+      "publisher": {
+        "type": "text",
+        "analyzer": "russian"
+      },
+      "source": {
+        "type": "keyword"
+      },
+      "subjects": {
+        "type": "text",
+        "analyzer": "russian"
+      },
+      "suppressed": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "russian"
+      }
+    }
+  },
+  "settings": {
+    "index": {
+      "routing": {
+        "allocation": {
+          "include": {
+            "_tier_preference": "data_content"
+          }
+        }
+      },
+      "number_of_shards": "1",
+      "number_of_replicas": "0"
+    }
+  }
+}
