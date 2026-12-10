@@ -14,6 +14,7 @@ import {
   readAcademicProfile,
   listBookingRequests,
   selectAcademicGroup,
+  readGroupPreference,
 } from "@/lib/api/portal";
 import { fetchProfileDetails, fetchStudentProfile, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import {
@@ -182,6 +183,7 @@ export interface PortalStateValue {
   movePeriod: (offset: number) => void;
   selectGroup: (groupId: string) => Promise<void>;
   retrySchedule: () => void;
+  refreshProfileGroup: () => void;
   openDialog: (name: ModalName, modalId?: string) => void;
   closeDialog: () => void;
   announce: (text: string) => void;
@@ -287,6 +289,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const sessionAbortRef = useRef<AbortController | null>(null);
   const scheduleAbortRef = useRef<AbortController | null>(null);
   const scheduleSeqRef = useRef(0);
+  const groupSelectionVersion = useRef(0);
+  const activeGroup = useRef("");
+  const groupWrites = useRef(Promise.resolve());
   const assistantAbortRef = useRef<AbortController | null>(null);
   const signingOutRef = useRef(false);
   const langRef = useRef<Language>(lang);
@@ -590,37 +595,54 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [ssoUserId, lang]);
 
 
+  const applyGroup = useCallback((next: string, manual = false) => {
+    if (activeGroup.current === next) return;
+    if (activeGroup.current || manual) {
+      assistantAbortRef.current?.abort();
+      setAiHistory([]);
+    }
+    activeGroup.current = next;
+    setGroup(next);
+  }, []);
+
   // Fetch accessible groups for authenticated user
   useEffect(() => {
     if (!ssoUserId) return;
     const epoch = sessionEpochRef.current;
+    const selectionVersion = groupSelectionVersion.current;
     const ctrl = new AbortController();
     void Promise.resolve().then(async () => {
       if (ctrl.signal.aborted || !ssoUser) return;
       setGroupsState({ status: "loading" });
       const lang = langRef.current;
-      const [groups, profile, student] = await Promise.all([
+      const [groups, profile, student, preference] = await Promise.all([
         fetchGroups(lang, undefined, ctrl.signal),
         readAcademicProfile(lang, ctrl.signal).catch(() => undefined),
         ssoUser.role === "student" || ssoUser.role === "lead"
           ? fetchStudentProfile(lang, ctrl.signal).catch(() => null) : null,
+        readGroupPreference(lang, ctrl.signal).catch(() => null),
       ]);
       const memberGroups = profile?.groups.map((item) => typeof item === "string" ? item : item.id) ?? [];
-      return {
-        items: groups.items,
-        preferred: [profile?.selectedGroupId, ssoUser.leadGroupId, student?.groupId, ...memberGroups],
-      };
+      const preferred = [preference?.selectedGroupId ?? profile?.selectedGroupId, student?.groupId, ssoUser.leadGroupId,
+        memberGroups.length === 1 ? memberGroups[0] : null];
+      const items = [...groups.items];
+      for (const id of preferred) {
+        if (!id || items.some((item) => item.id === id || item.name === id)) continue;
+        const entry = groups.catalog.find((item) => item.id === id);
+        if (entry) items.push(entry);
+      }
+      return { items, preferred };
 
     })
       .then((res) => {
         if (!res || epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
         setGroupOptions(res.items);
         setGroupsState({ status: "ready", items: res.items });
-        setGroup((prev) => {
-          const preferred = [prev, ...res.preferred].find((id) => id && res.items.some((item) => item.id === id));
-          return preferred ?? (res.items.length === 1 ? res.items[0].id : "");
-
-        });
+        const preferred = res.preferred.map((id) => res.items.find((item) => item.id === id || item.name === id))
+          .find((item) => item !== undefined);
+        if (selectionVersion === groupSelectionVersion.current) {
+          applyGroup(preferred?.id ?? (res.items.length === 1 ? res.items[0].id : ""));
+        }
         if (res.items.length === 0) {
           setScheduleState({ status: "empty", groupId: "", rangeKey: "" });
         }
@@ -634,7 +656,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setGroupOptions([]);
-        setGroup("");
+        if (selectionVersion === groupSelectionVersion.current) applyGroup("");
         if (err instanceof PortalApiError) {
           setGroupsState({
             status: "error",
@@ -650,7 +672,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       ctrl.abort();
     };
-  }, [ssoUser, ssoUserId, groupsRetryToken]);
+  }, [ssoUser, ssoUserId, groupsRetryToken, applyGroup]);
 
   // Fetch live schedule whenever group, date, or view changes
   useEffect(() => {
@@ -805,23 +827,27 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const selectGroup = useCallback(
     async (nextGroup: string) => {
-      if (!nextGroup || nextGroup === group) return;
+      if (!nextGroup) return;
+      const version = ++groupSelectionVersion.current;
       const epoch = sessionEpochRef.current;
-      assistantAbortRef.current?.abort();
-      setGroup(nextGroup);
-      setAiHistory([]);
       const label = groupOptions.find((g) => g.id === nextGroup)?.name ?? nextGroup;
-      if (ssoUser) {
-        try {
-          await selectAcademicGroup(nextGroup, langRef.current, sessionAbortRef.current?.signal);
-        } catch {
-          // ignore if academic group preference endpoint is unavailable
-        }
-        if (epoch !== sessionEpochRef.current) return;
+      const signal = sessionAbortRef.current?.signal;
+      try {
+        const save = groupWrites.current.then(async () => {
+          if (epoch === sessionEpochRef.current && ssoUser) await selectAcademicGroup(nextGroup, langRef.current, signal);
+        });
+        groupWrites.current = save.catch(() => undefined);
+        await save;
+      } catch {
+        if (epoch === sessionEpochRef.current && version === groupSelectionVersion.current) announce(tr(langRef.current, "Не удалось сохранить выбранную группу.", "Could not save the selected group."));
+        return;
       }
+      if (epoch !== sessionEpochRef.current) return;
+      applyGroup(nextGroup, true);
+      if (version !== groupSelectionVersion.current) return;
       announce(tr(langRef.current, `Выбрана группа ${label}`, `Group ${label} selected`));
     },
-    [group, groupOptions, ssoUser, announce],
+    [groupOptions, ssoUser, announce, applyGroup],
   );
 
   const retrySchedule = useCallback(() => {
@@ -981,7 +1007,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const isCurrent = () => epoch === sessionEpochRef.current && !ctrl.signal.aborted;
       const entry = { id: crypto.randomUUID(), question: clean };
       try {
-        const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal);
+        const last = aiHistory.at(-1);
+        const previousDate = last?.status === "answered" ? last.reply.scheduleDate : null;
+        const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal, previousDate);
         if (!isCurrent()) return;
         setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "answered", reply }]);
         announce(tr(langRef.current, "Помощник ответил", "Assistant answered"));
@@ -992,7 +1020,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "error", code, requestId }]);
       }
     },
-    [ssoUser, group, announce],
+    [ssoUser, group, announce, aiHistory],
   );
 
   const submitBookingRequest = useCallback(
@@ -1231,6 +1259,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const clearUserSessionState = useCallback(() => {
     setSsoUser(null);
     setAuthChecking(false);
+    activeGroup.current = "";
     setGroup("");
     setGroupOptions([]);
     setGroupsState({ status: "idle" });
@@ -1337,6 +1366,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     movePeriod,
     selectGroup,
     retrySchedule,
+    refreshProfileGroup: () => setGroupsRetryToken((value) => value + 1),
     openDialog,
     closeDialog,
     announce,

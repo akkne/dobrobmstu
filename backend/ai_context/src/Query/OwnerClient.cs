@@ -8,12 +8,76 @@ namespace AiContext.Query;
 
 public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
 {
-    public async Task VerifyUserAsync(SessionHeaders session, CancellationToken ct)
+    public async Task<SessionUser> VerifyUserAsync(SessionHeaders session, CancellationToken ct)
     {
         var user = await GetAsync("sso", "/api/v1/users/me", session, ct)
             ?? throw new QueryFailure(503, "identity_unavailable");
         if (!user.GetProperty("id").TryGetGuid(out var id) || id == Guid.Empty ||
             string.IsNullOrWhiteSpace(user.GetProperty("role").GetString())) throw new QueryFailure(503, "identity_unavailable");
+        return new(user.GetProperty("role").GetString()!, user.TryGetProperty("leadGroupId", out var lead) ? lead.GetString() : null);
+    }
+
+    public async Task<ScheduleGroup> ScheduleGroupAsync(string? requested, SessionUser user, SessionHeaders session, CancellationToken ct)
+    {
+        var listed = await GetAsync("academic_directory", "/api/v1/groups", session, ct) ?? throw new QueryFailure(503, "owner_unavailable");
+        var groups = listed.EnumerateArray().Select(g => new ScheduleGroup(g.GetProperty("id").GetString()!,
+            g.GetProperty("name").GetString()!, true)).ToArray();
+        if (groups.Any(g => !Streams.Identifier(g.Id) || !ScheduleGroup.ValidName(g.Name))) throw new QueryFailure(503, "owner_unavailable");
+
+        ScheduleGroup? Match(string? value) => groups.FirstOrDefault(g => g.Id == value) ?? groups.FirstOrDefault(g => g.Name == value);
+        if (requested != null && Match(requested) is { } explicitGroup) return explicitGroup;
+
+        var preference = await GetAsync("portal", "/api/v1/academic/me/group", session, ct) ?? throw new QueryFailure(503, "owner_unavailable");
+        var selected = preference.GetProperty("selectedGroupId").GetString();
+        if (selected == null && user.Role is "student" or "lead")
+        {
+            var profile = await GetAsync("sso", "/api/v1/users/me/student-profile", session, ct) ?? throw new QueryFailure(503, "identity_unavailable");
+            var student = profile.GetProperty("studentProfile");
+            if (student.ValueKind != JsonValueKind.Null) selected = student.GetProperty("groupId").GetString();
+            selected ??= user.LeadGroupId;
+        }
+        if (selected == null && requested == null)
+        {
+            var me = await GetAsync("academic_directory", "/api/v1/academic/me", session, ct) ?? throw new QueryFailure(503, "owner_unavailable");
+            var members = me.GetProperty("groups").EnumerateArray().ToArray();
+            if (members.Length == 1) selected = members[0].GetProperty("id").GetString();
+        }
+        if (requested != null && selected != requested) throw new QueryFailure(404, "hidden");
+        if (selected == null) throw new QueryFailure(409, "group_required");
+        if (!ScheduleGroup.ValidName(selected)) throw new QueryFailure(503, "owner_unavailable");
+        return Match(selected) ?? new ScheduleGroup(selected, selected, false);
+    }
+
+    public async Task<IReadOnlyList<CatalogLesson>?> CatalogLessonsAsync(string group, DateTimeOffset from, DateTimeOffset to, bool firstOnly,
+        SessionHeaders session, CancellationToken ct, bool includeOngoing = false)
+    {
+        var url = $"/api/v1/schedule-catalog/groups/schedule?group={Uri.EscapeDataString(group)}&from={ScheduleInstant(from)}&to={ScheduleInstant(to)}";
+        var page = await GetAsync("scheduling", url, session, ct);
+        if (page == null) return null;
+        var lessons = new List<CatalogLesson>();
+        foreach (var item in page.Value.GetProperty("items").EnumerateArray())
+        {
+            if (!item.GetProperty("startsAt").TryGetDateTimeOffset(out var start)) throw new QueryFailure(503, "incomplete_schedule");
+            if (!includeOngoing && start < from || start >= to) continue;
+            var id = item.GetProperty("id").GetString();
+            var title = item.GetProperty("title").GetString();
+            if (!item.GetProperty("endsAt").TryGetDateTimeOffset(out var end)) throw new QueryFailure(503, "incomplete_schedule");
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || string.IsNullOrWhiteSpace(title) || end <= start ||
+                item.GetProperty("status").GetString() != "scheduled") throw new QueryFailure(503, "incomplete_schedule");
+            lessons.Add(new(id, title, start, end, item.GetProperty("room").GetString(), item.GetProperty("teacher").GetString()));
+            if (firstOnly) break;
+            if (lessons.Count > 100) throw new QueryFailure(503, "too_many_results");
+        }
+        return lessons;
+    }
+
+    public async Task<JsonElement> TimeAdviceAsync(DateTimeOffset from, DateTimeOffset to, IReadOnlyList<CatalogLesson> lessons, SessionHeaders session, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/internal/v1/planner/time-advice")
+        {
+            Content = JsonContent.Create(new { from, to, busy = lessons.Select(l => new { l.StartsAt, l.EndsAt }) })
+        };
+        return await SendAsync("planner", request, session, ct) ?? throw new QueryFailure(503, "owner_unavailable");
     }
 
     public async Task<CurrentFact?> ReadAsync(string source, string kind, string id, SessionHeaders session, CancellationToken ct)
@@ -79,6 +143,11 @@ public sealed class OwnerClient(IHttpClientFactory factory) : IOwners
     private async Task<JsonElement?> GetAsync(string owner, string path, SessionHeaders session, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        return await SendAsync(owner, request, session, ct);
+    }
+
+    private async Task<JsonElement?> SendAsync(string owner, HttpRequestMessage request, SessionHeaders session, CancellationToken ct)
+    {
         session.Apply(request);
         using var client = factory.CreateClient(owner);
         using var response = await client.SendAsync(request, ct);

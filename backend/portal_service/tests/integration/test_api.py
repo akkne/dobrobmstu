@@ -363,3 +363,15 @@ def test_group_events_are_server_persisted_and_only_representative_can_publish(
     assert client.delete(path, headers=student).status_code == 404
     assert client.delete(path, headers=lead).status_code == 204
     assert client.get(route, params={"groupId": group}, headers=lead).json()["items"] == []
+
+
+def test_calendar_group_preference_is_scoped_to_the_session(tmp_path: Path) -> None:
+    client = _build_client(tmp_path)
+    path = "/api/v1/academic/me/group"
+    student = {"Authorization": "Bearer student-token"}
+    lead = {"Authorization": "Bearer lead-token"}
+    assert client.get(path).status_code == 401
+    assert client.put(path, headers=student, json={"groupId": "ИУ5-12/4"}).status_code == 200
+    assert client.put(path, headers=student, json={"groupId": "unknown"}).status_code == 404
+    assert client.get(path, headers=student).json() == {"selectedGroupId": "ИУ5-12/4"}
+    assert client.get(path, headers=lead).json() == {"selectedGroupId": None}

@@ -27,6 +27,32 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
     }
 
     [Fact]
+    public async Task TimeAdvice_UsesTaskAndPublishedBusyInterval_WithoutCreatingProposal()
+    {
+        var user = Guid.NewGuid();
+        var input = new
+        {
+            from = "2050-06-02T09:00:00Z",
+            to = "2050-06-02T18:00:00Z",
+            busy = new[] { new { startsAt = "2050-06-02T09:00:00Z", endsAt = "2050-06-02T14:00:00Z" } }
+        };
+        const string endpoint = "/internal/v1/planner/time-advice";
+        await SendAsync(HttpMethod.Post, endpoint, null, input, HttpStatusCode.Unauthorized);
+        var empty = await SendAsync(HttpMethod.Post, endpoint, user, input);
+        Assert.Equal(0, (int)empty["taskCount"]!);
+        Assert.Null(empty["suggestions"]![0]!["title"]);
+        await SendAsync(HttpMethod.Post, Api + "/tasks", user, new { title = "Read chapter 2", estimatedMinutes = 45 }, HttpStatusCode.Created);
+        var advice = await SendAsync(HttpMethod.Post, endpoint, user, input);
+        var slot = Assert.Single(advice["suggestions"]!.AsArray())!.AsObject();
+        Assert.Equal("Read chapter 2", slot.Text("title"));
+        Assert.Equal(DateTimeOffset.Parse("2050-06-02T14:00:00Z"), slot.Instant("startsAt"));
+        using var scope = host.Scope();
+        var store = scope.ServiceProvider.GetRequiredService<PlannerStore>();
+        Assert.False(await store.Active(Types.Proposal).AnyAsync(e => e.OwnerId == user));
+        Assert.False(await store.Active(Types.Block).AnyAsync(e => e.OwnerId == user));
+    }
+
+    [Fact]
     public async Task Workload_UsesConfirmedMinutesAndForecast_OnlyForCurrentUser()
     {
         var task = await SendAsync(HttpMethod.Post, Api + "/tasks", Owners.Stranger, new

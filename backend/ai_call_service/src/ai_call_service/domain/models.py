@@ -31,6 +31,7 @@ class Lesson:
     ends_at: datetime
     room: str | None
     teacher_id: str | None
+    teacher_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class Snapshot:
     lessons: tuple[Lesson, ...]
     teachers: tuple[Teacher, ...]
     coverage_end: datetime
+    group_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ class Book:
 
 @dataclass(frozen=True)
 class Source:
-    kind: Literal["lesson", "teacher", "book"]
+    kind: Literal["lesson", "teacher", "book", "planner"]
     id: str
     group_id: str | None
     starts_at: datetime | None = None
@@ -72,3 +74,4 @@ class Answer:
     sources: tuple[Source, ...] = ()
     action: None = None
     intent: Literal["workload_plan", "create_event", "feature_help"] | None = None
+    schedule_date: date | None = None

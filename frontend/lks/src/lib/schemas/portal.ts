@@ -283,6 +283,7 @@ export const AssistantActionSchema = z.object({
 export type AssistantAction = z.infer<typeof AssistantActionSchema>;
 
 export const AssistantReplySchema = z.object({
+  scheduleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   text: z.string().trim().min(1),
   sources: z.array(AssistantSourceSchema),
   action: AssistantActionSchema.nullable().optional(),
