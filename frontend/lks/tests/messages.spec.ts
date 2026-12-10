@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type WebSocketRoute } from "@playwright/test";
 
 const caller = {
   id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
@@ -16,6 +16,12 @@ const threadId = "b89fb572-284e-44af-9499-2b7cc8e7c883";
 
 test("a teacher can find a student by full name and open a confirmed conversation", async ({ page, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+  let events: WebSocketRoute | undefined;
+  await page.route("**/api/v1/messenger/events/ticket", route => route.fulfill({ json: { ticket: "a".repeat(64) } }));
+  await page.routeWebSocket("**/api/v1/messenger/events", socket => {
+    events = socket;
+    socket.send("changed");
+  });
   let created = false;
   let submissions = 0;
   let receiptReads = 0;
@@ -95,6 +101,10 @@ test("a teacher can find a student by full name and open a confirmed conversatio
   await profile.getByRole("button", { name: "Написать в чат" }).click();
   await expect(page.getByRole("textbox", { name: "Сообщение", exact: true })).toBeFocused();
   await expect(page.getByText("Здравствуйте!", { exact: true }).first()).toBeVisible();
+  await expect.poll(() => Boolean(events)).toBe(true);
+  sentMessage = { id: "incoming", text: "Ответ с телефона", sentAt: "2026-12-10T12:01:00Z", authorId: student.id };
+  events!.send("changed");
+  await expect(page.getByText("Ответ с телефона", { exact: true }).first()).toBeVisible({ timeout: 3000 });
   expect(submissions).toBe(1);
 });
 
