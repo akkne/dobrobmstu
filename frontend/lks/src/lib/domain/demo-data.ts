@@ -1,11 +1,13 @@
 import type {
   ContactThread,
+  GroupPost,
   Lesson,
   PortalNote,
   PortalTask,
   RetakeSlotEntry,
   RoomCatalogEntry,
   TeamCatalogEntry,
+  TicketRecord,
   UniversityWidgetMeta,
 } from "@/lib/schemas/portal";
 
@@ -156,6 +158,7 @@ export function createInitialTasks(): PortalTask[] {
       id: "program",
       title: "Сдать практику по программированию",
       description: "Проверить код и прикрепить файл",
+      subject: "Алгоритмизация и программирование",
       date: DEMO_DAYS[2],
       minutes: 105,
       done: false,
@@ -166,6 +169,7 @@ export function createInitialTasks(): PortalTask[] {
       id: "math",
       title: "Решить задачи по матанализу",
       description: "Решить задачи 3–5 из конспекта",
+      subject: "Математический анализ",
       date: DEMO_DAYS[3],
       minutes: 75,
       done: false,
@@ -176,6 +180,7 @@ export function createInitialTasks(): PortalTask[] {
       id: "seminar",
       title: "Подготовиться к семинару",
       description: "Повторить тему и записать вопросы",
+      subject: "Теоретическая информатика",
       date: DEMO_DAYS[4],
       minutes: 50,
       done: false,
@@ -191,6 +196,44 @@ export function createInitialTasks(): PortalTask[] {
       done: true,
       group: "other",
       priority: "normal",
+    },
+  ];
+}
+
+export function createInitialGroupPosts(): GroupPost[] {
+  return [
+    {
+      id: "post-seed-1",
+      title: "Сбор группы в пятницу после 3-й пары в ауд. 637к",
+      group: DEMO_GROUPS[0],
+      createdAt: "2026-12-09T10:15:00+03:00",
+    },
+    {
+      id: "post-seed-2",
+      title: "Семинар по программированию сегодня проходит в онлайн-формате",
+      group: DEMO_GROUPS[0],
+      createdAt: "2026-12-09T09:00:00+03:00",
+    },
+  ];
+}
+
+export function createInitialTickets(): TicketRecord[] {
+  return [
+    {
+      id: "demo-ticket-1",
+      service: "Учебный офис",
+      location: "Главный корпус",
+      description: "Доступ к учебным материалам",
+      status: "pending",
+      createdAt: "2026-12-09T09:30:00+03:00",
+    },
+    {
+      id: "demo-ticket-2",
+      service: "Учебный офис",
+      location: "Главный корпус, каб. 214",
+      description: "Справка об обучении готова к выдаче",
+      status: "resolved",
+      createdAt: "2026-12-09T11:20:00+03:00",
     },
   ];
 }

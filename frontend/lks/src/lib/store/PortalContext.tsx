@@ -24,8 +24,10 @@ import {
   ROOM_CATALOG,
   TODAY,
   createInitialContacts,
+  createInitialGroupPosts,
   createInitialNotes,
   createInitialTasks,
+  createInitialTickets,
 } from "@/lib/domain/demo-data";
 import { isRoomAvailable } from "@/lib/domain/calendar";
 import { computeStudyPlan, type PlanSlot } from "@/lib/domain/planner";
@@ -56,7 +58,6 @@ import {
 const STORAGE_KEY = "potok.offline.v1";
 
 export type CalendarViewMode = "day" | "week" | "month" | "year";
-export type OverviewCalMode = "week" | "month";
 
 export type ModalName =
   | ""
@@ -66,6 +67,7 @@ export type ModalName =
   | "search"
   | "new-task"
   | "new-group-task"
+  | "new-group-post"
   | "edit-task"
   | "delete-task"
   | "new-note"
@@ -96,7 +98,6 @@ export interface PortalStateValue {
   day: string;
   mini: string;
   view: CalendarViewMode;
-  overviewView: OverviewCalMode;
   group: string;
   availableGroups: string[];
   role: DemoRole;
@@ -138,7 +139,6 @@ export interface PortalStateValue {
   selectDay: (day: string) => void;
   setMini: (day: string) => void;
   setView: (view: CalendarViewMode) => void;
-  setOverviewView: (view: OverviewCalMode) => void;
   movePeriod: (offset: number) => void;
   selectGroup: (groupId: string) => Promise<void>;
   retrySchedule: () => void;
@@ -208,7 +208,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [day, setDay] = useState<string>(TODAY);
   const [mini, setMini] = useState<string>(TODAY);
   const [view, setView] = useState<CalendarViewMode>("week");
-  const [overviewView, setOverviewView] = useState<OverviewCalMode>("month");
   const [group, setGroup] = useState<string>(DEMO_GROUPS[0]);
   const [availableGroups, setAvailableGroups] = useState<string[]>([...DEMO_GROUPS]);
 
@@ -244,18 +243,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [retakes, setRetakes] = useState<RetakeRecord[]>([]);
-  const [groupPosts, setGroupPosts] = useState<GroupPost[]>([]);
+  const [groupPosts, setGroupPosts] = useState<GroupPost[]>(() => createInitialGroupPosts());
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
-  const [tickets, setTickets] = useState<TicketRecord[]>([
-    {
-      id: "demo-ticket-1",
-      service: "Учебный офис",
-      location: "Главный корпус",
-      description: "Доступ к учебным материалам",
-      status: "pending",
-      createdAt: "2026-12-09T09:30:00+03:00",
-    },
-  ]);
+  const [tickets, setTickets] = useState<TicketRecord[]>(() => createInitialTickets());
 
   const [aiHistory, setAiHistory] = useState<AssistantHistoryEntry[]>([
     {
@@ -1270,7 +1260,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setEvents([]);
     setBookings([]);
     setRetakes([]);
-    setGroupPosts([]);
+    setGroupPosts(createInitialGroupPosts());
+    setTickets(createInitialTickets());
     setMeetings([]);
     setCampusQuestion("");
     setBookingFilter(null);
@@ -1283,7 +1274,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       },
     ]);
     setView("week");
-    setOverviewView("month");
     selectDay(TODAY);
     setDialog("");
     announce(
@@ -1354,7 +1344,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     day,
     mini,
     view,
-    overviewView,
     group,
     availableGroups,
     role,
@@ -1395,7 +1384,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     selectDay,
     setMini,
     setView,
-    setOverviewView,
     movePeriod,
     selectGroup,
     retrySchedule,
