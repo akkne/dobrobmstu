@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CalendarEntryDialog, scheduledLessonFacts } from "@/components/shared/CalendarEntryDialog";
 import { fetchTeacherSchedule } from "@/lib/api/portal";
 import type { Lesson } from "@/lib/schemas/portal";
 import { tr } from "@/lib/i18n/dictionaries";
@@ -22,6 +23,7 @@ export function LiveTeacherAgenda({ teacherId, day, week, today, onSelectDay }: 
   const last = days[days.length - 1] ?? first;
   const key = `${teacherId}:${first}:${last}`;
   const [load, setLoad] = useState<ScheduleLoad | null>(null);
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
 
   useEffect(() => {
     const request = new AbortController();
@@ -61,13 +63,19 @@ export function LiveTeacherAgenda({ teacherId, day, week, today, onSelectDay }: 
           )}
         </div>
         {lessons.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Занятий нет", "No classes")}</p>}
-        {lessons.map(item => <article key={item.id} className="cal-agenda-card kind-lecture rounded-xl px-3 py-2 grid gap-1">
+        {lessons.map(item => <button key={item.id} type="button" aria-haspopup="dialog" onClick={() => setSelectedLesson(item)}
+          className={`cal-agenda-card kind-${item.kind} grid cursor-pointer gap-1 rounded-xl px-3 py-2 text-left wrap-anywhere hover:ring-1 hover:ring-[var(--kind-line)]`}>
           <strong>{item.title}</strong>
           <span className="text-sm text-ink-muted">
             {item.start}–{item.end} · {item.groupId ?? ""}{item.room ? ` · ${item.room}` : ""}
           </span>
-        </article>)}
+        </button>)}
       </section>;
     })}
+    {selectedLesson && <CalendarEntryDialog title={selectedLesson.title} lang={lang} onClose={() => setSelectedLesson(null)}
+      facts={[
+        ...scheduledLessonFacts(selectedLesson, lang),
+        [tr(lang, "Тема занятия", "Class topic"), selectedLesson.topic],
+      ]} />}
   </div>;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { RoundButton } from "@/components/ui/Buttons";
@@ -25,6 +25,7 @@ export function GlassModal({
   children,
 }: GlassModalProps) {
   const panelRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
 
@@ -96,7 +97,7 @@ export function GlassModal({
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="burmalstu-dialog-title"
+            aria-labelledby={titleId}
             initial={{ opacity: 0, y: popover ? -8 : 14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: popover ? -6 : 10, scale: 0.97 }}
@@ -106,7 +107,7 @@ export function GlassModal({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 id="burmalstu-dialog-title" className="text-[19px] font-bold tracking-tight text-ink">
+              <h2 id={titleId} className="min-w-0 wrap-anywhere text-[19px] font-bold tracking-tight text-ink">
                 {title}
               </h2>
               <RoundButton ghost aria-label={closeLabel} onClick={onClose}>

@@ -2,14 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CalendarEntryDialog, scheduledLessonFacts, type CalendarFacts } from "@/components/shared/CalendarEntryDialog";
+import { LiveEventEditor } from "@/components/shared/LiveEventEditor";
 import { GlassPill } from "@/components/ui/Buttons";
 import { fetchGroupSchedule } from "@/lib/api/portal";
 import { readPersonalCalendar, removeStudyBlock, type PersonalCalendarItem, type UndatedCalendarTask } from "@/lib/api/planner";
-import { calendarItemsOn, localInstant, localTime, planningError } from "@/lib/domain/personal-calendar";
+import { calendarItemsOn, localDate, localInstant, localTime, planningError } from "@/lib/domain/personal-calendar";
 import { tr } from "@/lib/i18n/dictionaries";
-import { addDays, dateLabel, weekStart } from "@/lib/i18n/format";
+import { addDays, dateLabel, formatTimeRange, weekStart } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 import type { Lesson } from "@/lib/schemas/portal";
+
+type CalendarSelection =
+  | { title: string; facts: CalendarFacts; lessonId?: string }
+  | { title: string; personalEventId: string };
+
+const entryStyle = "cal-agenda-card w-full cursor-pointer rounded-xl px-3 py-2 grid text-left wrap-anywhere transition-shadow hover:ring-1 hover:ring-[var(--kind-line)]";
 
 type Load = { key: string; items: PersonalCalendarItem[]; lessons: Lesson[]; undated: UndatedCalendarTask[]; partial: boolean; error: string };
 
@@ -22,7 +30,8 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
   today?: string;
   onSelectDay?: (day: string) => void;
 }) {
-  const { lang, openDialog, events, retakes, group, personalCalendarRevision, refreshPersonalCalendar } = usePortal();
+  const { lang, openDialog, events, retakes, group, lessons: portalLessons, personalCalendarRevision, refreshPersonalCalendar } = usePortal();
+  const [selection, setSelection] = useState<CalendarSelection | null>(null);
   const [load, setLoad] = useState<Load | null>(null);
   const [selectedBlock, setSelectedBlock] = useState("");
   const [removeError, setRemoveError] = useState("");
@@ -104,16 +113,51 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
   };
   const noSubject = tr(lang, "Без дисциплины", "No subject");
 
+  function materialFacts(materials: PersonalCalendarItem["materials"], topic?: string | null): CalendarFacts {
+    return [
+      [fields.topic, materials?.topic ?? topic],
+      [fields.description, materials?.description],
+      [fields.homework, materials?.homework],
+    ];
+  }
+
+  function selectItem(item: PersonalCalendarItem, title: string, subject: string | null) {
+    if (item.kind === "personalEvent") {
+      setSelection({ title, personalEventId: item.sourceId });
+      return;
+    }
+    const startDate = localDate(item.startsAt);
+    const endDate = localDate(item.endsAt);
+    const startTime = localTime(item.startsAt);
+    const endTime = localTime(item.endsAt);
+    const time = item.kind === "deadline"
+      ? item.due?.kind === "date" ? dateLabel(item.due.date, lang) : `${dateLabel(startDate, lang)} · ${startTime}`
+      : startDate === endDate
+        ? formatTimeRange({ day: startDate, start: startTime, end: endTime }, lang)
+        : `${dateLabel(startDate, lang)} · ${startTime} – ${dateLabel(endDate, lang)} · ${endTime}`;
+    setSelection({
+      title,
+      lessonId: item.kind === "lesson" && portalLessons.some(lesson => lesson.id === item.sourceId) ? item.sourceId : undefined,
+      facts: [
+        [tr(lang, "Тип записи", "Entry type"), labels[item.kind]],
+        [item.kind === "deadline" ? labels.deadline : tr(lang, "Дата и время", "Date and time"), time],
+        [tr(lang, "Дисциплина", "Subject"), subject],
+        [tr(lang, "Аудитория", "Room"), item.room],
+        [tr(lang, "Статус", "Status"), item.conflict ? tr(lang, "Пересекается с другой записью", "Overlaps another entry") : null],
+        ...materialFacts(item.materials),
+      ],
+    });
+  }
+
   return <div className="mt-3 grid gap-3">
     {removeError && <p role="alert">{removeError}</p>}
     {load.partial && <p role="status" className="p-2 text-ink-muted">{tr(lang, "Часть учебного расписания временно недоступна.", "Part of the academic schedule is temporarily unavailable.")}</p>}
     {days.map(date => {
       const lessons = load.lessons.filter(item => item.day === date);
-      const items = calendarItemsOn(load.items, date).filter(item =>
-        item.kind !== "lesson" || !lessons.some(lesson => lesson.start === item.startsAt.slice(11, 16) && lesson.title === item.title),
-      );
-      const groupEvents = events.filter((event) => event.group === group && event.day === date);
-      const approvedRetakes = retakes.filter((item) => item.group === group && item.status === "approved" && item.details.day === date);
+      const lessonIds = new Set(lessons.map(lesson => lesson.id));
+      const items = calendarItemsOn(load.items, date).filter(item => item.kind !== "lesson" || !lessonIds.has(item.sourceId));
+      const workspaceEvents = events.filter(event => event.day === date && (!event.group || event.group === group));
+      const approvedRetakes = retakes.filter(item => item.group === group && item.status === "approved" && item.details.day === date);
       const isSelected = week && date === day;
       const isToday = Boolean(today && date === today);
       return <section key={date} aria-label={dateLabel(date, lang)} className={`grid gap-2 border-t border-hairline pt-2.5 ${isSelected ? "rounded-2xl bg-selected/35 p-3 ring-1 ring-accent/25 border-t-transparent" : ""}`}>
@@ -131,31 +175,38 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
             </span>
           )}
         </div>
-        {items.length + lessons.length + groupEvents.length + approvedRetakes.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Нет записей", "No calendar entries")}</p>}
-        {lessons.map(item => <article key={item.id} className="cal-agenda-card kind-lecture rounded-xl px-3 py-2 grid text-left">
-          <strong>{item.title}</strong>
-          <span className="text-sm text-ink-muted">{item.start} – {item.end}{item.room ? ` · ${item.room}` : ""}</span>
-          {item.teacher && <span className="flex flex-wrap gap-x-1.5 text-sm">
-            {item.teacher.split(", ").map((name, index) => {
+        {items.length + lessons.length + workspaceEvents.length + approvedRetakes.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Нет записей", "No calendar entries")}</p>}
+        {lessons.map(lesson => <button key={lesson.id} type="button" aria-haspopup="dialog"
+          className={`${entryStyle} kind-${lesson.kind}`}
+          onClick={() => {
+            const instructor = lesson.teacher?.split(", ").map((name, index) => {
               const teacher = teachers.find(candidate => candidate.name === name);
               return <span key={`${name}-${index}`}>
-                {index > 0 && <span className="text-ink-muted">· </span>}
-                {teacher
-                  ? <Link className="text-accent-text hover:underline" href={`/calendar?teacher=${encodeURIComponent(teacher.id)}`}>{name}</Link>
-                  : <span>{name}</span>}
+                {index > 0 && " · "}
+                {teacher ? <Link className="text-accent-text hover:underline"
+                  href={`/calendar?teacher=${encodeURIComponent(teacher.id)}`}>{name}</Link> : name}
               </span>;
-            })}
-          </span>}
-        </article>)}
-        {groupEvents.map((event) => <button key={event.id} type="button"
-          className="cal-agenda-card kind-groupEvent rounded-xl px-3 py-2 grid text-left"
+            });
+            const materials = load.items.find(item => item.kind === "lesson" && item.sourceId === lesson.id)?.materials;
+            setSelection({ title: lesson.title, facts: [
+              ...scheduledLessonFacts(lesson, lang, instructor),
+              ...materialFacts(materials, lesson.topic),
+            ] });
+          }}>
+          <strong>{lesson.title}</strong>
+          <span className="text-sm text-ink-muted">
+            {[`${lesson.start} – ${lesson.end}`, lesson.room, lesson.teacher].filter(Boolean).join(" · ")}
+          </span>
+        </button>)}
+        {workspaceEvents.map(event => <button key={event.id} type="button" aria-haspopup="dialog"
+          className={`${entryStyle} kind-${event.kind}`}
           onClick={() => openDialog("event-details", event.id)}>
           <strong>{event.title}</strong>
           <span className="text-sm text-ink-muted">{event.start} – {event.end}</span>
         </button>)}
-        {approvedRetakes.map(({ id, details }) => <button key={id} type="button"
-          className="cal-agenda-card kind-retake rounded-xl px-3 py-2 grid text-left"
-          onClick={() => openDialog("retakes")}>
+        {approvedRetakes.map(({ id, details }) => <button key={id} type="button" aria-haspopup="dialog"
+          className={`${entryStyle} kind-retake`}
+          onClick={() => openDialog("retakes", details.id)}>
           <strong>{details.title}</strong>
           <span className="text-sm text-ink-muted">{details.start} – {details.end} · {details.room}</span>
         </button>)}
@@ -166,34 +217,16 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
             : `${localTime(item.startsAt)} – ${localTime(item.endsAt)}`;
           const subject = item.kind === "deadline" || item.kind === "studyBlock" ? item.taskSubject ?? noSubject : null;
           const details = [labels[item.kind], meta, subject, item.room].filter(Boolean).join(" · ");
-          const contents = <><strong>{item.title || labels[item.kind]}</strong><span className="text-sm text-ink-muted">{details}{item.conflict ? tr(lang, " · конфликт", " · conflict") : ""}</span></>;
-          const kindClass =
-            item.kind === "lesson"
-              ? item.room
-                ? "kind-lecture"
-                : "kind-online is-online"
-              : item.kind === "studyBlock"
-                ? "kind-planned is-planned"
-                : item.kind === "personalEvent"
-                  ? "kind-personal"
-                  : "kind-retake";
-          const style = `cal-agenda-card ${kindClass} rounded-xl px-3 py-2 grid text-left transition-shadow hover:ring-1 hover:ring-[var(--kind-line)]`;
-          if (item.kind === "personalEvent") return <button key={item.sourceId} type="button" className={style} onClick={() => openDialog("event-details", item.sourceId)}>{contents}</button>;
-          if (item.kind === "lesson") return (
-            <div key={item.sourceId} className={style}>
-              <Link className="grid" href={`/lesson/${encodeURIComponent(item.sourceId)}`}>{contents}</Link>
-              {item.materials && <dl className="grid gap-2 text-sm">
-                {(["topic", "description", "homework"] as const).map(field => item.materials?.[field] && (
-                  <div key={field} className="mt-2">
-                    <dt className="font-semibold">{fields[field]}</dt>
-                    <dd className="whitespace-pre-wrap break-words">{item.materials[field]}</dd>
-                  </div>
-                ))}
-              </dl>}
-            </div>
-          );
-          return <div key={item.sourceId} className={style}>
-            {contents}
+          const title = item.title || labels[item.kind];
+          const kindClass = item.kind === "lesson" ? item.room ? "kind-lecture" : "kind-online is-online"
+            : item.kind === "studyBlock" ? "kind-planned is-planned"
+            : item.kind === "personalEvent" ? "kind-personal" : "kind-retake";
+          return <div key={`${item.kind}:${item.sourceId}`} className="grid gap-1">
+            <button type="button" aria-haspopup="dialog" className={`${entryStyle} ${kindClass}`}
+              onClick={() => selectItem(item, title, subject)}>
+              <strong>{title}</strong>
+              <span className="text-sm text-ink-muted">{details}{item.conflict ? tr(lang, " · конфликт", " · conflict") : ""}</span>
+            </button>
             {item.kind === "studyBlock" && item.revision !== undefined && <div>
               <GlassPill type="button" disabled={removing} onClick={() => void removeBlock(item)}>
                 {selectedBlock === item.sourceId ? tr(lang, "Подтвердить снятие", "Confirm removal") : tr(lang, "Снять блок", "Remove block")}
@@ -212,5 +245,14 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
         </li>)}
       </ul>
     </section>}
+    {selection && <CalendarEntryDialog title={selection.title} lang={lang} onClose={() => setSelection(null)}
+      facts={"facts" in selection ? selection.facts : undefined}>
+      {"personalEventId" in selection && <LiveEventEditor id={selection.personalEventId} onClose={() => setSelection(null)} />}
+      {"lessonId" in selection && selection.lessonId && (
+        <Link href={`/lesson/${encodeURIComponent(selection.lessonId)}`} className="btn-glass-pill w-fit" onClick={() => setSelection(null)}>
+          {tr(lang, "Открыть страницу занятия", "Open class page")}
+        </Link>
+      )}
+    </CalendarEntryDialog>}
   </div>;
 }
