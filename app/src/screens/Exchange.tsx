@@ -1,12 +1,14 @@
 import { useState } from "react";
+import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
+import { campusDateTime, personalEvent, readCalendar } from "../api/calendar";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { ApiError } from "../api/client";
 import { asPortalTask, readWorkTasks, saveWorkTask, setWorkTaskDone, timeZone } from "../api/workload";
-import { block, event, items, query, retakes } from "../api/contracts";
-import { addDays, clock, today, weekStart } from "../dates";
-import { asEvent, calendarFile, parseCalendarIcsImport, parseTaskFile, taskFile } from "../exchange";
+import { event, items, query, retakes } from "../api/contracts";
+import { addDays, portalTime, today, weekStart } from "../dates";
+import { type ExportEvent, asEvent, calendarFile, parseCalendarIcsImport, parseTaskFile, taskFile } from "../exchange";
 import { loadSchedule } from "../schedule";
 import { useAction, usePortal, useSettings } from "../state";
 import { ActionState, Button, Card, Label, Page, Row, useConfirm } from "../ui";
@@ -24,25 +26,31 @@ async function share(name: string, type: string, value: string) {
 
 export function Exchange({ documents = false }: { documents?: boolean }) {
   const { api, t } = useSettings();
-  const { group } = usePortal();
+  const { group, groupName } = usePortal();
   const [result, setResult] = useState("");
   const action = useAction();
   const confirm = useConfirm();
   async function exportCalendar(scheduleOnly: boolean) {
     const start = weekStart(today());
     const end = addDays(start, 7);
-    const lessons = group ? await loadSchedule(api, group, start, end) : [];
+    const lessons = groupName ? await loadSchedule(api, groupName, start, end) : [];
     const entries = lessons.filter((item) => item.status !== "cancelled").map(asEvent);
     if (!scheduleOnly) {
-      const [personal, blocks, retakeSlots] = await Promise.all([
-        api.request(query("/planner/events", { groupId: group ?? undefined }), items(event)),
-        api.request("/planner/study-blocks", items(block)),
+      const [personal, groupEvents, repeats] = await Promise.all([
+        readCalendar(api, start, end),
+        group ? api.request(query("/group-events", { groupId: group }), items(event)) : Promise.resolve({ items: [] }),
         group ? api.request(query("/retakes", { groupId: group }), retakes) : Promise.resolve({ slots: [] }),
       ]);
-      entries.push(...personal.items, ...retakeSlots.slots.filter((item) => item.request?.status === "approved"),
-        ...blocks.items.map((item) => ({
-          id: item.id, title: item.taskTitle, day: item.day, start: clock(item.startMinute), end: clock(item.endMinute),
-        })));
+      for (const item of personal.items) {
+        if (entries.some(e => e.id === item.sourceId) || item.kind === "deadline") continue;
+        entries.push({ id: item.sourceId, title: item.title ?? t("Учебный блок", "Study block"),
+          interval: item.interval ?? { kind: "timed", startsAt: item.startsAt, endsAt: item.endsAt } });
+      }
+      for (const item of [...groupEvents.items, ...repeats.slots.filter(slot => slot.request?.status === "approved")]) {
+        if (item.day >= start && item.day < end) entries.push({ id: item.id, title: item.title, interval: {
+          kind: "timed", startsAt: portalTime(item.day, item.start), endsAt: portalTime(item.day, item.end),
+        } });
+      }
     }
     await share(scheduleOnly ? "burmalstu-schedule.ics" : "burmalstu-calendar.ics", "text/calendar", calendarFile(entries));
   }
@@ -60,17 +68,26 @@ export function Exchange({ documents = false }: { documents?: boolean }) {
         const records = parseImport(() => parseCalendarIcsImport(content));
         confirm(t(`Импортировать события (${records.length})?`, `Import events (${records.length})?`), () =>
           void action.run(async () => {
-            const existing = await api.request("/planner/events", items(event));
-            const fingerprint = (item: { title: string; day: string; start: string; end: string }) =>
-              JSON.stringify([item.title, item.day, item.start, item.end]);
-            const seen = new Set(existing.items.map(fingerprint));
+            const fingerprint = (title: string, period: ExportEvent["interval"]) => JSON.stringify([title, ...(period.kind === "timed"
+              ? [Date.parse(period.startsAt), Date.parse(period.endsAt)] : [period.startDate, period.endDateExclusive, period.timeZone])]);
+            const seen = new Set<string>();
+            const checked = new Set<string>();
             let count = 0;
             for (const item of records) {
-              const key = fingerprint(item);
+              const period = item.interval;
+              const day = period.kind === "allDay" ? period.startDate : campusDateTime(period.startsAt).day;
+              if (!checked.has(day)) {
+                const calendar = await readCalendar(api, day, addDays(day, 1));
+                for (const entry of calendar.items) {
+                  if (entry.kind === "personalEvent" && entry.interval && entry.title) seen.add(fingerprint(entry.title, entry.interval));
+                }
+                checked.add(day);
+              }
+              const key = fingerprint(item.title, period);
               if (seen.has(key)) continue;
-              await api.request("/planner/events", event, { method: "POST", body: {
-                title: item.title, day: item.day, start: item.start, end: item.end, kind: "personal",
-              } });
+              const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, key);
+              await api.request("/planner/events", personalEvent, { method: "POST", idempotencyKey: "ics-" + digest,
+                body: { title: item.title, interval: period, busy: true } });
               seen.add(key);
               setResult(t(`Добавлено событий: ${++count}`, `Events added: ${count}`));
             }
