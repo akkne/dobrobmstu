@@ -57,8 +57,25 @@ namespace SupportService.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("AiCompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AiOutcome")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Attempt")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Building")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("CommandId")
                         .HasColumnType("uuid");
@@ -77,12 +94,28 @@ namespace SupportService.Infrastructure.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");
 
+                    b.Property<DateTimeOffset?>("FirstReplyAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Location")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
                     b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("normal");
+
+                    b.Property<Guid?>("RelatedTicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ReopenCount")
+                        .HasColumnType("integer");
 
                     b.Property<string>("RequestHash")
                         .IsRequired()
@@ -109,7 +142,20 @@ namespace SupportService.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<string>("Topic")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("WorkStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("new");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("RelatedTicketId");
 
                     b.HasIndex("Sequence")
                         .IsUnique();
@@ -121,9 +167,60 @@ namespace SupportService.Infrastructure.Migrations
 
                     b.HasIndex("OwnerId", "Sequence");
 
+                    b.HasIndex("Status", "DecidedAt");
+
                     b.HasIndex("Status", "Sequence");
 
+                    b.HasIndex("Status", "WorkStatus", "AssigneeId");
+
                     b.ToTable("tickets", (string)null);
+                });
+
+            modelBuilder.Entity("SupportService.Domain.WorkEntry", b =>
+                {
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text");
+
+                    b.HasKey("TicketId", "CommandId");
+
+                    b.HasIndex("Action", "CreatedAt");
+
+                    b.HasIndex("TicketId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("work_entries", (string)null);
                 });
 
             modelBuilder.Entity("SupportService.Domain.OutboxMessage", b =>
@@ -137,6 +234,11 @@ namespace SupportService.Infrastructure.Migrations
 
             modelBuilder.Entity("SupportService.Domain.Ticket", b =>
                 {
+                    b.HasOne("SupportService.Domain.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedTicketId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.OwnsOne("SupportService.Domain.Advice", "Advice", b1 =>
                         {
                             b1.Property<Guid>("TicketId")
@@ -171,6 +273,15 @@ namespace SupportService.Infrastructure.Migrations
                         });
 
                     b.Navigation("Advice");
+                });
+
+            modelBuilder.Entity("SupportService.Domain.WorkEntry", b =>
+                {
+                    b.HasOne("SupportService.Domain.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

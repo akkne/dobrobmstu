@@ -27,3 +27,22 @@
 | `support.ticket-kept.v1` | `{eventId,attempt:0}` | Support Service → будущие подписчики после фиксации решения |
 
 Ключ обоих сообщений — UUID обращения, значение — JSON. Для повторной публикации одной записи outbox сохраняется `eventId`. Подписчик применяет результат только к текущей попытке черновика и фиксирует offset после подтверждения транзакции. При необходимости обработчик создаёт следующую запись outbox с временем повтора. Тексты и реквизиты пользователя передаются только по HTTP по назначению. [Внутренний контракт AI Call](../../ai_call_service/docs/api-schema.md)
+
+## Рабочая очередь
+
+Пути указаны относительно `/api/v1/support`. Служебные операции требуют роли `admin`. Клиентская переписка доступна только владельцу подтверждённого обращения и только через полный оверлей Support.
+
+| Метод и путь | Вход | Результат |
+| --- | --- | --- |
+| `GET /staff/work` | `view` = attention, all, mine, unassigned, overdue, access или awaiting_reply. Необязательные `status`, `service`, `priority`, `search`, `from`, `to`, `offset`, `limit` | 200 `{items,total,nextOffset,updatedAt}`. Период относится к поступлению в очередь. Поиск по UUID обращения или связанной карточки, части контакта, места, корпуса или темы |
+| `GET /staff/overview` | `days` = 1 (по умолчанию), 7 или 30 | 200, рабочие счётчики сейчас и два смежных одинаковых периода. [Определения](metrics.md#рабочая-очередь) |
+| `GET /staff/work/{id}` | Необязательный `before` с ревизией | 200 `{ticket,history,beforeRevision}`, до 100 событий в хронологическом порядке |
+| `POST /staff/work/{id}` | `Idempotency-Key` как UUID, JSON с `revision`, `action` и параметрами действия | 200, обновлённая карточка и последние события. Устаревшая ревизия даёт `409 work_conflict` |
+| `GET /tickets/{id}/thread` | Необязательный `before` | 200, карточка и публичные события. Чужой, отозванный, неподтверждённый или отсутствующий ID даёт 404 |
+| `POST /tickets/{id}/thread` | UUID команды, текущая `revision`, `action` = requester_reply, resolved или unresolved. Для ответа требуется `text` | 200, карточка и обновлённая публичная история |
+
+Рабочие статусы — `new`, `in_progress`, `waiting_requester`, `closed`. Приоритет — `low`, `normal`, `high`, `urgent`. Список сортируется по убыванию приоритета, затем по времени поступления и порядковому номеру. По умолчанию `view=attention`, `offset=0`, `limit=50`. Размер страницы от 1 до 100.
+
+Действия сотрудника — `assign` с `assigneeId` действующего администратора или null, `transfer` с `service`, `classify` с `priority` и необязательными `topic` и `building`, `link` с `relatedTicketId` или null, `reply`, `clarify`, `note`, `close`, `reopen`. Текст ответа, уточнения или заметки обязателен и ограничен 1500 символами. Для обращения без аккаунта используется `external_reply` с текстом после самостоятельной отправки письма. Повтор команды тем же сотрудником с идентичным входом возвращает актуальную карточку без повторной записи. Несовпадающий повтор даёт `409 idempotency_conflict`.
+
+Карточка включает `id,service,location,description,contactEmail,status,priority,topic,building,assigneeId,relatedTicketId,revision,openedAt,replyDueAt,resolutionDueAt,firstReplyAt,closedAt,reopenCount`. Событие включает `revision,action,actorId,text,value,createdAt`. Контакт, исполнитель, связь, автор и служебное значение в публичной переписке равны null. Служебные заметки и события назначения, маршрутизации, классификации и связывания отсутствуют в публичной истории.
