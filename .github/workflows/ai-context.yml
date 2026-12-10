@@ -25,6 +25,9 @@ jobs:
       AI_TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/ai_call_test
       AI_CONTEXT_TEST_DATABASE: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       AI002_DISPOSABLE_STACK: "1"
+      # The acceptance test sends two concurrent commands to the same endpoint.
+      LLM_MAX_CONCURRENT_REQUESTS: "2"
+      LLM_QUEUE_TIMEOUT_MS: "1000"
       SSO_DB_PASSWORD: sso-ci-only
       AI_DB_PASSWORD: ai-ci-only
       ACADEMIC_DIRECTORY_DB_PASSWORD: directory-ci-only
@@ -80,6 +83,7 @@ jobs:
         if: github.ref_name == 'feat/ai-personal-planning'
         run: |
           docker compose up -d --build lks
+          timeout 90s bash -c 'until curl -fsS --max-time 3 http://127.0.0.1:3000/auth >/dev/null; do sleep 2; done'
           cd frontend/lks
           npm ci
           npx playwright install --with-deps chromium
