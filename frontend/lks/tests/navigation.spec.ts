@@ -35,7 +35,7 @@ test("camera controls, floor shortcuts and illustrative rooms work with reduced 
   await stubWorkspaceSession(page);
   await page.goto("/navigation");
   const map = page.getByRole("group", { name: "Карта корпусов Москвы" });
-  await expect(map.getByText("Бауманская", { exact: false })).toBeVisible();
+  await expect(map.getByRole("img", { name: "Метро Бауманская" })).toBeVisible();
   const pin = map.getByRole("button", { name: "B7 · Информационные технологии" });
   await expect(pin).toHaveAttribute("style", /left:/);
   const start = await pin.getAttribute("style");

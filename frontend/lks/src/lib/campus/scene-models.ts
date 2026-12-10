@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Polygon } from "polygon-clipping";
 import district from "./district.json";
+import trees from "./trees.json";
 import { type FloorModel, type RoomModel } from "./floor-model";
 
 export interface SceneLabel {
@@ -47,6 +48,36 @@ export function cityModel(allowed?: readonly string[]): Model {
       continue;
     }
     const model = mesh(shapes, "#5998ed", block.code);
+    const trim: T.BufferGeometry[] = [];
+    for (const part of block.parts ?? [block]) {
+      const ring = part.rings[0];
+      if (part.height < 4) continue;
+      for (let i = 1; i < ring.length; i++) {
+        const [x, z] = ring[i - 1],
+          [u, v] = ring[i];
+        const length = Math.hypot(u - x, v - z);
+        if (length < 3) continue;
+        const angle = -Math.atan2(v - z, u - x);
+        trim.push(
+          box(0, 0, 0, length, 0.65, 0.42)
+            .rotateY(angle)
+            .translate((x + u) / 2, part.height, (z + v) / 2),
+        );
+        if (length < 12) continue;
+        for (let level = 3; level < part.height - 1; level += 5) {
+          const panes = Math.floor(length / 9);
+          for (let pane = 0; pane < panes; pane++) {
+            const t = (pane + 0.5) / panes;
+            trim.push(
+              box(0, 0, 0, (length / panes) * 0.74, 0.85, 0.25)
+                .rotateY(angle)
+                .translate(x + (u - x) * t, level, z + (v - z) * t),
+            );
+          }
+        }
+      }
+    }
+    if (trim.length) group.add(mesh(trim, "#9cb9de", block.code));
     group.add(model);
     const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
     center.y = Math.max(...(block.parts ?? [block]).map((p) => p.height)) + 4;
@@ -62,21 +93,35 @@ export function cityModel(allowed?: readonly string[]): Model {
     );
   terrain(district.green, "#c8ccce", -0.6);
   terrain(district.river, "#a4aeb8", -0.48);
-  const roadSurfaces: T.BufferGeometry[] = [];
+  const roadSurfaces: T.BufferGeometry[] = [],
+    pavements: T.BufferGeometry[] = [],
+    markings: T.BufferGeometry[] = [];
   for (const road of district.roads) {
     for (let i = 1; i < road.points.length; i++) {
       const [x, z] = road.points[i - 1],
         [u, v] = road.points[i];
       const length = Math.hypot(u - x, v - z);
       if (!length) continue;
-      const g = new T.PlaneGeometry(length, road.width).toNonIndexed();
-      g.rotateX(-Math.PI / 2)
-        .rotateY(-Math.atan2(v - z, u - x))
-        .translate((x + u) / 2, -0.25, (z + v) / 2);
-      roadSurfaces.push(g);
+      const strip = (width: number, height: number) =>
+        new T.PlaneGeometry(length, width)
+          .toNonIndexed()
+          .rotateX(-Math.PI / 2)
+          .rotateY(-Math.atan2(v - z, u - x))
+          .translate((x + u) / 2, height, (z + v) / 2);
+      roadSurfaces.push(strip(road.width, -0.19));
+      if (road.width >= 7) pavements.push(strip(road.width + 3, -0.31));
+      if (road.width >= 11) markings.push(strip(0.4, -0.12));
     }
   }
-  group.add(mesh(roadSurfaces, "#f1f2f4"));
+  group.add(mesh(pavements, "#f1f2f3"), mesh(roadSurfaces, "#c7cbd0"), mesh(markings, "#f4f4f4"));
+  const crowns: T.BufferGeometry[] = [],
+    trunks: T.BufferGeometry[] = [];
+  for (const [x, z] of trees) {
+    const r = 2.2 + (Math.abs(x + z) % 4) * 0.3;
+    trunks.push(box(x, 1.3, z, 0.5, 2.7, 0.5));
+    crowns.push(new T.IcosahedronGeometry(r, 0).scale(1, 1.2, 1).translate(x, r + 1.6, z));
+  }
+  group.add(mesh(trunks, "#999c9b"), mesh(crowns, "#96a39d"));
   const ground = new T.Mesh(
     new T.PlaneGeometry(12000, 12000),
     new T.MeshLambertMaterial({ color: "#dde0e4" }),

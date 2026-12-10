@@ -231,9 +231,10 @@ export class AtlasCamera {
       el.className = station ? "atlas-station" : "atlas-pin";
       el.dataset.key = id;
       if (station) {
-        const mark = document.createElement("b");
-        mark.textContent = "М";
-        el.append(mark, this.lang === "ru" ? "Бауманская" : "Baumanskaya");
+        el.textContent = "М";
+        el.setAttribute("role", "img");
+        el.setAttribute("aria-label", this.lang === "ru" ? "Метро Бауманская" : "Baumanskaya metro");
+        el.title = this.lang === "ru" ? "Бауманская" : "Baumanskaya";
       } else {
         const name = city ? buildings.find((b) => b.code === id)?.[this.lang] : undefined;
         el.textContent = id;
