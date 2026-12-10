@@ -168,7 +168,7 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   const expanded = page.getByRole("dialog", { name: "Screen sharing" });
   await expect(expanded).toBeVisible();
   expect(await expanded.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
-  await expect.poll(() => expanded.locator("video").evaluate(video => video.videoWidth)).toBeGreaterThan(0);
+  await expect.poll(() => expanded.locator("video").evaluate(video => video instanceof HTMLVideoElement ? video.videoWidth : 0)).toBeGreaterThan(0);
   await expanded.getByRole("button", { name: "Collapse screen share" }).click();
   await expect(expand).toBeFocused();
   const cameraTile = await camera.boundingBox();
