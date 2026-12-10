@@ -18,6 +18,8 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [detailsStep, setDetailsStep] = useState(false);
+  const [registrationRole, setRegistrationRole] = useState<"student" | "teacher">("student");
+  const [displayName, setDisplayName] = useState("");
   const [studentProfile, setStudentProfile] = useState(emptyStudentProfile);
   const [password, setPassword] = useState("");
   const [result, setResult] = useState("");
@@ -40,7 +42,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   };
   const valid = (!needsEmail || z.string().email().safeParse(email.trim()).success) &&
     (!needsPassword || password.length >= (mode === "register" ? 12 : 1)) &&
-    (!detailsStep || studentProfileComplete(studentProfile)) &&
+    (!detailsStep || (registrationRole === "teacher" ? Boolean(displayName.trim()) : studentProfileComplete(studentProfile))) &&
     (mode !== "support" || Boolean(description.trim()));
   const credentialsValid = z.string().email().safeParse(email.trim()).success && password.length >= 12;
 
@@ -53,7 +55,11 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
     }
     if (mode === "register") {
       const account = await api.request("/users", userSchema, {
-        ...publicPost, body: { email: address, password, studentProfile: withoutStudyProfile ? null : studentProfile },
+        ...publicPost, body: registrationRole === "teacher"
+          ? { email: address, password, role: "teacher", displayName: displayName.trim() }
+          : withoutStudyProfile
+            ? { email: address, password, displayName: studentProfile.fullName.trim() }
+            : { email: address, password, role: "student", studentProfile },
       });
       setResult(account.role === "student"
         ? t("Учётная запись создана. Войдите в портал.", "Account created. Sign in to continue.")
@@ -84,6 +90,8 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   function changeMode(next: Mode, keepResult = false) {
     setMode(next);
     setDetailsStep(false);
+    setRegistrationRole("student");
+    setDisplayName("");
     setPassword("");
     setReceipt(null);
     action.clearError();
@@ -95,7 +103,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
       <Label kind="title">burmalstu</Label>
       <Button label={lang === "ru" ? "English" : "Русский"} onPress={() => setLang(lang === "ru" ? "en" : "ru")} />
     </Row>
-    <Card title={detailsStep ? t("Учебные данные", "Study details") : modes[mode]}>
+    <Card title={detailsStep && registrationRole === "student" ? t("Учебные данные", "Study details") : modes[mode]}>
       {mode === "register" && <Label kind="muted">{detailsStep
         ? t("Шаг 2 из 2", "Step 2 of 2") : t("Шаг 1 из 2", "Step 1 of 2")}</Label>}
       {!!result && <Label kind="accent">{result}</Label>}
@@ -106,7 +114,13 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
       {needsEmail && !receipt && !detailsStep && <Field label={mode === "support" ? t("Email для ответа", "Contact email") : t("Почта", "Email")}
         value={email} onChangeText={setEmail}
         autoCapitalize="none" keyboardType="email-address" autoComplete="email" editable={!action.busy} maxLength={254} />}
-      {detailsStep && <StudentProfileFields value={studentProfile} disabled={action.busy} onChange={(value) => {
+      {mode === "register" && !detailsStep && <Row>
+        <Button label={t("Студент", "Student")} selected={registrationRole === "student"} onPress={() => setRegistrationRole("student")} />
+        <Button label={t("Преподаватель", "Instructor")} selected={registrationRole === "teacher"} onPress={() => setRegistrationRole("teacher")} />
+      </Row>}
+      {detailsStep && registrationRole === "teacher" && <Field label={t("Имя и фамилия", "Full name")} value={displayName}
+        onChangeText={setDisplayName} maxLength={100} />}
+      {detailsStep && registrationRole === "student" && <StudentProfileFields value={studentProfile} disabled={action.busy} onChange={(value) => {
         setStudentProfile(value);
         action.clearError();
       }} />}
@@ -127,17 +141,17 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
           }} />
         {detailsStep && <Button label={t("Назад", "Back")} disabled={action.busy}
           onPress={() => { setDetailsStep(false); action.clearError(); }} />}
-        {mode === "register" && detailsStep && <Button label={t("Создать без учебной группы", "Create without a study group")}
-          disabled={!credentialsValid || action.busy} onPress={() => void submit(true)} />}
+        {mode === "register" && detailsStep && registrationRole === "student" && <Button label={t("Создать без учебной группы", "Create without a study group")}
+          disabled={!credentialsValid || !studentProfile.fullName.trim() || action.busy} onPress={() => void submit(true)} />}
       </>}
       {mode === "forgot" && <Button label={t("Оставить заявку в поддержку", "Contact support")}
         disabled={action.busy} onPress={() => changeMode("support")} />}
       {mode === "support" && <Button label={t("Назад к восстановлению", "Back to password recovery")}
         disabled={action.busy} onPress={() => changeMode("forgot")} />}
     </Card>
-    <Card>
+    <Row style={{ justifyContent: "center" }}>
       {(mode === "login" ? ["register", "forgot"] as const : ["login"] as const)
-        .map((key) => <Button key={key} label={modes[key]} disabled={action.busy} onPress={() => changeMode(key)} />)}
-    </Card>
+        .map((key) => <Button key={key} variant="plain" label={modes[key]} disabled={action.busy} onPress={() => changeMode(key)} />)}
+    </Row>
   </Page>;
 }

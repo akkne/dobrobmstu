@@ -45,7 +45,6 @@ export function errorText(error: unknown, t: Settings["t"]) {
     invalid_credentials: ["Неверная почта или пароль.", "Incorrect email or password."],
     email_unconfirmed: ["Учётная запись ещё не активирована. Обратитесь в поддержку.", "This account is not active yet. Contact support."],
     telegram_reset_unavailable: ["Восстановление через Telegram сейчас недоступно.", "Password reset via Telegram is currently unavailable."],
-    unsupported_role: ["Эта роль недоступна в мобильном приложении.", "This role cannot use the mobile app."],
     bad_response: ["Портал вернул данные в неизвестном формате.", "The portal returned an unsupported response."],
     import_file: ["Проверьте формат и размер файла. Поддерживаются JSON задач и ICS без повторений.", "Check the file format and size. Task JSON and non-recurring ICS events are supported."],
     sharing_unavailable: ["На устройстве недоступен экспорт файлов.", "File sharing is not available on this device."],

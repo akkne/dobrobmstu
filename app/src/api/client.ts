@@ -111,11 +111,6 @@ export class Gateway {
     const parsed = sessionSchema.safeParse(payload);
     if (!parsed.success) throw new ApiError(502, "bad_response");
     if (scope.aborted) throw new ApiError(401, "unauthorized");
-    if (parsed.data.user.role === "admin") {
-      await this.send("/session", { method: "DELETE" }, parsed.data.accessToken).catch(() => undefined);
-      await this.clear();
-      throw new ApiError(403, "unsupported_role");
-    }
     await this.writeStorage(() => SecureStore.setItemAsync(storeKey, JSON.stringify({
       origin, refreshToken: parsed.data.refreshToken,
     }), storeOptions));

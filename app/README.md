@@ -42,6 +42,7 @@ cp .env.example .env
 2. В Expo dashboard проекта добавьте переменные в окружение `preview`:
 
    - `EXPO_PUBLIC_API_URL` — публичный HTTPS адрес API Gateway без `/api/v1`;
+   - `EXPO_PUBLIC_PORTAL_URL` — HTTPS адрес веб-ЛКС для пунктов меню «Все разделы сайта». Если сайт и Gateway расположены на одном HTTPS-домене, достаточно `EXPO_PUBLIC_API_URL`;
    - `EXPO_PUBLIC_CALLING_URL` — HTTPS адрес клиента онлайн-занятий, если он развёрнут (включая `/calls` при общем домене).
 
    `EXPO_PUBLIC_*` встраиваются в приложение и не должны содержать секреты. Серверные пароли и `NOTIFICATIONS_EXPO_ACCESS_TOKEN` задавайте только на сервере, никогда в мобильной сборке или Git.

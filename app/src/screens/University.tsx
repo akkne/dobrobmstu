@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView, scanFromURLAsync, useCameraPermissions } from "expo-camera";
+import { getDocumentAsync } from "expo-document-picker";
+import { File } from "expo-file-system";
+import { Camera, ImagePlus } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import QRCode from "react-native-qrcode-svg";
 import {
@@ -18,7 +21,7 @@ export function University() {
   const { navigate, user } = usePortal();
   const stories = useResource(() => api.request("/news", items(news)).then((r) => r.items), lang);
   const grades = useResource(() => api.request("/academic/me/grades", items(grade)).then((r) => r.items), lang);
-  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai"] as const;
+  const services = ["campusNavigation", "rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai", "portalPages"] as const;
   return <Page>
     <Card title={t("Сервисы кампуса", "Campus services")}>
       {services.map((name) => <Entry key={name} title={t(...titles[name])} onPress={() => navigate({ name })} />)}
@@ -244,30 +247,55 @@ export function ScanQr() {
   const [code, setCode] = useState("");
   const [scan, setScan] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+  const handled = useRef(false);
   const p = usePalette();
   const act = useAction();
   function open(input: string) {
     setScan(false);
     const id = roomCode(input);
     setInvalid(!id);
-    if (id) navigate({ name: "room", id });
+    if (id && !handled.current) {
+      handled.current = true;
+      navigate({ name: "room", id });
+    }
   }
   return <Page><Card>
-    <Field label={t("Код аудитории", "Room code")} value={code} onChangeText={setCode} autoCapitalize="none" maxLength={500} />
-    <Button label={t("Открыть карточку", "Open room")} disabled={!code.trim()} onPress={() => open(code)} />
-    {invalid && <Label kind="muted">{t("Код аудитории не распознан.", "Room code not recognized.")}</Label>}
+    {invalid && <Label kind="danger">{t("Код аудитории не распознан.", "Room code not recognized.")}</Label>}
+    {cameraError && <Label kind="danger">{t("Камера недоступна. Выберите фото или введите код.", "Camera unavailable. Choose a photo or enter a code.")}</Label>}
     {scan && permission?.granted ? <><CameraView style={{ height: 245, borderRadius: 16, backgroundColor: p.inset }}
-      barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={({ data }) => open(data)} />
+      barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={({ data }) => open(data)}
+      onMountError={() => { setScan(false); setCameraError(true); }} />
       <Button label={t("Закрыть камеру", "Close camera")} onPress={() => setScan(false)} /></>
-      : <Button primary label={t("Открыть камеру", "Open camera")} disabled={act.busy} onPress={() => void act.run(async () => {
+      : <Button primary icon={Camera} label={t("Открыть камеру", "Open camera")} disabled={act.busy} onPress={() => void act.run(async () => {
         if (permission && !permission.granted && !permission.canAskAgain) {
           await Linking.openSettings();
           return;
         }
+        setCameraError(false);
+        setInvalid(false);
         setScan(permission?.granted || (await request()).granted);
       })} />}
     {permission && !permission.granted && <Label kind="muted">{t("Для сканирования разрешите доступ к камере.",
       "Allow camera access to scan a QR code.")}</Label>}
+    {!scan && <Button icon={ImagePlus} label={t("Сканировать с фото", "Scan from photo")} disabled={act.busy}
+      onPress={() => void act.run(async () => {
+        const picked = await getDocumentAsync({ type: "image/*", copyToCacheDirectory: true });
+        if (picked.canceled) return;
+        const image = new File(picked.assets[0].uri);
+        try {
+          const codes = image.size <= 5 * 1024 * 1024 ? await scanFromURLAsync(image.uri, ["qr"]) : [];
+          const match = codes.find(({ data }) => roomCode(data));
+          if (match) open(match.data);
+          else setInvalid(true);
+        } finally {
+          if (image.exists) image.delete();
+        }
+      })} />}
+    {!scan && <Field label={t("Код или ссылка аудитории", "Room code or link")} value={code} onChangeText={setCode}
+      autoCapitalize="none" maxLength={500} onSubmitEditing={() => open(code)} />}
+    {!scan && <Row><Button variant="plain" label={t("Открыть карточку", "Open room")} disabled={!code.trim()}
+      onPress={() => open(code)} /></Row>}
     <ActionState action={act} />
   </Card></Page>;
 }

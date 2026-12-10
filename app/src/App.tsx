@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  ArrowLeft, Bell, Building2, CalendarDays, GraduationCap, House, Menu, MessageCircle, Search, Sparkles, UserRound,
+  ArrowLeft, Bell, Building2, CalendarDays, GraduationCap, House, Menu, MessageCircle, ScanLine, Search, Sparkles, UserRound,
 } from "lucide-react-native";
 import {
   AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, StatusBar, StyleSheet,
@@ -16,6 +16,7 @@ import { academic } from "./api/contracts";
 import { allowed, titles, type Route } from "./navigation";
 import { resumePushUpdates, unlinkPush, usePush } from "./push";
 import { Groups, Profile, Settings } from "./screens/Account";
+import { PortalPages } from "./screens/PortalPages";
 import { Auth } from "./screens/Auth";
 import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type AssistantTurn } from "./screens/Communications";
 import { Exchange } from "./screens/Exchange";
@@ -153,7 +154,7 @@ function Portal({ user, setUser, signOut }: {
 }) {
   const { t, lang, theme, api, setLang, setTheme } = useSettings();
   const p = usePalette();
-  const [stack, setStack] = useState<Route[]>([{ name: "overview" }]);
+  const [stack, setStack] = useState<Route[]>([{ name: user.role === "admin" ? "portalPages" : "overview" }]);
   const [menu, setMenu] = useState(false);
   const [version, setVersion] = useState(0);
   const [history, setHistory] = useState<AssistantTurn[]>([]);
@@ -228,6 +229,7 @@ function Portal({ user, setUser, signOut }: {
         <Text style={{ color: p.ink, fontWeight: "700", fontSize: 17, letterSpacing: -0.5 }}>burmalstu</Text>
       </Pressable>
       <View style={styles.headerActions}>
+        <IconButton title={t(...titles.qr)} onPress={() => navigate({ name: "qr" })} icon={ScanLine} />
         <IconButton title={t("Поиск по порталу", "Search portal")} onPress={() => navigate({ name: "search" })} icon={Search} />
         <IconButton title={t("Уведомления", "Notifications")} onPress={() => navigate({ name: "notifications" })} icon={Bell} dot={unread} />
         <IconButton title={t("Другие разделы", "More sections")} onPress={() => setMenu((value) => !value)} icon={Menu} />
@@ -275,7 +277,7 @@ function Portal({ user, setUser, signOut }: {
 function RowMenu() {
   const { t } = useSettings();
   const { user, navigate } = usePortal();
-  const routes = ["settings", "notes", "tasks", "planner", "rooms", "requests", "tickets", "lead"] as const;
+  const routes = ["qr", "messages", "portalPages", "settings", "notes", "tasks", "planner", "rooms", "requests", "tickets", "lead"] as const;
   return <>{routes.filter((name) => allowed(user.role, { name })).map((name) => <Entry key={name} title={t(...titles[name])}
     onPress={() => navigate({ name })} />)}</>;
 }
@@ -296,6 +298,7 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
 }) {
   switch (route.name) {
     case "overview": return <Overview />;
+    case "portalPages": return <PortalPages />;
     case "calendar": return <Calendar initialDay={route.day} />;
     case "study": return <Study />;
     case "lesson": return <LessonDetail lesson={route.lesson} />;
@@ -307,7 +310,7 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
     case "notes": return <Notes />;
     case "note": return <NoteForm record={route.note} />;
     case "messages": return <Messages />;
-    case "chat": return <Chat id={route.id} title={route.title} />;
+    case "chat": return <Chat id={route.id} title={route.title} legacy={route.legacy} />;
     case "ai": return <Assistant history={history} addReply={addReply} />;
     case "notifications": return <NoticeList feed={feed} />;
     case "noticeSettings": return <NoticeSettings pushError={pushError} />;
