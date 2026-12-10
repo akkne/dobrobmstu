@@ -115,8 +115,14 @@ def compose_environment() -> dict[str, str]:
 
 def compose(*args: str, extra_env: dict[str, str] | None = None) -> None:
     command = [
-        "docker", "compose", "--project-directory", str(ROOT),
-        "--env-file", str(ENV_FILE), "--parallel", "2",
+        "docker",
+        "compose",
+        "--project-directory",
+        str(ROOT),
+        "--env-file",
+        str(ENV_FILE),
+        "--parallel",
+        "2",
     ]
     for layer in LAYERS:
         command.extend(("-f", str(COMPOSE_DIR / layer)))
@@ -133,7 +139,9 @@ def wait_http(url: str, timeout: int, ca: Path | None = None) -> None:
     deadline = time.monotonic() + timeout
     while True:
         try:
-            with opener.open(url, timeout=max(1, deadline - time.monotonic())) as response:
+            with opener.open(
+                url, timeout=max(1, deadline - time.monotonic())
+            ) as response:
                 if response.status == 200:
                     return
                 failure = f"HTTP {response.status}"
@@ -153,7 +161,9 @@ def request_json(url: str, body: dict, token: str | None = None) -> dict:
         return json.load(response)
 
 
-def ensure_account(env: dict[str, str], prefix: str, role: str, admin_token: str | None = None) -> str:
+def ensure_account(
+    env: dict[str, str], prefix: str, role: str, admin_token: str | None = None
+) -> str:
     email = env[f"{prefix}_EMAIL"]
     password = env[f"{prefix}_PASSWORD"]
     login = {"login": email, "password": password}
@@ -164,14 +174,27 @@ def ensure_account(env: dict[str, str], prefix: str, role: str, admin_token: str
             raise
         if role == "admin":
             compose(
-                "exec", "-T", "-e", "SSO_ADMIN_EMAIL", "-e", "SSO_ADMIN_PASSWORD",
-                "sso", "dotnet", "Sso.dll", "create-admin",
+                "exec",
+                "-T",
+                "-e",
+                "SSO_ADMIN_EMAIL",
+                "-e",
+                "SSO_ADMIN_PASSWORD",
+                "sso",
+                "dotnet",
+                "Sso.dll",
+                "create-admin",
                 extra_env={"SSO_ADMIN_EMAIL": email, "SSO_ADMIN_PASSWORD": password},
             )
         else:
             request_json(
                 GATEWAY + "/api/v1/admin/users",
-                {"email": email, "password": password, "displayName": f"Jury {role}", "role": role},
+                {
+                    "email": email,
+                    "password": password,
+                    "displayName": f"Jury {role}",
+                    "role": role,
+                },
                 admin_token,
             )
         session = request_json(SESSION, login)
@@ -185,9 +208,14 @@ def start(env: dict[str, str]) -> None:
     print("Запускаем Ollama и проверяем наличие модели.")
     compose("up", "--detach", "--wait", "--wait-timeout", "120", "ollama")
     compose(
-        "exec", "-T", "ollama", "sh", "-ec",
+        "exec",
+        "-T",
+        "ollama",
+        "sh",
+        "-ec",
         'ollama show "$1" >/dev/null 2>&1 || exec ollama pull "$1"',
-        "--", env["LLM_MODEL"],
+        "--",
+        env["LLM_MODEL"],
     )
 
     print("Собираем и запускаем сервисы портала.")
@@ -213,7 +241,9 @@ def start(env: dict[str, str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", nargs="?", choices=("start", "init", "compose"), default="start")
+    parser.add_argument(
+        "action", nargs="?", choices=("start", "init", "compose"), default="start"
+    )
     parser.add_argument("args", nargs=argparse.REMAINDER)
     options = parser.parse_args()
     if options.args and options.action != "compose":
@@ -221,13 +251,19 @@ def main() -> None:
     if options.action in ("start", "init") and not os.path.lexists(ENV_FILE):
         create_env()
     if not ENV_FILE.is_file() or ENV_FILE.is_symlink():
-        raise RuntimeError("Для демостенда нужен локальный .env, созданный командой запуска.")
+        raise RuntimeError(
+            "Для демостенда нужен локальный .env, созданный командой запуска."
+        )
 
     with ENV_FILE.open() as config:
         if config.readline().rstrip("\n") != HEADER:
-            raise RuntimeError("Найден существующий .env. Запустите демостенд в свежей копии репозитория.")
+            raise RuntimeError(
+                "Найден существующий .env. Запустите демостенд в свежей копии репозитория."
+            )
         env = dict(line.rstrip("\n").split("=", 1) for line in config if line.strip())
-        if not re.fullmatch(r"burmalstu-jury-[0-9a-f]{12}", env.get("COMPOSE_PROJECT_NAME", "")):
+        if not re.fullmatch(
+            r"burmalstu-jury-[0-9a-f]{12}", env.get("COMPOSE_PROJECT_NAME", "")
+        ):
             raise RuntimeError("Некорректное имя проекта демостенда в .env.")
 
         if options.action == "init":
@@ -248,4 +284,6 @@ if __name__ == "__main__":
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         sys.exit(f"Ошибка запуска демостенда: {error}")
     except subprocess.CalledProcessError as error:
-        sys.exit(f"Compose завершился с кодом {error.returncode}. Проверьте вывод и повторите команду.")
+        sys.exit(
+            f"Compose завершился с кодом {error.returncode}. Проверьте вывод и повторите команду."
+        )
