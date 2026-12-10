@@ -38,6 +38,7 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
 
   const screenKey = resolveScreenKey(pathname, searchView);
   const crumb = word(lang, SCREEN_TITLES[screenKey] ?? SCREEN_TITLES.overview);
+  const brand = word(lang, BRAND_NAME);
   const isAuth = pathname === "/auth";
 
   return (
@@ -46,11 +47,11 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href="/"
-            aria-label={tr(lang, "Burmalstu, обзор", "Burmalstu, overview")}
+            aria-label={`${brand}, ${word(lang, SCREEN_TITLES.overview)}`}
             className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
           >
             <BurmalstuLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
-            <span>{word(lang, BRAND_NAME)}</span>
+            <span>{brand}</span>
           </Link>
           <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
             {crumb}

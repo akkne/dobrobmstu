@@ -20,7 +20,7 @@ export type Route =
 
 export type Screen = Route["name"];
 export const titles: Record<Screen, [string, string]> = {
-  overview: ["Обзор", "Overview"], calendar: ["Календарь", "Calendar"],
+  overview: ["Главная", "Home"], calendar: ["Календарь", "Calendar"],
   study: ["Учёба", "Study"], ai: ["ИИ-помощник", "AI assistant"],
   messages: ["Мессенджер", "Messages"], university: ["Университет", "University"],
   profile: ["Профиль", "Profile"], settings: ["Настройки", "Settings"],

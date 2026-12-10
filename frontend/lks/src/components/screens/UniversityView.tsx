@@ -195,7 +195,7 @@ export function UniversityView() {
                   <span className="tabular-num font-mono text-[11px] font-semibold text-ink-muted">
                     0{idx + 1}
                   </span>
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-inset text-ink-muted transition-all duration-200 group-hover:bg-accent-cta group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-inset text-ink-muted transition-all duration-200 group-hover:bg-accent-cta group-hover:text-accent-cta-ink group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </span>

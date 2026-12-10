@@ -42,7 +42,7 @@ import {
   parseCalendarIcsImport,
   parseTasksJsonImport,
 } from "@/lib/domain/exchange";
-import { KIND_LABELS, TASK_PRIORITIES, tr, word } from "@/lib/i18n/dictionaries";
+import { KIND_LABELS, SCREEN_TITLES, TASK_PRIORITIES, tr, word } from "@/lib/i18n/dictionaries";
 import {
   addDays,
   clock,
@@ -346,7 +346,7 @@ export function GlobalModals() {
       title = tr(lang, "Поиск по порталу", "Search portal");
       const needle = portalQuery.trim().toLowerCase();
       const navMatches = [
-        ["/", tr(lang, "Обзор", "Overview")],
+        ["/", word(lang, SCREEN_TITLES.overview)],
         ["/calendar", tr(lang, "Календарь", "Calendar")],
         ["/study", tr(lang, "Учёба", "Study")],
         ["/ai", "AI"],

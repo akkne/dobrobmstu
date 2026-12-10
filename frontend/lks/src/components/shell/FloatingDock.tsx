@@ -12,16 +12,16 @@ import {
   MessageCircle,
   Sparkles,
 } from "lucide-react";
-import { SHORT_DOCK_LABELS, tr, word } from "@/lib/i18n/dictionaries";
+import { SCREEN_TITLES, SHORT_DOCK_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const DOCK_ITEMS = [
-  { id: "overview", href: "/", ru: "Обзор", en: "Overview", Icon: Home },
-  { id: "calendar", href: "/calendar", ru: "Календарь", en: "Calendar", Icon: CalendarDays },
-  { id: "study", href: "/study", ru: "Учёба", en: "Study", Icon: GraduationCap },
-  { id: "ai", href: "/ai", ru: "AI", en: "AI", Icon: Sparkles },
-  { id: "messages", href: "/messages", ru: "Мессенджер", en: "Messages", Icon: MessageCircle },
-  { id: "university", href: "/university", ru: "Университет", en: "University", Icon: Building2 },
+  { id: "overview", href: "/", Icon: Home },
+  { id: "calendar", href: "/calendar", Icon: CalendarDays },
+  { id: "study", href: "/study", Icon: GraduationCap },
+  { id: "ai", href: "/ai", Icon: Sparkles },
+  { id: "messages", href: "/messages", Icon: MessageCircle },
+  { id: "university", href: "/university", Icon: Building2 },
 ] as const;
 
 export function FloatingDock({ searchView }: { searchView?: string | null }) {
@@ -54,9 +54,9 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
         aria-label={tr(lang, "Основная навигация", "Main navigation")}
         className="glass-dock pointer-events-auto flex w-full sm:w-auto min-h-[54px] items-center justify-center gap-0.5 sm:gap-1 p-[5px]"
       >
-        {DOCK_ITEMS.map(({ id, href, ru, en, Icon }) => {
+        {DOCK_ITEMS.map(({ id, href, Icon }) => {
           const current = isActive(id);
-          const fullLabel = tr(lang, ru, en);
+          const fullLabel = word(lang, SCREEN_TITLES[id]);
           const compactPair = SHORT_DOCK_LABELS[id];
           const compactLabel = compactPair ? word(lang, compactPair) : fullLabel;
           const badge = id === "messages" && unreadCount > 0 ? unreadCount : 0;
@@ -90,7 +90,7 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
                 {badge > 0 && (
                   <span
                     aria-hidden="true"
-                    className="sm:hidden absolute -top-1.5 -right-2 grid min-w-[14px] h-[14px] place-items-center rounded-full bg-accent-cta px-0.5 text-[9px] font-bold text-white tabular-num"
+                    className="sm:hidden absolute -top-1.5 -right-2 grid min-w-[14px] h-[14px] place-items-center rounded-full bg-accent-cta px-0.5 text-[9px] font-bold text-accent-cta-ink tabular-num"
                   >
                     {badge}
                   </span>
@@ -100,7 +100,7 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
               {badge > 0 && (
                 <span
                   aria-hidden="true"
-                  className="hidden sm:inline-grid min-w-[18px] h-[18px] place-items-center rounded-full bg-accent-cta px-1 text-[10px] font-bold text-white tabular-num"
+                  className="hidden sm:inline-grid min-w-[18px] h-[18px] place-items-center rounded-full bg-accent-cta px-1 text-[10px] font-bold text-accent-cta-ink tabular-num"
                 >
                   {badge}
                 </span>

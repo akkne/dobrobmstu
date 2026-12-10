@@ -127,8 +127,8 @@ export function SettingsView() {
               value={theme}
               onChange={setTheme}
               options={[
-                { value: "light", label: tr(lang, "Светлая (Ice)", "Light (Ice)") },
-                { value: "dark", label: tr(lang, "Тёмная (Obsidian)", "Dark (Obsidian)") },
+                { value: "light", label: tr(lang, "Светлая", "Light") },
+                { value: "dark", label: tr(lang, "Тёмная", "Dark") },
               ]}
             />
           </div>

@@ -84,7 +84,7 @@ export function GlassModal({
           className={
             popover
               ? "fixed inset-0 z-50 grid justify-items-end items-start px-[clamp(14px,2.4vw,26px)] pt-[62px] pb-4 overflow-y-auto"
-              : "fixed inset-0 z-50 grid justify-items-center items-start bg-black/28 dark:bg-black/62 backdrop-blur-[6px] px-3.5 pt-[clamp(16px,9vh,85px)] pb-6 overflow-y-auto overscroll-contain"
+              : "fixed inset-0 z-50 grid justify-items-center items-start bg-scrim backdrop-blur-[6px] px-3.5 pt-[clamp(16px,9vh,85px)] pb-6 overflow-y-auto overscroll-contain"
           }
         >
           <motion.section
