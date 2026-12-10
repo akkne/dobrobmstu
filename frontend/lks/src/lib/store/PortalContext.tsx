@@ -1113,7 +1113,20 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           ) {
             return;
           }
-          // Fall back to deterministic contextual engine only for the active session
+          const message = err instanceof PortalApiError
+            ? mapApiErrorMessage(err.code, langRef.current, err.message)
+            : tr(langRef.current, "Помощник недоступен. Повторите запрос.", "The assistant is unavailable. Try again.");
+          setAiHistory((prev) => [
+            ...prev.slice(-19),
+            {
+              id: `ai-${Date.now()}`,
+              question: clean,
+              promptIndex: 4,
+              liveReply: { text: message, sources: [], action: null },
+            },
+          ]);
+          announce(message);
+          return;
         }
       }
       setAiHistory((prev) => [

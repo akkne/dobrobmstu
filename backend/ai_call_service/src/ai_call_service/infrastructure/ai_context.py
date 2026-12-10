@@ -3,6 +3,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -10,7 +11,7 @@ import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from ai_call_service.domain.errors import ServiceError
-from ai_call_service.domain.models import Lesson, Operation, Plan, Snapshot, Teacher
+from ai_call_service.domain.models import Book, Lesson, Operation, Plan, Snapshot, Teacher
 from ai_call_service.infrastructure.sso import SSO_COOKIE
 
 ScheduleIntent = Literal["nextLesson", "nextLessonTeacher", "scheduleOnDate"]
@@ -23,6 +24,7 @@ _ERRORS = {
     "invalid_query": (400, "invalid_input"),
     "unauthorized": (401, "unauthorized"),
     "hidden": (404, "not_found"),
+    "search_unavailable": (503, "library_unavailable"),
     "too_many_results": (503, "too_many_results"),
 }
 _ID = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")
@@ -33,8 +35,11 @@ class Contract(BaseModel):
 
 
 class ContextQuery(Contract):
-    intent: Literal["groupAccess", "nextLesson", "nextLessonTeacher", "scheduleOnDate"]
-    groupId: str
+    intent: Literal[
+        "groupAccess", "nextLesson", "nextLessonTeacher", "scheduleOnDate", "librarySearch"
+    ]
+    groupId: str | None = None
+    query: str | None = None
     from_: AwareDatetime | None = Field(default=None, serialization_alias="from")
     to: AwareDatetime | None = None
 
@@ -58,9 +63,25 @@ class TeacherData(OwnerData):
     name: str = Field(min_length=1, max_length=1024)
 
 
+class BookData(Contract):
+    id: str = _ID
+    title: str = Field(min_length=1, max_length=350)
+    authors: list[str] = Field(min_length=1, max_length=12)
+    year: int | None
+    isbn: str | None
+    publisher: str | None
+    subjects: list[str]
+    sourceUrl: str
+    accessType: Literal["catalog", "restricted", "open"]
+    provenance: str
+    retrievedAt: AwareDatetime
+    version: int = Field(ge=1)
+    withdrawn: Literal[False]
+
+
 class Fact(Contract):
-    source: Literal["scheduling", "academic_directory"]
-    entityType: Literal["lesson", "teacher"]
+    source: Literal["scheduling", "academic_directory", "library"]
+    entityType: Literal["lesson", "teacher", "book"]
     entityId: str = _ID
     entityVersion: int = Field(ge=1)
     data: dict[str, object]
@@ -69,15 +90,15 @@ class Fact(Contract):
 
 
 class Source(Contract):
-    source: Literal["scheduling", "academic_directory"]
-    kind: Literal["lesson", "teacher"]
+    source: Literal["scheduling", "academic_directory", "library"]
+    kind: Literal["lesson", "teacher", "book"]
     id: str = _ID
     version: int = Field(ge=1)
     href: str
 
 
 class Completeness(Contract):
-    mode: Literal["owner"]
+    mode: Literal["owner", "catalog"]
     historyComplete: Literal[False]
     hasVersionGaps: Literal[False]
     observedFrom: None
@@ -167,7 +188,7 @@ class ContextSession:
     async def authorize(self, user_id: UUID, group_id: str, now: datetime) -> None:
         await self._query(ContextQuery(intent="groupAccess", groupId=group_id))
 
-    async def _query(self, payload: ContextQuery) -> list[Fact]:
+    async def _query(self, payload: ContextQuery) -> ContextReply:
         body = await self._post(payload)
         try:
             result = ContextReply.model_validate_json(body)
@@ -181,7 +202,11 @@ class ContextSession:
                 raise ValueError
             if payload.intent == "groupAccess" and facts:
                 raise ValueError
-            return result.facts
+            if result.completeness.mode != (
+                "catalog" if payload.intent == "librarySearch" else "owner"
+            ):
+                raise ValueError
+            return result
         except (ValidationError, ValueError):
             raise ServiceError("context_unavailable") from None
 
@@ -199,7 +224,7 @@ class ContextSession:
         lessons: list[Lesson] = []
         teachers: list[Teacher] = []
         try:
-            for fact in facts:
+            for fact in facts.facts:
                 if fact.source == "scheduling" and fact.entityType == "lesson":
                     item = LessonData.model_validate_json(json.dumps(fact.data))
                     if (
@@ -252,3 +277,41 @@ class ContextSession:
         except (ValidationError, ValueError):
             raise ServiceError("context_unavailable") from None
         return Snapshot(tuple(lessons), tuple(teachers), end.astimezone(UTC))
+
+    async def search_library(self, query: str) -> tuple[Book, ...]:
+        result = await self._query(ContextQuery(intent="librarySearch", query=query))
+        try:
+            links = {(source.id, source.version): source.href for source in result.sources}
+            books = []
+            if len(result.facts) > 8:
+                raise ValueError
+            for fact in result.facts:
+                if (fact.source, fact.entityType) != ("library", "book"):
+                    raise ValueError
+                item = BookData.model_validate_json(json.dumps(fact.data))
+                href = urlsplit(item.sourceUrl)
+                if (
+                    item.id != fact.entityId
+                    or item.version != fact.entityVersion
+                    or links[(item.id, item.version)] != item.sourceUrl
+                    or href.scheme != "https"
+                    or href.netloc != "library.bmstu.ru"
+                    or not href.path.startswith("/Catalog/Details/")
+                    or href.query
+                    or href.fragment
+                    or not all(0 < len(a) <= 160 for a in item.authors)
+                ):
+                    raise ValueError
+                books.append(
+                    Book(
+                        item.id,
+                        item.title,
+                        tuple(item.authors),
+                        item.year,
+                        item.isbn,
+                        item.sourceUrl,
+                    )
+                )
+            return tuple(books)
+        except (KeyError, ValidationError, ValueError):
+            raise ServiceError("context_unavailable") from None

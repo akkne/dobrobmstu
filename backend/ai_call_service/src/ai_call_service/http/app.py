@@ -24,7 +24,7 @@ from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
 from ai_call_service.http.request_slots import RequestSlots
-from ai_call_service.infrastructure.ai_context import ContextProjections
+from ai_call_service.infrastructure.ai_context import ContextProjections, ContextSession
 from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
@@ -130,11 +130,12 @@ def build_app(
         )
         async with slots.acquire():
             now = clock()
-            if body.groupId is not None:
-                # Reject unauthorized groups before capability probes or planning.
+            if body.groupId is not None and not isinstance(projections, ContextProjections):
+                # The legacy adapter rejects unauthorized groups before probing the model.
                 await owner.authorize(user, body.groupId, now)
                 await check_model()
-            answer = await Questions(owner, planner, settings.timezone).ask(
+            library = owner if isinstance(owner, ContextSession) else None
+            answer = await Questions(owner, planner, settings.timezone, library).ask(
                 user, body.groupId, body.question, lang, now
             )
             return output(answer)
@@ -175,7 +176,14 @@ def output(answer: Answer) -> AnswerOutput:
     return AnswerOutput(
         text=answer.text,
         sources=[
-            SourceOutput(kind=s.kind, id=s.id, groupId=s.group_id, startsAt=s.starts_at)
+            SourceOutput(
+                kind=s.kind,
+                id=s.id,
+                groupId=s.group_id,
+                startsAt=s.starts_at,
+                href=s.href,
+                label=s.label,
+            )
             for s in answer.sources
         ],
     )

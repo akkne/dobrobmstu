@@ -1,4 +1,12 @@
 MESSAGES = {
+    "question_too_long": (
+        "Сократите вопрос и повторите запрос.",
+        "Shorten the question and try again.",
+    ),
+    "library_unavailable": (
+        "Поиск по библиотеке временно недоступен.",
+        "Library search is temporarily unavailable.",
+    ),
     "invalid_input": ("Некорректный запрос.", "Invalid request."),
     "unauthorized": ("Войдите в систему.", "Sign in."),
     "not_found": ("Группа не найдена или недоступна.", "Group not found or inaccessible."),
