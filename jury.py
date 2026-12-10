@@ -372,6 +372,8 @@ def main():
                 text=True,
             ).splitlines()
             mark("ready", volumes)
+        model = stack.config["services"]["ai-call-service"]["environment"]["LLM_MODEL"]
+        print(f"Запускаем Ollama и проверяем наличие модели {model}.")
         stack.compose("up", "-d", "--wait", "--wait-timeout", "150", "ollama")
         stack.compose(
             "exec",
@@ -381,8 +383,9 @@ def main():
             "-ec",
             'ollama show "$1" >/dev/null 2>&1 || exec ollama pull "$1"',
             "--",
-            "qwen3.5:4b",
+            model,
         )
+        stack.compose("exec", "-T", "ollama", "ollama", "show", model)
         stack.compose("up", "-d", "--build", "--wait", "--wait-timeout", "600")
         jury.wait_http(jury.GATEWAY + "/health/ready", 120)
         jury.wait_http(jury.PORTAL + "/", 120)
