@@ -57,8 +57,8 @@ function DemoPlannerView({ addAction }: { addAction: React.ReactNode }) {
 
       <WorkloadAnalytics />
 
-      <div className="overview-reveal grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <InteractiveCard rim dotGrid tilt={false} accent="teal" className="grid gap-4">
+      <div className="overview-reveal grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-stretch">
+        <InteractiveCard rim dotGrid tilt={false} accent="teal" className="flex flex-col gap-4 h-full">
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
               <Clock className="size-[18px]" aria-hidden="true" />
@@ -139,7 +139,7 @@ function DemoPlannerView({ addAction }: { addAction: React.ReactNode }) {
             </div>
           </form>
 
-          <p className="text-[13px] text-ink-muted">
+          <p className="mt-auto text-[13px] text-ink-muted">
             {tr(
               lang,
               "План учитывает сроки, приоритеты, пары и личные события. Проверь предложенные окна перед добавлением.",

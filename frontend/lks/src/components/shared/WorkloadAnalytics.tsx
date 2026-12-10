@@ -318,7 +318,7 @@ export function WorkloadAnalytics() {
   return (
     <div className="overview-reveal grid gap-4">
       {/* KPI & Load Type Summary Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch">
         {/* Card 1: Load Type & Gauge */}
         <InteractiveCard
           as="section"
@@ -327,7 +327,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="violet"
           aria-labelledby="kpi-load-type"
-          className="grid gap-2.5"
+          className="flex flex-col justify-between gap-2.5 h-full"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
@@ -404,7 +404,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="blue"
           aria-labelledby="kpi-weekly-total"
-          className="grid gap-2.5"
+          className="flex flex-col justify-between gap-2.5 h-full"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
@@ -456,7 +456,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="emerald"
           aria-labelledby="kpi-task-progress"
-          className="grid gap-2.5"
+          className="flex flex-col justify-between gap-2.5 h-full"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
@@ -533,7 +533,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="amber"
           aria-labelledby="kpi-peak-day"
-          className="grid gap-2.5"
+          className="flex flex-col justify-between gap-2.5 h-full"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
@@ -576,7 +576,7 @@ export function WorkloadAnalytics() {
       </div>
 
       {/* Main Charts Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         {/* Left: Weekly Load Chart (Stacked Bar / Daily Trend) */}
         <InteractiveCard
           as="section"
@@ -585,7 +585,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="blue"
           aria-labelledby="workload-weekly-chart-heading"
-          className="xl:col-span-7 grid gap-4 min-w-0"
+          className="xl:col-span-7 flex flex-col gap-4 h-full min-w-0"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -623,9 +623,9 @@ export function WorkloadAnalytics() {
           </div>
 
           {chartMode === "stacked" ? (
-            <div className="grid gap-3">
-              <div className="relative rounded-2xl bg-inset/75 border border-hairline p-3 sm:p-4">
-                <div className="grid grid-cols-7 gap-1.5 sm:gap-3 items-end h-[178px] pt-5">
+            <div className="flex-1 flex flex-col gap-3 min-h-[220px]">
+              <div className="relative flex-1 flex flex-col rounded-2xl bg-inset/75 border border-hairline p-3 sm:p-4">
+                <div className="grid flex-1 grid-cols-7 gap-1.5 sm:gap-3 items-end min-h-[190px] pt-5">
                   {summary.dailySeries.map((d) => {
                     const isActive = activeDayPoint?.day === d.day;
                     const segments = [
@@ -633,7 +633,7 @@ export function WorkloadAnalytics() {
                       { key: "seminar", val: d.seminarMin, color: ACTIVITY_COLOR.seminar },
                       { key: "practice", val: d.practiceMin, color: ACTIVITY_COLOR.practice },
                       { key: "online", val: d.onlineMin, color: ACTIVITY_COLOR.online },
-                      { key: "task", val: d.taskMin, color: ACTIVITY_COLOR.homework },
+                      { key: "task", val: d.taskMin, color: "var(--kind-planned-line)" },
                       { key: "personal", val: d.personalMin, color: ACTIVITY_COLOR.personal },
                     ].filter((s) => s.val > 0);
                     const totalPct = Math.max(
@@ -698,7 +698,7 @@ export function WorkloadAnalytics() {
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl bg-inset/75 border border-hairline p-3 sm:p-4">
+            <div className="flex-1 grid place-items-center rounded-2xl bg-inset/75 border border-hairline p-3 sm:p-4 min-h-[220px]">
               <svg
                 viewBox={`0 0 ${trendW} ${trendH}`}
                 className="w-full h-auto overflow-visible"
@@ -840,18 +840,18 @@ export function WorkloadAnalytics() {
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11.5px] text-ink-muted">
             {(
               [
-                ["lecture", tr(lang, "Лекции", "Lectures")],
-                ["seminar", tr(lang, "Семинары", "Seminars")],
-                ["practice", tr(lang, "Практика", "Practice")],
-                ["online", tr(lang, "Онлайн", "Online")],
-                ["homework", tr(lang, "Задачи", "Tasks")],
-                ["personal", tr(lang, "Личное", "Personal")],
+                ["var(--kind-lecture-line)", tr(lang, "Лекции", "Lectures")],
+                ["var(--kind-seminar-line)", tr(lang, "Семинары", "Seminars")],
+                ["var(--kind-practice-line)", tr(lang, "Практика", "Practice")],
+                ["var(--kind-online-line)", tr(lang, "Онлайн", "Online")],
+                ["var(--kind-planned-line)", tr(lang, "Задачи", "Tasks")],
+                ["var(--kind-personal-line)", tr(lang, "Личное", "Personal")],
               ] as const
-            ).map(([key, label]) => (
-              <span key={key} className="inline-flex items-center gap-1.5">
+            ).map(([color, label]) => (
+              <span key={label} className="inline-flex items-center gap-1.5">
                 <span
                   className="size-2.5 rounded-full"
-                  style={{ backgroundColor: ACTIVITY_COLOR[key] }}
+                  style={{ backgroundColor: color }}
                   aria-hidden="true"
                 />
                 {label}
@@ -868,7 +868,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="teal"
           aria-labelledby="workload-task-types-heading"
-          className="xl:col-span-5 grid gap-4 min-w-0"
+          className="xl:col-span-5 flex flex-col gap-4 h-full min-w-0"
         >
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
@@ -1010,7 +1010,7 @@ export function WorkloadAnalytics() {
           </div>
 
           {/* Filtered Tasks List */}
-          <div className="grid gap-1.5 border-t border-hairline pt-3">
+          <div className="flex-1 flex flex-col gap-1.5 border-t border-hairline pt-3">
             {filteredTasks.length > 0 ? (
               <ul role="list" className="grid max-h-[210px] gap-1.5 overflow-y-auto pr-0.5">
                 {filteredTasks.map((task) => (
@@ -1079,7 +1079,7 @@ export function WorkloadAnalytics() {
       </div>
 
       {/* Secondary Analytics Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* Left: Activity Composition & Priorities */}
         <InteractiveCard
           as="section"
@@ -1088,7 +1088,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="violet"
           aria-labelledby="workload-composition-heading"
-          className="grid gap-4 min-w-0"
+          className="flex flex-col gap-4 h-full min-w-0"
         >
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
@@ -1150,7 +1150,7 @@ export function WorkloadAnalytics() {
           )}
 
           {/* Priorities Breakdown */}
-          <div className="grid gap-2.5 border-t border-hairline pt-3">
+          <div className="mt-auto grid gap-2.5 border-t border-hairline pt-3">
             <h3 className="text-[13px] font-semibold text-ink-secondary">
               {tr(lang, "Задачи по приоритету", "Tasks by priority")}
             </h3>
@@ -1189,7 +1189,7 @@ export function WorkloadAnalytics() {
           tilt={false}
           accent="rose"
           aria-labelledby="workload-subjects-heading"
-          className="grid gap-4 min-w-0"
+          className="flex flex-col gap-4 h-full min-w-0"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">

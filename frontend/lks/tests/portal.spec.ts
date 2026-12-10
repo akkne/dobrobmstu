@@ -183,7 +183,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: /Теоретическая информатика/ })).toBeVisible();
   });
 
-  test("task creation, completion toggle, and workload plan apply/remove", async ({ page }) => {
+  test("task creation, completion toggle, and workload plan apply/remove", async ({ page, isMobile }) => {
     await page.goto("/study");
 
     const tasks = page.getByRole("region", { name: "Задачи", exact: true });
@@ -249,6 +249,15 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await switchTheme(page, "dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await switchTheme(page, "light");
+
+    if (!isMobile) {
+      const weeklyBox = await weeklyRu.boundingBox();
+      const taskTypesBox = await page.getByRole("region", { name: "Распределение задач по типам" }).boundingBox();
+      const compBox = await page.getByRole("region", { name: "Структура нагрузки и приоритеты" }).boundingBox();
+      const subjBox = await page.getByRole("region", { name: "По дисциплинам и срокам" }).boundingBox();
+      expect(weeklyBox && taskTypesBox && Math.abs(weeklyBox.height - taskTypesBox.height) <= 2).toBe(true);
+      expect(compBox && subjBox && Math.abs(compBox.height - subjBox.height) <= 2).toBe(true);
+    }
 
     await page.getByRole("button", { name: /Добавить в календарь/ }).click();
     const preview = page.getByRole("dialog");
