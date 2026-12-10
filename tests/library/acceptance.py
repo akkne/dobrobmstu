@@ -61,7 +61,7 @@ def caught_up():
     offsets = broker("consumer-groups", "--group", "ai-context-v1", "--describe")
     partitions = [line.split() for line in offsets.splitlines()
                   if line.split()[:2] == ["ai-context-v1", TOPIC]]
-    return len(partitions) == 3 and all(row[4] == "0" or row[5] == "0" for row in partitions)
+    return len(partitions) == 1 and all(row[4] == "0" or row[5] == "0" for row in partitions)
 
 
 def run():

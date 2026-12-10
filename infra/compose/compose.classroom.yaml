@@ -25,10 +25,11 @@ services:
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
-        for topic in academic-directory.events.v1 scheduling.events.v1 planner.events.v1 library.events.v1; do
+        for topic in academic-directory.events.v1 scheduling.events.v1 planner.events.v1; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic notifications.events.v1 --partitions 1 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic library.events.v1 --partitions 1 --replication-factor 1
     depends_on:
       kafka:
         condition: service_healthy
