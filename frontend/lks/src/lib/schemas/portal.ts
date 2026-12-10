@@ -243,26 +243,23 @@ export const AssistantActionSchema = z.object({
 });
 export type AssistantAction = z.infer<typeof AssistantActionSchema>;
 
-export const AssistantHistoryEntrySchema = z.object({
-  id: z.string(),
-  question: LocalizedTextSchema,
-  promptIndex: z.number().int().min(0).max(4),
-  liveReply: z
-    .object({
-      text: z.string(),
-      sources: z.array(AssistantSourceSchema),
-      action: AssistantActionSchema.nullable().optional(),
-    })
-    .optional(),
+export const AssistantReplySchema = z.object({
+  text: z.string().trim().min(1),
+  sources: z.array(AssistantSourceSchema),
+  action: AssistantActionSchema.nullable().optional(),
 });
-export type AssistantHistoryEntry = z.infer<typeof AssistantHistoryEntrySchema>;
+export type AssistantReply = z.infer<typeof AssistantReplySchema>;
+
+export type AssistantHistoryEntry = { id: string; question: string } & (
+  | { status: "answered"; reply: AssistantReply }
+  | { status: "error"; code: string; requestId?: string }
+);
 
 export const OfflineStorageSchema = z.object({
   lang: LanguageSchema.optional(),
   theme: ThemeSchema.optional(),
   group: z.string().optional(),
   contact: z.string().optional(),
-  AI: z.array(AssistantHistoryEntrySchema).optional(),
   placed: z.array(PlacedSlotSchema).optional(),
   tasks: z.array(TaskSchema).optional(),
   conversations: z
@@ -336,8 +333,7 @@ export interface UniversityWidgetMeta {
     | "faculty"
     | "qr-codes"
     | "documents"
-    | "requests"
-    | "campus-question";
+    | "requests";
   icon: string;
   title: [string, string];
   description: [string, string];
