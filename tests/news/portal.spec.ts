@@ -10,8 +10,11 @@ const password = process.env.NEWS_TEST_ADMIN_PASSWORD;
 test("landing, archive and theme are responsive in both languages", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Вся учёба. В одном потоке." })).toBeVisible();
+  expect((await page.goto("/landing"))?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Вся учёба. В одном месте." })).toBeVisible();
+  await page.getByRole("link", { name: "Студентам", exact: true }).click();
+  await expect(page).toHaveURL(/\/landing#students$/);
+  await expect(page.getByRole("heading", { name: "Планируйте учебный день" })).toBeInViewport();
   await page.getByRole("button", { name: /Switch to English/ }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("button", { name: "Switch color theme" }).click();
