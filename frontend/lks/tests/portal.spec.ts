@@ -21,7 +21,7 @@ const ALL_STATIC_ROUTES = [
   "/admin",
 ] as const;
 
-test.describe("Potok LKS Portal E2E", () => {
+test.describe("Burmalstu LKS Portal E2E", () => {
   test("renders all 18 routes without uncaught page errors or horizontal overflow", async ({
     page,
   }) => {
@@ -115,7 +115,7 @@ test.describe("Potok LKS Portal E2E", () => {
     await page.goto("/ai");
 
     await page.getByRole("button", { name: /Когда следующая пара/ }).click();
-    await page.locator("#potok-ai-input").fill("Где ауд. 637к?");
+    await page.locator("#burmalstu-ai-input").fill("Где ауд. 637к?");
     await page.getByRole("button", { name: "Спросить" }).click();
 
     await expect(page.getByText("Аудитория 637к").first()).toBeVisible();
@@ -137,7 +137,7 @@ test.describe("Potok LKS Portal E2E", () => {
 
   test("messenger chat selection and outgoing message", async ({ page }) => {
     await page.goto("/messages");
-    await page.locator("#potok-chat-input").fill("Добрый день! Вопрос по практике.");
+    await page.locator("#burmalstu-chat-input").fill("Добрый день! Вопрос по практике.");
     await page.locator('form button[type="submit"]').click();
 
     await expect(page.getByText("Добрый день! Вопрос по практике.").last()).toBeVisible();
@@ -146,7 +146,7 @@ test.describe("Potok LKS Portal E2E", () => {
   test("university widgets QR, teacher room booking and admin approval", async ({ page }) => {
     await page.goto("/university");
     await page.getByRole("button", { name: /QR-коды/ }).click();
-    await expect(page.getByRole("img", { name: "POTOK:ROOM:637k" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "BURMALSTU:ROOM:637k" })).toBeVisible();
     await page.getByRole("button", { name: /Закрыть|Close/i }).first().click();
 
     await page.goto("/profile");

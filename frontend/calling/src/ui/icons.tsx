@@ -2,7 +2,7 @@ import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-export function PotokLogo({ className = "h-[22px] w-[26px]", ...props }: IconProps) {
+export function BurmalstuLogo({ className = "h-[22px] w-[26px]", ...props }: IconProps) {
   return (
     <svg
       viewBox="0 0 24 20"

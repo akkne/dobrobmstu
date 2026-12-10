@@ -29,11 +29,11 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
   const applied = activePlaced.length > 0 && matches;
 
   return (
-    <GlassPanel as="aside" aria-labelledby="potok-plan-title" className="grid gap-3">
+    <GlassPanel as="aside" aria-labelledby="burmalstu-plan-title" className="grid gap-3">
       <div className="flex items-start gap-2.5">
         <Sparkles className="mt-0.5 h-[19px] w-[19px] shrink-0 text-accent" aria-hidden="true" />
         <div>
-          <h2 id="potok-plan-title" className="text-[19px] font-bold tracking-tight text-ink">
+          <h2 id="burmalstu-plan-title" className="text-[19px] font-bold tracking-tight text-ink">
             {tr(lang, "План от AI", "AI study plan")}
           </h2>
           <p className="text-[13px] text-ink-muted">

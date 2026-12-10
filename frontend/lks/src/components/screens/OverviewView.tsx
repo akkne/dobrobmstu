@@ -207,9 +207,9 @@ export function OverviewView() {
 
         {/* Center column: Upcoming classes + AI Plan Tasks + Group announcements */}
         <div className="grid gap-4 min-w-0">
-          <GlassPanel aria-labelledby="potok-overview-classes" className="grid gap-3">
+          <GlassPanel aria-labelledby="burmalstu-overview-classes" className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="potok-overview-classes" className="text-[19px] font-bold tracking-tight text-ink">
+              <h2 id="burmalstu-overview-classes" className="text-[19px] font-bold tracking-tight text-ink">
                 {tr(lang, "Ближайшие занятия", "Upcoming classes")}
               </h2>
               <Link
@@ -253,11 +253,11 @@ export function OverviewView() {
             )}
           </GlassPanel>
 
-          <GlassPanel aria-labelledby="potok-overview-plan" className="grid gap-3">
+          <GlassPanel aria-labelledby="burmalstu-overview-plan" className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-[18px] w-[18px] text-accent shrink-0" aria-hidden="true" />
-                <h2 id="potok-overview-plan" className="text-[19px] font-bold tracking-tight text-ink">
+                <h2 id="burmalstu-overview-plan" className="text-[19px] font-bold tracking-tight text-ink">
                   {tr(lang, "Задачи из AI-плана", "Tasks from the AI plan")}
                 </h2>
               </div>

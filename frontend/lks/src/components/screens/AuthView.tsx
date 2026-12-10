@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { PotokLogo } from "@/components/ui/PotokLogo";
+import { BurmalstuLogo } from "@/components/ui/BurmalstuLogo";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
 import {
@@ -14,7 +14,7 @@ import {
   resendVerificationSso,
 } from "@/lib/api/sso";
 import { authDestination } from "@/lib/auth-navigation";
-import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
+import { BRAND_NAME, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
 type AuthMode = "signin" | "register" | "recovery" | "confirm";
@@ -127,8 +127,8 @@ export function AuthView() {
   }
 
   const title = {
-    signin: tr(lang, "Вход в Поток", "Sign in to Potok"),
-    register: tr(lang, "Регистрация в Потоке", "Register for Potok"),
+    signin: tr(lang, "Вход в Burmalstu", "Sign in to Burmalstu"),
+    register: tr(lang, "Регистрация в Burmalstu", "Register for Burmalstu"),
     recovery: tr(lang, "Восстановление доступа", "Recover access"),
     confirm: tr(lang, "Подтвердите email", "Verify your email"),
   }[mode];
@@ -160,8 +160,8 @@ export function AuthView() {
     <GlassPanel className="w-full max-w-[440px] grid gap-5">
       <div className="grid justify-items-center gap-2 text-center">
         <div className="flex items-center gap-2 text-[22px] font-bold tracking-[-0.035em] text-ink">
-          <PotokLogo className="w-[26px] h-[22px] text-accent" />
-          {tr(lang, "поток.", "potok.")}
+          <BurmalstuLogo className="w-[26px] h-[22px] text-accent" />
+          {word(lang, BRAND_NAME)}
         </div>
         <h1 className="text-[22px] font-bold text-ink">{title}</h1>
         {mode === "confirm" && (
@@ -171,9 +171,9 @@ export function AuthView() {
         )}
       </div>
 
-      {(mode === "signin" || mode === "register") && (
+      {mode !== "confirm" && (
         <div className="flex justify-center">
-          <SegmentedControl<"signin" | "register">
+          <SegmentedControl<"signin" | "register" | "recovery">
             layoutId="auth-mode"
             ariaLabel={tr(lang, "Режим входа", "Authentication mode")}
             value={mode}
@@ -181,6 +181,7 @@ export function AuthView() {
             options={[
               { value: "signin", label: tr(lang, "Вход", "Sign in") },
               { value: "register", label: tr(lang, "Регистрация", "Register") },
+              { value: "recovery", label: tr(lang, "Забыли пароль", "Forgot password") },
             ]}
           />
         </div>
@@ -276,16 +277,14 @@ export function AuthView() {
       </form>
 
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-hairline pt-3">
-        {mode !== "register" && (
+        {mode === "confirm" && (
           <button
             type="button"
             disabled={submitting}
-            onClick={() => switchMode(mode === "signin" ? "recovery" : "signin")}
+            onClick={() => switchMode("signin")}
             className="min-h-8 text-[13px] font-semibold text-accent-text hover:underline"
           >
-            {mode === "signin"
-              ? tr(lang, "Забыли пароль?", "Forgot password?")
-              : tr(lang, "Вернуться ко входу", "Back to sign in")}
+            {tr(lang, "Вернуться ко входу", "Back to sign in")}
           </button>
         )}
         <button

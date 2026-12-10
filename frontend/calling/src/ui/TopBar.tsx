@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Language } from "../lectures/copy";
-import { MoonIcon, PotokLogo, SunIcon } from "./icons";
+import { BurmalstuLogo, MoonIcon, SunIcon } from "./icons";
 import { useTheme } from "./useTheme";
 
 type TopBarProps = {
@@ -19,7 +19,7 @@ export function TopBar({
   languageLabel,
 }: TopBarProps) {
   const { theme, toggleTheme } = useTheme();
-  const brand = language === "ru" ? "поток." : "potok.";
+  const brand = "Burmalstu";
   const themeLabel =
     language === "ru"
       ? "Переключить тему оформления"
@@ -33,7 +33,7 @@ export function TopBar({
             href="/calls"
             className="group inline-flex min-h-[40px] items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap no-underline"
           >
-            <PotokLogo className="h-[21px] w-[25px] text-accent transition-transform duration-300 group-hover:scale-105" />
+            <BurmalstuLogo className="h-[21px] w-[25px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
           </Link>
           <span className="border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted truncate">

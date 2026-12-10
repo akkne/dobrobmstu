@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiErrorEnvelopeSchema, type Language, type SsoUser } from "@/lib/schemas/portal";
 
-const SSO_STORAGE_KEY = "potok.sso.v1";
+const SSO_STORAGE_KEY = "burmalstu.sso.v1";
 
 interface StoredTokens {
   access: string | null;
@@ -50,6 +50,7 @@ export function saveStoredTokens(tokens: StoredTokens): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem("lecture-sso");
+    window.sessionStorage.removeItem("potok.sso.v1");
     if (tokens.refresh) {
       window.sessionStorage.setItem(SSO_STORAGE_KEY, JSON.stringify(tokens));
     } else {

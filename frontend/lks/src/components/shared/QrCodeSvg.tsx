@@ -18,7 +18,7 @@ export function QrCodeSvg({ roomId }: { roomId: string }) {
     <svg
       className="block w-full max-w-[112px] rounded-[8px] bg-white"
       viewBox={`-4 -4 ${size + 8} ${size + 8}`}
-      aria-label={`POTOK:ROOM:${roomId}`}
+      aria-label={`BURMALSTU:ROOM:${roomId}`}
       role="img"
       shapeRendering="crispEdges"
     >

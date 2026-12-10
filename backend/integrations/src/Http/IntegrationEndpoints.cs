@@ -96,7 +96,7 @@ internal static class IntegrationEndpoints
         {
             var result = await receipts.ExecuteAsync<ConnectReply>(owner, key, command, async complete =>
             {
-                var binding = context.Request.Cookies["__Host-potok-oauth"];
+                var binding = context.Request.Cookies["__Host-burmalstu-oauth"];
                 if (binding is not { Length: 43 })
                 {
                     binding = OAuthProof.Generate();
@@ -110,7 +110,7 @@ internal static class IntegrationEndpoints
             {
                 throw Error(IntegrationErrorCategory.InvalidOAuthState);
             }
-            context.Response.Cookies.Append("__Host-potok-oauth", result.BrowserBinding!, new CookieOptions
+            context.Response.Cookies.Append("__Host-burmalstu-oauth", result.BrowserBinding!, new CookieOptions
             {
                 HttpOnly = true,
                 Secure = true,
@@ -157,7 +157,7 @@ internal static class IntegrationEndpoints
     {
         try
         {
-            var result = await authentication.CompleteAsync(providerKey, state ?? "", context.Request.Cookies["__Host-potok-oauth"] ?? "",
+            var result = await authentication.CompleteAsync(providerKey, state ?? "", context.Request.Cookies["__Host-burmalstu-oauth"] ?? "",
                 code, token);
             return Results.Redirect(result.RedirectPath + (result.ConnectionId.HasValue ? "?oauth=connected" : "?oauth=cancelled"));
         }

@@ -57,7 +57,7 @@ import {
   type TicketRecord,
 } from "@/lib/schemas/portal";
 
-const STORAGE_KEY = "potok.offline.v1";
+const STORAGE_KEY = "burmalstu.offline.v1";
 
 function demoGroupOptions(): GroupOption[] {
   return DEMO_GROUPS.map((g) => ({ id: g, name: g }));

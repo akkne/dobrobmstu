@@ -209,12 +209,12 @@ export function authRequest(language: Language, admission?: string): Request {
   };
 }
 let refreshPromise: Promise<boolean> | null = null;
-const storageKey = "potok.sso.v1";
+const storageKey = "burmalstu.sso.v1";
 type Credentials = { access: string | null; refresh: string | null };
 let memory: Credentials = { access: null, refresh: null };
 function credentials(): Credentials {
   try {
-    const v: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? sessionStorage.getItem("lecture-sso") ?? "null");
+    const v: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? sessionStorage.getItem("potok.sso.v1") ?? sessionStorage.getItem("lecture-sso") ?? "null");
     if (record(v) && str(v.refresh))
       return { refresh: v.refresh, access: str(v.access) ? v.access : null };
   } catch {}

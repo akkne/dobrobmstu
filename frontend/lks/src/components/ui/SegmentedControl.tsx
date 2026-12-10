@@ -27,7 +27,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   return (
     <div
-      className="glass-inset inline-flex flex-wrap items-center gap-0.5 rounded-full p-[3px]"
+      className="glass-inset inline-flex flex-wrap items-center justify-center gap-0.5 rounded-[18px] sm:rounded-full p-[3px]"
       role="group"
       aria-label={ariaLabel}
     >

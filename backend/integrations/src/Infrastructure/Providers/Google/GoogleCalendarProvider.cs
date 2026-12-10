@@ -159,7 +159,7 @@ internal sealed class GoogleCalendarProvider(ProviderHttp http, GoogleOAuthClien
             var values = privateProperties.ValueKind == JsonValueKind.Object
                 ? privateProperties.EnumerateObject().ToDictionary(item => item.Name, item => item.Value.GetString())
                 : new Dictionary<string, string?>(StringComparer.Ordinal);
-            values["potokOpId"] = options.OperationId.ToString("N");
+            values["burmalstuOpId"] = options.OperationId.ToString("N");
             payload["extendedProperties"] = prior.Get("shared") is { ValueKind: JsonValueKind.Object } shared
                 ? new { @private = values, shared = shared.Clone() }
                 : (object)new { @private = values };

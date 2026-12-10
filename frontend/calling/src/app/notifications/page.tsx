@@ -26,7 +26,7 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = `${title} · ${language === "ru" ? "поток." : "potok."}`;
+    document.title = `${title} · Burmalstu`;
   }, [language, title]);
 
   function selectLanguage(lang: Language) {

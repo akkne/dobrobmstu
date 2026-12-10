@@ -24,7 +24,7 @@ export function decodeBase64Bytes(base64: string): Uint8Array {
 
 export function buildStudentGuidePdf(): string {
   const text = [
-    "BT /F1 23 Tf 56 760 Td (Potok - Student guide) Tj",
+    "BT /F1 23 Tf 56 760 Td (Burmalstu - Student guide) Tj",
     "/F1 12 Tf 0 -45 Td (1. Find your class in Calendar.) Tj",
     "0 -25 Td (2. Add deadlines and mark completed tasks in Study.) Tj",
     "0 -25 Td (3. Review suggested time blocks before adding them to Calendar.) Tj",
@@ -68,7 +68,7 @@ export function buildCalendarIcs(params: {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Potok//Timetable//EN",
+    "PRODID:-//Burmalstu//Timetable//EN",
     "CALSCALE:GREGORIAN",
   ];
 
@@ -97,7 +97,7 @@ export function buildCalendarIcs(params: {
   for (const item of [...lessons.filter((l) => classStatus(l) !== "cancelled"), ...extra]) {
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${item.id}@potok.example`,
+      `UID:${item.id}@burmalstu.example`,
       `DTSTAMP:${stamp(TODAY, "14:56")}`,
       `DTSTART:${stamp(item.day, item.start)}`,
       `DTEND:${stamp(item.day, item.end)}`,
@@ -136,17 +136,17 @@ export function downloadBuiltinDocument(params: {
 }): void {
   const { id, lessons, group } = params;
   if (id === "guide") {
-    downloadBlob("potok-student-guide.pdf", buildStudentGuidePdf(), "application/pdf");
+    downloadBlob("burmalstu-student-guide.pdf", buildStudentGuidePdf(), "application/pdf");
   } else if (id === "assignment") {
     downloadBlob(
-      "potok-seminar.docx",
+      "burmalstu-seminar.docx",
       decodeBase64Bytes(ASSIGNMENT_DOCX_BASE64),
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     );
   } else {
     const suffix = group.endsWith("/4") ? "4" : group.endsWith("/5") ? "5" : "group";
     downloadBlob(
-      `potok-schedule-${suffix}.ics`,
+      `burmalstu-schedule-${suffix}.ics`,
       buildCalendarIcs({
         lessons,
         events: [],
@@ -162,7 +162,7 @@ export function downloadBuiltinDocument(params: {
 
 export function exportTasksFile(type: "json" | "csv" | "md", rows: PortalTask[]): void {
   if (type === "json") {
-    downloadBlob("potok-tasks.json", JSON.stringify(rows, null, 2), "application/json");
+    downloadBlob("burmalstu-tasks.json", JSON.stringify(rows, null, 2), "application/json");
   } else if (type === "csv") {
     const cell = (value: unknown) =>
       `"${String(value ?? "")
@@ -181,7 +181,7 @@ export function exportTasksFile(type: "json" | "csv" | "md", rows: PortalTask[])
     ]
       .map((row) => row.map(cell).join(","))
       .join("\r\n");
-    downloadBlob("potok-tasks.csv", `\uFEFF${text}`, "text/csv;charset=utf-8");
+    downloadBlob("burmalstu-tasks.csv", `\uFEFF${text}`, "text/csv;charset=utf-8");
   } else {
     const text = rows
       .map(
@@ -189,7 +189,7 @@ export function exportTasksFile(type: "json" | "csv" | "md", rows: PortalTask[])
           `- [${item.done ? "x" : " "}] ${item.title.replace(/[\r\n]/g, " ")} — ${item.date} (${item.minutes} min)`,
       )
       .join("\n");
-    downloadBlob("potok-tasks.md", `# Potok\n\n${text}\n`, "text/markdown;charset=utf-8");
+    downloadBlob("burmalstu-tasks.md", `# Burmalstu\n\n${text}\n`, "text/markdown;charset=utf-8");
   }
 }
 
@@ -261,7 +261,7 @@ export function parseCalendarIcsImport(text: string): CalendarEvent[] {
 export function parseRoomCode(value: string, validRoomIds: string[]): string | undefined {
   const trimmed = value.trim();
   if (validRoomIds.includes(trimmed)) return trimmed;
-  const match = /^(?:POTOK:ROOM:|#room\?id=|\/room\/)([a-z0-9]+)$/i.exec(trimmed);
+  const match = /^(?:(?:BURMALSTU|POTOK):ROOM:|#room\?id=|\/room\/)([a-z0-9]+)$/i.exec(trimmed);
   if (match) {
     const id = match[1].toLowerCase();
     return validRoomIds.find((r) => r === id);

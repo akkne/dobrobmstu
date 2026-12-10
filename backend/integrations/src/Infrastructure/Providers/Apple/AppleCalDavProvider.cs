@@ -197,7 +197,7 @@ internal sealed partial class AppleCalDavProvider(ProviderHttp http, IcsEventCod
         EnsureWritable(calendar);
         var id = CreateExternalId(calendar, options);
         var uri = new Uri(id);
-        var uid = Path.GetFileNameWithoutExtension(uri.AbsolutePath) + "@potok";
+        var uid = Path.GetFileNameWithoutExtension(uri.AbsolutePath) + "@burmalstu";
         using var request = Request(HttpMethod.Put, uri, credentials);
         request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
         request.Content = CalendarContent(codec.Create(uid, calendarEvent, options));

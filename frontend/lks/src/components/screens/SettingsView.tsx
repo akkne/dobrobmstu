@@ -201,7 +201,7 @@ export function SettingsView() {
             <GlassPill
               onClick={() =>
                 downloadBlob(
-                  "potok-calendar.ics",
+                  "burmalstu-calendar.ics",
                   buildCalendarIcs({
                     lessons,
                     events,
@@ -305,8 +305,8 @@ export function SettingsView() {
             <p className="text-[13px] text-ink-muted">
               {tr(
                 lang,
-                "Смена пароля доступна после входа через Поток SSO.",
-                "Password change is available after signing in via Potok SSO.",
+                "Смена пароля доступна после входа через Burmalstu SSO.",
+                "Password change is available after signing in via Burmalstu SSO.",
               )}
             </p>
           )}

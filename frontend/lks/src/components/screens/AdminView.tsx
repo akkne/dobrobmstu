@@ -120,8 +120,8 @@ export function AdminView() {
           <p className="mt-1 text-[13px] text-ink-muted">
             {tr(
               lang,
-              "Учётные записи Поток SSO, роли доступа и очередь аудиторных заявок",
-              "Potok SSO user accounts, access roles and classroom booking queue",
+              "Учётные записи Burmalstu SSO, роли доступа и очередь аудиторных заявок",
+              "Burmalstu SSO user accounts, access roles and classroom booking queue",
             )}
           </p>
         </div>

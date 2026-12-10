@@ -182,7 +182,7 @@ export function RoomDetailView() {
                 {tr(lang, "QR-навигация", "Campus QR pass")}
               </h2>
               <QrCodeSvg roomId={room.id} />
-              <p className="text-[12px] text-ink-muted font-mono">POTOK:ROOM:{room.id}</p>
+              <p className="text-[12px] text-ink-muted font-mono">BURMALSTU:ROOM:{room.id}</p>
             </GlassPanel>
           )}
         </div>

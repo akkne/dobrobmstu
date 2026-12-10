@@ -115,11 +115,11 @@ export function SearchView() {
       <GlassPanel className="p-3">
         <div className="glass-inset flex items-center gap-2.5 rounded-full px-4 py-2.5">
           <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-          <label htmlFor="potok-portal-search" className="sr-only">
+          <label htmlFor="burmalstu-portal-search" className="sr-only">
             {tr(lang, "Поиск по порталу", "Search portal")}
           </label>
           <input
-            id="potok-portal-search"
+            id="burmalstu-portal-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

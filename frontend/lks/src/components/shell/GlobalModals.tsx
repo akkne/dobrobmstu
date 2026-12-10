@@ -1431,7 +1431,7 @@ export function GlobalModals() {
               <GlassPill
                 onClick={() =>
                   downloadBlob(
-                    "potok-calendar.ics",
+                    "burmalstu-calendar.ics",
                     buildCalendarIcs({
                       lessons,
                       events,
@@ -1498,7 +1498,7 @@ export function GlobalModals() {
               ))}
             </div>
             <label className="grid gap-1 text-[13px] text-ink-muted">
-              {tr(lang, "Импортировать задачи Потока из JSON", "Import Potok tasks from JSON")}
+              {tr(lang, "Импортировать задачи Burmalstu из JSON", "Import Burmalstu tasks from JSON")}
               <input
                 type="file"
                 accept=".json,application/json"
@@ -1518,8 +1518,8 @@ export function GlobalModals() {
                     announce(
                       tr(
                         lang,
-                        "Формат файла не поддерживается. Используйте JSON Потока.",
-                        "Unsupported file format. Use Potok JSON.",
+                        "Формат файла не поддерживается. Используйте JSON Burmalstu.",
+                        "Unsupported file format. Use Burmalstu JSON.",
                       ),
                     );
                   }

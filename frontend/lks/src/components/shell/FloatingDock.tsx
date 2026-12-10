@@ -71,7 +71,7 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
             >
               {current && (
                 <motion.span
-                  layoutId="potok-dock-pill"
+                  layoutId="burmalstu-dock-pill"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
                   className="absolute inset-0 -z-10 rounded-full bg-selected shadow-xs"
                 />

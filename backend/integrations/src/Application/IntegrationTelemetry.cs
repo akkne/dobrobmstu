@@ -5,7 +5,7 @@ namespace Integrations.Application;
 
 internal static class IntegrationTelemetry
 {
-    internal const string InstrumentationName = "Potok.Integrations";
+    internal const string InstrumentationName = "Burmalstu.Integrations";
     internal static readonly ActivitySource Traces = new(InstrumentationName);
     private static readonly Meter Instruments = new(InstrumentationName);
 

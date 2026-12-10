@@ -15,7 +15,7 @@ flowchart LR
 
 | Угроза (STRIDE) | Вектор атаки | Защитная мера в проекте |
 | --- | --- | --- |
-| **Spoofing / CSRF** | Подмена OAuth callback, Login CSRF (привязка чужого Google-календаря к аккаунту жертвы) | Проверка SSO-сессии + привязка `IntegrationOAuthStates.BrowserBindingHash` к cookie `__Host-potok-oauth` (`HttpOnly; Secure; SameSite=Lax` для top-level redirect) + одноразовый криптографический `state` (256 бит) + **PKCE `S256`**. |
+| **Spoofing / CSRF** | Подмена OAuth callback, Login CSRF (привязка чужого Google-календаря к аккаунту жертвы) | Проверка SSO-сессии + привязка `IntegrationOAuthStates.BrowserBindingHash` к cookie `__Host-burmalstu-oauth` (`HttpOnly; Secure; SameSite=Lax` для top-level redirect) + одноразовый криптографический `state` (256 бит) + **PKCE `S256`**. |
 | **Tampering / Replay** | Подделка webhook Google или повторная отправка старого уведомления | Проверка `X-Goog-Channel-ID` + constant-time проверка SHA-256 от `X-Goog-Channel-Token` + проверка монотонного возрастания `X-Goog-Message-Number`. |
 | **Information Disclosure** | Компрометация дампа БД или логов с OAuth refresh tokens / Apple App-Specific Passwords | **Envelope Encryption (AES-256-GCM)** с AAD-привязкой к `ConnectionId` и `OwnerAccountId`; жёсткая редакция логов (`SecretRedactingLogProcessor`); запрет выдачи `IntegrationCredentials` в HTTP DTO. |
 | **Privilege Escalation (IDOR)** | Доступ студента А к подключениям/конфликтам студента Б по перебору UUID | Все выборки и мутации строго фильтруются `Where(x => x.OwnerAccountId == caller.AccountId)`. Чужой ресурс возвращает `404 not_found` или `403 forbidden`. |
@@ -41,21 +41,21 @@ sequenceDiagram
     API->>API: Проверка SSO сессии (GET /api/v1/users/me)
     API->>API: Генерация state (32B), code_verifier (PKCE S256), oauthBindToken (32B)
     API->>DB: INSERT IntegrationOAuthStates (StateHash, BrowserBindingHash, EncryptedVerifier, TTL=10m)
-    API-->>UI: 200 {authorizationUrl} + Set-Cookie __Host-potok-oauth (SameSite=Lax, HttpOnly, Secure)
+    API-->>UI: 200 {authorizationUrl} + Set-Cookie __Host-burmalstu-oauth (SameSite=Lax, HttpOnly, Secure)
     UI->>Google: Редирект пользователя на accounts.google.com/o/oauth2/v2/auth
     User->>Google: Выбирает аккаунт и подтверждает scopes
     Google-->>API: GET /api/v1/integrations/oauth/google_calendar/callback?code=...&state=...
-    API->>API: Проверка SSO-сессии + cookie __Host-potok-oauth == BrowserBindingHash
+    API->>API: Проверка SSO-сессии + cookie __Host-burmalstu-oauth == BrowserBindingHash
     API->>DB: Атомарный UPDATE IntegrationOAuthStates SET ConsumedAt=now WHERE StateHash=... AND ConsumedAt IS NULL
     API->>Google: POST oauth2.googleapis.com/token (code + code_verifier + client_secret)
     Google-->>API: {access_token, refresh_token, expires_in, scope} + ID Token / userinfo
     API->>API: Шифрование (KEK -> DEK -> AES-256-GCM)
     API->>DB: Транзакция: UPSERT Connection + Credentials + Enqueue initial discovery/sync + AuditLog
-    API-->>User: 302 Redirect -> /settings/integrations?status=connected&connectionId=... (очистка __Host-potok-oauth)
+    API-->>User: 302 Redirect -> /settings/integrations?status=connected&connectionId=... (очистка __Host-burmalstu-oauth)
 ```
 
 > [!NOTE]
-> Для `__Host-potok-oauth` используется `SameSite=Lax` (а не `Strict`, как у `__Host-sso`), так как Google выполняет top-level GET-редирект с внешнего домена `accounts.google.com`. При этом основная мутация защищена обязательной проверкой активной сессии SSO и одноразового `StateHash`.
+> Для `__Host-burmalstu-oauth` используется `SameSite=Lax` (а не `Strict`, как у `__Host-sso`), так как Google выполняет top-level GET-редирект с внешнего домена `accounts.google.com`. При этом основная мутация защищена обязательной проверкой активной сессии SSO и одноразового `StateHash`.
 
 ---
 

@@ -364,8 +364,8 @@ _NEWS_ITEMS: tuple[NewsItem, ...] = (
         id="news-2",
         title_ru="QR-навигация по аудиториям Конгресс-холла",
         title_en="QR room navigation in Congress Hall",
-        body_ru="На дверях аудиторий размещены коды формата POTOK:ROOM:<id> для мгновенной проверки занятости.",
-        body_en="Classroom doors now carry POTOK:ROOM:<id> badges for instant occupancy checks.",
+        body_ru="На дверях аудиторий размещены коды формата BURMALSTU:ROOM:<id> для мгновенной проверки занятости.",
+        body_en="Classroom doors now carry BURMALSTU:ROOM:<id> badges for instant occupancy checks.",
         published_at="2026-12-08T14:30:00+03:00",
     ),
 )

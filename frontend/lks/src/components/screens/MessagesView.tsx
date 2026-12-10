@@ -96,11 +96,11 @@ export function MessagesView() {
           <div className="p-3 border-b border-hairline">
             <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
               <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-              <label className="sr-only" htmlFor="potok-chat-search">
+              <label className="sr-only" htmlFor="burmalstu-chat-search">
                 {tr(lang, "Поиск по чатам", "Search chats")}
               </label>
               <input
-                id="potok-chat-search"
+                id="burmalstu-chat-search"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -259,11 +259,11 @@ export function MessagesView() {
                 >
                   <Paperclip className="h-4 w-4" aria-hidden="true" />
                 </RoundButton>
-                <label className="sr-only" htmlFor="potok-chat-input">
+                <label className="sr-only" htmlFor="burmalstu-chat-input">
                   {tr(lang, "Сообщение", "Message")}
                 </label>
                 <input
-                  id="potok-chat-input"
+                  id="burmalstu-chat-input"
                   type="text"
                   maxLength={800}
                   value={draft}
