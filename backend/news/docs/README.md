@@ -4,15 +4,19 @@ News на .NET 10 хранит публикации и задачи удален
 
 [HTTP API](api-schema.md) · [Схема базы](database-schema.md) · [Наблюдаемость](metrics.md) · [Тесты](../tests/README.md)
 
+[Регламент развёртывания на volga-stand-02](../../../infra/news-volga-stand-02.md).
+
 Для включения в существующий проект Compose заполните настройки `NEWS_*` из `.env.example`. `NEWS_PORTAL_ORIGIN` должен совпадать с внешним HTTPS origin портала, включая порт, если он присутствует. Пароли root и сервисной учётной записи MinIO должны отличаться. Адрес SSO по умолчанию использует общий сервис `sso` из базового Compose.
 
 ```bash
-docker compose -f compose.yaml -f compose.news.yaml up -d --build api-gateway news-service
+export COMPOSE_FILE=compose.yaml:compose.news.yaml
+docker compose up -d --build --wait news-service
+docker compose up -d --build --no-deps api-gateway
 curl --fail http://127.0.0.1:8000/health/news/ready
 curl --fail http://127.0.0.1:8000/api/v1/news?limit=6
 ```
 
-Docker Compose версии 2.24.4 или новее применяет overlay. Gateway запускает SSO и News без Kafka. При совместном использовании Notifications запустите `notifications` отдельно или укажите сервис в команде `up`. News работает на CPU. Две одноразовые задачи применяют миграции и повторяемую настройку закрытого бакета. PostgreSQL и MinIO используют отдельные постоянные тома. TCP-порты зависимостей доступны внутри сетей Compose.
+Команды выше предназначены для изолированного стенда. News запускает свои хранилища и SSO, а явный `--no-deps` для Gateway пропускает запуск Notifications и Kafka в таком окружении. Обычный запуск Compose сохраняет зависимости Gateway из базового файла и выбранных профилей. News работает на CPU. Две одноразовые задачи применяют миграции и повторяемую настройку закрытого бакета. PostgreSQL и MinIO используют отдельные постоянные тома. TCP-порты зависимостей доступны внутри сетей Compose.
 
 Readiness проверяет таблицу публикаций и доступ к бакету. Публичный API работает при отказе SSO. При отказе Redis подпись рассчитывается без кеша. Истёкшие задачи очистки автоматически подбираются после запуска экземпляра.
 

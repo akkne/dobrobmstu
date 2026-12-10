@@ -52,3 +52,5 @@ docker compose -f compose.yaml -f compose.messenger.yaml up -d --build api-gatew
 Новостной стек подключается через `compose.news.yaml`. В нём собственные сети и тома PostgreSQL и MinIO. Redis хранит временные подписи. Команды запуска, диагностики и согласованной резервной копии в [паспорте News](../backend/news/docs/README.md).
 
 Публичный интерфейс и редакция добавляются через `compose.portal-pages.yaml`. TLS завершается внешним reverse proxy. [Инструкции и восстановление](../frontend/static-pages/README.md).
+
+[Регламент развёртывания на volga-stand-02](news-volga-stand-02.md).

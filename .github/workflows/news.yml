@@ -54,7 +54,11 @@ jobs:
       - name: Build and start the production stacks
         run: |
           docker compose config --quiet
-          docker compose up -d --build --wait --wait-timeout 150 news-service portal-edge
+          base_dependencies=$(docker compose -f compose.yaml config --format json | jq -cS '.services["api-gateway"].depends_on')
+          test "$base_dependencies" = "$(docker compose config --format json | jq -cS '.services["api-gateway"].depends_on')"
+          docker compose up -d --build --wait --wait-timeout 150 news-service
+          docker compose up -d --build --no-deps api-gateway portal-pages
+          docker compose up -d --no-deps portal-edge
           curl --retry 6 --retry-all-errors --fail http://localhost:8008/health/news/ready
           docker compose run --rm --no-deps \
             -e SSO_ADMIN_EMAIL="$NEWS_TEST_ADMIN_EMAIL" \

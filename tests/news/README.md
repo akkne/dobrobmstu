@@ -4,7 +4,9 @@
 
 ```sh
 export COMPOSE_FILE=compose.yaml:compose.news.yaml:compose.portal-pages.yaml
-docker compose up -d --build --wait news-service portal-edge
+docker compose up -d --build --wait news-service
+docker compose up -d --build --no-deps api-gateway portal-pages
+docker compose up -d --no-deps portal-edge
 npm ci --prefix frontend
 node frontend/node_modules/@playwright/test/cli.js install chromium
 NEWS_BROWSER_ORIGIN=http://localhost:8008 NEWS_TEST_ADMIN_EMAIL=… NEWS_TEST_ADMIN_PASSWORD=… tests/news/run.sh

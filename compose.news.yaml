@@ -1,8 +1,5 @@
 services:
   api-gateway:
-    depends_on: !override
-      sso:
-        condition: service_started
     environment:
       ReverseProxy__Routes__portal-news__ClusterId: news
       ReverseProxy__Clusters__news__Destinations__news__Address: http://news-service:8080
