@@ -21,6 +21,8 @@
 
 5. Откройте `ios/burmalstu.xcworkspace`. Выберите **TARGETS → burmalstu → Signing & Capabilities**. Включите **Automatically manage signing** и выберите **Team**. Если отсутствует сертификат, в **Xcode → Settings → Accounts → Manage Certificates…** добавьте **Apple Development**.
 6. Выберите iPhone рядом с именем схемы **burmalstu**. Нажмите **Run** в Xcode либо выполните `npm run ios -- --device`. Для запуска debug-клиента держите Metro открытым командой `npm start`. Разрешите приложению доступ к локальной сети.
+7. При первом запуске сборки Personal Team подтвердите доверие разработчику на iPhone. Откройте **Настройки → Основные → VPN и управление устройством**, выберите профиль Apple Development и следуйте подсказкам iOS. После этого снова откройте приложение. Если открывается экран Expo с выбором сервера, укажите адрес Metro на Mac, например `http://192.168.1.10:8081`.
+
 
 ## Что проверить
 
