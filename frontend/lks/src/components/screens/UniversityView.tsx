@@ -315,15 +315,12 @@ export function UniversityView() {
                   {tr(lang, "Новости кампуса", "Campus news")}
                 </h2>
               </div>
-              <Chip neutral>
-                {authMode === "live" && liveNews ? tr(lang, "Сервис", "Live") : tr(lang, "Демо", "Demo")}
-              </Chip>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="glass-inset rounded-[14px] px-3 py-2">
                 <span className="block text-[11px] text-ink-muted">
-                  {tr(lang, "Событий и заметок", "Stories")}
+                  {tr(lang, "Событий", "Events")}
                 </span>
                 <strong className="tabular-num text-[18px] font-bold text-ink">
                   {DEMO_NEWS_ARTICLES.length}
@@ -396,9 +393,6 @@ export function UniversityView() {
                   {tr(lang, "Успеваемость", "Academic progress")}
                 </h2>
               </div>
-              <Chip neutral>
-                {authMode === "live" && liveGrades ? tr(lang, "Сервис", "Live") : tr(lang, "Демо", "Demo")}
-              </Chip>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">

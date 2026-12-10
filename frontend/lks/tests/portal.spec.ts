@@ -275,6 +275,23 @@ test.describe("Burmalstu LKS Portal E2E", () => {
       "/grades",
     );
 
+    const newsCardRu = page.getByRole("region", { name: "Новости кампуса" });
+    await expect(newsCardRu.getByText("Событий", { exact: true })).toBeVisible();
+    await expect(newsCardRu.getByText("Событий и заметок")).toHaveCount(0);
+    await expect(newsCardRu.getByText("Демо", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Успеваемость" }).getByText("Демо", { exact: true }),
+    ).toHaveCount(0);
+
+    await switchLanguage(page, "en");
+    const newsCardEn = page.getByRole("region", { name: "Campus news" });
+    await expect(newsCardEn.getByText("Events", { exact: true })).toBeVisible();
+    await expect(newsCardEn.getByText("Demo", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Academic progress" }).getByText("Demo", { exact: true }),
+    ).toHaveCount(0);
+    await switchLanguage(page, "ru");
+
     await page.goto("/grades");
     await expect(page.getByRole("heading", { name: "Успеваемость", level: 1 })).toBeVisible();
     await expect(page.getByText("Средний балл (GPA)")).toBeVisible();
@@ -373,5 +390,27 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
     expect(errors).toEqual([]);
+  });
+
+  test("account menu omits SSO sign-in and register actions in RU and EN", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Профиль:|Profile:/i }).click();
+
+    const ruDialog = page.getByRole("dialog", { name: "Аккаунт" });
+    await expect(ruDialog).toBeVisible();
+    await expect(ruDialog.getByRole("button", { name: "Сбросить демоданные" })).toBeVisible();
+    await expect(ruDialog.getByRole("button", { name: "Войти через SSO" })).toHaveCount(0);
+    await expect(ruDialog.getByRole("button", { name: "Зарегистрироваться" })).toHaveCount(0);
+
+    await ruDialog.getByRole("button", { name: "EN", exact: true }).click();
+
+    const enDialog = page.getByRole("dialog", { name: "Account" });
+    await expect(enDialog).toBeVisible();
+    await expect(enDialog.getByRole("button", { name: "Reset demo data" })).toBeVisible();
+    await expect(enDialog.getByRole("button", { name: "Sign in with SSO" })).toHaveCount(0);
+    await expect(enDialog.getByRole("button", { name: "Register" })).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(enDialog).toBeHidden();
   });
 });

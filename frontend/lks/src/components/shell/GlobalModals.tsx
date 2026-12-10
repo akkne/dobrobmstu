@@ -11,7 +11,6 @@ import {
   Download,
   FileText,
   Globe,
-  LogIn,
   LogOut,
   Palette,
   RotateCcw,
@@ -20,7 +19,6 @@ import {
   ShieldCheck,
   Ticket,
   User,
-  UserPlus,
   Users,
   Video,
 } from "lucide-react";
@@ -56,7 +54,7 @@ import {
   validInterval,
 } from "@/lib/i18n/format";
 import type { Language, TaskCategory, TaskPriority, Theme } from "@/lib/schemas/portal";
-import { openAuth, openAuthAfterSignOut } from "@/lib/auth-navigation";
+import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function GlobalModals() {
@@ -292,65 +290,31 @@ export function GlobalModals() {
           </div>
 
           <div className="grid gap-0.5 border-t border-hairline pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                resetAndClose();
-                if (authMode === "live") {
+            {authMode === "live" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetAndClose();
                   void signOut().then(() => openAuthAfterSignOut(lang));
-                } else {
-                  openAuth();
-                }
-              }}
-              className={menuRowClass}
-            >
-              <span
-                className={`grid size-8 shrink-0 place-items-center rounded-xl ${
-                  authMode === "live"
-                    ? "bg-danger-bg text-danger"
-                    : "bg-accent-soft text-accent-text"
-                }`}
+                }}
+                className={menuRowClass}
               >
-                {authMode === "live" ? (
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-danger-bg text-danger">
                   <LogOut className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                )}
-              </span>
-              <span className={authMode === "live" ? "text-danger" : "text-ink"}>
-                {authMode === "live"
-                  ? tr(lang, "Выйти", "Sign out")
-                  : tr(lang, "Войти через SSO", "Sign in with SSO")}
-              </span>
-            </button>
-
-            {authMode !== "live" && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetAndClose();
-                    openAuth("register");
-                  }}
-                  className={menuRowClass}
-                >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-inset text-ink-secondary">
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span>{tr(lang, "Зарегистрироваться", "Register")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openDialog("reset-demo")}
-                  className={`${menuRowClass} text-danger`}
-                >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-danger-bg text-danger">
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>
-                </button>
-              </>
+                </span>
+                <span className="text-danger">{tr(lang, "Выйти", "Sign out")}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openDialog("reset-demo")}
+                className={`${menuRowClass} text-danger`}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-danger-bg text-danger">
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>
+              </button>
             )}
           </div>
         </div>
