@@ -13,6 +13,7 @@ services:
     extends:
       file: infra/compose/compose.support-access.yaml
       service: support-service
+    build: ./backend/support_service
     environment:
       Support__AiEnabled: "true"
       Support__AiOrigin: http://ai-call-service:8080

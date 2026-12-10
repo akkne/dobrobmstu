@@ -142,11 +142,15 @@ async def poll_commands(telegram: Telegram, commands: Commands) -> None:
                 seconds = await retry_delay(error, seconds)
 
 
-async def run(settings: Settings) -> None:
+async def run(settings: Settings | None) -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(signum, stop.set)
+    if settings is None:
+        logger.info("Telegram integration disabled")
+        await stop.wait()
+        return
     async with (
         aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=35), cookie_jar=aiohttp.DummyCookieJar()
@@ -201,7 +205,10 @@ def main() -> None:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     try:
-        settings = Settings.from_env()
+        enabled = os.getenv("TELEGRAM_ENABLED", "true").strip().lower()
+        if enabled not in {"true", "false"}:
+            raise ValueError("Set TELEGRAM_ENABLED to true or false")
+        settings = Settings.from_env() if enabled == "true" else None
     except ValueError as error:
         raise SystemExit(str(error)) from None
     asyncio.run(run(settings))

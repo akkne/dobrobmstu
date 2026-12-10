@@ -1,0 +1,41 @@
+# Last layer for the local jury stack.
+services:
+  sso:
+    image: ${COMPOSE_PROJECT_NAME:?Set the jury project name}-sso
+  sso-migrate:
+    image: ${COMPOSE_PROJECT_NAME:?Set the jury project name}-sso
+  news-service:
+    image: ${COMPOSE_PROJECT_NAME:?Set the jury project name}-news
+  news-migrate:
+    image: ${COMPOSE_PROJECT_NAME:?Set the jury project name}-news
+  news-minio:
+    image: !reset null
+  # The Context overlay replaces the private PostgreSQL source for AI Call.
+  ai-call-db:
+    profiles: [ai-legacy]
+  ai-call-migrate:
+    profiles: [ai-legacy]
+  ai-call-service:
+    image: !reset null
+  ollama:
+    deploy: !reset null
+    ports: !reset []
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  live-edge:
+    ports: !override
+      - "127.0.0.1:8443:8443/tcp"
+      - "127.0.0.1:8443:8443/udp"
+  janus:
+    ports: !override
+      - "127.0.0.1:20000-20511:20000-20511/udp"
+  coturn:
+    ports: !override
+      - "127.0.0.1:5349:5349/tcp"
+      - "127.0.0.1:3478:3478/tcp"
+      - "127.0.0.1:3478:3478/udp"
+volumes:
+  ollama-models: !override {}
