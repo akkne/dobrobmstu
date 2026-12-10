@@ -57,6 +57,57 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
   });
 
+  test("overview puts compact deadlines and the day calendar in the first row", async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const deadlines = page.getByRole("region", { name: "Ближайшие дедлайны" });
+    const calendar = page.getByRole("region", { name: "Календарь", exact: true });
+    await expect(deadlines.getByRole("listitem")).toHaveCount(3);
+    await expect(calendar).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Заметки", exact: true })).toHaveCount(0);
+
+    const [deadlineBox, calendarBox] = await deadlines.evaluate(
+      (deadlineCard, calendarCard) => [deadlineCard, calendarCard].map((card) => {
+        const { top, bottom, width, height } = card.getBoundingClientRect();
+        return { top, bottom, width, height };
+      }),
+      await calendar.elementHandle(),
+    );
+    expect(deadlineBox.width).toBeCloseTo(calendarBox.width, 0);
+    if (isMobile) {
+      expect(calendarBox.top).toBeGreaterThan(deadlineBox.bottom);
+    } else {
+      expect(deadlineBox.top).toBeCloseTo(calendarBox.top, 0);
+      expect(deadlineBox.height).toBeCloseTo(calendarBox.height, 0);
+    }
+
+    const task = deadlines.getByRole("listitem").filter({ hasText: "Подготовиться к семинару" });
+    await expect(task.locator("time")).toBeVisible();
+    await task.getByRole("button", { name: /В плане.*\d{2}:\d{2}–\d{2}:\d{2}/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    const selectedDay = calendar.locator("time");
+    const firstDay = await selectedDay.getAttribute("datetime");
+    await calendar.getByRole("button", { name: "Следующий день" }).click();
+    await expect(selectedDay).not.toHaveAttribute("datetime", firstDay!);
+
+    await page.getByRole("button", { name: "Переключить язык" }).click();
+    const deadlinesEn = page.getByRole("region", { name: "Upcoming deadlines" });
+    const calendarEn = page.getByRole("region", { name: "Calendar", exact: true });
+    await expect(deadlinesEn.getByRole("button", { name: /Planned.*\d{2}:\d{2}/ }).first()).toBeVisible();
+    await deadlinesEn.getByRole("button", { name: /Edit task.*Подготовиться к семинару/ }).click();
+    await expect(page.getByRole("dialog").getByLabel("Title")).toHaveValue("Подготовиться к семинару");
+    await page.keyboard.press("Escape");
+
+    await calendarEn.getByRole("button", { name: "Previous day" }).click();
+    await expect(calendarEn.locator("time")).toHaveAttribute("datetime", firstDay!);
+    await calendarEn.getByRole("link", { name: "Open calendar" }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("calendar view modes and lesson detail navigation", async ({ page }) => {
     await page.goto("/calendar");
 

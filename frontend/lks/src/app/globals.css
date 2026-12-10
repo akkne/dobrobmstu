@@ -690,6 +690,33 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .deadline-task {
+    border-color: var(--surface-selected-hover);
+    background-color: var(--tint-blue);
+    transition: background-color 200ms ease, border-color 200ms ease;
+  }
+
+  .deadline-task:focus-within {
+    border-color: var(--focus-ring);
+    background-color: var(--surface-selected-hover);
+  }
+
+  @media (hover: hover) {
+    .deadline-task:hover {
+      background-color: var(--surface-selected-hover);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .overview-reveal {
+      animation: overview-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .overview-reveal-secondary {
+      animation-delay: 80ms;
+    }
+  }
+
   /* Timetable & Calendar semantic classes */
   .kind-lecture {
     --kind-bg: var(--kind-lecture-bg);
@@ -795,6 +822,13 @@
   .file-ics {
     background-color: var(--file-ics-bg);
     color: var(--file-ics-text);
+  }
+}
+
+@keyframes overview-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 
