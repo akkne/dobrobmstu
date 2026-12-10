@@ -20,7 +20,7 @@ import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { TODAY } from "@/lib/domain/demo-data";
+import { campusDay } from "@/lib/i18n/format";
 import { TICKET_STATUS, tr, word, WORKFLOW_STATUS } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -33,7 +33,6 @@ export function OverviewView() {
     displayName,
     lessons,
     pendingTasks,
-    plan,
     groupPosts,
     group,
     selectedGroupName,
@@ -49,13 +48,8 @@ export function OverviewView() {
   const upcomingTasks = useMemo(
     () => [...pendingTasks]
       .sort((a, b) => a.date.localeCompare(b.date) || Number(b.priority === "high") - Number(a.priority === "high"))
-      .slice(0, 3)
-      .map((task) => ({
-        task,
-        nextSlot: plan.slots.find((slot) => slot.task.id === task.id),
-        hasUnscheduledTime: plan.missed.some((item) => item.task.id === task.id && item.minutes > 0),
-      })),
-    [pendingTasks, plan],
+      .slice(0, 3),
+    [pendingTasks],
   );
 
   const postsForGroup = groupPosts.filter((p) => p.group === group).slice(0, 2);
@@ -98,7 +92,7 @@ export function OverviewView() {
       <PageHeader
         title={tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
         subtitle={[
-          capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" })),
+          capitalize(formatDay(campusDay(), lang, { weekday: "long", day: "numeric", month: "long" })),
           selectedGroupName,
         ].filter(Boolean).join(" · ")}
         actions={
@@ -132,9 +126,9 @@ export function OverviewView() {
 
           {upcomingTasks.length ? (
             <ul className="grid gap-2">
-              {upcomingTasks.map(({ task, nextSlot, hasUnscheduledTime }) => (
+              {upcomingTasks.map((task) => (
                 <li key={task.id}>
-                  <TaskRow task={task} deadline={{ nextSlot, hasUnscheduledTime }} />
+                  <TaskRow task={task} deadline />
                 </li>
               ))}
             </ul>

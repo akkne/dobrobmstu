@@ -11,7 +11,7 @@ import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { readAttachment } from "@/lib/api/messages";
-import { TODAY } from "@/lib/domain/demo-data";
+import { campusDay } from "@/lib/i18n/format";
 import { decodeBase64Bytes, downloadBlob } from "@/lib/domain/exchange";
 import { tr, word } from "@/lib/i18n/dictionaries";
 import { dateLabel } from "@/lib/i18n/format";
@@ -168,7 +168,7 @@ export function MessagesView() {
               className="flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col gap-3"
             >
               <div className="self-center glass-inset rounded-full px-3 py-1 text-[11px] font-semibold text-ink-muted">
-                {dateLabel(TODAY, lang)}
+                {dateLabel(campusDay(), lang)}
               </div>
 
               {activeContact.messages.map((msg, idx) => {

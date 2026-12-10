@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { emptyStudentProfile, StudentProfileFields, studentProfileComplete } from "@/components/shared/StudentProfileFields";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
@@ -25,9 +25,8 @@ const PasswordRecovery = dynamic(() => import("./PasswordRecovery").then((module
 const fieldClass = "glass-inset rounded-[10px] px-3 py-2.5 text-[14px] text-ink";
 
 export function AuthView() {
-  const router = useRouter();
   const params = useSearchParams();
-  const { lang, signInLive, enterDemoMode } = usePortal();
+  const { lang, signInLive } = usePortal();
 
   const [mode, setMode] = useState<AuthMode>(() => {
     const requested = params.get("mode");
@@ -357,14 +356,6 @@ export function AuthView() {
             {tr(lang, "Вернуться ко входу", "Back to sign in")}
           </button>
         )}
-        <button
-          type="button"
-          disabled={submitting}
-          onClick={() => { enterDemoMode(); router.push("/"); }}
-          className="min-h-8 text-[13px] text-ink-muted hover:underline cursor-pointer"
-        >
-          {tr(lang, "Деморежим портала", "Portal demo mode")}
-        </button>
       </div>
     </InteractiveCard>
   );

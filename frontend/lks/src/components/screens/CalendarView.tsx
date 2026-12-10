@@ -9,7 +9,6 @@ import { LiveCalendarAgenda } from "@/components/shared/LiveCalendarAgenda";
 import { LiveTeacherAgenda } from "@/components/shared/LiveTeacherAgenda";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
-import { PlanPanel } from "@/components/shared/PlanPanel";
 import { GlassPill, RoundButton } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -17,8 +16,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { fetchTeachers } from "@/lib/api/portal";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
-import { localDate } from "@/lib/domain/personal-calendar";
-import { COMPACT_TITLES, DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
+import { localDate, localTime } from "@/lib/domain/personal-calendar";
 import { CALENDAR_VIEWS, KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import {
   addDays,
@@ -44,7 +42,6 @@ export function CalendarView() {
   const [teacherLoadError, setTeacherLoadError] = useState(false);
   const {
     lang,
-    authMode,
     ssoUser,
     day,
     selectDay,
@@ -54,7 +51,6 @@ export function CalendarView() {
     lessons,
     events,
     retakes,
-    placed,
     group,
     groupOptions,
     groupsState,
@@ -65,11 +61,12 @@ export function CalendarView() {
     retrySchedule,
   } = usePortal();
 
-  const live = authMode === "live" && ssoUser !== null;
+  const live = ssoUser !== null;
   const requestedTeacher = searchParams.get("teacher");
   const calendarMode = live && requestedTeacher ? "teacher" : "group";
   const selectedTeacher = calendarMode === "teacher" ? requestedTeacher ?? "" : "";
-  const today = live ? localDate(new Date()) : TODAY;
+  const today = localDate(new Date());
+  const nowClock = localTime(new Date().toISOString());
   const initializedAccount = useRef<string | null>(null);
   useEffect(() => {
     if (!live) return;
@@ -91,8 +88,6 @@ export function CalendarView() {
     if (requested && validDate(requested)) {
       selectDay(requested);
       setView("day");
-    } else if (day === TODAY && today !== TODAY) {
-      selectDay(today);
     }
   }, [live, ssoUser, day, today, selectDay, setView]);
 
@@ -120,8 +115,6 @@ export function CalendarView() {
   const handleEventClick = (item: CalendarTimelineItem) => {
     if (item.action === "lesson") {
       router.push(`/lesson/${encodeURIComponent(item.id)}`);
-    } else if (item.action === "plan-task") {
-      openDialog("plan-task", item.id);
     } else if (item.action === "event-details") {
       openDialog("event-details", item.id);
     } else if (item.action === "retakes") {
@@ -133,9 +126,9 @@ export function CalendarView() {
     const time = `${clock(item.start)}–${clock(item.end)}`;
     const ongoing =
       item.action === "lesson" &&
-      item.day === TODAY &&
-      item.start <= mins(DEMO_NOW_CLOCK) &&
-      item.end > mins(DEMO_NOW_CLOCK);
+      item.day === today &&
+      item.start <= mins(nowClock) &&
+      item.end > mins(nowClock);
     const roomText =
       item.action === "lesson"
         ? item.room ?? tr(lang, "Онлайн", "Online")
@@ -208,7 +201,7 @@ export function CalendarView() {
             item.status === "cancelled" ? "line-through" : ""
           }`}
         >
-          {isWeek ? (COMPACT_TITLES[item.title] ?? item.title) : item.title}
+          {item.title}
         </strong>
         <small className="tabular-num truncate text-[10px] xl:text-[11px] leading-none text-[var(--kind-ink)]">
           {time}
@@ -224,7 +217,6 @@ export function CalendarView() {
 
   const extraKinds = Array.from(
     new Set([
-      ...(placed.some((s) => !s.task.done) ? (["planned"] as const) : []),
       ...events
         .filter((e) => !e.group || e.group === group)
         .map((e) => e.kind as keyof typeof KIND_LABELS),
@@ -247,8 +239,7 @@ export function CalendarView() {
         lessons,
         events,
         retakes,
-        placed,
-        group,
+            group,
       }).length > 0,
   );
 
@@ -392,7 +383,7 @@ export function CalendarView() {
             <p role="status" className="p-4 text-ink-muted">{tr(lang, "В расписании не найдены преподаватели.", "No instructors were found in the schedule.")}</p>
           ) : live && ssoUser && (view === "day" || view === "week") ? (
             <LiveCalendarAgenda key={ssoUser.id} account={ssoUser.id} day={day} week={view === "week"} groupId={groupOptions.find((option) => option.id === group)?.name ?? group} teachers={teacherOptions} />
-          ) : !live && scheduleLoading ? (
+          ) : scheduleLoading ? (
             <div
               role="status"
               aria-live="polite"
@@ -401,7 +392,7 @@ export function CalendarView() {
               <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
               <span>{tr(lang, "Загрузка расписания…", "Loading schedule…")}</span>
             </div>
-          ) : !live && scheduleError ? (
+          ) : scheduleError ? (
             <div
               role="alert"
               aria-live="assertive"
@@ -464,7 +455,7 @@ export function CalendarView() {
                 >
                   <span className="self-end pb-2 text-[10px] text-ink-muted">UTC+3</span>
                   {columns.map((colDay, colIdx) => {
-                    const isToday = colDay === TODAY;
+                    const isToday = colDay === today;
                     const isSelected = colDay === day;
                     const isWeekend = isWeek && colIdx >= 5;
                     return (
@@ -528,10 +519,9 @@ export function CalendarView() {
                       lessons,
                       events,
                       retakes,
-                      placed,
-                      group,
+                                        group,
                     });
-                    const isToday = colDay === TODAY;
+                    const isToday = colDay === today;
                     const isWeekend = isWeek && colIdx >= 5;
                     return (
                       <div
@@ -549,7 +539,7 @@ export function CalendarView() {
                             className="cal-now-line pointer-events-none absolute inset-x-0 z-10 h-px"
                           >
                             <span className="tabular-num absolute left-1 bottom-0.5 rounded bg-glass px-1 text-[10px] font-semibold text-danger">
-                              {DEMO_NOW_CLOCK}
+                              {nowClock}
                             </span>
                           </div>
                         )}
@@ -567,8 +557,7 @@ export function CalendarView() {
                       lessons,
                       events,
                       retakes,
-                      placed,
-                      group,
+                                        group,
                     });
                     return (
                       <details key={colDay} open={colDay === day} className="py-2.5">
@@ -635,10 +624,8 @@ export function CalendarView() {
                 </Link>
               </div>
             </InteractiveCard>
-          ) : (
-            <PlanPanel />
-          )}
-          {authMode === "live" && ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
+          ) : null}
+          {ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
           <InteractiveCard rim dotGrid tilt={false} accent="blue" aria-label={tr(lang, "Выбрать дату", "Select date")}>
             <div className="mb-2 flex items-center gap-2">
               <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text">

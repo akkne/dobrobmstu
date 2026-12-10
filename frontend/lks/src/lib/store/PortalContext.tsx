@@ -2,7 +2,6 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { z } from "zod";
 import { PortalApiError, clearStoredTokens, readStoredTokens } from "@/lib/api/client";
 import {
   askLiveAssistant,
@@ -20,7 +19,15 @@ import {
   conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads, type Recipient,
 } from "@/lib/api/messages";
 import {
+  changeRetake,
   markTask,
+  publishGroupPost,
+  readGroupPosts,
+  readMeetings,
+  readRetakes,
+  saveLessonMeeting,
+  type PublishedRetake,
+  type RequestedRetake,
   readEvents,
   readTasks,
   removeWorkspaceRecord,
@@ -29,38 +36,23 @@ import {
   type WorkspaceOptions,
 } from "@/lib/api/workspace";
 import { listSupportTickets, serviceName } from "@/lib/api/support";
-import {
-  ALTERNATIVE_LESSONS,
-  DEMO_GROUPS,
-  INITIAL_LESSONS,
-  RETAKE_SLOTS,
-  ROOM_CATALOG,
-  TODAY,
-  createInitialContacts,
-  createInitialTasks,
-} from "@/lib/domain/demo-data";
-import { isRoomAvailable } from "@/lib/domain/calendar";
-import { computeStudyPlan, type PlanSlot } from "@/lib/domain/planner";
 import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
-import { addDays, weekStart } from "@/lib/i18n/format";
+import { addDays, campusDay, weekStart } from "@/lib/i18n/format";
 import {
-  OfflineStorageSchema,
   type AssistantHistoryEntry,
   type Attachment,
   type BookingRecord,
   type CalendarEvent,
   type ContactThread,
-  type DemoRole,
+  type SsoRole,
   type GroupOption,
   type GroupPost,
   type GroupsState,
   type Language,
   type Lesson,
   type MeetingRecord,
-  type PlannerPrefs,
   type PortalTask,
   type ProfileInfo,
-  type RetakeRecord,
   type ScheduleState,
   type SsoUser,
   type Theme,
@@ -68,10 +60,6 @@ import {
 } from "@/lib/schemas/portal";
 
 const STORAGE_KEY = "burmalstu.offline.v1";
-
-function demoGroupOptions(): GroupOption[] {
-  return DEMO_GROUPS.map((g) => ({ id: g, name: g }));
-}
 
 function clearClientSessionStorage(lang: Language, theme: Theme): void {
   if (typeof window === "undefined") return;
@@ -112,11 +100,8 @@ export type ModalName =
   | "new-group-task"
   | "edit-task"
   | "delete-task"
-  | "preview-plan"
-  | "plan-task"
   | "conference"
   | "university-widget"
-  | "reset-demo"
   | "personal-event"
   | "group-event"
   | "event-details"
@@ -131,7 +116,6 @@ export type ModalName =
 export interface PortalStateValue {
   hydrated: boolean;
   authChecking: boolean;
-  authMode: "demo" | "live";
   ssoUser: SsoUser | null;
   lang: Language;
   theme: Theme;
@@ -144,8 +128,7 @@ export interface PortalStateValue {
   groupOptions: GroupOption[];
   groupsState: GroupsState;
   availableGroups: string[];
-  role: DemoRole;
-  effectiveRole: DemoRole;
+  effectiveRole: SsoRole | undefined;
   profileInfo: ProfileInfo;
   displayName: string;
   lessons: Lesson[];
@@ -158,14 +141,12 @@ export interface PortalStateValue {
   contacts: ContactThread[];
   canStartConversation: boolean;
   selectedContactId: string;
-  placed: PlanSlot[];
-  plan: ReturnType<typeof computeStudyPlan>;
-  plannerPrefs: PlannerPrefs;
   events: CalendarEvent[];
   personalCalendarRevision: number;
   refreshPersonalCalendar: () => void;
   bookings: BookingRecord[];
-  retakes: RetakeRecord[];
+  retakes: RequestedRetake[];
+  retakeSlots: PublishedRetake[];
   groupPosts: GroupPost[];
   meetings: MeetingRecord[];
   tickets: TicketRecord[];
@@ -187,7 +168,6 @@ export interface PortalStateValue {
   movePeriod: (offset: number) => void;
   selectGroup: (groupId: string) => Promise<void>;
   retrySchedule: () => void;
-  setRole: (role: DemoRole) => void;
   openDialog: (name: ModalName, modalId?: string) => void;
   closeDialog: () => void;
   announce: (text: string) => void;
@@ -197,9 +177,6 @@ export interface PortalStateValue {
     payload: Omit<PortalTask, "id" | "done"> & { id?: string; ownerGroup?: string },
   ) => void;
   deleteTask: (taskId: string) => void;
-  applyPlan: () => void;
-  removePlan: () => void;
-  savePlannerPrefs: (prefs: PlannerPrefs) => void;
   // Events
   addEvent: (event: Omit<CalendarEvent, "id">) => void;
   deleteEvent: (eventId: string) => void;
@@ -225,11 +202,9 @@ export interface PortalStateValue {
   refreshSupportSummary: () => void;
   // Profile / Exchange / Auth
   saveProfileInfo: (info: ProfileInfo) => void;
-  importTasksBatch: (incoming: PortalTask[]) => number;
-  importEventsBatch: (incoming: CalendarEvent[]) => number;
-  resetDemo: () => void;
+  importTasksBatch: (incoming: PortalTask[]) => Promise<number>;
+  importEventsBatch: (incoming: CalendarEvent[]) => Promise<number>;
   signInLive: (email: string, password: string) => Promise<SsoUser | undefined>;
-  enterDemoMode: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -239,23 +214,21 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const usesLegacyWorkspace = !["/planner", "/study", "/calendar"].includes(pathname);
   const [hydrated, setHydrated] = useState(false);
-  const [authChecking, setAuthChecking] = useState(false);
-  const [authMode, setAuthMode] = useState<"demo" | "live">("demo");
+  const [authChecking, setAuthChecking] = useState(true);
   const [ssoUser, setSsoUser] = useState<SsoUser | null>(null);
 
   const [lang, setLangState] = useState<Language>("ru");
   const [theme, setThemeState] = useState<Theme>("light");
-  const [day, setDay] = useState<string>(TODAY);
-  const [mini, setMini] = useState<string>(TODAY);
+  const [day, setDay] = useState(campusDay);
+  const [mini, setMini] = useState(campusDay);
   const [view, setView] = useState<CalendarViewMode>("week");
   const [overviewView, setOverviewView] = useState<OverviewCalMode>("month");
-  const [group, setGroup] = useState<string>(DEMO_GROUPS[0]);
-  const [groupOptions, setGroupOptions] = useState<GroupOption[]>(() => demoGroupOptions());
+  const [group, setGroup] = useState("");
+  const [groupOptions, setGroupOptions] = useState<GroupOption[]>([]);
   const [groupsState, setGroupsState] = useState<GroupsState>({ status: "idle" });
   const [groupsRetryToken, setGroupsRetryToken] = useState(0);
   const [scheduleRetryToken, setScheduleRetryToken] = useState(0);
 
-  const [role, setRoleState] = useState<DemoRole>("student");
   const [profileInfo, setProfileInfo] = useState<ProfileInfo>({
     name: "",
     email: "",
@@ -265,36 +238,20 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const [scheduleState, setScheduleState] = useState<ScheduleState>({ status: "idle" });
 
-  const [tasks, setTasks] = useState<PortalTask[]>(() => createInitialTasks());
-  const [contacts, setContacts] = useState<ContactThread[]>(() => createInitialContacts());
+  const [tasks, setTasks] = useState<PortalTask[]>([]);
+  const [contacts, setContacts] = useState<ContactThread[]>([]);
   const [canStartConversation, setCanStartConversation] = useState(false);
-  const [selectedContactId, setSelectedContactId] = useState<string>("office");
-  const [placedRaw, setPlacedRaw] = useState<
-    Array<{ taskId: string; day: string; start: number; end: number }>
-  >([]);
-  const [plannerPrefs, setPlannerPrefs] = useState<PlannerPrefs>({
-    start: "17:20",
-    end: "20:00",
-    weekends: true,
-  });
+  const [selectedContactId, setSelectedContactId] = useState("");
   const [personalCalendarRevision, setPersonalCalendarRevision] = useState(0);
   const refreshPersonalCalendar = useCallback(() => setPersonalCalendarRevision(version => version + 1), []);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
-  const [retakes, setRetakes] = useState<RetakeRecord[]>([]);
+  const [retakeData, setRetakeData] = useState<{ group: string; slots: PublishedRetake[]; requests: RequestedRetake[] }>();
+  const retakeSlots = retakeData?.group === group ? retakeData.slots : [];
+  const retakes = retakeData?.group === group ? retakeData.requests : [];
   const [groupPosts, setGroupPosts] = useState<GroupPost[]>([]);
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
-  const [tickets, setTickets] = useState<TicketRecord[]>([
-    {
-      id: "demo-ticket-1",
-      service: "Учебный офис",
-      location: "Главный корпус",
-      description: "Доступ к учебным материалам",
-      status: "pending",
-      createdAt: "2026-12-09T09:30:00+03:00",
-    },
-  ]);
-
+  const [tickets, setTickets] = useState<TicketRecord[]>([]);
   const [aiHistory, setAiHistory] = useState<AssistantHistoryEntry[]>([]);
   const [bookingFilter, setBookingFilter] = useState<{
     day: string;
@@ -317,10 +274,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const assistantAbortRef = useRef<AbortController | null>(null);
   const signingOutRef = useRef(false);
   const langRef = useRef<Language>(lang);
-  const themeRef = useRef<Theme>(theme);
-
-  langRef.current = lang;
-  themeRef.current = theme;
+  useEffect(() => { langRef.current = lang; }, [lang]);
 
   const beginNewSessionScope = useCallback(() => {
     sessionEpochRef.current += 1;
@@ -353,98 +307,54 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   // Hydrate from localStorage on mount & check active live SSO session
   useEffect(() => {
     let active = true;
-    let initialLang: Language = "ru";
-    let initialTheme: Theme = "light";
-    let parsedStorage: z.output<typeof OfflineStorageSchema> | null = null;
-
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsedJson: unknown = JSON.parse(raw);
-        const parsed = OfflineStorageSchema.safeParse(parsedJson);
-        if (parsed.success) {
-          parsedStorage = parsed.data;
-          if (parsed.data.lang) initialLang = parsed.data.lang;
-          if (parsed.data.theme) initialTheme = parsed.data.theme;
+    queueMicrotask(() => {
+      if (!active) return;
+      let initialLang: Language = "ru";
+      let initialTheme: Theme = "light";
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const stored: unknown = raw ? JSON.parse(raw) : null;
+        if (stored && typeof stored === "object") {
+          if ("lang" in stored && (stored.lang === "en" || stored.lang === "ru")) initialLang = stored.lang;
+          if ("theme" in stored && (stored.theme === "light" || stored.theme === "dark")) initialTheme = stored.theme;
         }
+      } catch {
+        // Browser storage can be disabled.
       }
-    } catch {
-      // keep memory defaults if storage unavailable
-    }
 
-    if (location.pathname === "/auth") {
-      const language = new URLSearchParams(location.search).get("lang");
-      if (language === "en" || language === "ru") initialLang = language;
-    }
-
-    setLangState(initialLang);
-    setThemeState(initialTheme);
-    langRef.current = initialLang;
-    themeRef.current = initialTheme;
-
-    const applyDemoStorage = () => {
-      if (!parsedStorage) return;
-      const s = parsedStorage;
-      if (s.group) setGroup(s.group);
-      if (s.tasks) setTasks(s.tasks);
-      if (s.conversations) {
-        setContacts((prev) =>
-          prev.map((c) => {
-            const match = s.conversations?.find((item) => item.id === c.id);
-            return match ? { ...c, unread: match.unread, messages: match.messages } : c;
-          }),
-        );
+      if (location.pathname === "/auth") {
+        const language = new URLSearchParams(location.search).get("lang");
+        if (language === "en" || language === "ru") initialLang = language;
       }
-      if (s.contact) setSelectedContactId(s.contact);
-      if (s.placed) setPlacedRaw(s.placed);
-      if (s.role) setRoleState(s.role);
-      if (s.profileInfo) setProfileInfo(s.profileInfo);
-      if (s.plannerPrefs) setPlannerPrefs(s.plannerPrefs);
-      if (s.events) setEvents(s.events);
-      if (s.bookings) setBookings(s.bookings);
-      if (s.retakes) setRetakes(s.retakes);
-      if (s.groupPosts) setGroupPosts(s.groupPosts);
-      if (s.meetings) setMeetings(s.meetings);
-      if (s.tickets) setTickets(s.tickets);
-    };
 
-    const tokens = readStoredTokens();
-    if (tokens.refresh || tokens.access || location.protocol === "https:") {
-      const epoch = beginNewSessionScope();
-      const ctrl = sessionAbortRef.current;
-      setAuthChecking(true);
-      setGroup("");
-      setGroupOptions([]);
-      setGroupsState({ status: "idle" });
-      setScheduleState({ status: "idle" });
-      setAiHistory([]);
-      setPlacedRaw([]);
+      setLangState(initialLang);
+      setThemeState(initialTheme);
+      langRef.current = initialLang;
 
-      fetchCurrentSsoUser(initialLang, ctrl?.signal)
-        .then((user) => {
-          if (!active || epoch !== sessionEpochRef.current || ctrl?.signal.aborted) return;
-          setSsoUser(user);
-          setAuthMode("live");
-          setContacts([]);
-          setGroupsState({ status: "loading" });
-          setAuthChecking(false);
-        })
-        .catch((err) => {
-          if (!active || epoch !== sessionEpochRef.current || ctrl?.signal.aborted) return;
-          if (err instanceof PortalApiError && err.status === 401) {
-            clearStoredTokens();
-          }
-          setAuthMode("demo");
-          setGroup(DEMO_GROUPS[0]);
-          setGroupOptions(demoGroupOptions());
-          applyDemoStorage();
-          setAuthChecking(false);
-        });
-    } else {
-      applyDemoStorage();
-    }
+      const tokens = readStoredTokens();
+      if (tokens.refresh || tokens.access || location.protocol === "https:") {
+        const epoch = beginNewSessionScope();
+        const ctrl = sessionAbortRef.current;
+        fetchCurrentSsoUser(initialLang, ctrl?.signal)
+          .then((user) => {
+            if (!active || epoch !== sessionEpochRef.current || ctrl?.signal.aborted) return;
+            setSsoUser(user);
+            setGroupsState({ status: "loading" });
+          })
+          .catch((error: unknown) => {
+            if (active && epoch === sessionEpochRef.current && error instanceof PortalApiError && error.status === 401) {
+              clearStoredTokens();
+            }
+          })
+          .finally(() => {
+            if (active && epoch === sessionEpochRef.current) setAuthChecking(false);
+          });
+      } else {
+        setAuthChecking(false);
+      }
 
-    setHydrated(true);
+      setHydrated(true);
+    });
     return () => {
       active = false;
       sessionAbortRef.current?.abort();
@@ -453,57 +363,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     };
   }, [beginNewSessionScope]);
 
-  // Persist offline state on changes after hydration (only lang/theme in live mode)
   useEffect(() => {
-    if (!hydrated || typeof window === "undefined") return;
-    try {
-      if (authChecking || authMode === "live") {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang, theme }));
-        return;
-      }
-      const payload = {
-        lang,
-        theme,
-        group,
-        contact: selectedContactId,
-        placed: placedRaw,
-        tasks,
-        conversations: contacts.map(({ id, unread, messages }) => ({ id, unread, messages })),
-        role,
-        profileInfo,
-        plannerPrefs,
-        events,
-        bookings,
-        retakes,
-        groupPosts,
-        meetings,
-        tickets,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // storage quota or private mode
-    }
-  }, [
-    hydrated,
-    authChecking,
-    authMode,
-    lang,
-    theme,
-    group,
-    selectedContactId,
-    placedRaw,
-    tasks,
-    contacts,
-    role,
-    profileInfo,
-    plannerPrefs,
-    events,
-    bookings,
-    retakes,
-    groupPosts,
-    meetings,
-    tickets,
-  ]);
+    if (hydrated) clearClientSessionStorage(lang, theme);
+  }, [hydrated, lang, theme]);
 
   const loadLiveSchedule = useCallback(
     async (
@@ -584,8 +446,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const ssoUserId = ssoUser?.role === "teacher" ? null : ssoUser?.id ?? null;
 
-  const workspaceSequence = useRef({ tasks: 0, events: 0, threads: 0, messages: 0 });
-  const workspaceWrites = useRef({ tasks: 0, events: 0, threads: 0, messages: 0 });
+  const workspaceSequence = useRef({ tasks: 0, events: 0, threads: 0, messages: 0, retakes: 0, groupPosts: 0, meetings: 0 });
+  const workspaceWrites = useRef({ tasks: 0, events: 0, threads: 0, messages: 0, retakes: 0, groupPosts: 0, meetings: 0 });
   type WorkspaceSection = keyof typeof workspaceSequence.current;
 
   const runWorkspace = useCallback(async <T,>(
@@ -613,7 +475,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [announce, lang]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId || !usesLegacyWorkspace) return;
+    if (!ssoUserId || !usesLegacyWorkspace) return;
     let active = true;
     const refresh = () => {
       void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);
@@ -623,8 +485,32 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     refresh();
     window.addEventListener("focus", refresh);
     return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [authMode, group, runWorkspace, ssoUserId, usesLegacyWorkspace]);
+  }, [group, runWorkspace, ssoUserId, usesLegacyWorkspace]);
 
+
+  useEffect(() => {
+    if (!ssoUserId || !group) return;
+    let active = true;
+    void runWorkspace("retakes", (options) => readRetakes(group, options), ({ slots }) => {
+      if (!active) return;
+      setRetakeData({
+        group,
+        slots,
+        requests: slots.flatMap(({ request, ...details }) => request ? [{
+          ...request, group, slot: details.id, details,
+        }] : []),
+      });
+    }, false);
+    void runWorkspace("groupPosts", (options) => readGroupPosts(group, options), ({ items }) => {
+      if (active) setGroupPosts(items);
+    }, false);
+    return () => { active = false; };
+  }, [group, runWorkspace, ssoUserId]);
+
+  useEffect(() => {
+    if (!ssoUserId) return;
+    void runWorkspace("meetings", readMeetings, ({ items }) => setMeetings(items), false);
+  }, [runWorkspace, ssoUserId]);
 
   const messengerActor = ssoUser?.id;
   const liveThread = contacts.find((item) => item.id === selectedContactId);
@@ -632,7 +518,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const textOnlyThread = Boolean(liveThread?.memberIds);
   const messageAttempt = useRef<{ epoch: number; draft: string; id: string } | null>(null);
   useEffect(() => {
-    if (authMode !== "live" || !messengerActor) return;
+    if (!messengerActor) return;
     let active = true;
     const refresh = () => {
       void runWorkspace("threads", (options) => readThreads(messengerActor, options), ({ threads, canStartConversation }) => {
@@ -650,10 +536,10 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       : undefined;
     window.addEventListener("focus", refresh);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [authMode, messengerActor, pathname, runWorkspace]);
+  }, [messengerActor, pathname, runWorkspace]);
 
   useEffect(() => {
-    if (authMode !== "live" || !messengerActor || !selectedContactId || !liveThreadSelected) return;
+    if (!messengerActor || !selectedContactId || !liveThreadSelected) return;
     let active = true;
     const refresh = () => {
       void runWorkspace("messages", (options) => readHistory(selectedContactId, messengerActor, textOnlyThread, options), (messages) => {
@@ -664,10 +550,10 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 12000);
     window.addEventListener("focus", refresh);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [authMode, messengerActor, selectedContactId, textOnlyThread, runWorkspace, liveThreadSelected]);
+  }, [messengerActor, selectedContactId, textOnlyThread, runWorkspace, liveThreadSelected]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (!ssoUserId) return;
     const controller = new AbortController();
     const epoch = sessionEpochRef.current;
     const refresh = () => {
@@ -679,19 +565,21 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     refresh();
     window.addEventListener("focus", refresh);
     return () => { controller.abort(); window.removeEventListener("focus", refresh); };
-  }, [authMode, ssoUserId, lang]);
+  }, [ssoUserId, lang]);
 
 
   // Fetch accessible groups for authenticated user
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (!ssoUserId) return;
     const epoch = sessionEpochRef.current;
     const ctrl = new AbortController();
-    setGroupsState({ status: "loading" });
-
-    fetchGroups(langRef.current, undefined, ctrl.signal)
+    void Promise.resolve().then(() => {
+      if (ctrl.signal.aborted) return;
+      setGroupsState({ status: "loading" });
+      return fetchGroups(langRef.current, undefined, ctrl.signal);
+    })
       .then((res) => {
-        if (epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
+        if (!res || epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
         setGroupOptions(res.items);
         setGroupsState({ status: "ready", items: res.items });
         setGroup((prev) => {
@@ -727,25 +615,24 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       ctrl.abort();
     };
-  }, [authMode, ssoUserId, groupsRetryToken]);
+  }, [ssoUserId, groupsRetryToken]);
 
   // Fetch live schedule whenever group, date, or view changes
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (!ssoUserId) return;
     if (groupsState.status !== "ready") return;
-    if (!group) {
-      setScheduleState({ status: "empty", groupId: "", rangeKey: "" });
-      return;
-    }
-    void loadLiveSchedule(group, day, view, langRef.current);
+    if (!group) return;
+    let active = true;
+    queueMicrotask(() => { if (active) void loadLiveSchedule(group, day, view, langRef.current); });
     return () => {
+      active = false;
       scheduleAbortRef.current?.abort();
     };
-  }, [authMode, ssoUserId, groupsState.status, group, day, view, scheduleRetryToken, loadLiveSchedule]);
+  }, [ssoUserId, groupsState.status, group, day, view, scheduleRetryToken, loadLiveSchedule]);
 
   // Sync bookings in live mode.
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (!ssoUserId) return;
     const epoch = sessionEpochRef.current;
     const ctrl = new AbortController();
 
@@ -772,13 +659,13 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       ctrl.abort();
     };
-  }, [authMode, ssoUserId]);
+  }, [ssoUserId]);
 
   const [supportSummaryVersion, setSupportSummaryVersion] = useState(0);
   const refreshSupportSummary = useCallback(() => setSupportSummaryVersion((value) => value + 1), []);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (!ssoUserId) return;
     const epoch = sessionEpochRef.current;
     const ctrl = new AbortController();
     listSupportTickets(lang, null, ctrl.signal)
@@ -797,15 +684,13 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         if (epoch === sessionEpochRef.current && !ctrl.signal.aborted) setTickets([]);
       });
     return () => ctrl.abort();
-  }, [authMode, ssoUserId, lang, supportSummaryVersion]);
+  }, [ssoUserId, lang, supportSummaryVersion]);
 
   const scheduleLoading =
     authChecking ||
-    (authMode === "live" &&
-      (groupsState.status === "loading" || scheduleState.status === "loading"));
+    groupsState.status === "loading" || scheduleState.status === "loading";
 
   const scheduleError = useMemo(() => {
-    if (authMode !== "live") return null;
     if (groupsState.status === "error") {
       return {
         code: groupsState.code,
@@ -821,7 +706,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       };
     }
     return null;
-  }, [authMode, groupsState, scheduleState, lang]);
+  }, [groupsState, scheduleState, lang]);
 
   const selectedGroupName = useMemo(() => {
     if (!group) return "";
@@ -833,12 +718,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [groupOptions],
   );
 
-  const lessons = useMemo(() => {
-    if (authChecking || authMode === "live") {
-      return scheduleState.status === "ready" ? scheduleState.items : [];
-    }
-    return group === DEMO_GROUPS[0] ? INITIAL_LESSONS : ALTERNATIVE_LESSONS;
-  }, [authChecking, authMode, scheduleState, group]);
+  const lessons = scheduleState.status === "ready" ? scheduleState.items : [];
 
   const visibleTasks = useMemo(
     () => tasks.filter((task) => !task.ownerGroup || task.ownerGroup === group),
@@ -850,36 +730,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [visibleTasks],
   );
 
-  const placed = useMemo<PlanSlot[]>(
-    () =>
-      placedRaw.flatMap((slot) => {
-        const task = tasks.find((t) => t.id === slot.taskId);
-        return task ? [{ task, day: slot.day, start: slot.start, end: slot.end }] : [];
-      }),
-    [placedRaw, tasks],
-  );
-
-  const plan = useMemo(
-    () =>
-      computeStudyPlan({
-        pendingTasks,
-        lessons,
-        events,
-        retakes,
-        group,
-        prefs: plannerPrefs,
-      }),
-    [pendingTasks, lessons, events, retakes, group, plannerPrefs],
-  );
-
-  const effectiveRole: DemoRole =
-    authMode === "live" && ssoUser ? ssoUser.role : role;
-
-  const displayName = useMemo(() => {
-    if (authMode === "live" && ssoUser) return ssoUser.displayName;
-    if (profileInfo.name.trim()) return profileInfo.name.trim();
-    return tr(lang, "Артём", "Artyom");
-  }, [authMode, ssoUser, profileInfo.name, lang]);
+  const effectiveRole = ssoUser?.role;
+  const displayName = ssoUser?.displayName ?? "";
 
   const setLang = useCallback((next: Language) => setLangState(next), []);
   const toggleLang = useCallback(
@@ -922,10 +774,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const epoch = sessionEpochRef.current;
       assistantAbortRef.current?.abort();
       setGroup(nextGroup);
-      setPlacedRaw([]);
       setAiHistory([]);
       const label = groupOptions.find((g) => g.id === nextGroup)?.name ?? nextGroup;
-      if (authMode === "live" && ssoUser) {
+      if (ssoUser) {
         try {
           await selectAcademicGroup(nextGroup, langRef.current, sessionAbortRef.current?.signal);
         } catch {
@@ -935,11 +786,10 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       }
       announce(tr(langRef.current, `Выбрана группа ${label}`, `Group ${label} selected`));
     },
-    [group, groupOptions, authMode, ssoUser, announce],
+    [group, groupOptions, ssoUser, announce],
   );
 
   const retrySchedule = useCallback(() => {
-    if (authMode !== "live") return;
     if (groupsState.status === "error") {
       setGroupsRetryToken((n) => n + 1);
       return;
@@ -947,15 +797,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     if (group) {
       setScheduleRetryToken((n) => n + 1);
     }
-  }, [authMode, groupsState.status, group]);
-
-  const setRole = useCallback(
-    (nextRole: DemoRole) => {
-      setRoleState(nextRole);
-      announce(tr(lang, "Демороль изменена", "Demo role changed"));
-    },
-    [lang, announce],
-  );
+  }, [groupsState.status, group]);
 
   const openDialog = useCallback((name: ModalName, id = "") => {
     setDialog(name);
@@ -969,161 +811,71 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTask = useCallback(
     (taskId: string, done: boolean) => {
-      if (authMode === "live") {
-        const current = tasks.find((item) => item.id === taskId);
-        if (!current) return;
-        void runWorkspace("tasks", (options) => markTask(taskId, done, current.revision, options), (task) => {
-          setTasks((items) => items.map((item) => item.id === task.id ? task : item));
-          if (done) setPlacedRaw((items) => items.filter((item) => item.taskId !== task.id));
-        });
-        return;
-      }
-      setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, done } : t)));
-      announce(tr(lang, "Нагрузка пересчитана", "Workload updated"));
+      const current = tasks.find((item) => item.id === taskId);
+      if (!current) return;
+      void runWorkspace("tasks", (options) => markTask(taskId, done, current.revision, options), (task) => {
+        setTasks((items) => items.map((item) => item.id === task.id ? task : item));
+      });
     },
-    [authMode, tasks, runWorkspace, lang, announce],
+    [tasks, runWorkspace],
   );
 
   const saveTask = useCallback(
     (payload: Omit<PortalTask, "id" | "done"> & { id?: string; ownerGroup?: string }) => {
-      if (authMode === "live") {
-        const current = tasks.find((item) => item.id === payload.id);
-        const ownerGroup = payload.ownerGroup ? ssoUser?.leadGroupId ?? payload.ownerGroup : undefined;
-        void runWorkspace("tasks", (options) => writeTask({ ...payload, ownerGroup, revision: current?.revision }, options), (task) => {
-          setTasks((items) => current ? items.map((item) => item.id === task.id ? task : item) : [...items, task]);
-          setPlacedRaw((items) => items.filter((item) => item.taskId !== task.id));
-          announce(tr(lang, "Задача сохранена", "Task saved"));
-        });
-        return;
-      }
-      if (payload.id) {
-        setTasks((prev) =>
-          prev.map((t) =>
-            t.id === payload.id
-              ? {
-                  ...t,
-                  title: payload.title,
-                  description: payload.description,
-                  date: payload.date,
-                  minutes: payload.minutes,
-                  subject: payload.subject,
-                  priority: payload.priority,
-                  group: payload.group,
-                }
-              : t,
-          ),
-        );
-        setPlacedRaw((prev) => prev.filter((slot) => slot.taskId !== payload.id));
+      const current = tasks.find((item) => item.id === payload.id);
+      const ownerGroup = payload.ownerGroup ? ssoUser?.leadGroupId ?? payload.ownerGroup : undefined;
+      void runWorkspace("tasks", (options) => writeTask({ ...payload, ownerGroup, revision: current?.revision }, options), (task) => {
+        setTasks((items) => current ? items.map((item) => item.id === task.id ? task : item) : [...items, task]);
         announce(tr(lang, "Задача сохранена", "Task saved"));
-      } else {
-        const id = `demo-${Date.now()}-${tasks.length}`;
-        setTasks((prev) => [
-          ...prev,
-          {
-            id,
-            title: payload.title,
-            description: payload.description,
-            date: payload.date,
-            minutes: payload.minutes,
-            subject: payload.subject,
-            priority: payload.priority,
-            group: payload.group,
-            done: false,
-            ownerGroup: payload.ownerGroup,
-          },
-        ]);
-        announce(tr(lang, "Задача добавлена", "Task added"));
-      }
+      });
     },
-    [authMode, ssoUser, tasks, runWorkspace, lang, announce],
+    [ssoUser, tasks, runWorkspace, lang, announce],
   );
 
   const deleteTask = useCallback(
     (taskId: string) => {
-      if (authMode === "live") {
-        void runWorkspace("tasks", (options) => removeWorkspaceRecord("tasks", taskId, options), () => {
-          setTasks((items) => items.filter((task) => task.id !== taskId));
-          setPlacedRaw((items) => items.filter((slot) => slot.taskId !== taskId));
-          announce(tr(lang, "Задача удалена", "Task deleted"));
-        });
-        return;
-      }
-      setTasks((prev) => prev.filter((t) => t.id !== taskId));
-      setPlacedRaw((prev) => prev.filter((slot) => slot.taskId !== taskId));
-      announce(tr(lang, "Задача удалена", "Task deleted"));
+      void runWorkspace("tasks", (options) => removeWorkspaceRecord("tasks", taskId, options), () => {
+        setTasks((items) => items.filter((task) => task.id !== taskId));
+        announce(tr(lang, "Задача удалена", "Task deleted"));
+      });
     },
-    [authMode, runWorkspace, lang, announce],
-  );
-
-  const applyPlan = useCallback(() => {
-    if (!plan.slots.length) return;
-    setPlacedRaw(
-      plan.slots.map((s) => ({ taskId: s.task.id, day: s.day, start: s.start, end: s.end })),
-    );
-    selectDay(plan.slots[0].day);
-    setView("week");
-    setDialog("");
-    announce(tr(lang, "План добавлен в демо-календарь", "Plan added to the demo calendar"));
-  }, [plan.slots, selectDay, lang, announce]);
-
-  const removePlan = useCallback(() => {
-    setPlacedRaw([]);
-    announce(tr(lang, "Учебные окна убраны из календаря", "Study blocks removed from the calendar"));
-  }, [lang, announce]);
-
-  const savePlannerPrefs = useCallback(
-    (next: PlannerPrefs) => {
-      setPlannerPrefs(next);
-      announce(tr(lang, "Предложен новый план", "New plan proposed"));
-    },
-    [lang, announce],
+    [runWorkspace, lang, announce],
   );
 
   const addEvent = useCallback(
     (ev: Omit<CalendarEvent, "id">) => {
-      if (authMode === "live") {
-        const input = ev.kind === "groupEvent" ? { ...ev, group: ssoUser?.leadGroupId ?? ev.group } : ev;
-        void runWorkspace("events", (options) => writeEvent(input, options), (event) => {
-          setEvents((items) => [...items, event]);
-          announce(tr(lang, "Событие добавлено в календарь", "Event added to Calendar"));
-        });
-        return;
-      }
-      const id = `evt-${Date.now()}`;
-      setEvents((prev) => [...prev, { ...ev, id }]);
-      announce(tr(lang, "Событие добавлено в календарь", "Event added to Calendar"));
+      const input = ev.kind === "groupEvent" ? { ...ev, group: ssoUser?.leadGroupId ?? ev.group } : ev;
+      void runWorkspace("events", (options) => writeEvent(input, options), (event) => {
+        setEvents((items) => [...items, event]);
+        announce(tr(lang, "Событие добавлено в календарь", "Event added to Calendar"));
+      });
     },
-    [authMode, ssoUser, runWorkspace, lang, announce],
+    [ssoUser, runWorkspace, lang, announce],
   );
 
   const deleteEvent = useCallback(
     (eventId: string) => {
-      if (authMode === "live") {
-        void runWorkspace("events", (options) => removeWorkspaceRecord("events", eventId, options), () => {
-          setEvents((items) => items.filter((event) => event.id !== eventId));
-          announce(tr(lang, "Событие удалено", "Event deleted"));
-        });
-        return;
-      }
-      setEvents((prev) => prev.filter((e) => e.id !== eventId));
-      announce(tr(lang, "Событие удалено", "Event deleted"));
+      void runWorkspace("events", (options) => removeWorkspaceRecord("events", eventId, options), () => {
+        setEvents((items) => items.filter((event) => event.id !== eventId));
+        announce(tr(lang, "Событие удалено", "Event deleted"));
+      });
     },
-    [authMode, runWorkspace, lang, announce],
+    [runWorkspace, lang, announce],
   );
 
   const selectContact = useCallback((contactId: string) => {
     setSelectedContactId(contactId);
     const clearUnread = () => setContacts((items) =>
       items.map((item) => item.id === contactId && item.unread ? { ...item, unread: false } : item));
-    if (authMode === "live" && !canStartConversation) {
+    if (!canStartConversation) {
       void runWorkspace("threads", (options) => markThreadRead(contactId, options), clearUnread);
     } else {
       clearUnread();
     }
-  }, [authMode, canStartConversation, runWorkspace]);
+  }, [canStartConversation, runWorkspace]);
 
   const startConversation = useCallback(async (recipient: Recipient): Promise<string | null> => {
-    if (authMode !== "live" || !canStartConversation || !messengerActor) return null;
+    if (!canStartConversation || !messengerActor) return null;
     const existing = contacts.find((thread) => thread.memberIds?.length === 2 && thread.memberIds.includes(recipient.id));
     if (existing) {
       setSelectedContactId(existing.id);
@@ -1138,63 +890,32 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       started = threadId;
     });
     return started;
-  }, [authMode, canStartConversation, contacts, messengerActor, runWorkspace]);
+  }, [canStartConversation, contacts, messengerActor, runWorkspace]);
 
   const sendMessage = useCallback(
     async (contactId: string, text: string, attachment?: Attachment) => {
-      if (authMode === "live") {
-        const epoch = sessionEpochRef.current;
-        const draft = JSON.stringify([contactId, text, attachment]);
-        if (messageAttempt.current?.draft !== draft || messageAttempt.current.epoch !== epoch) {
-          messageAttempt.current = { epoch, draft, id: crypto.randomUUID() };
-        }
-        const messageId = messageAttempt.current.id;
-        return runWorkspace("messages", (options) => postMessage(contactId, messageId, text, attachment, options), (message) => {
-          messageAttempt.current = null;
-          setContacts((items) => items.map((item) => item.id !== contactId ? item : {
-            ...item, unread: false, preview: message.preview ?? "", time: message.time,
-            messages: item.messages.some((row) => row.id === message.id) ? item.messages : [...item.messages, message],
-          }));
-          announce(tr(lang, "Сообщение отправлено", "Message sent"));
-        });
+      const epoch = sessionEpochRef.current;
+      const draft = JSON.stringify([contactId, text, attachment]);
+      if (messageAttempt.current?.draft !== draft || messageAttempt.current.epoch !== epoch) {
+        messageAttempt.current = { epoch, draft, id: crypto.randomUUID() };
       }
-      const time = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Europe/Moscow",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(Date.now());
-      const preview = text || attachment?.name || "";
-      setContacts((prev) =>
-        prev.map((c) =>
-          c.id === contactId
-            ? {
-                ...c,
-                unread: false,
-                messages: [
-                  ...c.messages,
-                  {
-                    id: `msg-${Date.now()}`,
-                    text,
-                    time,
-                    own: true,
-                    preview,
-                    file: attachment,
-                  },
-                ],
-              }
-            : c,
-        ),
-      );
-      announce(tr(lang, "Сообщение добавлено в диалог", "Message added to the conversation"));
-      return true;
+      const messageId = messageAttempt.current.id;
+      return runWorkspace("messages", (options) => postMessage(contactId, messageId, text, attachment, options), (message) => {
+        messageAttempt.current = null;
+        setContacts((items) => items.map((item) => item.id !== contactId ? item : {
+          ...item, unread: false, preview: message.preview ?? "", time: message.time,
+          messages: item.messages.some((row) => row.id === message.id) ? item.messages : [...item.messages, message],
+        }));
+        announce(tr(lang, "Сообщение отправлено", "Message sent"));
+      });
     },
-    [authMode, runWorkspace, lang, announce],
+    [runWorkspace, lang, announce],
   );
 
   const askCustomQuestion = useCallback(
     async (question: string): Promise<void> => {
       const clean = question.trim();
-      if (!clean || authMode !== "live" || !ssoUser) return;
+      if (!clean || !ssoUser) return;
 
       const epoch = sessionEpochRef.current;
       assistantAbortRef.current?.abort();
@@ -1214,7 +935,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         setAiHistory((prev) => [...prev.slice(-19), { ...entry, status: "error", code, requestId }]);
       }
     },
-    [authMode, ssoUser, group, announce],
+    [ssoUser, group, announce],
   );
 
   const submitBookingRequest = useCallback(
@@ -1227,93 +948,44 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           error: tr(lang, "Укажите цель бронирования.", "Enter the purpose of the booking."),
         };
       }
-      if (authMode === "live" && ssoUser) {
-        try {
-          const created = await createBookingRequestApi(
-            {
-              kind: "booking",
-              roomId,
-              title: clean,
-              startsAt: `${bookingFilter.day}T${bookingFilter.start}:00+03:00`,
-              endsAt: `${bookingFilter.day}T${bookingFilter.end}:00+03:00`,
-            },
-            crypto.randomUUID(),
-            lang,
-          );
-          setBookings((prev) => [
-            {
-              id: created.id,
-              title: created.title,
-              room: created.roomId,
-              day: created.startsAt.slice(0, 10),
-              start: created.startsAt.slice(11, 16),
-              end: created.endsAt.slice(11, 16),
-              status: created.status,
-              kind: created.kind,
-              revision: created.revision,
-            },
-            ...prev,
-          ]);
-          announce(tr(lang, "Заявка отправлена на согласование", "Booking request submitted"));
-          return { ok: true };
-        } catch (err) {
-          const msg =
-            err instanceof PortalApiError
-              ? mapApiErrorMessage(err.code, lang, err.message)
-              : tr(lang, "Не удалось отправить заявку.", "Could not submit booking request.");
-          return { ok: false, error: msg };
-        }
+      if (!ssoUser) return { ok: false };
+      try {
+        const created = await createBookingRequestApi(
+          {
+            kind: "booking",
+            roomId,
+            title: clean,
+            startsAt: `${bookingFilter.day}T${bookingFilter.start}:00+03:00`,
+            endsAt: `${bookingFilter.day}T${bookingFilter.end}:00+03:00`,
+          },
+          crypto.randomUUID(),
+          lang,
+        );
+        setBookings((prev) => [
+          {
+            id: created.id,
+            title: created.title,
+            room: created.roomId,
+            day: created.startsAt.slice(0, 10),
+            start: created.startsAt.slice(11, 16),
+            end: created.endsAt.slice(11, 16),
+            status: created.status,
+            kind: created.kind,
+            revision: created.revision,
+          },
+          ...prev,
+        ]);
+        announce(tr(lang, "Заявка отправлена на согласование", "Booking request submitted"));
+        return { ok: true };
+      } catch (err) {
+        const msg =
+          err instanceof PortalApiError
+            ? mapApiErrorMessage(err.code, lang, err.message)
+            : tr(lang, "Не удалось отправить заявку.", "Could not submit booking request.");
+        return { ok: false, error: msg };
       }
-
-      if (
-        !isRoomAvailable({
-          roomId,
-          interval: bookingFilter,
-          allLessons: [...INITIAL_LESSONS, ...ALTERNATIVE_LESSONS],
-          bookings,
-        })
-      ) {
-        return {
-          ok: false,
-          error: tr(lang, "Это время уже занято.", "This time is already booked."),
-        };
-      }
-      const dup = bookings.some(
-        (item) =>
-          item.room === roomId &&
-          item.day === bookingFilter.day &&
-          item.start === bookingFilter.start &&
-          item.end === bookingFilter.end &&
-          item.status === "pending",
-      );
-      if (dup) {
-        return {
-          ok: false,
-          error: tr(
-            lang,
-            "Такая заявка уже на рассмотрении.",
-            "A request for this time is already pending.",
-          ),
-        };
-      }
-      setBookings((prev) => [
-        ...prev,
-        {
-          id: `req-${Date.now()}`,
-          title: clean,
-          room: roomId,
-          day: bookingFilter.day,
-          start: bookingFilter.start,
-          end: bookingFilter.end,
-          status: "pending",
-          kind: "booking",
-          revision: 1,
-        },
-      ]);
-      announce(tr(lang, "Заявка отправлена на согласование", "Booking request submitted"));
-      return { ok: true };
     },
-    [bookingFilter, authMode, ssoUser, lang, bookings, announce],
+    [bookingFilter, ssoUser, lang, announce],
   );
 
   const decideBooking = useCallback(
@@ -1321,83 +993,33 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const item = bookings.find((b) => b.id === requestId);
       if (!item || item.status !== "pending") return;
 
-      if (authMode === "live" && ssoUser) {
-        try {
-          const updated = await decideBookingRequestApi(
-            requestId,
-            decision,
-            item.revision ?? 1,
-            crypto.randomUUID(),
-            lang,
-          );
-          setBookings((prev) =>
-            prev.map((b) =>
-              b.id === requestId
-                ? { ...b, status: updated.status, revision: updated.revision }
-                : b,
-            ),
-          );
-          announce(
-            updated.status === "approved"
-              ? tr(lang, "Подтверждено", "Approved")
-              : tr(lang, "Отклонено", "Rejected"),
-          );
-          return;
-        } catch (err) {
-          if (err instanceof PortalApiError && err.status === 409) {
-            setBookings((prev) =>
-              prev.map((b) =>
-                b.id === requestId
-                  ? {
-                      ...b,
-                      status: "conflict",
-                      decisionReason: mapApiErrorMessage(err.code, lang, err.message),
-                    }
-                  : b,
-              ),
-            );
-            announce(mapApiErrorMessage(err.code, lang, err.message));
-            return;
-          }
-        }
-      }
-
-      const nextStatus =
-        decision === "reject"
-          ? "rejected"
-          : isRoomAvailable({
-                roomId: item.room,
-                interval: item,
-                allLessons: [...INITIAL_LESSONS, ...ALTERNATIVE_LESSONS],
-                bookings,
-                ignoreId: item.id,
-              })
-            ? "approved"
-            : "conflict";
-      setBookings((prev) =>
-        prev.map((b) =>
-          b.id === requestId
-            ? {
-                ...b,
-                status: nextStatus,
-                revision: (b.revision ?? 1) + 1,
-                decisionReason:
-                  nextStatus === "conflict"
-                    ? tr(lang, "Аудитория занята в выбранное время.", "Slot unavailable.")
-                    : null,
-              }
-            : b,
-        ),
-      );
-      announce(
-        nextStatus === "approved"
-          ? tr(lang, "Подтверждено", "Approved")
-          : nextStatus === "conflict"
-            ? tr(lang, "Время занято", "Slot unavailable")
+      if (!ssoUser) return;
+      try {
+        const updated = await decideBookingRequestApi(
+          requestId,
+          decision,
+          item.revision ?? 1,
+          crypto.randomUUID(),
+          lang,
+        );
+        setBookings((prev) =>
+          prev.map((b) =>
+            b.id === requestId
+              ? { ...b, status: updated.status, revision: updated.revision }
+              : b,
+          ),
+        );
+        announce(
+          updated.status === "approved"
+            ? tr(lang, "Подтверждено", "Approved")
             : tr(lang, "Отклонено", "Rejected"),
-      );
+        );
+        return;
+      } catch (err) {
+        announce(mapApiErrorMessage(err instanceof PortalApiError ? err.code : "unavailable", lang));
+      }
     },
-    [bookings, authMode, ssoUser, lang, announce],
+    [bookings, ssoUser, lang, announce],
   );
 
   const cancelBooking = useCallback(
@@ -1405,46 +1027,33 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const item = bookings.find((b) => b.id === requestId);
       if (!item || (item.status !== "pending" && item.status !== "approved")) return;
 
-      if (authMode === "live" && ssoUser) {
-        try {
-          const updated = await cancelBookingRequestApi(
-            requestId,
-            item.revision ?? 1,
-            crypto.randomUUID(),
-            lang,
-          );
-          setBookings((prev) =>
-            prev.map((b) =>
-              b.id === requestId
-                ? {
-                    ...b,
-                    status: updated.status,
-                    revision: updated.revision,
-                    decisionReason: updated.decisionReason ?? null,
-                  }
-                : b,
-            ),
-          );
-          announce(tr(lang, "Заявка отменена", "Booking request cancelled"));
-          return;
-        } catch (err) {
-          if (err instanceof PortalApiError) {
-            announce(mapApiErrorMessage(err.code, lang, err.message));
-            return;
-          }
-        }
+      if (!ssoUser) return;
+      try {
+        const updated = await cancelBookingRequestApi(
+          requestId,
+          item.revision ?? 1,
+          crypto.randomUUID(),
+          lang,
+        );
+        setBookings((prev) =>
+          prev.map((b) =>
+            b.id === requestId
+              ? {
+                  ...b,
+                  status: updated.status,
+                  revision: updated.revision,
+                  decisionReason: updated.decisionReason ?? null,
+                }
+              : b,
+          ),
+        );
+        announce(tr(lang, "Заявка отменена", "Booking request cancelled"));
+        return;
+      } catch (err) {
+        announce(mapApiErrorMessage(err instanceof PortalApiError ? err.code : "unavailable", lang));
       }
-
-      setBookings((prev) =>
-        prev.map((b) =>
-          b.id === requestId
-            ? { ...b, status: "cancelled", revision: (b.revision ?? 1) + 1 }
-            : b,
-        ),
-      );
-      announce(tr(lang, "Заявка отменена", "Booking request cancelled"));
     },
-    [bookings, authMode, ssoUser, lang, announce],
+    [bookings, ssoUser, lang, announce],
   );
 
   const refreshBooking = useCallback(
@@ -1452,105 +1061,58 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const existing = bookings.find((b) => b.id === requestId);
       if (!existing) return;
 
-      if (authMode === "live" && ssoUser) {
-        try {
-          const latest = await fetchBookingRequestApi(requestId, lang);
-          setBookings((prev) =>
-            prev.map((b) =>
-              b.id === requestId
-                ? {
-                    ...b,
-                    status: latest.status,
-                    revision: latest.revision,
-                    decisionReason: latest.decisionReason ?? null,
-                  }
-                : b,
-            ),
-          );
-          announce(tr(lang, "Статус заявки обновлён", "Booking status updated"));
-          return;
-        } catch (err) {
-          if (err instanceof PortalApiError) {
-            announce(mapApiErrorMessage(err.code, lang, err.message));
-            return;
-          }
-        }
+      if (!ssoUser) return;
+      try {
+        const latest = await fetchBookingRequestApi(requestId, lang);
+        setBookings((prev) =>
+          prev.map((b) =>
+            b.id === requestId
+              ? {
+                  ...b,
+                  status: latest.status,
+                  revision: latest.revision,
+                  decisionReason: latest.decisionReason ?? null,
+                }
+              : b,
+          ),
+        );
+        announce(tr(lang, "Статус заявки обновлён", "Booking status updated"));
+        return;
+      } catch (err) {
+        announce(mapApiErrorMessage(err instanceof PortalApiError ? err.code : "unavailable", lang));
       }
-
-      announce(tr(lang, "Актуальный статус проверен", "Current status verified"));
     },
-    [bookings, authMode, ssoUser, lang, announce],
+    [bookings, ssoUser, lang, announce],
   );
 
-  const requestRetake = useCallback(
-    (slotId: string) => {
-      if (!RETAKE_SLOTS.some((s) => s.id === slotId)) return;
-      setRetakes((prev) => {
-        const existing = prev.find((r) => r.slot === slotId && r.group === group);
-        if (existing) {
-          if (existing.status !== "rejected") return prev;
-          return prev.map((r) => (r.id === existing.id ? { ...r, status: "pending" } : r));
-        }
-        return [...prev, { id: `ret-${Date.now()}`, slot: slotId, group, status: "pending" }];
+  const updateRetake = useCallback((input: Parameters<typeof changeRetake>[0]) => {
+    void runWorkspace("retakes", (options) => changeRetake(input, options), (result) => {
+      setRetakeData((current) => {
+        if (current?.group !== result.groupId) return current;
+        const details = current.slots.find((slot) => slot.id === result.slotId);
+        if (!details) return current;
+        return { ...current, requests: [
+          ...current.requests.filter((item) => item.slot !== result.slotId),
+          { id: result.id, group: result.groupId, slot: result.slotId, status: result.status, details },
+        ] };
       });
-      announce(tr(lang, "Заявка на пересдачу отправлена", "Retake request submitted"));
-    },
-    [group, lang, announce],
-  );
+    });
+  }, [runWorkspace]);
 
-  const decideRetake = useCallback(
-    (requestId: string, decision: "approve" | "reject") => {
-      const nextStatus = decision === "approve" ? "approved" : "rejected";
-      setRetakes((prev) =>
-        prev.map((r) => (r.id === requestId && r.status === "pending" ? { ...r, status: nextStatus } : r)),
-      );
-      announce(
-        nextStatus === "approved"
-          ? tr(lang, "Пересдача добавлена в календарь", "Retake added to Calendar")
-          : tr(lang, "Заявка отклонена", "Request declined"),
-      );
-    },
-    [lang, announce],
-  );
-
-  const addGroupPost = useCallback(
-    (title: string) => {
-      setGroupPosts((prev) => [
-        { id: `post-${Date.now()}`, title, group, createdAt: new Date().toISOString() },
-        ...prev,
-      ]);
+  const addGroupPost = useCallback((title: string) => {
+    const groupId = ssoUser?.leadGroupId;
+    if (!groupId || groupId !== group) return;
+    void runWorkspace("groupPosts", (options) => publishGroupPost(groupId, title, options), (post) => {
+      setGroupPosts((items) => [post, ...items]);
       announce(tr(lang, "Объявление опубликовано", "Announcement posted"));
-    },
-    [group, lang, announce],
-  );
+    });
+  }, [announce, group, lang, runWorkspace, ssoUser]);
 
-  const saveMeeting = useCallback(
-    (lessonId: string, url: string) => {
-      setMeetings((prev) => {
-        const exists = prev.find((m) => m.lesson === lessonId);
-        if (exists) {
-          return prev.map((m) => (m.lesson === lessonId ? { ...m, url } : m));
-        }
-        return [...prev, { lesson: lessonId, started: false, url }];
-      });
-      announce(tr(lang, "Конференция сохранена", "Meeting saved"));
-    },
-    [lang, announce],
-  );
-
-  const toggleMeetingStarted = useCallback(
-    (lessonId: string, started: boolean) => {
-      setMeetings((prev) =>
-        prev.map((m) => (m.lesson === lessonId ? { ...m, started } : m)),
-      );
-      announce(
-        started
-          ? tr(lang, "Конференция началась", "Conference started")
-          : tr(lang, "Конференция завершена", "Conference ended"),
-      );
-    },
-    [lang, announce],
-  );
+  const mutateMeeting = useCallback((lessonId: string, input: Parameters<typeof saveLessonMeeting>[1]) => {
+    void runWorkspace("meetings", (options) => saveLessonMeeting(lessonId, input, options), (meeting) => {
+      setMeetings((items) => [...items.filter((item) => item.lesson !== lessonId), meeting]);
+    });
+  }, [runWorkspace]);
 
   const saveProfileInfo = useCallback(
     (info: ProfileInfo) => {
@@ -1558,10 +1120,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         setProfileInfo(info);
         announce(tr(lang, "Профиль сохранён", "Profile saved"));
       };
-      if (authMode !== "live") {
-        success();
-        return;
-      }
       const epoch = sessionEpochRef.current;
       void updateProfileDetails(info.email, info.avatar, lang).then(() => {
         if (epoch === sessionEpochRef.current) success();
@@ -1571,85 +1129,61 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         }
       });
     },
-    [authMode, lang, announce],
+    [lang, announce],
   );
 
-  const importTasksBatch = useCallback(
-    (incoming: PortalTask[]) => {
-      const existingIds = new Set(tasks.map((t) => t.id));
-      const added = incoming
-        .filter((item) => !existingIds.has(item.id))
-        .map((item) => ({ ...item, ownerGroup: "" }));
-      if (added.length > 0) {
-        setTasks((prev) => [...prev, ...added]);
-      }
-      announce(tr(lang, `Импортировано: ${added.length}`, `Imported: ${added.length}`));
-      return added.length;
-    },
-    [tasks, lang, announce],
-  );
+  const importTasksBatch = useCallback(async (incoming: PortalTask[]) => {
+    let count = 0;
+    for (const { id, done, ...input } of incoming) {
+      if (tasks.some((task) => task.id === id)) continue;
+      const saved = await runWorkspace("tasks", async (options) => {
+        const task = await writeTask({ ...input, ownerGroup: undefined }, options);
+        return done ? markTask(task.id, true, task.revision, options) : task;
+      }, (task) => setTasks((items) => [...items, task]));
+      if (!saved) break;
+      count++;
+    }
+    announce(tr(lang, `Импортировано: ${count}`, `Imported: ${count}`));
+    return count;
+  }, [announce, lang, runWorkspace, tasks]);
 
-  const importEventsBatch = useCallback(
-    (incoming: CalendarEvent[]) => {
-      const existingIds = new Set(events.map((e) => e.id));
-      const added = incoming.filter((item) => !existingIds.has(item.id));
-      if (added.length > 0) {
-        setEvents((prev) => [...prev, ...added]);
-      }
-      announce(tr(lang, `Импортировано: ${added.length}`, `Imported: ${added.length}`));
-      return added.length;
-    },
-    [events, lang, announce],
-  );
+  const importEventsBatch = useCallback(async (incoming: CalendarEvent[]) => {
+    let count = 0;
+    for (const { id, ...event } of incoming) {
+      if (events.some((item) => item.id === id ||
+        (item.title === event.title && item.day === event.day && item.start === event.start && item.end === event.end))) continue;
+      const saved = await runWorkspace("events", (options) => writeEvent(event, options),
+        (item) => setEvents((items) => [...items, item]));
+      if (!saved) break;
+      count++;
+    }
+    if (count) refreshPersonalCalendar();
+    announce(tr(lang, `Импортировано: ${count}`, `Imported: ${count}`));
+    return count;
+  }, [announce, events, lang, refreshPersonalCalendar, runWorkspace]);
 
-  const resetDemo = useCallback(() => {
-    setTasks(createInitialTasks());
-    setContacts(createInitialContacts());
-    setSelectedContactId("office");
-    setGroup(DEMO_GROUPS[0]);
-    setGroupOptions(demoGroupOptions());
-    setGroupsState({ status: "idle" });
-    setScheduleState({ status: "idle" });
-    setRoleState("student");
-    setProfileInfo({ name: "", email: "", avatar: "", notices: true });
-    setPlannerPrefs({ start: "17:20", end: "20:00", weekends: true });
-    setPlacedRaw([]);
-    setEvents([]);
-    setBookings([]);
-    setRetakes([]);
-    setGroupPosts([]);
-    setMeetings([]);
-    setBookingFilter(null);
-    setView("week");
-    setOverviewView("month");
-    selectDay(TODAY);
-    setDialog("");
-    announce(
-      tr(lang, "Исходные демоданные восстановлены", "Original demo data restored"),
-    );
-  }, [lang, selectDay, announce]);
-
-  const clearUserSessionState = useCallback((nextMode: "demo" | "live") => {
+  const clearUserSessionState = useCallback(() => {
     setSsoUser(null);
-    setAuthMode(nextMode);
     setAuthChecking(false);
-    setGroup(nextMode === "demo" ? DEMO_GROUPS[0] : "");
-    setGroupOptions(nextMode === "demo" ? demoGroupOptions() : []);
+    setGroup("");
+    setGroupOptions([]);
     setGroupsState({ status: "idle" });
     setScheduleState({ status: "idle" });
     setAiHistory([]);
-    setPlacedRaw([]);
+    setTasks([]);
     setBookings([]);
     setTickets([]);
     setEvents([]);
-    setRetakes([]);
+    setRetakeData(undefined);
     setGroupPosts([]);
     setMeetings([]);
     setBookingFilter(null);
     setProfileInfo({ name: "", email: "", avatar: "", notices: true });
-    setContacts(nextMode === "demo" ? createInitialContacts() : []);
+    setContacts([]);
+    setSelectedContactId("");
     setCanStartConversation(false);
-    clearClientSessionStorage(langRef.current, themeRef.current);
+    setDialog("");
+    setModalId("");
   }, []);
 
   const signInLive = useCallback(
@@ -1657,7 +1191,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const epoch = beginNewSessionScope();
       const user = await loginSso(email, password, langRef.current);
       if (epoch !== sessionEpochRef.current) return;
-      clearUserSessionState("live");
+      clearUserSessionState();
       setSsoUser(user);
       setGroupsState({ status: "loading" });
       announce(
@@ -1668,39 +1202,23 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [beginNewSessionScope, clearUserSessionState, announce],
   );
 
-  const enterDemoMode = useCallback(() => {
-    beginNewSessionScope();
-    clearStoredTokens();
-    clearUserSessionState("demo");
-    announce(tr(langRef.current, "Открыт автономный деморежим", "Demo mode activated"));
-  }, [beginNewSessionScope, clearUserSessionState, announce]);
-
   const signOut = useCallback(async () => {
     if (signingOutRef.current) return;
     signingOutRef.current = true;
-    const wasLive = authMode === "live";
     beginNewSessionScope();
     try {
-      if (wasLive) {
-        try {
-          await logoutSso(langRef.current);
-        } catch {
-          clearStoredTokens();
-        }
-      } else {
-        clearStoredTokens();
-      }
-      clearUserSessionState(wasLive ? "live" : "demo");
-      announce(tr(langRef.current, "Вы вышли из аккаунта", "Signed out"));
+      await logoutSso(langRef.current);
+    } catch {
+      clearStoredTokens();
     } finally {
+      clearUserSessionState();
       signingOutRef.current = false;
     }
-  }, [authMode, beginNewSessionScope, clearUserSessionState, announce]);
+  }, [beginNewSessionScope, clearUserSessionState]);
 
   const value: PortalStateValue = {
     hydrated,
     authChecking,
-    authMode,
     ssoUser,
     lang,
     theme,
@@ -1713,7 +1231,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     groupOptions,
     groupsState,
     availableGroups,
-    role,
     effectiveRole,
     profileInfo,
     displayName,
@@ -1727,14 +1244,12 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     contacts,
     canStartConversation,
     selectedContactId,
-    placed,
-    plan,
-    plannerPrefs,
     events,
     personalCalendarRevision,
     refreshPersonalCalendar,
     bookings,
     retakes,
+    retakeSlots,
     groupPosts,
     meetings,
     tickets,
@@ -1755,16 +1270,12 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     movePeriod,
     selectGroup,
     retrySchedule,
-    setRole,
     openDialog,
     closeDialog,
     announce,
     toggleTask,
     saveTask,
     deleteTask,
-    applyPlan,
-    removePlan,
-    savePlannerPrefs,
     addEvent,
     deleteEvent,
     setSelectedContactId: selectContact,
@@ -1776,23 +1287,18 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     decideBooking,
     cancelBooking,
     refreshBooking,
-    requestRetake,
-    decideRetake,
+    requestRetake: (slotId) => updateRetake({ slotId, groupId: group }),
+    decideRetake: (requestId, decision) => updateRetake({ requestId, decision }),
     addGroupPost,
-    saveMeeting,
-    toggleMeetingStarted,
+    saveMeeting: (lessonId, url) => mutateMeeting(lessonId, { url }),
+    toggleMeetingStarted: (lessonId, started) => mutateMeeting(lessonId, { started }),
     refreshSupportSummary,
     saveProfileInfo,
     importTasksBatch,
     importEventsBatch,
-    resetDemo,
     signInLive,
-    enterDemoMode,
     signOut,
   };
-
-  // Suppress unused warning on ROOM_CATALOG import if tree-shaken
-  void ROOM_CATALOG;
 
   return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>;
 }

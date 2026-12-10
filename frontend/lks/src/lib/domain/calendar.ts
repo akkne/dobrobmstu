@@ -1,14 +1,9 @@
+import type { RequestedRetake } from "@/lib/api/workspace";
 import { mins } from "@/lib/i18n/format";
-import { RETAKE_SLOTS, ROOM_CATALOG } from "@/lib/domain/demo-data";
 import type {
-  BookingRecord,
   CalendarEvent,
   Lesson,
   LessonKind,
-  PlacedSlot,
-  PortalTask,
-  RetakeRecord,
-  RoomCatalogEntry,
 } from "@/lib/schemas/portal";
 
 export interface CalendarTimelineItem {
@@ -19,15 +14,11 @@ export interface CalendarTimelineItem {
   end: number;
   title: string;
   kind: LessonKind;
-  action: "lesson" | "plan-task" | "event-details" | "retakes";
+  action: "lesson" | "event-details" | "retakes";
   room: string | null;
   status?: "scheduled" | "moved" | "cancelled";
   lane: number;
   lanes: number;
-}
-
-export function getRoom(roomId: string): RoomCatalogEntry | undefined {
-  return ROOM_CATALOG.find((room) => room.id === roomId);
 }
 
 export function classStatus(item: Lesson): "scheduled" | "moved" | "cancelled" {
@@ -38,7 +29,7 @@ export function baseCalendarEventsForDay(params: {
   day: string;
   lessons: Lesson[];
   events: CalendarEvent[];
-  retakes: RetakeRecord[];
+  retakes: RequestedRetake[];
   group: string;
 }): Array<Omit<CalendarTimelineItem, "lane" | "lanes">> {
   const { day, lessons, events, retakes, group } = params;
@@ -72,7 +63,7 @@ export function baseCalendarEventsForDay(params: {
 
   const confirmedRetakes = retakes
     .filter((item) => item.group === group && item.status === "approved")
-    .map((item) => RETAKE_SLOTS.find((slot) => slot.id === item.slot))
+    .map((item) => item.details)
     .filter((slot): slot is NonNullable<typeof slot> => Boolean(slot && slot.day === day))
     .map((slot) => ({
       id: slot.id,
@@ -92,25 +83,10 @@ export function computeCalendarEventsForDay(params: {
   day: string;
   lessons: Lesson[];
   events: CalendarEvent[];
-  retakes: RetakeRecord[];
-  placed: Array<{ task: PortalTask; day: string; start: number; end: number }>;
+  retakes: RequestedRetake[];
   group: string;
 }): CalendarTimelineItem[] {
-  const { day, placed } = params;
   const scheduled = baseCalendarEventsForDay(params);
-
-  for (const entry of placed.filter((slot) => !slot.task.done && slot.day === day)) {
-    scheduled.push({
-      id: entry.task.id,
-      day: entry.day,
-      start: entry.start,
-      end: entry.end,
-      title: entry.task.title,
-      kind: "planned",
-      action: "plan-task",
-      room: "",
-    });
-  }
 
   const sorted: CalendarTimelineItem[] = scheduled
     .map((item) => ({ ...item, lane: 0, lanes: 1 }))
@@ -134,51 +110,4 @@ export function computeCalendarEventsForDay(params: {
   }
   for (const item of slice) item.lanes = laneEnds.length;
   return sorted;
-}
-
-export function serializePlacedSlots(
-  placed: Array<{ task: PortalTask; day: string; start: number; end: number }>,
-): PlacedSlot[] {
-  return placed.map(({ task, day, start, end }) => ({
-    taskId: task.id,
-    day,
-    start,
-    end,
-  }));
-}
-
-export function roomEntriesForDay(
-  roomId: string,
-  day: string,
-  allLessons: Lesson[],
-): Lesson[] {
-  const room = getRoom(roomId);
-  if (!room) return [];
-  const norm = room.name.toLowerCase().replace(/к/g, "k");
-  return allLessons.filter(
-    (item) =>
-      item.day === day &&
-      item.room?.toLowerCase().replace(/к/g, "k").includes(norm) &&
-      classStatus(item) !== "cancelled",
-  );
-}
-
-export function isRoomAvailable(params: {
-  roomId: string;
-  interval: { day: string; start: string; end: string };
-  allLessons: Lesson[];
-  bookings: BookingRecord[];
-  ignoreId?: string;
-}): boolean {
-  const { roomId, interval, allLessons, bookings, ignoreId = "" } = params;
-  const taken = bookings.filter(
-    (item) =>
-      item.room === roomId &&
-      item.day === interval.day &&
-      item.status === "approved" &&
-      item.id !== ignoreId,
-  );
-  return ![...roomEntriesForDay(roomId, interval.day, allLessons), ...taken].some(
-    (item) => interval.start < item.end && item.start < interval.end,
-  );
 }

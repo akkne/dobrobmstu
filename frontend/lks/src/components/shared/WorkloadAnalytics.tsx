@@ -19,9 +19,7 @@ import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
 import {
-  computeWorkloadAnalytics,
   type ActivitySliceId,
   type DailyLoadPoint,
   type DeadlineUrgency,
@@ -36,10 +34,8 @@ import {
   formatDay,
   formatDuration,
   formatRemainingTime,
-  mins,
 } from "@/lib/i18n/format";
 import type { Language, TaskPriority } from "@/lib/schemas/portal";
-import { usePortal } from "@/lib/store/PortalContext";
 
 type ChartMode = "stacked" | "trend";
 type CategoryFilter = "all" | WorkloadTaskGroup;
@@ -216,22 +212,6 @@ function buildSmoothLinePath(points: Array<{ x: number; y: number }>): string {
     d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
   }
   return d;
-}
-
-export function DemoWorkloadAnalytics() {
-  const { lang, day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs, openDialog, toggleTask } = usePortal();
-  const summary = useMemo(() => computeWorkloadAnalytics({
-    referenceDay: day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs,
-    nowDay: TODAY, nowMinutes: mins(DEMO_NOW_CLOCK),
-  }), [day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs]);
-
-  return <WorkloadAnalytics
-    lang={lang}
-    summary={summary}
-    visibleTasks={visibleTasks}
-    toggleTask={toggleTask}
-    editTask={id => openDialog("edit-task", id)}
-  />;
 }
 
 export interface WorkloadRow {

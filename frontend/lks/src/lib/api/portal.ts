@@ -28,12 +28,25 @@ const ScheduleTeachersListSchema = z.object({
 const RoomApiSchema = z.object({
   id: z.string(),
   label: z.string(),
-  buildingRu: z.string(),
-  buildingEn: z.string(),
   capacity: z.number().int(),
   equipment: z.array(z.string()),
-  accessible: z.boolean(),
+  buildingRu: z.string().optional(),
+  buildingEn: z.string().optional(),
 });
+const roomDirectoryCard = z.union([
+  RoomApiSchema,
+  z.object({ data: z.object({
+    id: z.string(), number: z.string(), building: z.string(), capacity: z.number().int(), equipment: z.array(z.string()),
+  }) }).transform(({ data }) => ({ ...data, label: data.number, buildingRu: data.building, buildingEn: data.building })),
+]);
+
+export const readRoomCard = (id: string, lang: Language, signal?: AbortSignal) =>
+  apiJson(`/api/v1/directory/rooms/${encodeURIComponent(id)}`, roomDirectoryCard, { lang, signal });
+
+export const searchRooms = (query: string, lang: Language, signal?: AbortSignal) =>
+  apiJson(`/api/v1/search?q=${encodeURIComponent(query)}`, z.object({ rooms: z.array(RoomApiSchema) }), { lang, signal });
+
+export type AvailableRoom = z.infer<typeof RoomApiSchema>;
 
 const BookingApiSchema = z.object({
   id: z.string(),
@@ -255,6 +268,6 @@ export async function cancelBookingRequestApi(
   );
 }
 
-export async function fetchCampusNews(lang: Language) {
-  return apiJson("/api/v1/news", NewsApiSchema, { lang });
+export async function fetchCampusNews(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/news", NewsApiSchema, { lang, signal });
 }

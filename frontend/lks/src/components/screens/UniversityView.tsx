@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,16 +23,11 @@ import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCar
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fetchCampusNews } from "@/lib/api/portal";
 import { usePersonalGrades } from "@/lib/api/usePersonalGrades";
-import { UNIVERSITY_WIDGETS } from "@/lib/domain/demo-data";
+import { UNIVERSITY_WIDGETS } from "@/lib/domain/university-widgets";
 import { academicDate, assessmentLabel, gradeValueLabel } from "@/lib/domain/grades";
-import {
-  DEMO_NEWS_ARTICLES,
-  mergeLiveNews,
-  NEWS_CATEGORY_META,
-  newsSummary,
-  newsTitle,
-  type CampusNewsArticle,
-} from "@/lib/domain/news-data";
+import { newsSummary, newsTitle } from "@/lib/domain/news-data";
+import { useRoutingQuery } from "@/lib/api/useRoutingQuery";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { tr, word } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -62,29 +57,11 @@ function WidgetIcon({ icon, large = false }: { icon: string; large?: boolean }) 
 
 export function UniversityView() {
   const router = useRouter();
-  const { lang, authMode, ssoUser, openDialog } = usePortal();
-  const [liveNews, setLiveNews] = useState<CampusNewsArticle[] | null>(null);
+  const { lang, ssoUser, openDialog } = usePortal();
   const grades = usePersonalGrades();
-
-  useEffect(() => {
-    if (authMode !== "live" || !ssoUser) return;
-    let active = true;
-    void fetchCampusNews(lang)
-      .then((res) => {
-        if (active && res.items.length > 0) setLiveNews(mergeLiveNews(res.items));
-      })
-      .catch(() => {
-        // Keep demo fallback items if news endpoint is offline
-      });
-    return () => {
-      active = false;
-    };
-  }, [authMode, ssoUser, lang]);
-
-  const news = useMemo(
-    () => (authMode === "live" && liveNews ? liveNews : DEMO_NEWS_ARTICLES).slice(0, 3),
-    [authMode, liveNews],
-  );
+  const newsState = useRoutingQuery(ssoUser ? ssoUser.id + ":" + lang : null,
+    signal => fetchCampusNews(lang, signal));
+  const news = newsState.status === "ready" ? newsState.value.items.slice(0, 3) : [];
   const campusMapWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "campus-map");
   const bookingWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "booking");
   const secondaryWidgets = UNIVERSITY_WIDGETS.filter(
@@ -294,28 +271,12 @@ export function UniversityView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="glass-inset rounded-[14px] px-3 py-2">
-                <span className="block text-[11px] text-ink-muted">
-                  {tr(lang, "Событий", "Events")}
-                </span>
-                <strong className="tabular-num text-[18px] font-bold text-ink">
-                  {DEMO_NEWS_ARTICLES.length}
-                </strong>
-              </div>
-              <div className="glass-inset rounded-[14px] px-3 py-2">
-                <span className="block text-[11px] text-ink-muted">
-                  {tr(lang, "Важных обновлений", "Pinned")}
-                </span>
-                <strong className="tabular-num text-[18px] font-bold text-ink">
-                  {DEMO_NEWS_ARTICLES.filter((a) => a.pinned).length}
-                </strong>
-              </div>
-            </div>
+            {newsState.status === "loading" && <StateBlock variant="loading" message={tr(lang, "Загрузка новостей…", "Loading news…")} />}
+            {newsState.status === "error" && <StateBlock variant="error" message={tr(lang, "Не удалось загрузить новости.", "Could not load news.")} />}
+            {newsState.status === "ready" && !news.length && <StateBlock variant="empty" message={tr(lang, "Публикаций пока нет.", "No publications yet.")} />}
 
             <div className="grid divide-y divide-hairline">
               {news.map((item) => {
-                const cat = NEWS_CATEGORY_META[item.category];
                 return (
                   <Link
                     key={item.id}
@@ -334,7 +295,7 @@ export function UniversityView() {
                       </span>
                     </div>
                     <p className="line-clamp-1 text-[12px] text-ink-muted">
-                      {lang === "en" ? cat.labelEn : cat.labelRu} · {newsSummary(item, lang)}
+                      {newsSummary(item, lang)}
                     </p>
                   </Link>
                 );

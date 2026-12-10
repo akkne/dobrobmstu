@@ -4,71 +4,21 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
-  ArrowUpRight,
-  BookOpen,
-  CalendarDays,
-  Clock,
   Loader2,
   Send,
   Sparkles,
   Ticket,
-  UserRound,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import { AssistantReplyCard } from "@/components/shared/AssistantReplyCard";
 import { Chip } from "@/components/ui/Badges";
 import { PrimaryPill } from "@/components/ui/Buttons";
-import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCard";
+import { InteractiveCard} from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { openAuth } from "@/lib/auth-navigation";
-import { mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
+import { mapApiErrorMessage, tr} from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
-
-interface StarterPrompt {
-  id: string;
-  accent: CardAccent;
-  tintClass: string;
-  Icon: LucideIcon;
-  eyebrow: [string, string];
-  prompt: [string, string];
-}
-
-const STARTER_PROMPTS: StarterPrompt[] = [
-  {
-    id: "next-class",
-    accent: "blue",
-    tintClass: "bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]",
-    Icon: Clock,
-    eyebrow: ["Ближайшая пара", "Next class"],
-    prompt: ["Во сколько начинается следующая пара?", "When is my next class?"],
-  },
-  {
-    id: "teacher",
-    accent: "violet",
-    tintClass: "bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]",
-    Icon: UserRound,
-    eyebrow: ["Преподаватель", "Instructor"],
-    prompt: ["Кто ведёт ближайшую пару?", "Who teaches my next class?"],
-  },
-  {
-    id: "tomorrow",
-    accent: "teal",
-    tintClass: "bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]",
-    Icon: CalendarDays,
-    eyebrow: ["На завтра", "Tomorrow"],
-    prompt: ["Какое расписание на завтра?", "What is tomorrow’s schedule?"],
-  },
-  {
-    id: "library",
-    accent: "amber",
-    tintClass: "bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]",
-    Icon: BookOpen,
-    eyebrow: ["Библиотека НТБ", "Library catalog"],
-    prompt: ["Каталог: линейная алгебра", "Library: линейная алгебра"],
-  },
-];
 
 function pluralRu(count: number, one: string, few: string, many: string): string {
   const mod100 = count % 100;
@@ -256,46 +206,7 @@ function AssistantSessionView() {
               </p>
             </div>
 
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {STARTER_PROMPTS.map((item) => {
-                const promptText = word(lang, item.prompt);
-                const Icon = item.Icon;
-                return (
-                  <InteractiveCard
-                    key={item.id}
-                    as="button"
-                    accent={item.accent}
-                    tilt={false}
-                    padded={false}
-                    disabled={asking}
-                    onClick={() => void send(promptText)}
-                    className="group flex items-start gap-3.5 rounded-[18px] px-4 py-3.5 text-left transition-opacity disabled:opacity-50"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`grid size-9 shrink-0 place-items-center rounded-[12px] ${item.tintClass}`}
-                    >
-                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1 grid gap-0.5">
-                      <span
-                        aria-hidden="true"
-                        className="text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-muted"
-                      >
-                        {word(lang, item.eyebrow)}
-                      </span>
-                      <span className="text-[13.5px] font-semibold leading-[1.35] text-ink wrap-anywhere">
-                        {promptText}
-                      </span>
-                    </span>
-                    <ArrowUpRight
-                      className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
-                      aria-hidden="true"
-                    />
-                  </InteractiveCard>
-                );
-              })}
-            </div>
+
 
             {asking && (
               <div className="w-full flex flex-col gap-3 pt-1">
@@ -368,25 +279,6 @@ function AssistantSessionView() {
 
       <div className="relative z-10 shrink-0 border-t border-hairline bg-glass/50 px-4 sm:px-7 py-3.5">
         <div className="mx-auto w-full max-w-[820px] flex flex-col gap-2.5">
-          {aiHistory.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {STARTER_PROMPTS.map((item) => {
-                const promptText = word(lang, item.prompt);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={asking}
-                    onClick={() => void send(promptText)}
-                    className="btn-glass-pill !min-h-[30px] !px-3 !text-[12px] !font-medium disabled:opacity-50"
-                  >
-                    {promptText}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
           <form
             onSubmit={handleSubmit}
             className="glass-inset flex items-center gap-2 rounded-[22px] p-1.5 pl-4 shadow-glass"

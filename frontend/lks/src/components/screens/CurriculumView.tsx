@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Download,
   GraduationCap,
   RotateCcw,
   Search,
@@ -21,8 +20,6 @@ import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCar
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
-import { downloadBuiltinDocument } from "@/lib/domain/exchange";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { dateLabel, formatDuration, formatTimeRange, mins } from "@/lib/i18n/format";
 import type { LessonKind } from "@/lib/schemas/portal";
@@ -33,9 +30,8 @@ type CurriculumFilter = "all" | "practice" | "deadlines";
 const CARD_ACCENTS: CardAccent[] = ["blue", "teal", "violet", "amber", "emerald"];
 
 export function CurriculumView() {
-  const {
+  const { retakeSlots,
     lang,
-    group,
     selectedGroupName,
     lessons,
     visibleTasks,
@@ -77,7 +73,7 @@ export function CurriculumView() {
       );
       const doneCount = relevantTasks.filter((t) => t.done).length;
       const hasPractice = entries.some((e) => e.kind !== "lecture");
-      const hasRetake = RETAKE_SLOTS.some((s) => s.title === subject);
+      const hasRetake = retakeSlots.some((s) => s.title === subject);
 
       return {
         subject,
@@ -92,7 +88,7 @@ export function CurriculumView() {
         hasRetake,
       };
     });
-  }, [lessons, visibleTasks]);
+  }, [lessons, retakeSlots, visibleTasks]);
 
   const totalWeeklyMinutes = disciplines.reduce((sum, d) => sum + d.weeklyMinutes, 0);
   const allLinkedTasks = disciplines.reduce((sum, d) => sum + d.relevantTasks.length, 0);
@@ -414,20 +410,8 @@ export function CurriculumView() {
                           </div>
                         )}
 
-                        {(course.hasPractice || course.hasRetake) && (
+                        {course.hasRetake && (
                           <div className="flex flex-wrap gap-2">
-                            {course.hasPractice && (
-                              <GlassPill
-                                onClick={() =>
-                                  downloadBuiltinDocument({ id: "assignment", lessons, group })
-                                }
-                              >
-                                <Download className="h-4 w-4" aria-hidden="true" />
-                                <span>
-                                  {tr(lang, "Материалы к практическим", "Practice materials")}
-                                </span>
-                              </GlassPill>
-                            )}
                             {course.hasRetake && (
                               <GlassPill onClick={() => openDialog("retakes")}>
                                 <RotateCcw className="h-4 w-4" aria-hidden="true" />

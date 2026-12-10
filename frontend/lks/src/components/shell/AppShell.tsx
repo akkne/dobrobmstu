@@ -23,7 +23,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   const isTeacher = ssoUser?.role === "teacher";
   const pending = !isAuth && (!hydrated || authChecking);
   const isTeacherArea = isTeacher && (isTeacherPage || pathname === "/messages");
-  const blocked = !isAuth && (isTeacher ? !isTeacherArea : isTeacherPage);
+  const blocked = !isAuth && (!ssoUser || (isTeacher ? !isTeacherArea : isTeacherPage));
   usePortalActivity(pending || blocked ? undefined : ssoUser?.id, pathname, lang);
 
   useEffect(() => {

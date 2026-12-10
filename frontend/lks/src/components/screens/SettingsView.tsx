@@ -2,8 +2,8 @@
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { Clock, Download, KeyRound, Palette, Plug, RotateCcw, Upload } from "lucide-react";
-import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { Clock, Download, KeyRound, Palette, Plug, Upload } from "lucide-react";
+import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -25,24 +25,17 @@ export function SettingsView() {
     setLang,
     theme,
     setTheme,
-    authMode,
     ssoUser,
-    plannerPrefs,
-    savePlannerPrefs,
     tasks,
     lessons,
     events,
     retakes,
-    placed,
     group,
     importTasksBatch,
     openDialog,
     announce,
   } = usePortal();
 
-  const [planStart, setPlanStart] = useState(plannerPrefs.start);
-  const [planEnd, setPlanEnd] = useState(plannerPrefs.end);
-  const [planWeekends, setPlanWeekends] = useState(plannerPrefs.weekends);
 
   const [curPw, setCurPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -52,22 +45,13 @@ export function SettingsView() {
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleSavePlanner = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (planStart >= planEnd) {
-      announce(tr(lang, "Начало окна должно быть раньше конца.", "Start must precede end time."));
-      return;
-    }
-    savePlannerPrefs({ start: planStart, end: planEnd, weekends: planWeekends });
-  };
-
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
       const parsed = parseTasksJsonImport(text);
-      importTasksBatch(parsed);
+      await importTasksBatch(parsed);
     } catch {
       announce(tr(lang, "Некорректный JSON-файл задач.", "Invalid tasks JSON file."));
     } finally {
@@ -158,42 +142,11 @@ export function SettingsView() {
             </span>
             <span>{tr(lang, "Окно планирования нагрузки", "Workload planning window")}</span>
           </h2>
-          <form onSubmit={handleSavePlanner} className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="grid gap-1 text-[13px] text-ink-secondary">
-                {tr(lang, "Начало", "Start")}
-                <input
-                  type="time"
-                  value={planStart}
-                  onChange={(e) => setPlanStart(e.target.value)}
-                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
-                />
-              </label>
-              <label className="grid gap-1 text-[13px] text-ink-secondary">
-                {tr(lang, "Конец", "End")}
-                <input
-                  type="time"
-                  value={planEnd}
-                  onChange={(e) => setPlanEnd(e.target.value)}
-                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
-                />
-              </label>
-            </div>
-            <label className="inline-flex items-center gap-2 text-[14px] text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                checked={planWeekends}
-                onChange={(e) => setPlanWeekends(e.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
-              />
-              <span>{tr(lang, "Учитывать выходные дни", "Include weekends")}</span>
-            </label>
-            <div>
-              <PrimaryPill type="submit">
-                {tr(lang, "Сохранить окно", "Save planning window")}
-              </PrimaryPill>
-            </div>
-          </form>
+          <div>
+            <Link href="/planner" className="btn-glass-pill">
+              {tr(lang, "Открыть настройки нагрузки", "Open workload preferences")}
+            </Link>
+          </div>
         </InteractiveCard>
 
         <InteractiveCard rim dotGrid tilt={false} accent="violet" className="overview-reveal overview-reveal-secondary grid gap-3">
@@ -212,8 +165,7 @@ export function SettingsView() {
                     lessons,
                     events,
                     retakes,
-                    placed,
-                    group,
+                                    group,
                     includeExtra: true,
                   }),
                   "text/calendar;charset=utf-8",
@@ -255,12 +207,6 @@ export function SettingsView() {
             </Link>
           </div>
 
-          <div className="border-t border-hairline pt-3">
-            <DangerPill onClick={() => openDialog("reset-demo")}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>
-            </DangerPill>
-          </div>
         </InteractiveCard>
 
         <InteractiveCard rim dotGrid tilt={false} accent="amber" className="overview-reveal overview-reveal-secondary grid gap-3">
@@ -270,7 +216,7 @@ export function SettingsView() {
             </span>
             <span>{tr(lang, "Безопасность", "Security")}</span>
           </h2>
-          {authMode === "live" && ssoUser ? (
+          {ssoUser ? (
             <form onSubmit={handleChangePassword} className="grid gap-2.5">
               <label className="grid gap-1 text-[13px] text-ink-secondary">
                 {tr(lang, "Текущий пароль", "Current password")}
