@@ -9,7 +9,7 @@
 2. **`integrations-migrate`** (одноразовый init-сервис `command: ["migrate"]`, как `sso-migrate` в `infra/compose/compose.yaml`).
 3. **`integrations`** (или `integrations-api` с `--mode=api` и `integrations-worker` с `--mode=worker` в Production; в локальном Compose — один сервис `--mode=all`, подключённый к сетям `integrations-api`, `integrations-data`, `sso-api` и к общему брокеру `kafka:9092`).
 4. **Обновление `api-gateway`:** добавление кластера `integrations` (`http://integrations:8080`) и маршрута `/api/v1/integrations/{**rest}` в `backend/api_gateway/src/appsettings.json`.
-5. **Обновление `.github/workflows/verify.yml`:** шаги `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test` для `backend/integrations/Integrations.slnx` против сервисного контейнера `postgres:17`.
+5. **Обновление `.github/workflows/verify-project.yml`:** шаги `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test` для `backend/integrations/Integrations.slnx` против сервисного контейнера `postgres:17`.
 
 ---
 

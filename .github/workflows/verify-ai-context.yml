@@ -1,9 +1,12 @@
-name: AI Context acceptance
+name: Verify AI Context
 
 on:
-  push:
-    branches: [feat/ai-context-integration, feat/ai-personal-planning]
   workflow_dispatch:
+    inputs:
+      personal_planning:
+        description: Include personal planning acceptance tests
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -63,7 +66,7 @@ jobs:
           dotnet build backend/ai_context/AiContext.slnx --no-restore
           dotnet test backend/ai_context/AiContext.slnx --no-build
       - name: Check .NET Planner migrations and integration tests
-        if: github.ref_name == 'feat/ai-personal-planning'
+        if: inputs.personal_planning
         env:
           PGPASSWORD: ci-only
           ConnectionStrings__Database: Host=localhost;Username=postgres;Password=ci-only;Database=ai003_planner_test
@@ -83,14 +86,14 @@ jobs:
           python tests/academic_delivery.py http://localhost:8000 "http://$(docker compose --project-directory . port ai-context 8080)" --assistant
           python tests/academic/kafka_replay.py
       - name: Verify personal planning through the gateway
-        if: github.ref_name == 'feat/ai-personal-planning'
+        if: inputs.personal_planning
         run: PYTHONPATH=tests python tests/academic/ai_personal_planning.py
       - uses: actions/setup-node@v6
-        if: github.ref_name == 'feat/ai-personal-planning'
+        if: inputs.personal_planning
         with:
           node-version-file: frontend/lks/.nvmrc
       - name: Verify AI-003 in the real browser and portal
-        if: github.ref_name == 'feat/ai-personal-planning'
+        if: inputs.personal_planning
         run: |
           docker compose --project-directory . up -d --build lks
           timeout 90s bash -c 'until curl -fsS --max-time 3 http://127.0.0.1:3000/auth >/dev/null; do sleep 2; done'

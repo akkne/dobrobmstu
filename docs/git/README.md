@@ -18,7 +18,7 @@
 
 - Запускай проверки, применимые к изменённым файлам. Для документации проверь ссылки, согласованность путей и отсутствие ссылок на чужой проект.
 - Для клиента звонков выполни в `frontend/calling/` команды из [инструкции](../live-lectures/FRONTEND.md), включая установку, lint, typecheck, сборку и браузерные проверки. Проверь изменённый сценарий на RU и EN.
-- В ручном workflow Verify поддерживай те же команды, что и в README микросервиса. Для C# включи restore, dotnet format --verify-no-changes, сборку и dotnet test. Для Python включи установку зафиксированных зависимостей, ruff check, ruff format --check, mypy и pytest. В обоих случаях проверь миграции на тестовой БД и запусти unit и integration. В verify.yml SSO проверяется на PostgreSQL 17. Задание verify запускается после calling и conference. Для Compose выполни `docker compose --project-directory . -f infra/compose/compose.yaml config --quiet`.
+- В ручном workflow Verify project поддерживай те же команды, что и в README микросервиса. Для C# включи restore, dotnet format --verify-no-changes, сборку и dotnet test. Для Python включи установку зафиксированных зависимостей, ruff check, ruff format --check, mypy и pytest. В обоих случаях проверь миграции на тестовой БД и запусти unit и integration. В verify-project.yml SSO проверяется на PostgreSQL 17. Задание verify запускается после calling и conference. Для Compose выполни `docker compose --project-directory . -f infra/compose/compose.yaml config --quiet`.
 - После завершения рабочей фичи и успешных локальных проверок пушь ветку в `origin`, открывай PR в `main` и отслеживай его до слияния, если владелец явно не попросил обратного. Отдельное разрешение на push, PR или слияние не требуется. Если удалённый адрес или доступ недоступен, сообщи об этом и сохрани локальный коммит.
 - GitHub Actions сливает готовый PR из ветки этого репозитория в `main` при открытии, повторном открытии, выходе из черновика или обновлении. При конфликте разреши его в ветке PR и отправь изменения. PR из форков сливает сопровождающий.
 - После слияния обнови локальный `main` командой `git pull --ff-only` и проверь, что изменения доступны в `origin/main`.
@@ -30,6 +30,12 @@
 
 ## Настройка GitHub
 
-Для `main` действует активный набор правил GitHub с обязательным PR и единственным способом слияния `merge`. Список исключений пуст, поэтому правило применяется и к администраторам. Число обязательных одобрений — 0, список обязательных статусных проверок — пустой. [Workflow автослияния](../../.github/workflows/auto-merge.yml) передаёт GitHub номер PR и SHA его вершины.
+По правилам проекта изменения в `main` входят через PR с merge-коммитом. В настройках GitHub для `main` нет обязательных статусных проверок. [Workflow автослияния](../../.github/workflows/auto-merge.yml) передаёт GitHub номер PR и SHA его вершины.
 
-Для полного прогона открой Actions → Verify → Run workflow и выбери ветку или выполни `gh workflow run verify.yml --ref <ветка>`. [Workflow Verify](../../.github/workflows/verify.yml) запускается вручную.
+Автослияние запускается по событиям PR. Сборку, линтеры и тесты в GitHub Actions запускают вручную через Actions → Run workflow или команды ниже. Выбери ветку, в которой есть нужный workflow. [Решение о ручных проверках](../decisions/0089-manual-ci-checks.md)
+
+| Проверки | Ручной запуск |
+| --- | --- |
+| [Verify project](../../.github/workflows/verify-project.yml) | `gh workflow run verify-project.yml --ref <ветка>` |
+| [Verify News portal](../../.github/workflows/verify-news.yml) | `gh workflow run verify-news.yml --ref <ветка>` |
+| [Verify AI Context](../../.github/workflows/verify-ai-context.yml) | `gh workflow run verify-ai-context.yml --ref <ветка>`. Для приёмки персонального планирования добавь `-f personal_planning=true`. |

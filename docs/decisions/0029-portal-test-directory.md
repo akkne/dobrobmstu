@@ -4,4 +4,4 @@
 
 Локально проверку шлюза и SSO перенесли в корневой `tests/`. Завершаем перенос скрипта и инструкции одним изменением путей в CI и документации. Это обновляет путь из [решения 0005](0005-rename-e2e-directory.md).
 
-Из корня репозитория запускайте `python3 tests/gateway_sso.py http://localhost:8000` по [инструкции приёмки](../../tests/README.md). Ту же команду выполняет [ручная проверка Verify](../../.github/workflows/verify.yml).
+Из корня репозитория запускайте `python3 tests/gateway_sso.py http://localhost:8000` по [инструкции приёмки](../../tests/README.md). Ту же команду выполняет [ручная проверка Verify project](../../.github/workflows/verify-project.yml).

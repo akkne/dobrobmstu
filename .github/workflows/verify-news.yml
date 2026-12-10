@@ -1,21 +1,6 @@
-name: News portal
+name: Verify News portal
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "backend/news/**"
-      - "backend/api_gateway/**"
-      - "backend/sso/**"
-      - "frontend/admin/**"
-      - "frontend/static-pages/**"
-      - "frontend/package*.json"
-      - "infra/compose/compose.yaml"
-      - "infra/compose/compose.news.yaml"
-      - "infra/compose/compose.portal-pages.yaml"
-      - "tests/news/**"
-      - ".github/workflows/news.yml"
-      - ".github/workflows/verify.yml"
   workflow_dispatch:
 
 permissions:
