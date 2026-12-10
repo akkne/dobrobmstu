@@ -75,7 +75,13 @@
 | [Ревизии публикаций News и курсоры ленты](0069-news-core.md) | 2026-12-10 |
 | [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
-| [Закрытое хранилище вложений News](0072-news-media.md) | 2026-12-10 |
+| [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
 | [News Admin и публичный портал](0073-news-portal-web.md) | 2026-12-10 |
+| [Дедлайны и календарь на «Обзоре»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
+| [Обращения с предварительной справкой AI](0078-support-service.md) | 2026-12-10 |
+| [Список задач в разделе «Учёба»](0079-study-task-list.md) | 2026-12-10 |
+| [Лобби и управление звонком Burmalstu](0080-calling-workspace.md) | 2026-12-10 |
+| [Перезапуск Docker Compose и общий образ PostgreSQL](0081-compose-restart-policy.md) | 2026-12-09 |
+| [Закрытое хранилище вложений News](0082-news-media.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

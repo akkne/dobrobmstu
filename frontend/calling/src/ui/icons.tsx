@@ -276,3 +276,29 @@ export function AudioWaveIcon(props: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M5 12h14m-6-6 6 6-6 6" />
+    </StrokeIcon>
+  );
+}
+
+export function VideoIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="2" y="5" width="14" height="14" rx="3" />
+      <path d="m16 10 5-3v10l-5-3" />
+    </StrokeIcon>
+  );
+}
+
+export function ScreenIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M8 21h8m-4-4v4m-3-7 6-6m-4 0h4v4" />
+    </StrokeIcon>
+  );
+}

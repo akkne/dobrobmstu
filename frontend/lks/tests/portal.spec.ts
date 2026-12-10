@@ -57,6 +57,57 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
   });
 
+  test("overview puts compact deadlines and the day calendar in the first row", async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const deadlines = page.getByRole("region", { name: "Ближайшие дедлайны" });
+    const calendar = page.getByRole("region", { name: "Календарь", exact: true });
+    await expect(deadlines.getByRole("listitem")).toHaveCount(3);
+    await expect(calendar).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Заметки", exact: true })).toHaveCount(0);
+
+    const [deadlineBox, calendarBox] = await deadlines.evaluate(
+      (deadlineCard, calendarCard) => [deadlineCard, calendarCard].map((card) => {
+        const { top, bottom, width, height } = card.getBoundingClientRect();
+        return { top, bottom, width, height };
+      }),
+      await calendar.elementHandle(),
+    );
+    expect(deadlineBox.width).toBeCloseTo(calendarBox.width, 0);
+    if (isMobile) {
+      expect(calendarBox.top).toBeGreaterThan(deadlineBox.bottom);
+    } else {
+      expect(deadlineBox.top).toBeCloseTo(calendarBox.top, 0);
+      expect(deadlineBox.height).toBeCloseTo(calendarBox.height, 0);
+    }
+
+    const task = deadlines.getByRole("listitem").filter({ hasText: "Подготовиться к семинару" });
+    await expect(task.locator("time")).toBeVisible();
+    await task.getByRole("button", { name: /В плане.*\d{2}:\d{2}–\d{2}:\d{2}/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    const selectedDay = calendar.locator("time");
+    const firstDay = await selectedDay.getAttribute("datetime");
+    await calendar.getByRole("button", { name: "Следующий день" }).click();
+    await expect(selectedDay).not.toHaveAttribute("datetime", firstDay!);
+
+    await page.getByRole("button", { name: "Переключить язык" }).click();
+    const deadlinesEn = page.getByRole("region", { name: "Upcoming deadlines" });
+    const calendarEn = page.getByRole("region", { name: "Calendar", exact: true });
+    await expect(deadlinesEn.getByRole("button", { name: /Planned.*\d{2}:\d{2}/ }).first()).toBeVisible();
+    await deadlinesEn.getByRole("button", { name: /Edit task.*Подготовиться к семинару/ }).click();
+    await expect(page.getByRole("dialog").getByLabel("Title")).toHaveValue("Подготовиться к семинару");
+    await page.keyboard.press("Escape");
+
+    await calendarEn.getByRole("button", { name: "Previous day" }).click();
+    await expect(calendarEn.locator("time")).toHaveAttribute("datetime", firstDay!);
+    await calendarEn.getByRole("link", { name: "Open calendar" }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("calendar view modes and lesson detail navigation", async ({ page }) => {
     await page.goto("/calendar");
 
@@ -91,15 +142,49 @@ test.describe("Burmalstu LKS Portal E2E", () => {
   test("task creation, completion toggle, and AI workload plan apply/remove", async ({ page }) => {
     await page.goto("/study");
 
+    const tasks = page.getByRole("region", { name: "Задачи", exact: true });
+    const workload = page.getByRole("region", { name: "Распределение нагрузки", exact: true });
+    await expect(tasks.getByRole("button", { name: "Предстоит 3" })).toHaveAttribute("aria-pressed", "true");
+    await expect(tasks.getByRole("checkbox", { name: "Скачать расписание" })).toHaveCount(0);
+    await tasks.getByRole("button", { name: "Выполнено 1", exact: true }).click();
+    await expect(tasks.getByRole("checkbox", { name: "Скачать расписание" })).toBeChecked();
+
     await page.getByRole("button", { name: /Добавить задачу/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
+    await expect(dialog.getByText("Заполните обязательные поля.")).toBeVisible();
+    const deadline = await dialog.getByLabel("Срок сдачи").inputValue();
     await dialog.getByLabel(/Название/).fill("Лаба по архитектуре");
     await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
 
-    await expect(page.getByText("Лаба по архитектуре").first()).toBeVisible();
+    const added = tasks.getByRole("checkbox", { name: "Лаба по архитектуре" });
+    await expect(added).not.toBeChecked();
+    await expect(tasks.locator("time").first()).toHaveAttribute("datetime", deadline);
+    await expect(workload.getByText("Выполнено 1 из 5")).toBeVisible();
+    await added.press("Space");
+    await expect(tasks.getByRole("button", { name: "Предстоит 3" })).toBeFocused();
+    await expect(workload.getByText("Выполнено 2 из 5")).toBeVisible();
+    await expect(added).toHaveCount(0);
 
-    await page.goto("/planner");
+    await page.getByRole("button", { name: "Переключить язык" }).click();
+    const tasksEn = page.getByRole("region", { name: "Tasks", exact: true });
+    await tasksEn.getByRole("button", { name: "Completed 2", exact: true }).click();
+    await expect(tasksEn.getByRole("list")).toHaveCount(1);
+    const completed = tasksEn.getByRole("checkbox", { name: "Лаба по архитектуре" });
+    await expect(completed).toBeChecked();
+    await completed.press("Space");
+    await tasksEn.getByRole("button", { name: "Upcoming 4", exact: true }).click();
+    await tasksEn.getByRole("button", { name: /Edit task.*Лаба по архитектуре/ }).click();
+    await expect(dialog.getByLabel("Title")).toHaveValue("Лаба по архитектуре");
+    await dialog.getByLabel("Title").clear();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Fill in the required fields.")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: "Open planner" }).click();
+    await expect(page).toHaveURL(/\/planner$/);
+    await page.getByRole("button", { name: "Switch interface language" }).click();
     await page.getByRole("button", { name: /Добавить в календарь/ }).click();
     const preview = page.getByRole("dialog");
     await expect(preview).toBeVisible();
@@ -111,7 +196,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("button", { name: /Добавить в календарь/ })).toBeVisible();
   });
 
-  test("AI quick question, source navigation, and ticket draft workflow", async ({ page }) => {
+  test("AI quick question, source navigation, and support sign-in", async ({ page }) => {
     await page.goto("/ai");
 
     await page.getByRole("button", { name: /Когда следующая пара/ }).click();
@@ -126,13 +211,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
 
     await page.goto("/tickets");
-    await page.getByLabel(/Местоположение/).fill("Главный корпус, 322к");
-    await page.getByLabel(/Что нужно сделать/).fill("Не включается проектор на паре");
-    await page.getByRole("button", { name: /Предпросмотр черновика/ }).click();
-
-    await expect(page.getByText("Предпросмотр черновика")).toBeVisible();
-    await page.getByRole("button", { name: /Подтвердить и отправить/ }).click();
-    await expect(page.getByText("Не включается проектор на паре").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Войти", exact: true })).toHaveAttribute("href", "/auth#returnTo=%2Ftickets");
   });
 
   test("messenger chat selection and outgoing message", async ({ page }) => {

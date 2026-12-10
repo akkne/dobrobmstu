@@ -1,28 +1,27 @@
 services:
   live-lectures:
     networks: [live-media]
-    ports:
-      - "${LIVE_CAMERA_PORT:-8444}:8444/udp"
     environment:
-      LIVE_CAMERA_PORT: ${LIVE_CAMERA_PORT:-8444}
       Media__Janus: http://janus:8088/janus
       Media__JanusAdmin: http://janus:7088/admin
       Media__TurnHost: ${LIVE_MEDIA_IP:-127.0.0.1}
       Media__TurnTlsHost: ${LIVE_PUBLIC_HOST:-localhost}
       Media__TurnSecret: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
   janus:
+    restart: unless-stopped
     environment:
       LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:?Set LIVE_TURN_SECRET}
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.janus
-    command: ["--configs-folder=/etc/janus", "--nat-1-1=${LIVE_MEDIA_IP:-127.0.0.1}", "--keep-private-host", "--rtp-port-range=20000-20255", "--session-timeout=12"]
+    command: ["--configs-folder=/etc/janus", "--nat-1-1=${LIVE_MEDIA_IP:-127.0.0.1}", "--keep-private-host", "--rtp-port-range=20000-20511", "--session-timeout=12"]
     ports:
-      - "20000-20255:20000-20255/udp"
+      - "20000-20511:20000-20511/udp"
     networks:
       live-media:
         ipv4_address: 10.228.92.10
   coturn:
+    restart: unless-stopped
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.turn
@@ -49,7 +48,7 @@ services:
       - --listening-ip=10.228.92.11
       - --relay-ip=10.228.92.11
       - --min-port=21000
-      - --max-port=21255
+      - --max-port=22023
       - --no-multicast-peers
       - --log-file=stdout
     ports:
@@ -60,6 +59,7 @@ services:
       live-media:
         ipv4_address: 10.228.92.11
   turn-certificate:
+    restart: unless-stopped
     image: alpine:3.22
     depends_on: [live-edge]
     environment:
@@ -89,6 +89,7 @@ services:
       timeout: 1s
       retries: 30
   live-edge:
+    restart: unless-stopped
     depends_on: [lks, calling]
     build:
       context: ./infra/live-lectures

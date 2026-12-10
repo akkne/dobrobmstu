@@ -1,20 +1,37 @@
 "use client";
 
-import React from "react";
-import { Check, Pencil } from "lucide-react";
+import { Check, Clock3, Pencil } from "lucide-react";
 import { RoundButton } from "@/components/ui/Buttons";
+import { TODAY } from "@/lib/domain/demo-data";
+import type { PlanSlot } from "@/lib/domain/planner";
 import { tr } from "@/lib/i18n/dictionaries";
-import { dateShort, formatDuration } from "@/lib/i18n/format";
+import { clock, dateShort, formatDuration } from "@/lib/i18n/format";
 import type { PortalTask } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
-export function TaskRow({ task }: { task: PortalTask }) {
+interface TaskRowProps {
+  task: PortalTask;
+  groupedByDate?: boolean;
+  deadline?: {
+    nextSlot?: Pick<PlanSlot, "day" | "start" | "end">;
+    hasUnscheduledTime: boolean;
+  };
+}
+
+export function TaskRow({ task, groupedByDate = false, deadline }: TaskRowProps) {
   const { lang, effectiveRole, toggleTask, openDialog } = usePortal();
   const canEdit = !task.ownerGroup || effectiveRole === "lead";
+  const date = dateShort(task.date, lang);
+  const duration = formatDuration(task.minutes, lang);
+  const nextSlot = deadline?.nextSlot;
+  const highPriority = !task.done && task.priority === "high";
+  const description = [task.subject, task.description].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
-      <label className="flex min-h-[49px] flex-1 min-w-0 cursor-pointer items-center gap-2.5 px-2 py-2.5 transition-colors hover:bg-inset rounded-[12px]">
+    <div className={deadline ? "deadline-task grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 rounded-xl border pr-1.5" : "flex min-w-0 items-center gap-1"}>
+      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 ${
+        deadline ? "pt-2" : "min-h-[49px] py-2.5 transition-colors hover:bg-inset"
+      }`}>
         <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
           <input
             type="checkbox"
@@ -32,25 +49,36 @@ export function TaskRow({ task }: { task: PortalTask }) {
         </span>
         <span className="min-w-0 flex-1 wrap-anywhere">
           <span className="flex items-center gap-1.5 min-w-0">
-            {!task.done && task.priority === "high" && (
+            {highPriority && !groupedByDate && (
               <span
                 aria-hidden="true"
                 className="h-2 w-2 shrink-0 rounded-full bg-danger"
               />
             )}
-            <strong className={`block truncate font-semibold ${task.done ? "line-through text-ink-muted" : "text-ink"}`}>
+            <strong className={`font-semibold ${deadline ? "line-clamp-2 text-[14px]" : groupedByDate ? "text-sm" : "block truncate"} ${task.done ? "line-through text-ink-muted" : "text-ink"}`}>
               {task.title}
             </strong>
           </span>
-          {(task.subject || task.description) && (
-            <small className="block text-[13px] text-ink-muted">
-              {[task.subject, task.description].filter(Boolean).join(" · ")}
+          {(description || (groupedByDate && highPriority)) && (
+            <small className={deadline ? "block truncate text-[12px] text-ink-muted" : "block text-[13px] text-ink-muted"}>
+              {groupedByDate && highPriority && (
+                <span className="font-medium text-danger">
+                  {tr(lang, "Высокий приоритет", "High priority")}
+                  {description && <span className="text-ink-muted"> · </span>}
+                </span>
+              )}
+              {description}
             </small>
           )}
         </span>
-        {!task.done && (
+        {!task.done && groupedByDate && (
+          <span className="tabular-num shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-xs font-medium text-ink-secondary">
+            {duration}
+          </span>
+        )}
+        {!task.done && !groupedByDate && !deadline && (
           <span className="tabular-num shrink-0 text-right text-[12px] text-ink-muted">
-            {dateShort(task.date, lang)} · {formatDuration(task.minutes, lang)}
+            {date} · {duration}
             {task.priority === "high" ? ` · ${tr(lang, "Высокий приоритет", "High priority")}` : ""}
           </span>
         )}
@@ -58,6 +86,7 @@ export function TaskRow({ task }: { task: PortalTask }) {
       {canEdit && (
         <RoundButton
           ghost
+          className={deadline ? "col-start-2 row-span-2 row-start-1" : ""}
           aria-label={tr(
             lang,
             `Редактировать задачу «${task.title}»`,
@@ -67,6 +96,36 @@ export function TaskRow({ task }: { task: PortalTask }) {
         >
           <Pencil className="h-4 w-4 text-ink-muted" aria-hidden="true" />
         </RoundButton>
+      )}
+      {deadline && (
+        <div className="col-start-1 row-start-2 mb-1.5 ml-[2.375rem] flex min-h-6 flex-wrap items-center gap-x-2 gap-y-0.5 pr-1 text-[11px] text-accent-text">
+          <span className="tabular-num">
+            <time dateTime={task.date} className="font-semibold">{date}</time>
+            {" · "}{duration}
+            {task.date < TODAY && <span className="font-semibold text-danger"> · {tr(lang, "Просрочено", "Overdue")}</span>}
+            {task.date === TODAY && <span className="font-semibold"> · {tr(lang, "Сдать сегодня", "Due today")}</span>}
+            {task.priority === "high" && <> · {tr(lang, "Высокий приоритет", "High priority")}</>}
+          </span>
+          {nextSlot && (
+            <button
+              type="button"
+              onClick={() => openDialog("plan-task", task.id)}
+              className="tabular-num inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-md bg-accent-soft px-1.5 py-0.5 text-left font-semibold text-accent-text transition-colors hover:bg-selected"
+            >
+              <Clock3 className="size-3 shrink-0" aria-hidden="true" />
+              <span>
+                {tr(lang, "В плане", "Planned")} ·{" "}
+                {nextSlot.day !== task.date && <>{dateShort(nextSlot.day, lang)} · </>}
+                {clock(nextSlot.start)}–{clock(nextSlot.end)}
+              </span>
+            </button>
+          )}
+          {deadline.hasUnscheduledTime && (
+            <span className="basis-full font-medium text-danger">
+              {tr(lang, "Не хватает времени в плане", "Not enough time in the plan")}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
