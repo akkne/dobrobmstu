@@ -174,7 +174,9 @@ test("lecturer and student hear audio, share messages, remove and readmit a part
       .getByRole("button", { name: "Присоединиться", exact: true })
       .click();
     await expect(
-      teacherPage.getByText(student.displayName, { exact: true }),
+      teacherPage
+        .getByRole("complementary", { name: "Участники" })
+        .getByText(student.displayName, { exact: true }),
     ).toBeVisible();
     await expect(
       studentPage.getByRole("button", { name: /Участники.*2/ }),

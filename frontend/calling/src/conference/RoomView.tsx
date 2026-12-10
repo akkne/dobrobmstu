@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 import Link from "next/link";
 import { RoomAudio } from "../media/RoomAudio";
@@ -45,6 +44,13 @@ import s from "./room.module.css";
 
 type Panel = "participants" | "chat" | "invite";
 
+function initials(name: string): string {
+  return name.trim().split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 function formatClock(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -80,8 +86,12 @@ export function RoomView({
   const [fault, setFault] = useState("");
   const [presenceError, setPresenceError] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [audioLevel, setAudioLevel] = useState(0);
-  const [videoControls, setVideoControls] = useState<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const showAudioLevel = useCallback((level: number) => {
+    stageRef.current?.style.setProperty("--level", level.toFixed(3));
+  }, []);
+  const [cameraControl, setCameraControl] = useState<HTMLDivElement | null>(null);
+  const [shareControl, setShareControl] = useState<HTMLDivElement | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const sidebarClose = useRef<HTMLButtonElement>(null);
@@ -334,13 +344,7 @@ export function RoomView({
 
   const panelTitle = panel === "chat" ? t.chat : panel === "invite" ? t.invite : t.participants;
   const live = current.state === "live" && !closing;
-  const hostInitials = Array.from(current.host.displayName.trim().split(/\s+/))
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0]?.toUpperCase() ?? "")
-    .join("");
-  const haloStyle = {
-    "--level": audioLevel.toFixed(3),
-  } as CSSProperties;
+  const listeners = members.filter((member) => member.userId !== current.host.id);
 
   return (
     <main className={s.room}>
@@ -374,29 +378,53 @@ export function RoomView({
       )}
 
       <div className={s.layout}>
-        <div className={s.stage} inert={narrow && !!panel}>
-          <div className={s.speaker}>
-            <div className={s.avatarFrame} style={haloStyle}>
-              <span className={s.voiceHalo} aria-hidden="true" />
-              <div className={s.avatar} aria-hidden="true">
-                {hostInitials || "·"}
+        <div className={s.callPane} inert={narrow && !!panel}>
+          <div className={s.stage} ref={stageRef}>
+            <div className={s.presenterTile}>
+              <div className={s.speaker}>
+                <div className={s.avatarFrame}>
+                  <span className={s.voiceHalo} aria-hidden="true" />
+                  <div className={s.avatar} aria-hidden="true">
+                    {initials(current.host.displayName) || "·"}
+                  </div>
+                </div>
+                <div className={s.speakerName}>
+                  <h2>{current.host.displayName}</h2>
+                  <span>{t.host}</span>
+                </div>
               </div>
+              {live && (
+                <RoomVideo
+                  key={roomId + (host ? ":host" : ":listener")}
+                  roomId={roomId}
+                  host={host}
+                  language={language}
+                  request={request}
+                  controls={{ camera: cameraControl, screen: shareControl }}
+                />
+              )}
             </div>
-            <div className={s.speakerName}>
-              <h2>{current.host.displayName}</h2>
-              <span>{t.host}</span>
-            </div>
+            {listeners.length > 0 && (
+              <ul
+                className={s.stageParticipants}
+                aria-label={t.sceneParticipants}
+                tabIndex={0}
+              >
+                {listeners.map((member) => (
+                  <li className={s.participantTile} key={member.userId}>
+                    <span className={s.listenerAvatar} aria-hidden="true">
+                      {initials(member.displayName)}
+                    </span>
+                    <div className={s.tileName}>
+                      <span>{member.displayName}</span>
+                      {member.userId === user.id && <small>{t.you}</small>}
+                      {member.presence === "reconnecting" && <small>{t.reconnecting}</small>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {live && (
-            <RoomVideo
-              key={roomId + (host ? ":host" : ":listener")}
-              roomId={roomId}
-              host={host}
-              language={language}
-              request={request}
-              controls={videoControls}
-            />
-          )}
         </div>
 
         {live && (
@@ -470,9 +498,10 @@ export function RoomView({
                 role={host ? "host" : "listener"}
                 language={language}
                 request={request}
-                onLevel={setAudioLevel}
+                onLevel={showAudioLevel}
               />
-              {host && <div ref={setVideoControls} className={s.videoControls} />}
+              {host && <div ref={setCameraControl} className={s.videoControls} />}
+              {host && <div ref={setShareControl} className={s.videoControls} />}
             </div>
           )}
           <nav className={s.bar} aria-label={t.details}>
