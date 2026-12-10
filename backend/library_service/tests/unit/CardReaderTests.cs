@@ -42,6 +42,15 @@ public sealed class CardReaderTests
         Assert.Equal("catalog", book.Record.AccessType);
     }
 
+    [Fact]
+    public void Read_WhenCardContainsInvalidUnicode_RejectsCard()
+    {
+        using var card = JsonDocument.Parse("""
+            {"id":"594268","url":"https://library.bmstu.ru/Catalog/Details/594268","title":"\ud800","authors":["Author"]}
+            """);
+        Assert.Equal("invalid_record", Assert.Throws<InvalidDataException>(() => CardReader.Read(card.RootElement, Now)).Message);
+    }
+
     [Theory]
     [InlineData("https://library.bmstu.ru/Catalog/Details/1235", "\"Author\"", "card_url")]
     [InlineData("http://library.bmstu.ru/Catalog/Details/1234", "\"Author\"", "card_url")]

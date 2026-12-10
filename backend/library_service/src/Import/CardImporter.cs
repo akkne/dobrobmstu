@@ -60,7 +60,7 @@ internal sealed class CardImporter(IServiceScopeFactory scopes, IOptions<Catalog
         }
         var bytes = new byte[stream.Length];
         await stream.ReadExactlyAsync(bytes, ct);
-        if (stream.ReadByte() != -1) return; // A collector is still writing this file.
+        if (stream.Length != bytes.Length) return; // A collector is still writing this file.
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
         if (_processed.GetValueOrDefault(path) == hash) return;
 
@@ -87,13 +87,10 @@ internal sealed class CardImporter(IServiceScopeFactory scopes, IOptions<Catalog
 
     private async Task ImportCardAsync(string file, JsonElement card, CancellationToken ct)
     {
-        string? id = null;
+        var id = ReportId(card);
         string reason;
         try
         {
-            if (card.ValueKind == JsonValueKind.Object && card.TryGetProperty("id", out var field) &&
-                field.ValueKind is JsonValueKind.Number or JsonValueKind.String && field.ToString() is { Length: <= 24 } value)
-                id = value;
             var incoming = CardReader.Read(card, clock.GetUtcNow());
             await using var scope = scopes.CreateAsyncScope();
             var result = await scope.ServiceProvider.GetRequiredService<ICatalogWriter>().ImportAsync(incoming, ct);
@@ -109,6 +106,17 @@ internal sealed class CardImporter(IServiceScopeFactory scopes, IOptions<Catalog
         }
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(card.GetRawText())));
         await ReportAsync(file, id, hash, reason, ct);
+    }
+
+    private static string? ReportId(JsonElement card)
+    {
+        try
+        {
+            return card.ValueKind == JsonValueKind.Object && card.TryGetProperty("id", out var field) &&
+                field.ValueKind is JsonValueKind.Number or JsonValueKind.String && field.ToString() is { Length: <= 24 } value
+                ? value : null;
+        }
+        catch (InvalidOperationException) { return null; }
     }
 
     private async Task ReportAsync(string file, string? id, string hash, string reason, CancellationToken ct)

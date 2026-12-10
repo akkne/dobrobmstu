@@ -37,7 +37,8 @@ internal static class LibraryEndpoints
     {
         var query = new BookQuery(q?.Trim(), year, subject?.Trim(), page ?? 1, pageSize ?? 25);
         if (query.Page is < 1 or > 1_000_000 || query.PageSize is < 1 or > 100 ||
-            query.Year is < 1400 or > 2200 || query.Search is { Length: > 200 } || query.Subject is { Length: > 160 })
+            query.Year is < 1400 or > 2200 || query.Search is { Length: > 200 } || query.Subject is { Length: > 160 } ||
+            query.Search?.Any(char.IsControl) == true || query.Subject?.Any(char.IsControl) == true)
             return Results.BadRequest(new { code = "invalid_filter" });
         return Results.Ok(await catalog.ListAsync(query, ct));
     }

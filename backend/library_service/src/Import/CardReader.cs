@@ -11,7 +11,8 @@ public static class CardReader
         if (data.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("card_type");
 
-        ValidateJson(data);
+        try { ValidateJson(data); }
+        catch (InvalidOperationException ex) { throw new InvalidDataException("invalid_record", ex); }
         var id = "bmstu-" + Field(data, "id");
         if (!LibraryRecordRules.BmstuId(id))
             throw new InvalidDataException("card_id");
