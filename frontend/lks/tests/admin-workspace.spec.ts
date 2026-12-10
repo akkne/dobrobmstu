@@ -6,7 +6,7 @@ const admin = { id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718", email: "admin@exampl
 const updatedAt = "2026-12-10T12:00:00Z";
 const from = "2026-12-09T12:00:00Z";
 const previousFrom = "2026-12-08T12:00:00Z";
-const period = { opened: 1, closed: 0, reopened: 0, replied: 0, meanReplyHours: null, meanResolutionHours: null,
+const period = { opened: 1, closed: 0, reopened: 0, replied: 0, closedTickets: 0, reopenedAfterClose: 0, meanReplyHours: null, meanResolutionHours: null,
   aiKept: 1, aiWithdrawn: 0, aiAnswered: 1, aiUnavailable: 0 };
 
 test("administrator filters a queue, assigns a ticket and replies in RU and EN", async ({ page }) => {

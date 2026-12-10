@@ -49,7 +49,7 @@ const threadSchema = z.object({
 });
 
 const workPeriodSchema = z.object({
-  opened: count, closed: count, reopened: count, replied: count, meanReplyHours: z.number().nullable(),
+  opened: count, closed: count, reopened: count, replied: count, closedTickets: count, reopenedAfterClose: count, meanReplyHours: z.number().nullable(),
   meanResolutionHours: z.number().nullable(), aiKept: count, aiWithdrawn: count, aiAnswered: count, aiUnavailable: count,
 });
 

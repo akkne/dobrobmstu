@@ -100,13 +100,18 @@ internal sealed class WorkStore(SupportDb db) : IWorkStore
                 Count = g.Count(),
                 Hours = g.Average(x => (x.FirstReplyAt!.Value - (x.DecidedAt ?? x.CreatedAt)).TotalHours)
             }).SingleOrDefaultAsync(ct);
-        var closed = await db.WorkEntries.Where(x => x.Action == "close" && x.CreatedAt >= from && x.CreatedAt < to)
-            .Join(Kept, entry => entry.TicketId, ticket => ticket.Id,
+        var closures = db.WorkEntries.Where(x => x.Action == "close" && x.CreatedAt >= from && x.CreatedAt < to);
+        var closed = await closures.Join(Kept, entry => entry.TicketId, ticket => ticket.Id,
                 (entry, ticket) => new { entry.CreatedAt, OpenedAt = ticket.DecidedAt ?? ticket.CreatedAt })
             .GroupBy(_ => 1).Select(g => new { Count = g.Count(), Hours = g.Average(x => (x.CreatedAt - x.OpenedAt).TotalHours) })
             .SingleOrDefaultAsync(ct);
         var reopened = await db.WorkEntries.CountAsync(x => (x.Action == "reopen" || x.Action == "unresolved") &&
             x.CreatedAt >= from && x.CreatedAt < to, ct);
+        var closedTickets = await closures.Select(x => x.TicketId).Distinct().CountAsync(ct);
+        var reopenedAfterClose = await closures.Where(close => db.WorkEntries.Any(entry =>
+                entry.TicketId == close.TicketId && entry.Revision > close.Revision && entry.CreatedAt < to &&
+                (entry.Action == "reopen" || entry.Action == "unresolved")))
+            .Select(x => x.TicketId).Distinct().CountAsync(ct);
         var ai = await db.Tickets.Where(x => x.OwnerId != null &&
                 (x.DecidedAt >= from && x.DecidedAt < to || x.AiCompletedAt >= from && x.AiCompletedAt < to))
             .GroupBy(_ => 1).Select(g => new
@@ -116,7 +121,7 @@ internal sealed class WorkStore(SupportDb db) : IWorkStore
                 Answered = g.Count(x => x.AiOutcome == SupportRules.Ready && x.AiCompletedAt >= from && x.AiCompletedAt < to),
                 Unavailable = g.Count(x => x.AiOutcome == SupportRules.Unavailable && x.AiCompletedAt >= from && x.AiCompletedAt < to)
             }).SingleOrDefaultAsync(ct);
-        return new(opened, closed?.Count ?? 0, reopened, firstReplies?.Count ?? 0, firstReplies?.Hours, closed?.Hours,
+        return new(opened, closed?.Count ?? 0, reopened, firstReplies?.Count ?? 0, closedTickets, reopenedAfterClose, firstReplies?.Hours, closed?.Hours,
             ai?.Kept ?? 0, ai?.Withdrawn ?? 0, ai?.Answered ?? 0, ai?.Unavailable ?? 0);
     }
 

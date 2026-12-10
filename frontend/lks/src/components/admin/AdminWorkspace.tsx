@@ -138,6 +138,7 @@ export function AdminWorkspace({ lang, actor, newsEditorUrl }: { lang: Language;
 
 function WorkSummary({ lang, work, open }: { lang: Language; work: WorkOverview; open: (filter: SupportFilter) => void }) {
   const ru = lang === "ru";
+  const percent = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 1 });
   const hours = (value: number | null) => value === null ? "—" : new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value);
   return <>
     <div className="flex flex-wrap gap-2">
@@ -159,6 +160,9 @@ function WorkSummary({ lang, work, open }: { lang: Language; work: WorkOverview;
         <dd>{hours(work.current.meanReplyHours)} · {work.current.replied} {ru ? "ответов" : "replies"}</dd></div>
       <div><dt className="text-ink-muted">{ru ? "Среднее до решения, ч" : "Average hours to resolution"}</dt>
         <dd>{hours(work.current.meanResolutionHours)} · {work.current.closed} {ru ? "закрытий" : "closures"}</dd></div>
+      <div><dt className="text-ink-muted">{ru ? "Доля переоткрытых после закрытия" : "Reopened after closure"}</dt>
+        <dd>{work.current.closedTickets ? percent.format(work.current.reopenedAfterClose / work.current.closedTickets) : "—"}
+          {" · "}{work.current.reopenedAfterClose}/{work.current.closedTickets}</dd></div>
     </dl>
     <div className="grid gap-2 border-t border-glass-border pt-3">
       <h4 className="font-semibold">{ru ? "Справка ИИ по обращениям" : "AI guidance for support requests"}</h4>

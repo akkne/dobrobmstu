@@ -177,6 +177,8 @@ public sealed class TicketTests
             Assert.Equal(1, summary.Current.Opened);
             Assert.Equal(1, summary.Current.Closed);
             Assert.Equal(1, summary.Current.Reopened);
+            Assert.Equal(1, summary.Current.ClosedTickets);
+            Assert.Equal(1, summary.Current.ReopenedAfterClose);
             Assert.Equal(1, summary.Current.Replied);
             Assert.Equal(1, summary.Current.AiUnavailable);
             Assert.Equal(30, summary.Current.MeanReplyHours);
