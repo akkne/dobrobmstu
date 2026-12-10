@@ -141,7 +141,9 @@ export function CalendarView() {
           type="button"
           onClick={() => handleEventClick(item)}
           aria-label={ariaName}
-          className={`cal-agenda-card kind-${item.kind} my-1 flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left cursor-pointer ${
+          className={`cal-agenda-card kind-${item.kind} ${
+            item.kind === "planned" ? "is-planned" : ""
+          } ${item.room === null && item.action === "lesson" ? "is-online" : ""} my-1 flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left cursor-pointer ${
             item.status === "cancelled" ? "opacity-65 line-through" : ""
           }`}
         >
@@ -176,7 +178,7 @@ export function CalendarView() {
         }
         className={`cal-event-card kind-${item.kind} ${
           item.kind === "planned" ? "is-planned" : ""
-        } ${item.room === null ? "is-online" : ""} ${
+        } ${item.room === null && item.action === "lesson" ? "is-online" : ""} ${
           item.status === "moved" ? "is-moved" : ""
         } ${
           item.status === "cancelled" ? "is-cancelled" : ""
@@ -591,10 +593,14 @@ export function CalendarView() {
               <div className="flex flex-wrap items-center gap-3.5 px-0.5 pt-2.5 text-[12px] text-ink-muted">
                 {legendKinds.map((kind) => (
                   <span key={kind} className={`kind-${kind} inline-flex items-center gap-1.5`}>
-                    <span className="cal-swatch inline-block h-2 w-2 rounded-[3px]" aria-hidden="true" />
+                    <span className="cal-swatch inline-block h-2.5 w-2.5 rounded-full" aria-hidden="true" />
                     {word(lang, KIND_LABELS[kind])}
                   </span>
                 ))}
+                <span className="kind-online inline-flex items-center gap-1.5">
+                  <span className="cal-swatch inline-block h-2.5 w-2.5 rounded-full" aria-hidden="true" />
+                  {tr(lang, "Онлайн", "Online")}
+                </span>
               </div>
             </>
           )}

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Clock } from "lucide-react";
+import { Clock, Plus } from "lucide-react";
 import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
 import { PlanPanel } from "@/components/shared/PlanPanel";
+import { WorkloadAnalytics } from "@/components/shared/WorkloadAnalytics";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -13,17 +14,32 @@ import { TODAY } from "@/lib/domain/demo-data";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function PlannerView() {
-  const { authMode, ssoUser, lang } = usePortal();
+  const { authMode, ssoUser, lang, openDialog } = usePortal();
+  const addAction = (
+    <PrimaryPill onClick={() => openDialog("new-task")}>
+      <Plus className="size-4" aria-hidden="true" />
+      {tr(lang, "Добавить задачу", "Add task")}
+    </PrimaryPill>
+  );
+
   if (authMode === "live" && ssoUser) {
-    return <div className="grid gap-5">
-      <PageHeader title={tr(lang, "Распределение нагрузки", "Workload planning")} backHref="/study" backLabel={tr(lang, "Учёба", "Study")} />
-      <LivePersonalPlanner key={ssoUser.id} lang={lang} />
-    </div>;
+    return (
+      <div className="grid gap-5">
+        <PageHeader
+          title={tr(lang, "Распределение нагрузки", "Workload planning")}
+          backHref="/study"
+          backLabel={tr(lang, "Учёба", "Study")}
+          actions={addAction}
+        />
+        <WorkloadAnalytics />
+        <LivePersonalPlanner key={ssoUser.id} lang={lang} />
+      </div>
+    );
   }
-  return <DemoPlannerView />;
+  return <DemoPlannerView addAction={addAction} />;
 }
 
-function DemoPlannerView() {
+function DemoPlannerView({ addAction }: { addAction: React.ReactNode }) {
   const { lang, plannerPrefs, savePlannerPrefs } = usePortal();
   const [start, setStart] = useState(plannerPrefs.start);
   const [end, setEnd] = useState(plannerPrefs.end);
@@ -36,7 +52,10 @@ function DemoPlannerView() {
         title={tr(lang, "Распределение нагрузки", "Workload planning")}
         backHref="/study"
         backLabel={tr(lang, "Учёба", "Study")}
+        actions={addAction}
       />
+
+      <WorkloadAnalytics />
 
       <div className="overview-reveal grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         <InteractiveCard rim dotGrid tilt={false} accent="teal" className="grid gap-4">
