@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -107,7 +108,10 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
     public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct)
     {
         var prefix = Telegram ? "/internal/v1/telegram" : "/api/v1";
-        var path = $"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(period.Start.Stamp())}&to={Uri.EscapeDataString(period.End.Stamp())}";
+        const string scheduleFormat = "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz";
+        var from = period.Start.ToString(scheduleFormat, CultureInfo.InvariantCulture);
+        var to = period.End.ToString(scheduleFormat, CultureInfo.InvariantCulture);
+        var path = $"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(from)}&to={Uri.EscapeDataString(to)}";
         var records = await ReadPagesAsync("Scheduling", path, ct);
         try
         {
