@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ApiError, userSchema, type User } from "../api/client";
 import { useAction, useSettings } from "../state";
 import { ActionState, Button, Card, Field, Label, Page, Row } from "../ui";
+import { emptyStudentProfile, StudentProfileFields, studentProfileComplete } from "./StudentProfile";
 
 type Mode = "login" | "register" | "forgot" | "resend" | "confirm" | "support";
 const resetLinkSchema = z.object({
@@ -16,7 +17,8 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   const { t, lang, setLang, api } = useSettings();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const [detailsStep, setDetailsStep] = useState(false);
+  const [studentProfile, setStudentProfile] = useState(emptyStudentProfile);
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [result, setResult] = useState("");
@@ -41,7 +43,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
   };
   const valid = (!needsEmail || z.string().email().safeParse(email.trim()).success) &&
     (!needsPassword || password.length >= (mode === "login" ? 1 : 12)) &&
-    (mode !== "register" || Boolean(displayName.trim())) &&
+    (!detailsStep || studentProfileComplete(studentProfile)) &&
     (mode !== "confirm" || Boolean(token.trim())) && (mode !== "support" || Boolean(description.trim()));
 
   const submit = () => action.run(async () => {
@@ -53,7 +55,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
     }
     if (mode === "register") {
       const account = await api.request("/users", userSchema, {
-        ...publicPost, body: { email: address, displayName: displayName.trim(), password },
+        ...publicPost, body: { email: address, password, studentProfile },
       });
       setResult(account.role === "student"
         ? t("Учётная запись создана. Войдите в портал.", "Account created. Sign in to continue.")
@@ -93,6 +95,7 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
 
   function changeMode(next: Mode, keepResult = false) {
     setMode(next);
+    setDetailsStep(false);
     setPassword("");
     setToken("");
     setReceipt(null);
@@ -105,19 +108,24 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
       <Label kind="title">burmalstu</Label>
       <Button label={lang === "ru" ? "English" : "Русский"} onPress={() => setLang(lang === "ru" ? "en" : "ru")} />
     </Row>
-    <Card title={modes[mode]}>
+    <Card title={detailsStep ? t("Учебные данные", "Study details") : modes[mode]}>
+      {mode === "register" && <Label kind="muted">{detailsStep
+        ? t("Шаг 2 из 2", "Step 2 of 2") : t("Шаг 1 из 2", "Step 1 of 2")}</Label>}
       {!!result && <Label kind="accent">{result}</Label>}
       {mode === "forgot" && <Label>{t(
         "Откройте привязанного бота и нажмите Start, чтобы получить ссылку. Если привязки нет или Telegram недоступен, оставьте заявку.",
         "Open the linked bot and tap Start to get a reset link. If Telegram is unlinked or unavailable, send a support request.",
       )}</Label>}
-      {needsEmail && !receipt && <Field label={mode === "support" ? t("Email для ответа", "Contact email") : t("Почта", "Email")}
+      {needsEmail && !receipt && !detailsStep && <Field label={mode === "support" ? t("Email для ответа", "Contact email") : t("Почта", "Email")}
         value={email} onChangeText={setEmail}
         autoCapitalize="none" keyboardType="email-address" autoComplete="email" editable={!action.busy} maxLength={254} />}
-      {mode === "register" && <Field label={t("Имя", "Name")} value={displayName} onChangeText={setDisplayName} maxLength={100} />}
+      {detailsStep && <StudentProfileFields value={studentProfile} disabled={action.busy} onChange={(value) => {
+        setStudentProfile(value);
+        action.clearError();
+      }} />}
       {mode === "confirm" && <Field label={t("Код из письма", "Email token")} value={token} onChangeText={setToken}
         autoCapitalize="none" secureTextEntry />}
-      {needsPassword && <Field label={t("Пароль", "Password")} value={password} onChangeText={setPassword}
+      {needsPassword && !detailsStep && <Field label={t("Пароль", "Password")} value={password} onChangeText={setPassword}
         secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} maxLength={128} />}
       {mode === "support" && !receipt && <>
         <Field label={t("Опишите проблему со входом", "Describe the sign-in issue")} value={description}
@@ -127,8 +135,13 @@ export function Auth({ onLogin }: { onLogin: (user: User) => void }) {
       </>}
       {receipt ? <Label kind="accent">{t("Заявка принята. Номер заявки", "Request received. Request ID")} {receipt}</Label> : <>
         <ActionState action={action} />
-        <Button primary label={submitLabels[mode] ?? t("Продолжить", "Continue")}
-          disabled={!valid || action.busy} onPress={() => void submit()} />
+        <Button primary label={submitLabels[mode] ?? (detailsStep ? t("Создать аккаунт", "Create account") : t("Продолжить", "Continue"))}
+          disabled={!valid || action.busy} onPress={() => {
+            if (mode === "register" && !detailsStep) setDetailsStep(true);
+            else void submit();
+          }} />
+        {detailsStep && <Button label={t("Назад", "Back")} disabled={action.busy}
+          onPress={() => { setDetailsStep(false); action.clearError(); }} />}
       </>}
       {mode === "forgot" && <Button label={t("Оставить заявку в поддержку", "Contact support")}
         disabled={action.busy} onPress={() => changeMode("support")} />}

@@ -55,13 +55,13 @@ export async function loginSso(
 
 export async function registerSso(
   email: string,
-  displayName: string,
   password: string,
+  studentProfile: StudentProfileDraft,
   lang: Language,
 ): Promise<SsoUser> {
   return apiJson("/api/v1/users", SsoUserSchema, {
     method: "POST",
-    body: { email, displayName, password },
+    body: { email, password, studentProfile },
     lang,
   });
 }
@@ -179,5 +179,35 @@ export function fetchProfileDetails(lang: Language, signal?: AbortSignal) {
 export function updateProfileDetails(contactEmail: string, avatar: string, lang: Language) {
   return apiJson("/api/v1/users/me/details", ProfileDetailsSchema, {
     lang, method: "PATCH", body: { contactEmail, avatar },
+  });
+}
+
+export const studyModes = ["fullTime", "partTime", "correspondence"] as const;
+const StudentProfileSchema = z.object({
+  fullName: z.string(),
+  groupId: z.string(),
+  groupName: z.string(),
+  studentIdNumber: z.string(),
+  studyMode: z.enum(studyModes),
+});
+const StudentProfileEnvelope = z.object({ studentProfile: StudentProfileSchema.nullable() });
+const studentProfilePath = "/api/v1/users/me/student-profile";
+
+export type StudentProfile = z.infer<typeof StudentProfileSchema>;
+export type StudentProfileDraft = Pick<StudentProfile, "fullName" | "studentIdNumber"> & {
+  group: string;
+  studyMode: StudentProfile["studyMode"] | "";
+};
+
+export async function fetchStudentProfile(lang: Language, signal: AbortSignal): Promise<StudentProfile | null> {
+  const { studentProfile } = await apiJson(studentProfilePath, StudentProfileEnvelope, { lang, signal });
+  return studentProfile;
+}
+
+export function updateStudentProfile(
+  draft: StudentProfileDraft, lang: Language, signal: AbortSignal,
+): Promise<StudentProfile> {
+  return apiJson(studentProfilePath, StudentProfileSchema, {
+    method: "PATCH", body: draft, lang, signal,
   });
 }

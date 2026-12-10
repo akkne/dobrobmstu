@@ -96,9 +96,13 @@ test("unified SSO returns both sign-in and registration to the same invitation",
     await registerPage.getByRole("button", { name: "Register", exact: true }).click();
     await expect(registerPage.getByRole("heading", { name: "Register for Burmalstu" })).toBeVisible();
     expect(new URLSearchParams(new URL(registerPage.url()).hash.slice(1)).get("returnTo")).toBe(destination);
-    await registerPage.getByLabel("Display name").fill("New listener E2E");
     await registerPage.getByLabel("Email").fill(`new-${randomUUID()}@example.test`);
     await registerPage.getByLabel("Password").fill(password);
+    await registerPage.getByRole("button", { name: "Continue" }).click();
+    await registerPage.getByLabel("Full name").fill("New listener E2E");
+    await registerPage.getByLabel("Study group").fill("иу5 – 12/4");
+    await registerPage.getByLabel("Student ID number").fill("000123");
+    await registerPage.getByRole("radio", { name: "Full-time", exact: true }).check();
     await registerPage.getByRole("button", { name: "Create account" }).click();
     await expect(registerPage).toHaveURL(url.origin + url.pathname + url.search);
     expect(await registerPage.evaluate(() => sessionStorage.getItem("test-arrival"))).toBe(url.href);

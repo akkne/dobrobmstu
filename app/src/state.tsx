@@ -55,6 +55,8 @@ export function errorText(error: unknown, t: Settings["t"]) {
     idempotency_conflict: ["Параметры брони изменились. Выполните поиск ещё раз.", "The reservation changed. Search again to start a new booking."],
     attachment_invalid: ["Выберите файл с допустимым именем размером до 256 КБ.", "Choose a file up to 256 KB with a valid name."],
     invalid_input: ["Проверьте заполненные поля.", "Check the form fields."],
+    study_group_not_found: ["Группа не найдена. Проверьте её название.", "Study group not found. Check the group name."],
+    study_group_catalog_unavailable: ["Справочник групп недоступен. Попробуйте позже.", "The study group catalog is unavailable. Try again later."],
     invalid_preferences: ["Интервал напоминания должен быть от 0 до 1440 минут.", "Reminder lead time must be between 0 and 1440 minutes."],
     unavailable: ["Раздел временно недоступен.", "This section is temporarily unavailable."],
   };

@@ -15,8 +15,9 @@ public static class Endpoints
         api.AddEndpointFilter<TransactionFilter>();
 
         var guest = api.MapGroup("").RequireRateLimiting(HttpConfiguration.PublicPolicy);
-        guest.MapPost(ApiRoutes.Users, (RegisterInput input, IAccountService service) =>
-            Results.Json(service.Register(input.Email, input.DisplayName, input.Password, Role.Student), statusCode: StatusCodes.Status201Created));
+        guest.MapPost(ApiRoutes.Users, async (RegisterInput input, IAccountService service, CancellationToken ct) =>
+            Results.Json(await service.RegisterStudentAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), ct),
+                statusCode: StatusCodes.Status201Created));
         guest.MapPost(ApiRoutes.Session, (LoginInput input, ISessionService service, CancellationToken ct) =>
             service.LoginAsync(input.Login, input.Password, ct));
         guest.MapPost(ApiRoutes.Refresh, (RefreshInput input, ISessionService service, CancellationToken ct) =>
@@ -45,6 +46,10 @@ public static class Endpoints
         member.AddEndpointFilter<AuthenticationFilter>();
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
+        member.MapGet(ApiRoutes.MyStudentProfile, (Caller caller) =>
+            new { studentProfile = StudentProfile.From(caller.Account) });
+        member.MapPatch(ApiRoutes.MyStudentProfile, (StudentProfileInput input, Caller caller, IAccountService service, CancellationToken ct) =>
+            service.UpdateStudentProfileAsync(caller.Account, input.ToDraft(), ct));
         member.MapGet(ApiRoutes.MyProfile + "/details", (Caller caller) =>
             new ProfileDetails(caller.Account.ContactEmail, caller.Account.Avatar));
         member.MapPatch(ApiRoutes.MyProfile + "/details", (ProfileDetailsInput input, Caller caller) =>

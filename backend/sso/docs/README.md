@@ -17,6 +17,10 @@ Compose сохраняет БД в томе sso-data и выполняет ми�
 
 Первого администратора создаёт оператор. Задайте `SSO_ADMIN_EMAIL` и `SSO_ADMIN_PASSWORD` в окружении оболочки и выполните `docker compose --project-directory . -f infra/compose/compose.yaml run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin`. Повтор для занятого адреса завершается ошибкой. Публичная регистрация создаёт только студентов.
 
+## Учебные данные
+
+На втором шаге регистрации SSO проверяет введённую группу через Portal Service. Compose задаёт `StudyGroupCatalog__BaseUrl=http://portal-service:8080`. Для прямого запуска настройте адрес работающего Portal Service, например `StudyGroupCatalog__BaseUrl=http://127.0.0.1:8004`. Учебные данные можно заполнить и изменить после входа. Прежняя регистрация API с отображаемым именем поддерживается для старых клиентов. [HTTP-контракт](api-schema.md#учебные-данные) · [Запуск справочника](../../portal_service/docs/README.md)
+
 ## Тестовая почта
 
 `SSO_EMAIL_ENABLED=false` разрешает локальный вход без почты. Запрос письма подтверждения отвечает 202 без выпуска кода. Для проверки подтверждения почты установите `true` и пересоздайте SSO командой `docker compose --project-directory . -f infra/compose/compose.yaml up -d sso`. Мок платёжного сервиса сохраняет письма в локальном ящике PostgreSQL. Для просмотра письма синтетического пользователя откройте psql:

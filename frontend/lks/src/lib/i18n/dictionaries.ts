@@ -100,6 +100,11 @@ export const SHORT_DOCK_LABELS: Record<string, [string, string]> = {
 export function mapApiErrorMessage(code: string, lang: Language, fallback?: string): string {
   const table: Record<string, [string, string]> = {
     invalid_input: ["Проверьте введённые данные.", "Check the information you entered."],
+    study_group_not_found: ["Группа не найдена. Проверьте её название.", "Study group not found. Check the group name."],
+    study_group_catalog_unavailable: [
+      "Справочник групп недоступен. Попробуйте позже.",
+      "The study group catalog is unavailable. Try again later.",
+    ],
     invalid_credentials: ["Неверный email или пароль.", "Invalid email or password."],
     email_unconfirmed: [
       "Электронная почта не подтверждена. Отправьте письмо повторно.",
