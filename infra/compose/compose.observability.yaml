@@ -1,0 +1,52 @@
+services:
+  api-gateway:
+    networks: [telemetry]
+    environment:
+      Telemetry__Enabled: "true"
+      Telemetry__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+      Telemetry__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      OTEL_METRIC_EXPORT_INTERVAL: "10000"
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+    volumes:
+      - ./infra/observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [telemetry, sso-api]
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: [-config.file=/etc/loki/portal.yaml]
+    volumes:
+      - ./infra/observability/loki.yaml:/etc/loki/portal.yaml:ro
+      - loki-data:/loki
+    networks: [telemetry]
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set a local Grafana password}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-13001}:3000"
+    volumes:
+      - ./infra/observability/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infra/observability/grafana/dashboards/provider.yaml:/etc/grafana/provisioning/dashboards/portal.yaml:ro
+      - ./infra/observability/grafana/dashboards/portal.json:/etc/grafana/portal/portal.json:ro
+      - grafana-data:/var/lib/grafana
+    networks: [telemetry]
+
+networks:
+  telemetry:
+
+volumes:
+  prometheus-data:
+  loki-data:
+  grafana-data:
