@@ -5,6 +5,12 @@ import { File } from "expo-file-system";
 import { z } from "zod";
 import { ApiError, userSchema } from "../api/client";
 import { GroupPicker } from "./GroupPicker";
+import { booking, items, query } from "../api/contracts";
+import { readConversations } from "../api/messenger";
+import { readWorkTasks } from "../api/workload";
+import { addDays, today, weekStart } from "../dates";
+import { loadSchedule } from "../schedule";
+import { Telegram } from "./Notifications";
 import { titles } from "../navigation";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { StudentProfileCard } from "./StudentProfile";
@@ -12,7 +18,7 @@ import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useCon
 
 export function Profile() {
   const { t, api } = useSettings();
-  const { user, group, setUser, navigate, signOut } = usePortal();
+  const { user, groupName, setUser, navigate, signOut } = usePortal();
   const [displayName, setName] = useState(user.displayName);
   const [success, setSuccess] = useState(false);
   const action = useAction();
@@ -24,7 +30,7 @@ export function Profile() {
     <Card title={user.displayName}>
       <Label kind="accent">{role}</Label>
       <Entry title={t("Почта SSO", "SSO email")} detail={user.email} />
-      <Entry title={t("Группа", "Study group")} detail={group}
+      <Entry title={t("Группа", "Study group")} detail={groupName || t("Группа не выбрана", "No group selected")}
         onPress={() => navigate({ name: "groups" })} />
       <Field label={t("Отображаемое имя", "Display name")} value={displayName} maxLength={100}
         onChangeText={(name) => { setName(name); setSuccess(false); }} />
@@ -37,6 +43,11 @@ export function Profile() {
       <ActionState action={action} />
     </Card>
     {(user.role === "student" || user.role === "lead") && <StudentProfileCard key={user.id} accountId={user.id} />}
+    <ProfileSummary />
+    <Card title={t("Уведомления", "Notifications")}>
+      <Entry title={t("Изменения расписания и напоминания", "Schedule changes and reminders")} onPress={() => navigate({ name: "noticeSettings" })} />
+    </Card>
+    <Telegram />
     <Card title={t("Контакты и фото", "Contacts and photo")}>
       <Data resource={details}>{(value) => <ProfileDetails key={JSON.stringify(value)}
         initial={value} refresh={details.retry} />}</Data>
@@ -52,6 +63,38 @@ export function Profile() {
         onPress={() => confirm(t("Завершить все сеансы?", "End all sessions?"), () => void action.run(() => signOut(true)))} />
     </Card>
   </Page>;
+}
+
+function ProfileSummary() {
+  const { api, lang, t } = useSettings();
+  const { user, groupName, navigate } = usePortal();
+  const start = weekStart(today());
+  const scope = [lang, user.id, groupName, start].join(":");
+  const classes = useResource(async () => groupName
+    ? (await loadSchedule(api, groupName, start, addDays(start, 7))).filter(l => l.status !== "cancelled").length : 0, scope);
+  const tasks = useResource(async () => (await readWorkTasks(api)).filter(task => task.status !== "done").length, scope);
+  const chats = useResource(async () => (await readConversations(api, user.id)).threads.filter(thread => thread.unread).length, scope);
+  const requests = useResource(async () => {
+    let count = 0;
+    let cursor: string | undefined;
+    const visited = new Set<string>();
+    do {
+      const page = await api.request(query("/requests", { cursor, limit: 100 }), items(booking));
+      count += page.items.filter(item => item.status === "pending" || item.status === "approved").length;
+      cursor = page.nextCursor ?? undefined;
+      if (cursor && visited.has(cursor)) throw new ApiError(502, "bad_response");
+      if (cursor) visited.add(cursor);
+    } while (cursor);
+    return count;
+  }, scope);
+  const metrics = [
+    { title: t("Пар на неделе", "Weekly classes"), data: classes, name: "calendar" },
+    { title: t("Открытые задачи", "Open tasks"), data: tasks, name: "tasks" },
+    { title: t("Непрочитанные чаты", "Unread chats"), data: chats, name: "messages" },
+    { title: t("Активные заявки", "Active requests"), data: requests, name: "requests" },
+  ] as const;
+  return <Card title={t("Моя неделя", "My week")}>{metrics.map(({ title, data, name }) =>
+    <Data key={name} resource={data}>{count => <Entry title={title} right={String(count)} onPress={() => navigate({ name })} />}</Data>)}</Card>;
 }
 
 export function Groups() {
@@ -73,7 +116,7 @@ export function Groups() {
 
 export function Settings() {
   const { api, lang, t, setLang, theme, setTheme } = useSettings();
-  const { navigate, group, signOut } = usePortal();
+  const { navigate, groupName, signOut } = usePortal();
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
   const action = useAction();
@@ -91,7 +134,7 @@ export function Settings() {
       </Row>
     </Card>
     <Card>
-      <Entry title={t(...titles.groups)} detail={group} onPress={() => navigate({ name: "groups" })} />
+      <Entry title={t(...titles.groups)} detail={groupName || t("Группа не выбрана", "No group selected")} onPress={() => navigate({ name: "groups" })} />
       {(["noticeSettings", "planner", "exchange"] as const).map((name) =>
         <Entry title={t(...titles[name])} key={name} onPress={() => navigate({ name })} />)}
     </Card>

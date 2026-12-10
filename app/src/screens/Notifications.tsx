@@ -225,7 +225,7 @@ function NoticeForm({ value, save, busy }: {
   </>;
 }
 
-function Telegram() {
+export function Telegram() {
   const { api, lang, t } = useSettings();
   const path = "/users/me/telegram-link";
   const status = useResource(() => api.request(path, z.object({ linked: z.boolean() })), lang);
