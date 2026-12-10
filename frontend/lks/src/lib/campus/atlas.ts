@@ -4,6 +4,7 @@ export interface AtlasBuilding {
   code: string;
   ru: string;
   en: string;
+  levels?: number;
   rooms: Partial<Record<string, string[]>>;
 }
 
@@ -55,3 +56,15 @@ export const fourthFloorOutlines: Readonly<Record<string, string>> = {
   "425": "1117,619 1173,619 1173,649 1117,649",
   "405": "1251,421 1280,420 1282,456 1253,458",
 };
+
+export function floorNumbers(building: AtlasBuilding): string[] {
+  const count = building.code === "G" ? 1 : building.levels ?? 4;
+  return [...new Set([...Array.from({ length: count }, (_, i) => String(i + 1)), ...Object.keys(building.rooms)])]
+    .sort((a, b) => Number(a) - Number(b));
+}
+
+export function roomNumbers(building: AtlasBuilding, floor: string): string[] {
+  const published = building.code === "A1" ? gukPlans[floor]?.rooms.map(([number]) => number) : [];
+  return [...new Set([...(building.rooms[floor] ?? []), ...(published ?? [])])]
+    .sort((a, b) => a.localeCompare(b, "ru", { numeric: true }));
+}

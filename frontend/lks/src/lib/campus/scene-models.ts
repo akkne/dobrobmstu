@@ -1,0 +1,192 @@
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { MultiPolygon } from "polygon-clipping";
+import district from "./district.json";
+import { type FloorModel, type RoomModel } from "./floor-model";
+
+export interface SceneLabel {
+  id: string;
+  anchor: T.Vector3;
+}
+export interface Model {
+  group: T.Group;
+  labels: SceneLabel[];
+}
+
+function solid(rings: number[][][], depth: number, base = 0): T.BufferGeometry {
+  const paths = rings.map((ring) => ring.map(([x, z]) => new T.Vector2(x, -z)));
+  const shape = new T.Shape(paths[0]);
+  shape.holes = paths.slice(1).map((points) => new T.Path(points));
+  const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, steps: 1 });
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, base, 0);
+  return g;
+}
+
+function box(x: number, y: number, z: number, w: number, h: number, d: number) {
+  const g = new T.BoxGeometry(w, h, d).toNonIndexed();
+  return g.translate(x, y, z);
+}
+
+function mesh(geometries: T.BufferGeometry[], color: string, id = "") {
+  const geometry = mergeGeometries(geometries)!;
+  for (const g of geometries) g.dispose();
+  const m = new T.Mesh(geometry, new T.MeshLambertMaterial({ color }));
+  m.userData.id = id;
+  return m;
+}
+
+export function cityModel(allowed?: readonly string[]): Model {
+  const group = new T.Group(),
+    labels: SceneLabel[] = [];
+  const surroundings: T.BufferGeometry[] = [];
+  for (const block of district.buildings) {
+    const shapes = (block.parts ?? [block]).map((part) => solid(part.rings, Math.max(1, part.height)));
+    if (!block.code || (allowed && !allowed.includes(block.code))) {
+      surroundings.push(...shapes);
+      continue;
+    }
+    const model = mesh(shapes, "#5998ed", block.code);
+    group.add(model);
+    const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
+    center.y = Math.max(...(block.parts ?? [block]).map((p) => p.height)) + 4;
+    labels.push({ id: block.code, anchor: center });
+  }
+  group.add(mesh(surroundings, "#c0c5cd"));
+  const terrain = (polygons: number[][][], color: string, base: number) =>
+    group.add(
+      mesh(
+        polygons.map((ring) => solid([ring], 0.08, base)),
+        color,
+      ),
+    );
+  terrain(district.green, "#c8ccce", -0.6);
+  terrain(district.river, "#a4aeb8", -0.48);
+  const roadSurfaces: T.BufferGeometry[] = [];
+  for (const road of district.roads) {
+    for (let i = 1; i < road.points.length; i++) {
+      const [x, z] = road.points[i - 1],
+        [u, v] = road.points[i];
+      const length = Math.hypot(u - x, v - z);
+      if (!length) continue;
+      const g = new T.PlaneGeometry(length, road.width).toNonIndexed();
+      g.rotateX(-Math.PI / 2)
+        .rotateY(-Math.atan2(v - z, u - x))
+        .translate((x + u) / 2, -0.25, (z + v) / 2);
+      roadSurfaces.push(g);
+    }
+  }
+  group.add(mesh(roadSurfaces, "#f1f2f4"));
+  const ground = new T.Mesh(
+    new T.PlaneGeometry(12000, 12000),
+    new T.MeshLambertMaterial({ color: "#dde0e4" }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -1;
+  group.add(ground);
+
+  // The Baumanskaya station node in the district's local metre coordinates.
+  const metro = new T.Group();
+  metro.position.set(34, 0, 218);
+  metro.add(
+    mesh(
+      [
+        box(0, 1.3, 0, 37, 2.6, 22),
+        box(0, 11, -4, 34, 2, 16),
+        box(-14, 6, -3, 2, 10, 2),
+        box(14, 6, -3, 2, 10, 2),
+        box(-14, 6, -10, 2, 10, 2),
+        box(14, 6, -10, 2, 10, 2),
+      ],
+      "#656e7a",
+    ),
+  );
+  group.add(metro);
+  labels.push({ id: "metro", anchor: new T.Vector3(34, 18, 218) });
+  return { group, labels };
+}
+
+function walls(polygons: MultiPolygon, h: number, base: number): T.BufferGeometry[] {
+  const result: T.BufferGeometry[] = [];
+  for (const polygon of polygons)
+    for (const ring of polygon)
+      for (let i = 1; i < ring.length; i++) {
+        const [x, z] = ring[i - 1],
+          [u, v] = ring[i];
+        const length = Math.hypot(u - x, v - z);
+        if (length < 0.04) continue;
+        const g = box(0, h / 2, 0, length, h, 0.13);
+        g.rotateY(-Math.atan2(v - z, u - x)).translate((x + u) / 2, base, (z + v) / 2);
+        result.push(g);
+      }
+  return result;
+}
+
+function insideRoom(room: RoomModel, x: number, z: number) {
+  return room.geometry.some((polygon) => {
+    let inside = false;
+    for (const ring of polygon)
+      for (let i = 1; i < ring.length; i++) {
+        const [a, b] = [ring[i - 1], ring[i]];
+        if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0])
+          inside = !inside;
+      }
+    return inside;
+  });
+}
+
+function furniture(room: RoomModel, base: number) {
+  const desks: T.BufferGeometry[] = [];
+  const [cx, cz] = room.center;
+  for (const dx of [-2.4, 0, 2.4])
+    for (const dz of [-1.6, 1.1]) {
+      const x = cx + dx,
+        z = cz + dz;
+      if (![-0.9, 0.9].every((s) => [-0.65, 1.1].every((t) => insideRoom(room, x + s, z + t)))) continue;
+      desks.push(
+        box(x, base + 0.82, z, 1.55, 0.14, 0.72),
+        box(x, base + 0.5, z, 0.82, 0.52, 0.33),
+        box(x, base + 0.5, z + 0.76, 0.52, 0.14, 0.56),
+        box(x, base + 0.71, z + 0.99, 0.52, 0.45, 0.1),
+      );
+    }
+  return desks;
+}
+
+export function interiorModel(floor: FloorModel): Model {
+  const group = new T.Group(),
+    labels: SceneLabel[] = [];
+  const base = floor.elevation;
+  group.add(
+    mesh(
+      floor.shell.map((p) => solid(p, 1, base - 1)),
+      "#c3c8d0",
+    ),
+  );
+  const fittings: T.BufferGeometry[] = [];
+  for (const room of floor.rooms) {
+    if (room.number) fittings.push(...furniture(room, base + 0.26));
+    const wallHeight = Math.min(1.7, room.span * 0.09);
+    const surfaces = room.geometry.map((p) => solid(p, 0.26, base + 0.02));
+    const slab = mesh(surfaces, "#a1c8ff", room.id);
+    group.add(slab);
+    const sides = walls(room.geometry, wallHeight, base + 0.26);
+    if (sides.length) group.add(mesh(sides, "#4f91e2", room.id));
+    labels.push({
+      id: room.id,
+      anchor: new T.Vector3(room.center[0], base + wallHeight + 0.7, room.center[1]),
+    });
+  }
+  if (fittings.length) group.add(mesh(fittings, "#c0c6cf"));
+  return { group, labels };
+}
+
+export function disposeModel(group: T.Object3D) {
+  group.traverse((object) => {
+    if (object instanceof T.Mesh) {
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const m of materials) m.dispose();
+    }
+  });
+}
