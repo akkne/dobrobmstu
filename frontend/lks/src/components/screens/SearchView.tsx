@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, Calendar, Notebook, Search, Sparkles, User, Users } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { ROOM_CATALOG, UNIVERSITY_WIDGETS } from "@/lib/domain/demo-data";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -99,18 +102,14 @@ export function SearchView() {
 
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Поиск по порталу", "Search portal")}
-        </h1>
-        <p className="mt-1 text-[13px] text-ink-muted">
-          {tr(
-            lang,
-            "Группы, аудитории, преподаватели, пары, заметки и сервисы кампуса",
-            "Groups, classrooms, faculty, classes, notes and campus services",
-          )}
-        </p>
-      </div>
+      <PageHeader
+        title={tr(lang, "Поиск по порталу", "Search portal")}
+        subtitle={tr(
+          lang,
+          "Группы, аудитории, преподаватели, пары, заметки и сервисы кампуса",
+          "Groups, classrooms, faculty, classes, notes and campus services",
+        )}
+      />
 
       <GlassPanel className="p-3">
         <div className="glass-inset flex items-center gap-2.5 rounded-full px-4 py-2.5">
@@ -124,13 +123,13 @@ export function SearchView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr(lang, "Например: 637к, ИУ5-12/4, Воронов...", "E.g. 637k, calculus, room...")}
-            className="w-full rounded-md bg-transparent text-[15px] text-ink"
+            className="w-full rounded-md bg-transparent text-[15px] text-ink outline-none"
           />
         </div>
       </GlassPanel>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-        <GlassPanel className="grid gap-2.5">
+        <InteractiveCard accent="blue" tilt={false} className="grid gap-2.5">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
             <Users className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>{tr(lang, "Учебные группы", "Academic groups")}</span>
@@ -150,12 +149,12 @@ export function SearchView() {
                 </button>
               ))
             ) : (
-              <p className="text-[13px] text-ink-muted">{tr(lang, "Совпадений нет", "No matches")}</p>
+              <StateBlock variant="empty" message={tr(lang, "Совпадений нет", "No matches")} className="w-full" />
             )}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-2.5">
+        <InteractiveCard accent="teal" tilt={false} className="grid gap-2.5">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
             <Building2 className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>{tr(lang, "Аудитории", "Classrooms")}</span>
@@ -173,12 +172,12 @@ export function SearchView() {
                 </Link>
               ))
             ) : (
-              <p className="text-[13px] text-ink-muted">{tr(lang, "Совпадений нет", "No matches")}</p>
+              <StateBlock variant="empty" message={tr(lang, "Совпадений нет", "No matches")} />
             )}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-2.5">
+        <InteractiveCard accent="violet" tilt={false} className="grid gap-2.5">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
             <Calendar className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>{tr(lang, "Пары", "Classes")}</span>
@@ -201,12 +200,12 @@ export function SearchView() {
               </Link>
             ))}
             {matchedLessons.length === 0 && (
-              <p className="text-[13px] text-ink-muted">{tr(lang, "Совпадений нет", "No matches")}</p>
+              <StateBlock variant="empty" message={tr(lang, "Совпадений нет", "No matches")} />
             )}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-2.5">
+        <InteractiveCard accent="amber" tilt={false} className="grid gap-2.5">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
             <User className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>{tr(lang, "Преподаватели и заметки", "Faculty & notes")}</span>
@@ -255,7 +254,7 @@ export function SearchView() {
               </button>
             ))}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
       </div>
     </div>
   );
