@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Start a local jury stack from a fresh checkout."""
 
+from __future__ import annotations
+
 import argparse
 import base64
 import fcntl
