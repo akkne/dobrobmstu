@@ -137,6 +137,54 @@ test.describe("LKS Responsive Layout Verification", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("account menu cards fit the panel with long profile details in RU and EN", async ({ page }) => {
+    const displayName = "Александров Константин Александрович";
+    const email = "konstantin.aleksandrov.long-address@example.test";
+    await page.route("**/api/v1/users/me", route => route.fulfill({ json: {
+      id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
+      displayName,
+      email,
+      role: "student",
+    } }));
+    await page.goto("/");
+    await page.getByRole("button", { name: /^(Профиль|Profile):/ }).click();
+    const dialog = page.getByRole("dialog", { name: /^(Аккаунт|Account)$/ });
+    const profileCard = dialog.locator(".glass-inset").filter({ hasText: email });
+    const language = page.getByRole("group", { name: /Переключить язык интерфейса|Switch interface language/ });
+    const theme = page.getByRole("group", { name: /Переключить тему оформления|Toggle color theme/ });
+    const preferencesCard = dialog.locator(".glass-inset").filter({ has: language }).filter({ has: theme });
+    const close = dialog.getByRole("button", { name: /^(Закрыть|Close)$/ });
+
+    for (const width of [320, 360, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const lang of ["RU", "EN"]) {
+        await language.getByRole("button", { name: lang }).click();
+        await expect(dialog).toHaveAccessibleName(lang === "RU" ? "Аккаунт" : "Account");
+        await expect(profileCard.getByText(displayName, { exact: true })).toBeVisible();
+        await expect(profileCard.getByText(lang === "RU" ? "Студент" : "Student", { exact: true })).toBeVisible();
+
+        const panelBox = (await dialog.boundingBox())!;
+        expect(panelBox.x).toBeGreaterThan(0);
+        expect(panelBox.x + panelBox.width).toBeLessThan(width);
+        for (const item of [profileCard, preferencesCard, theme, language, close]) {
+          const itemBox = (await item.boundingBox())!;
+          expect(itemBox.x).toBeGreaterThan(panelBox.x);
+          expect(itemBox.x + itemBox.width, `${lang} at ${width}px`).toBeLessThan(panelBox.x + panelBox.width);
+        }
+
+        const dark = theme.getByRole("button", { name: lang === "RU" ? "Тёмная" : "Dark" });
+        const light = theme.getByRole("button", { name: lang === "RU" ? "Светлая" : "Light" });
+        await dark.click();
+        await expect(dark).toHaveAttribute("aria-pressed", "true");
+        await light.click();
+        await expect(light).toHaveAttribute("aria-pressed", "true");
+      }
+    }
+
+    await close.click();
+    await expect(dialog).toBeHidden();
+  });
+
   test("CalendarView week mode adapts across 375, 640, 768, 1024 without overflow", async ({
     page,
   }) => {
