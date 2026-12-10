@@ -302,3 +302,11 @@ export function ScreenIcon(props: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function VideoOffIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m3 3 18 18M9 5h4a3 3 0 0 1 3 3v1l5-3v10M16 16a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 1-2" />
+    </StrokeIcon>
+  );
+}
