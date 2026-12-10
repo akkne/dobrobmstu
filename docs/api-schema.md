@@ -46,6 +46,10 @@
 
 Учебные события, команды и технические пробы используют общий брокер и отдельные контракты. [Формат предметного события, порядок, восстановление и повтор](portal-events.md)
 
+## Выбор учебной группы
+
+Публичный `GET /api/v1/study-groups` возвращает полный список групп из серверной выгрузки с факультетом и кафедрой. При регистрации и изменении учебного профиля клиент отправляет выбранный `id` в поле `group`. SSO повторно проверяет значение. [Формат и ошибки](../backend/portal_service/docs/api-schema.md#проверка-названия-группы)
+
 ## Учётные записи и сессии
 
 SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm и /password/reset. GET /password/telegram возвращает диплинк бота для сброса пароля. POST /password/reset принимает одноразовый токен, выданный в привязанном личном чате. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. При регистрации можно выбрать роль `teacher` с ФИО либо `student` с ФИО, группой, номером студенческого билета и формой обучения. `GET /users/directory` ищет собеседника по ФИО и роли, возвращает группу и учебные данные для карточки. `GET /users/directory/{id}` читает карточку по идентификатору. `GET/PATCH /users/me/student-profile` читает и сохраняет учебные данные владельца. [HTTP API SSO](../backend/sso/docs/api-schema.md)

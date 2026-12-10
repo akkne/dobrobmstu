@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import TypeAdapter, ValidationError
 
+from portal_service.domain.errors import UpstreamUnavailableError
 from portal_service.domain.models import (
     GroupInfo,
     LessonRecord,
@@ -24,6 +25,7 @@ from portal_service.domain.models import (
     TeamProfile,
 )
 from portal_service.domain.recurrence import expand_recurring_event
+from portal_service.infrastructure.study_groups import group_option, valid_group_name
 
 logger = logging.getLogger(__name__)
 
@@ -65,15 +67,12 @@ class BmstuScheduleCatalog:
         self._news: list[NewsItem] = []
         self._teachers: dict[str, TeacherInfo] = {}
 
+        self._catalog_loaded = False
         if schedule_file is not None and schedule_file.is_file():
             self._load_bmstu_file(schedule_file)
-        self._group_names = {group.name: group for group in self._groups.values()}
-        if not self._groups:
-            path = Path(__file__).with_name("data") / "bmstu-group-names.txt"
-            for name in path.read_text(encoding="utf-8").splitlines():
-                self._group_names.setdefault(name, _bmstu_group(name))
+        self._options = [group_option(name) for name in sorted(self._groups)]
         self._groups_by_normalized_name: dict[str, GroupInfo | None] = {}
-        for group in self._group_names.values():
+        for group in self._groups.values():
             key = _normalize_group_name(group.name)
             self._groups_by_normalized_name[key] = (
                 None if key in self._groups_by_normalized_name else group
@@ -116,11 +115,16 @@ class BmstuScheduleCatalog:
         groups = payload.get("groups")
         if not isinstance(groups, list):
             return
-        for entry in groups:
-            if not isinstance(entry, dict):
-                continue
-            name = str(entry.get("name", "")).strip()
-            if not name or name in self._groups:
+        try:
+            if any(not isinstance(entry, dict) for entry in groups):
+                raise ValueError("Expected group objects")
+            names = [valid_group_name(entry.get("name")) for entry in groups]
+        except ValueError as exc:
+            logger.warning("Invalid group catalog in %s: %s", path, exc)
+            return
+        self._catalog_loaded = True
+        for entry, name in zip(groups, names):
+            if name in self._groups:
                 continue
             self._groups[name] = _bmstu_group(name, entry.get("url"))
             self._group_order.append(name)
@@ -159,8 +163,21 @@ class BmstuScheduleCatalog:
                     break
         return items
 
+    def _require_study_catalog(self) -> None:
+        if not self._catalog_loaded:
+            raise UpstreamUnavailableError(
+                "study_group_catalog_unavailable",
+                "Справочник групп недоступен.",
+                "The study group catalog is unavailable.",
+            )
+
+    def study_groups(self) -> list[dict[str, str | None]]:
+        self._require_study_catalog()
+        return self._options
+
     def resolve_group(self, name: str) -> GroupInfo | None:
-        return self._group_names.get(name) or self._groups_by_normalized_name.get(
+        self._require_study_catalog()
+        return self._groups.get(name) or self._groups_by_normalized_name.get(
             _normalize_group_name(name)
         )
 

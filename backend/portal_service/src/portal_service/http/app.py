@@ -203,6 +203,10 @@ def create_app(
             store.check_ready()
         return {"status": "ready"}
 
+    @app.get("/api/v1/study-groups")
+    def study_groups() -> dict[str, object]:
+        return {"groups": cat.study_groups()}
+
     @app.post("/internal/v1/study-groups/resolve")
     def resolve_study_group(body: StudyGroupLookup) -> Response:
         group = cat.resolve_group(body.group)
