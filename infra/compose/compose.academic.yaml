@@ -58,6 +58,12 @@ services:
   scheduling:
     extends: {file: infra/compose/compose.classroom.yaml, service: scheduling}
     build: ./backend/scheduling
+    environment:
+      ScheduleCatalog__GroupsFile: /schedule/bmstu-schedule.json
+      ScheduleCatalog__TeachersFile: /schedule/bmstu-teachers.json
+    volumes:
+      - "./schedule tables/bmstu-schedule.json:/schedule/bmstu-schedule.json:ro"
+      - "./schedule tables/bmstu-teachers.json:/schedule/bmstu-teachers.json:ro"
 
   classroom-reservation:
     extends: {file: infra/compose/compose.classroom.yaml, service: classroom-reservation}
@@ -150,6 +156,7 @@ services:
       ReverseProxy__Routes__portal-requests__ClusterId: scheduling
       ReverseProxy__Routes__portal-planner__ClusterId: planner
       ReverseProxy__Routes__group-schedule__ClusterId: scheduling
+      ReverseProxy__Routes__schedule-catalog__ClusterId: scheduling
       ReverseProxy__Routes__me-calendar__ClusterId: planner
       ReverseProxy__Clusters__academic-directory__Destinations__academic-directory__Address: http://academic-directory:8080
       ReverseProxy__Clusters__scheduling__Destinations__scheduling__Address: http://scheduling:8080

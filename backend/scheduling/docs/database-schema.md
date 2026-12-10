@@ -5,6 +5,8 @@
 | Таблица | Данные и ограничения |
 | --- | --- |
 | Lessons | Текстовый PK Id, необязательные SeriesId и RecurrenceAt с уникальным составным индексом, OfferingId, TeacherAccountId, GroupIds и SubgroupIds (text[]), Title, RoomId и Room, StartsAt и EndsAt (timestamptz), Status, Revision. GIN-индекс групп, индекс интервалов помещения и индекс календаря преподавателя (TeacherAccountId, Status, StartsAt, Id) |
+| CatalogScheduleEntries | Нормализованные записи локальной выгрузки: исходный ID события, группа, ID группы источника, дисциплина, время, часовой пояс, правило повторения, аудитория, описание, ФИО преподавателей и их стабильные ID. Индексы по группе, времени и GIN по преподавателям |
+| CatalogScheduleSnapshots | Неизменённые JSONB-файлы групп и преподавателей с временем импорта; записи заменяются атомарно вместе с каталогом |
 | Rooms | PK Id, Label, Capacity и Equipment (text[]). Локальная копия карточки зарегистрированной аудитории |
 | Requests | UUID PK Id, AuthorId, Kind, LessonId и LessonRevision для переноса, интервал и RoomId, Status и Revision, Reason, DecidedBy, DecidedAt. Подтверждённая самостоятельная заявка является бронью с тем же ID |
 | Receipts | PK (Actor, Key), Fingerprint SHA-256 метода, пути и типизированного тела, статус и JSON результата или машинный код зафиксированного конфликта |

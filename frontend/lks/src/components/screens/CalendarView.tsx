@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Loader2, LogOut, Plus, Sparkles } from "lucide-react";
 import { IntegrationDayEvents } from "@/components/integrations/IntegrationEvents";
 import { LiveCalendarAgenda } from "@/components/shared/LiveCalendarAgenda";
+import { LiveTeacherAgenda } from "@/components/shared/LiveTeacherAgenda";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
@@ -16,6 +17,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { openAuthAfterSignOut } from "@/lib/auth-navigation";
+import { fetchTeachers } from "@/lib/api/portal";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
 import { localDate } from "@/lib/domain/personal-calendar";
 import { COMPACT_TITLES, DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
@@ -39,6 +41,9 @@ import { usePortal } from "@/lib/store/PortalContext";
 
 export function CalendarView() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [teacherOptions, setTeacherOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [teacherLoadError, setTeacherLoadError] = useState(false);
   const {
     lang,
     authMode,
@@ -64,8 +69,24 @@ export function CalendarView() {
   } = usePortal();
 
   const live = authMode === "live" && ssoUser !== null;
+  const requestedTeacher = searchParams.get("teacher");
+  const calendarMode = live && requestedTeacher ? "teacher" : "group";
+  const selectedTeacher = calendarMode === "teacher" ? requestedTeacher ?? "" : "";
   const today = live ? localDate(new Date()) : TODAY;
   const initializedAccount = useRef<string | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    const request = new AbortController();
+    fetchTeachers(lang, request.signal)
+      .then(items => {
+        setTeacherOptions(items.map(item => ({ id: item.id, name: item.displayName })));
+        setTeacherLoadError(false);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setTeacherLoadError(true);
+      });
+    return () => request.abort();
+  }, [live, lang]);
   useEffect(() => {
     if (!live || !ssoUser || initializedAccount.current === ssoUser.id) return;
     initializedAccount.current = ssoUser.id;
@@ -84,6 +105,7 @@ export function CalendarView() {
       : view === "day"
         ? `${dateLabel(day, lang)} ${day.slice(0, 4)}`
         : monthTitle(day, lang);
+  const activeTeacherName = teacherOptions.find(item => item.id === selectedTeacher)?.name;
 
   const subtitle =
     view === "week"
@@ -237,7 +259,7 @@ export function CalendarView() {
     <div className="grid gap-5">
       <PageHeader
         title={title}
-        subtitle={subtitle || undefined}
+        subtitle={calendarMode === "teacher" ? [activeTeacherName, subtitle].filter(Boolean).join(" · ") || undefined : subtitle || undefined}
         actions={
           <>
             {authMode === "live" && ssoUser && (
@@ -273,6 +295,7 @@ export function CalendarView() {
           aria-label={tr(lang, "Календарь", "Calendar")}
         >
           <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
+            {(!live || calendarMode === "group") && (
             <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
               <label
                 htmlFor="schedule-group-select"
@@ -304,6 +327,7 @@ export function CalendarView() {
                 )}
               </select>
             </div>
+            )}
 
             <div className="grid min-w-0 flex-1 sm:flex-initial gap-1">
               <label
@@ -364,17 +388,28 @@ export function CalendarView() {
               ariaLabel={tr(lang, "Вид календаря", "Calendar view")}
               value={view}
               onChange={setView}
-              options={(Object.keys(CALENDAR_VIEWS) as Array<keyof typeof CALENDAR_VIEWS>).map(
-                (key) => ({
+              options={(Object.keys(CALENDAR_VIEWS) as Array<keyof typeof CALENDAR_VIEWS>)
+                .filter(key => !(live && calendarMode === "teacher") || key === "day" || key === "week")
+                .map(key => ({
                   value: key,
                   label: word(lang, CALENDAR_VIEWS[key]),
-                }),
-              )}
+                }))}
             />
           </div>
 
-          {live && ssoUser && (view === "day" || view === "week") ? (
-            <LiveCalendarAgenda key={ssoUser.id} account={ssoUser.id} day={day} week={view === "week"} />
+          {live && calendarMode === "teacher" && selectedTeacher && (view === "day" || view === "week") ? (
+            <LiveTeacherAgenda
+              key={`${ssoUser?.id}:${selectedTeacher}`}
+              teacherId={selectedTeacher}
+              day={day}
+              week={view === "week"}
+            />
+          ) : live && calendarMode === "teacher" && teacherLoadError ? (
+            <p role="alert" className="p-4 text-danger">{tr(lang, "Не удалось загрузить список преподавателей.", "Could not load instructor schedules.")}</p>
+          ) : live && calendarMode === "teacher" && !selectedTeacher ? (
+            <p role="status" className="p-4 text-ink-muted">{tr(lang, "В расписании не найдены преподаватели.", "No instructors were found in the schedule.")}</p>
+          ) : live && ssoUser && (view === "day" || view === "week") ? (
+            <LiveCalendarAgenda key={ssoUser.id} account={ssoUser.id} day={day} week={view === "week"} groupId={groupOptions.find((option) => option.id === group)?.name ?? group} teachers={teacherOptions} />
           ) : !live && scheduleLoading ? (
             <div
               role="status"

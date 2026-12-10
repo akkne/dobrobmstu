@@ -9,6 +9,8 @@ import {
   type GroupOption,
   type Language,
   type Lesson,
+  TeacherInfoSchema,
+  type TeacherInfo,
 } from "@/lib/schemas/portal";
 
 const GroupsListSchema = z.union([
@@ -18,6 +20,9 @@ const GroupsListSchema = z.union([
 
 const ScheduleListSchema = z.object({
   items: z.array(ApiLessonSchema),
+});
+const ScheduleTeachersListSchema = z.object({
+  items: z.array(TeacherInfoSchema),
 });
 
 const RoomApiSchema = z.object({
@@ -83,6 +88,7 @@ const GradesApiSchema = z.object({
 export function apiLessonToUi(item: z.infer<typeof ApiLessonSchema>): Lesson {
   return {
     id: item.id,
+    groupId: item.groupId,
     day: item.startsAt.slice(0, 10),
     start: item.startsAt.slice(11, 16),
     end: item.endsAt.slice(11, 16),
@@ -117,7 +123,7 @@ export async function fetchGroups(
   query?: string,
   signal?: AbortSignal,
 ): Promise<{ items: GroupOption[] }> {
-  const qs = query ? `?q=${encodeURIComponent(query)}&limit=100` : "?limit=100";
+  const qs = query ? `?q=${encodeURIComponent(query)}&limit=2000` : "?limit=2000";
   return apiJson(`/api/v1/groups${qs}`, GroupsListSchema, { lang, signal });
 }
 
@@ -128,9 +134,28 @@ export async function fetchGroupSchedule(
   lang: Language,
   signal?: AbortSignal,
 ): Promise<Lesson[]> {
-  const encodedGroupId = encodeURIComponent(groupId).replace(/%2F/gi, "/");
-  const url = `/api/v1/groups/${encodedGroupId}/schedule?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
+  const url = `/api/v1/schedule-catalog/groups/schedule?group=${encodeURIComponent(groupId)}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
   const res = await apiJson(url, ScheduleListSchema, { lang, signal });
+  return [...res.items].sort(compareApiLessons).map(apiLessonToUi);
+}
+
+export async function fetchTeachers(lang: Language, signal?: AbortSignal): Promise<TeacherInfo[]> {
+  const res = await apiJson("/api/v1/schedule-catalog/teachers", ScheduleTeachersListSchema, { lang, signal });
+  return res.items;
+}
+
+export async function fetchTeacherSchedule(
+  teacherId: string,
+  fromIso: string,
+  toIso: string,
+  lang: Language,
+  signal?: AbortSignal,
+): Promise<Lesson[]> {
+  const res = await apiJson(
+    `/api/v1/schedule-catalog/teachers/${encodeURIComponent(teacherId)}/schedule?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
+    ScheduleListSchema,
+    { lang, signal },
+  );
   return [...res.items].sort(compareApiLessons).map(apiLessonToUi);
 }
 

@@ -13,6 +13,7 @@ import type {
 
 export interface CalendarTimelineItem {
   id: string;
+  groupId?: string;
   day: string;
   start: number;
   end: number;
@@ -45,6 +46,7 @@ export function baseCalendarEventsForDay(params: {
     .filter((item) => item.day === day)
     .map((item) => ({
       id: item.id,
+      groupId: item.groupId,
       day: item.day,
       start: mins(item.start),
       end: mins(item.end),

@@ -36,6 +36,8 @@ public static class Registration
         services.AddScoped<LessonCommands>();
         services.AddScoped<RequestCommands>();
         services.AddScoped<ScheduleReads>();
+        services.AddScoped<CatalogScheduleReads>();
+        services.AddScoped<CatalogScheduleImporter>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IConnectionMultiplexer>(provider =>
         {
