@@ -238,15 +238,16 @@ class Planning:
                                 "at": instant(date_, task.due.time, tz).isoformat(),
                                 "timeZone": tz.key,
                             }
-                    tasks.append(
-                        {
-                            "title": task.title,
-                            "priority": task.priority,
-                            "category": task.category,
-                            "estimatedMinutes": task.estimatedMinutes,
-                            "due": due,
-                        }
-                    )
+                    task_payload: dict[str, object] = {
+                        "title": task.title,
+                        "priority": task.priority,
+                        "category": task.category,
+                        "estimatedMinutes": task.estimatedMinutes,
+                        "due": due,
+                    }
+                    if evidence(task.subjectHint, request.text):
+                        task_payload["subjectHint"] = task.subjectHint
+                    tasks.append(task_payload)
                 payload.update(
                     {
                         "newTasks": tasks,

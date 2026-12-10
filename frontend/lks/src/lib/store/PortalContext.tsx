@@ -232,7 +232,7 @@ export interface PortalStateValue {
 const PortalContext = createContext<PortalStateValue | null>(null);
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const usesLegacyWorkspace = !["/planner", "/study", "/calendar"].includes(usePathname());
   const [hydrated, setHydrated] = useState(false);
   const [authChecking, setAuthChecking] = useState(false);
   const [authMode, setAuthMode] = useState<"demo" | "live">("demo");
@@ -606,7 +606,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [announce, lang]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId || pathname === "/planner") return;
+    if (authMode !== "live" || !ssoUserId || !usesLegacyWorkspace) return;
     let active = true;
     const refresh = () => {
       void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);
@@ -616,7 +616,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     refresh();
     window.addEventListener("focus", refresh);
     return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [authMode, group, pathname, runWorkspace, ssoUserId]);
+  }, [authMode, group, runWorkspace, ssoUserId, usesLegacyWorkspace]);
 
 
   const liveThreadSelected = contacts.some((item) => item.id === selectedContactId);

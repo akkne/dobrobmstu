@@ -31,11 +31,12 @@ EVENT_PROMPT = (
 PLAN_PROMPT = (
     "Extract preferences without scheduling. Extract only genuinely new tasks, no IDs. "
     "existingTitles contains explicit existing task names. Default priority is normal. "
-    "Category: exam review or preparation = prep; assigned work = homework; unclear = other. "
+    "Category: exam review/preparation = prep; assigned work = homework; unclear = other. "
+    "subjectHint is the exact course name in the text, or null. "
     "Do not guess effort or deadlines. Extract dated busy times, allowed windows and daily caps. "
     "For before/after use the equivalent kind and null open boundary; allDay has both null. "
     "A null limit date applies daily. For clear requests use exactly clarifications: []. "
-    "Tomorrow is clear. For ambiguous details include only relevant codes. Use HH:mm:ss."
+    "Tomorrow is clear. Use HH:mm:ss."
 )
 
 

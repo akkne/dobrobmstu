@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { GlassPill } from "@/components/ui/Buttons";
 import { fetchGroupSchedule } from "@/lib/api/portal";
-import { readPersonalCalendar, removeStudyBlock, type PersonalCalendarItem } from "@/lib/api/planner";
+import { readPersonalCalendar, removeStudyBlock, type PersonalCalendarItem, type UndatedCalendarTask } from "@/lib/api/planner";
 import { calendarItemsOn, localInstant, localTime, planningError } from "@/lib/domain/personal-calendar";
 import { tr } from "@/lib/i18n/dictionaries";
 import { addDays, dateLabel, weekStart } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 import type { Lesson } from "@/lib/schemas/portal";
 
-type Load = { key: string; items: PersonalCalendarItem[]; lessons: Lesson[]; partial: boolean; error: string };
+type Load = { key: string; items: PersonalCalendarItem[]; lessons: Lesson[]; undated: UndatedCalendarTask[]; partial: boolean; error: string };
 
 export function LiveCalendarAgenda({ account, day, week, groupId, teachers }: {
   account: string;
@@ -30,14 +30,15 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers }: {
   const days = Array.from({ length: week ? 7 : 1 }, (_, index) => addDays(first, index));
   const last = days[days.length - 1] ?? first;
   const rangeStart = addDays(first, -1);
-  const rangeEnd = addDays(last, 1);
-  const key = `${account}:${rangeStart}:${rangeEnd}:${lang}:${personalCalendarRevision}`;
+  const rangeEnd = addDays(last, 2);
+  const key = `${account}:${groupId}:${rangeStart}:${rangeEnd}:${lang}:${personalCalendarRevision}`;
   const fallback = tr(lang, "Календарь недоступен.", "The calendar is unavailable.");
   useEffect(() => {
     const request = new AbortController();
     void Promise.allSettled([
-      readPersonalCalendar(localInstant(rangeStart), localInstant(rangeEnd), lang, request.signal),
-      fetchGroupSchedule(groupId, `${first}T00:00:00+03:00`, `${addDays(last, 1)}T00:00:00+03:00`, lang, request.signal),
+      readPersonalCalendar(localInstant(rangeStart), localInstant(rangeEnd), lang, request.signal, true),
+      groupId ? fetchGroupSchedule(groupId, `${first}T00:00:00+03:00`, `${addDays(last, 1)}T00:00:00+03:00`, lang, request.signal)
+        : Promise.resolve([]),
     ]).then(([personal, schedule]) => {
         if (request.signal.aborted) return;
         const personalItems = personal.status === "fulfilled" ? personal.value.items : [];
@@ -45,8 +46,9 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers }: {
         setLoad({
           key,
           items: personalItems,
+          undated: personal.status === "fulfilled" ? personal.value.undatedTasks : [],
           lessons,
-          error: personal.status === "rejected" && schedule.status === "rejected"
+          error: personal.status === "rejected" && (schedule.status === "rejected" || !groupId)
             ? planningError(personal.reason, fallback)
             : "",
           partial: personal.status === "rejected" || schedule.status === "rejected"
@@ -98,6 +100,7 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers }: {
     description: tr(lang, "Описание занятия", "Class description"),
     homework: tr(lang, "Домашнее задание", "Homework"),
   };
+  const noSubject = tr(lang, "Без дисциплины", "No subject");
 
   return <div className="mt-3 grid gap-3">
     {removeError && <p role="alert">{removeError}</p>}
@@ -128,8 +131,11 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers }: {
         {items.map(item => {
           const meta = item.interval?.kind === "allDay"
             ? tr(lang, "Весь день", "All day")
-            : item.kind === "deadline" ? localTime(item.startsAt) : `${localTime(item.startsAt)} – ${localTime(item.endsAt)}`;
-          const contents = <><strong>{item.title || labels[item.kind]}</strong><span className="text-sm text-ink-muted">{labels[item.kind]} · {meta}{item.room ? ` · ${item.room}` : ""}{item.conflict ? tr(lang, " · конфликт", " · conflict") : ""}</span></>;
+            : item.kind === "deadline" ? item.due?.kind === "date" ? "" : localTime(item.startsAt)
+            : `${localTime(item.startsAt)} – ${localTime(item.endsAt)}`;
+          const subject = item.kind === "deadline" || item.kind === "studyBlock" ? item.taskSubject ?? noSubject : null;
+          const details = [labels[item.kind], meta, subject, item.room].filter(Boolean).join(" · ");
+          const contents = <><strong>{item.title || labels[item.kind]}</strong><span className="text-sm text-ink-muted">{details}{item.conflict ? tr(lang, " · конфликт", " · conflict") : ""}</span></>;
           const kindClass =
             item.kind === "lesson"
               ? item.room
@@ -166,5 +172,14 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers }: {
         })}
       </section>;
     })}
+    {load.undated.length > 0 && <section aria-labelledby="calendar-undated-tasks" className="grid gap-2 border-t border-hairline pt-2">
+      <h3 id="calendar-undated-tasks" className="font-semibold">{tr(lang, "Задачи без срока", "Tasks without a deadline")}</h3>
+      <ul className="grid gap-2">
+        {load.undated.map(task => <li key={task.id} className="grid rounded-xl bg-inset px-3 py-2">
+          <strong>{task.title}</strong>
+          <span className="text-sm text-ink-muted">{task.taskSubject ?? noSubject}</span>
+        </li>)}
+      </ul>
+    </section>}
   </div>;
 }
