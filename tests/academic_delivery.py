@@ -106,6 +106,26 @@ def run(gateway, context):
     rooms = call(api, f"/rooms?{available}", token=admin)["items"]
     if not any(item["id"] == room for item in rooms):
         raise AssertionError("Scheduling did not find the equipped room in a free interval")
+    reservation_path = "/classroom-reservations"
+    slot_start = now + timedelta(hours=2)
+    slot_end = now + timedelta(hours=3)
+    slot_query = urlencode({"from": slot_start.isoformat(), "to": slot_end.isoformat()})
+    rooms = call(api, f"{reservation_path}/availability?{slot_query}", token=admin)["items"]
+    if not any(item["id"] == room for item in rooms):
+        raise AssertionError("Reservation did not find the room in a free interval")
+    booking = {"roomId": room, "startsAt": slot_start.isoformat(), "endsAt": slot_end.isoformat()}
+    call(api, reservation_path, token=student, body=booking, idempotency_key=f"{prefix}-student", expected=(403,))
+    confirmation = call(api, reservation_path, token=admin, body=booking, idempotency_key=f"{prefix}-book", expected=(201,))
+    replay = call(api, reservation_path, token=admin, body=booking, idempotency_key=f"{prefix}-book", expected=(201,))
+    if confirmation["status"] != "approved" or confirmation["id"] != replay["id"]:
+        raise AssertionError("Reservation confirmation and replay do not agree")
+    conflict = call(api, reservation_path, token=admin, body=booking, idempotency_key=f"{prefix}-conflict", expected=(409,))
+    if conflict["code"] != "room_unavailable":
+        raise AssertionError("Overlapping reservation did not report occupancy")
+    calendar = urlencode({"from": slot_start.isoformat(), "to": end.isoformat()})
+    occupancy = call(api, f"{reservation_path}/rooms/{room}/schedule?{calendar}", token=admin)["items"]
+    if [interval["kind"] for interval in occupancy] != ["reservation", "lesson"]:
+        raise AssertionError("Room schedule did not include both the reservation and the lesson")
     task = create("/planner/tasks", {"title": "Private smoke task"}, student)
     task_id = task["id"]
 

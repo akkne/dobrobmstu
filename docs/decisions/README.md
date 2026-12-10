@@ -73,7 +73,8 @@
 | [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
 | [Ревизии публикаций News и курсоры ленты](0069-news-core.md) | 2026-12-10 |
-| [Закрытое хранилище вложений News](0070-news-media.md) | 2026-12-10 |
+| [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
 | [News Admin и публичный портал](0071-news-portal-web.md) | 2026-12-10 |
+| [Закрытое хранилище вложений News](0072-news-media.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -6,7 +6,7 @@
 
 | Где искать | Что там находится |
 | --- | --- |
-| [План бэкенда](docs/backend-plan.md) | 13 сервисов, их стек, данные и этапы разработки |
+| [План бэкенда](docs/backend-plan.md) | 14 сервисов, их стек, данные и этапы разработки |
 | [Карта документации](docs/README.md) | Требования, проектные решения и правила разработки |
 | [Задачи пользователей](docs/features-description.md) | Обязательный минимум, профильные сценарии и критерии приёмки |
 | [Общий контракт API](docs/api-schema.md) | Предлагаемый интерфейс портала |
@@ -27,3 +27,5 @@
 Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
 
 [AI Call Service](backend/ai_call_service/docs/README.md) отвечает о занятиях через Gateway и SSO. Синхронизация университетских данных ожидает согласования; в пустой БД сервис сообщает об этом явно.
+
+[Бронирование аудиторий](backend/classroom_reservation/docs/README.md) подключается оверлеем Compose к вкладке «Университет».

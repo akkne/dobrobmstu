@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronRight, Download, MapPin } from "lucide-react";
+import { ClassroomReservationForm } from "@/components/shared/ClassroomReservationForm";
 import { AssistantReplyCard } from "@/components/shared/AssistantReplyCard";
 import { QrCodeSvg } from "@/components/shared/QrCodeSvg";
 import { Chip, FileFormatBadge, WorkflowStatusChip } from "@/components/ui/Badges";
@@ -26,6 +27,8 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
   const router = useRouter();
   const {
     hydrated,
+    authMode,
+    ssoUser,
     lang,
     group,
     lessons,
@@ -77,6 +80,14 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
         </div>
       </div>
     );
+  }
+
+  if (widgetId === "booking" && authMode === "live") {
+    if (!ssoUser) return null;
+    if (ssoUser.role !== "teacher" && ssoUser.role !== "admin") {
+      return <p>{tr(lang, "Бронирование доступно преподавателям и администраторам.", "Instructors and administrators can reserve classrooms.")}</p>;
+    }
+    return <ClassroomReservationForm key={ssoUser.id} lang={lang} />;
   }
 
   if (widgetId === "booking") {
