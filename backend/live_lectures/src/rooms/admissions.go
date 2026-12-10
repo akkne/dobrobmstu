@@ -221,14 +221,14 @@ func (o operation) moderate() (Result, error) {
 	if err = r.live(o.now); err != nil {
 		return Result{}, err
 	}
-	if o.c.Operation == "remove" && r.host == o.c.TargetID {
+	if o.c.Operation == RemoveParticipant && r.host == o.c.TargetID {
 		return Result{}, fail(403, "forbidden")
 	}
 	m, err := o.member(o.c.TargetID)
 	if err != nil {
 		return Result{}, err
 	}
-	if o.c.Operation == "remove" {
+	if o.c.Operation == RemoveParticipant {
 		if m.state == "removed" {
 			return noContent(), nil
 		}

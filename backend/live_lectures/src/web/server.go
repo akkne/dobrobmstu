@@ -57,21 +57,21 @@ func NewHandler(c Config, store RoomService, media MediaRoutes, now func() time.
 		}
 	})
 	const roomPath = prefix + "/{roomId}"
-	for pattern, op := range map[string]string{
-		"GET " + prefix:                                       "list",
-		"GET " + roomPath:                                     "get",
-		"PUT " + roomPath:                                     "create",
-		"PUT " + roomPath + "/prepare":                        "prepare",
-		"PUT " + roomPath + "/end":                            "end",
-		"GET " + roomPath + "/invitation":                     "invitation",
-		"POST " + roomPath + "/invitation/rotate":             "rotate",
-		"PUT " + roomPath + "/admissions/{targetId}":          "admit",
-		"PUT " + roomPath + "/presence":                       "presence",
-		"DELETE " + roomPath + "/presence":                    "leave",
-		"GET " + roomPath + "/participants":                   "roster",
-		"DELETE " + roomPath + "/participants/{targetId}":     "remove",
-		"GET " + roomPath + "/removals":                       "removals",
-		"PUT " + roomPath + "/removals/{targetId}/invitation": "personal",
+	for pattern, op := range map[string]rooms.Operation{
+		"GET " + prefix:                                       rooms.ListRooms,
+		"GET " + roomPath:                                     rooms.GetRoom,
+		"PUT " + roomPath:                                     rooms.StartRoom,
+		"PUT " + roomPath + "/prepare":                        rooms.PrepareRoom,
+		"PUT " + roomPath + "/end":                            rooms.EndRoom,
+		"GET " + roomPath + "/invitation":                     rooms.GetInvitation,
+		"POST " + roomPath + "/invitation/rotate":             rooms.RotateInvitation,
+		"PUT " + roomPath + "/admissions/{targetId}":          rooms.AdmitParticipant,
+		"PUT " + roomPath + "/presence":                       rooms.RenewPresence,
+		"DELETE " + roomPath + "/presence":                    rooms.LeaveRoom,
+		"GET " + roomPath + "/participants":                   rooms.ListParticipants,
+		"DELETE " + roomPath + "/participants/{targetId}":     rooms.RemoveParticipant,
+		"GET " + roomPath + "/removals":                       rooms.ListRemovals,
+		"PUT " + roomPath + "/removals/{targetId}/invitation": rooms.CreatePersonalInvitation,
 	} {
 		h.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { h.command(w, r, op) })
 	}
@@ -215,29 +215,29 @@ func decode(r *http.Request, body any) error {
 	return nil
 }
 
-func (h *handler) command(w http.ResponseWriter, r *http.Request, op string) {
+func (h *handler) command(w http.ResponseWriter, r *http.Request, op rooms.Operation) {
 	cmd := rooms.Command{Operation: op, RoomID: strings.ToLower(r.PathValue("roomId")), TargetID: strings.ToLower(r.PathValue("targetId")), Profile: r.Context().Value(profileKey{}).(contracts.Profile), AdmissionToken: strings.Join(r.Header.Values(admissionHeader), ",")}
 	var err error
 	switch op {
-	case "create", "prepare":
+	case rooms.StartRoom, rooms.PrepareRoom:
 		var body struct {
 			Title string `json:"title"`
 		}
 		err = decode(r, &body)
 		cmd.Title = body.Title
-	case "rotate":
+	case rooms.RotateInvitation:
 		var body struct {
 			ExpectedVersion int64 `json:"expectedVersion"`
 		}
 		err = decode(r, &body)
 		cmd.ExpectedVersion = body.ExpectedVersion
-	case "admit":
+	case rooms.AdmitParticipant:
 		var body struct {
 			Token string `json:"token"`
 		}
 		err = decode(r, &body)
 		cmd.Token = body.Token
-	case "list":
+	case rooms.ListRooms:
 		query := r.URL.Query()
 		if values, ok := query["limit"]; ok {
 			var n int

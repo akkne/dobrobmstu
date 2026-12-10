@@ -10,11 +10,31 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+type Operation string
+
+const (
+	ListRooms                Operation = "list"
+	GetRoom                  Operation = "get"
+	StartRoom                Operation = "create"
+	PrepareRoom              Operation = "prepare"
+	EndRoom                  Operation = "end"
+	GetInvitation            Operation = "invitation"
+	RotateInvitation         Operation = "rotate"
+	AdmitParticipant         Operation = "admit"
+	RenewPresence            Operation = "presence"
+	LeaveRoom                Operation = "leave"
+	ListParticipants         Operation = "roster"
+	RemoveParticipant        Operation = "remove"
+	ListRemovals             Operation = "removals"
+	CreatePersonalInvitation Operation = "personal"
+)
+
 type Command struct {
-	Operation, RoomID, TargetID, AdmissionToken, Title, Token, Cursor string
-	Profile                                                           contracts.Profile
-	Limit                                                             *int
-	ExpectedVersion                                                   int64
+	Operation                                              Operation
+	RoomID, TargetID, AdmissionToken, Title, Token, Cursor string
+	Profile                                                contracts.Profile
+	Limit                                                  *int
+	ExpectedVersion                                        int64
 }
 type Result struct {
 	Status     int

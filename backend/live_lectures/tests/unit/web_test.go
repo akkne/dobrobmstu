@@ -174,7 +174,7 @@ func TestCommandsParseAndValidateWireContract(t *testing.T) {
 			t.Fatal(tc.op, w.Code)
 		}
 		got := f.store.commands[len(f.store.commands)-1]
-		if got.Operation != tc.op || got.Profile.ID != teacher || got.AdmissionToken != "receipt" {
+		if got.Operation != rooms.Operation(tc.op) || got.Profile.ID != teacher || got.AdmissionToken != "receipt" {
 			t.Errorf("command %s mismatch", tc.op)
 		}
 		if tc.op != "list" && got.RoomID != roomID {

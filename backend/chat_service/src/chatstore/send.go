@@ -57,59 +57,72 @@ func (s *Store) Send(ctx context.Context, access Access, key, text string) (Mess
 	transaction := options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(writeconcern.Majority()).SetReadPreference(readpref.Primary())
 	// Reserve part of the HTTP deadline for the majority read after an ambiguous commit.
 	transactionContext, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
-	var committed receipt
-	_, err = session.WithTransaction(transactionContext, func(tx context.Context) (any, error) {
-		previous, findErr := s.existing(tx, keyFilter, text)
-		if findErr == nil {
-			committed = previous
-			return nil, nil
-		}
-		if !errors.Is(findErr, mongo.ErrNoDocuments) {
-			return nil, findErr
-		}
-		if !s.now().Before(access.ExpiresAt) {
-			return nil, ErrAdmissionExpired
-		}
-		var sequence struct {
-			Last int64 `bson:"lastSeq"`
-		}
-		filter := bson.M{"_id": room, "accessRevision": access.Revision, "closed": false}
-		update := bson.M{"$inc": bson.M{"lastSeq": int64(1)}}
-		findErr = s.rooms.FindOneAndUpdate(tx, filter, update, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&sequence)
-		if errors.Is(findErr, mongo.ErrNoDocuments) {
-			return nil, ErrUnavailable
-		}
-		if findErr != nil {
-			return nil, findErr
-		}
-		id, idErr := newUUID()
-		if idErr != nil {
-			return nil, idErr
-		}
-		doc := messageDocument{ID: id, RoomID: room, Seq: sequence.Last, AuthorID: author, AuthorDisplayName: access.DisplayName, ClientMessageID: clientKey, Text: text, SentAt: s.now().UTC().Truncate(time.Millisecond)}
-		if _, insertErr := s.messages.InsertOne(tx, doc); insertErr != nil {
-			return nil, insertErr
-		}
-		committed = receipt{doc: doc, created: true}
-		return nil, nil
+	result, err := session.WithTransaction(transactionContext, func(tx context.Context) (any, error) {
+		return s.sendInTransaction(tx, access, keyFilter, messageDocument{
+			RoomID: room, AuthorID: author, AuthorDisplayName: access.DisplayName,
+			ClientMessageID: clientKey, Text: text,
+		})
 	}, transaction)
+	cancel()
+	var committed receipt
 	if err != nil {
-		var serverError mongo.ServerError
-		uncertain := mongo.IsTimeout(err) || errors.As(err, &serverError) && serverError.HasErrorLabel("UnknownTransactionCommitResult")
-		if !(mongo.IsDuplicateKeyError(err) || uncertain) || ctx.Err() != nil {
-			return Message{}, false, err
-		}
-		readContext, stop := context.WithTimeout(ctx, 2*time.Second)
-		defer stop()
-		committed, err = s.existing(readContext, keyFilter, text)
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return Message{}, false, ErrUnavailable
-		}
+		committed, err = s.recoverReceipt(ctx, keyFilter, text, err)
 		if err != nil {
 			return Message{}, false, err
 		}
+	} else {
+		committed = result.(receipt)
 	}
-	m, err := committed.doc.message()
-	return m, committed.created, err
+	message, err := committed.doc.message()
+	return message, committed.created, err
+}
+
+func (s *Store) sendInTransaction(ctx context.Context, access Access, keyFilter bson.M, doc messageDocument) (receipt, error) {
+	previous, err := s.existing(ctx, keyFilter, doc.Text)
+	if !errors.Is(err, mongo.ErrNoDocuments) {
+		return previous, err
+	}
+	if !s.now().Before(access.ExpiresAt) {
+		return receipt{}, ErrAdmissionExpired
+	}
+
+	var sequence struct {
+		Last int64 `bson:"lastSeq"`
+	}
+	filter := bson.M{"_id": doc.RoomID, "accessRevision": access.Revision, "closed": false}
+	update := bson.M{"$inc": bson.M{"lastSeq": int64(1)}}
+	err = s.rooms.FindOneAndUpdate(ctx, filter, update, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&sequence)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return receipt{}, ErrUnavailable
+	}
+	if err != nil {
+		return receipt{}, err
+	}
+
+	doc.ID, err = newUUID()
+	if err != nil {
+		return receipt{}, err
+	}
+	doc.Seq = sequence.Last
+	doc.SentAt = s.now().UTC().Truncate(time.Millisecond)
+	if _, err := s.messages.InsertOne(ctx, doc); err != nil {
+		return receipt{}, err
+	}
+	return receipt{doc: doc, created: true}, nil
+}
+
+func (s *Store) recoverReceipt(ctx context.Context, keyFilter bson.M, text string, transactionErr error) (receipt, error) {
+	var serverError mongo.ServerError
+	uncertain := mongo.IsTimeout(transactionErr) ||
+		errors.As(transactionErr, &serverError) && serverError.HasErrorLabel("UnknownTransactionCommitResult")
+	if ctx.Err() != nil || !(mongo.IsDuplicateKeyError(transactionErr) || uncertain) {
+		return receipt{}, transactionErr
+	}
+	readContext, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	committed, err := s.existing(readContext, keyFilter, text)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return receipt{}, ErrUnavailable
+	}
+	return committed, err
 }
