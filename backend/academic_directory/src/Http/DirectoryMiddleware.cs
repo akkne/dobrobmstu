@@ -32,8 +32,9 @@ public sealed class DirectoryMiddleware(RequestDelegate next)
         var (ru, en) = e.Code switch
         {
             "invalid_session" => ("Требуется действующая сессия.", "A valid session is required."),
-            "forbidden" => ("Недостаточно прав.", "Administrator access is required."),
+            "forbidden" => ("Недостаточно прав.", "You do not have permission."),
             "not_found" => ("Запись не найдена.", "Record not found."),
+            "lesson_offering_missing" => ("Занятие не связано с курсом.", "This class is not linked to a course."),
             "conflict" => ("Конфликт данных или версии.", "Conflicting data or revision."),
             "owner_unavailable" => ("Источник данных недоступен.", "Data owner unavailable."),
             _ => ("Некорректные данные запроса.", "Invalid request data.")

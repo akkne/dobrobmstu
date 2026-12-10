@@ -10,11 +10,13 @@ public static class DirectoryServices
         services.AddOptions<DirectorySettings>().Configure(o =>
         {
             o.Database = config.GetConnectionString("Database") ?? "";
+            o.SchedulingBaseUrl = config["Scheduling:BaseUrl"] ?? "http://scheduling:8080";
             o.SsoBaseUrl = config["Sso:BaseUrl"] ?? "";
             o.BootstrapServers = config["Kafka:BootstrapServers"] ?? "";
             o.Redis = config["Redis:ConnectionString"] ?? "";
         })
             .Validate(o => !string.IsNullOrWhiteSpace(o.Database), "Set ConnectionStrings__Database.")
+            .Validate(o => DirectorySettings.IsHttpOrigin(o.SchedulingBaseUrl), "Set Scheduling__BaseUrl to an HTTP(S) origin.")
             .Validate(o => DirectorySettings.IsHttpOrigin(o.SsoBaseUrl), "Set Sso__BaseUrl to an HTTP(S) origin.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.BootstrapServers), "Set Kafka__BootstrapServers.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.Redis), "Set Redis__ConnectionString.")
@@ -23,6 +25,11 @@ public static class DirectoryServices
         services.AddHttpClient<SsoClient>((sp, c) =>
         {
             c.BaseAddress = new Uri(sp.GetRequiredService<IOptions<DirectorySettings>>().Value.SsoBaseUrl);
+            c.Timeout = TimeSpan.FromSeconds(4);
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddHttpClient<IGradebookSchedule, GradebookScheduleClient>((sp, c) =>
+        {
+            c.BaseAddress = new Uri(sp.GetRequiredService<IOptions<DirectorySettings>>().Value.SchedulingBaseUrl);
             c.Timeout = TimeSpan.FromSeconds(4);
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = GradeCsv.MaxBytes + 8192);
@@ -37,6 +44,7 @@ public static class DirectoryServices
         services.AddScoped<MembershipCommands>();
         services.AddScoped<DirectoryQueries>();
         services.AddScoped<GradeRegister>();
+        services.AddScoped<LessonGradebook>();
         services.AddSingleton<IEventTransport, KafkaTransport>();
         services.AddHostedService<OutboxPublisher>();
         return services;

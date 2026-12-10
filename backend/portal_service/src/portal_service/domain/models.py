@@ -318,19 +318,6 @@ class NewsItem:
 
 
 @dataclass(frozen=True)
-class GradeRecord:
-    """Student grade record."""
-
-    grade_id: str
-    offering_id: str
-    subject: str
-    assessment_id: str
-    value: str
-    scale: str
-    assessed_at: str
-
-
-@dataclass(frozen=True)
 class TeamProfile:
     """Student team-search entry."""
 

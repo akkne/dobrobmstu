@@ -1,3 +1,4 @@
+using AcademicDirectory.Application;
 using AcademicDirectory.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -17,6 +18,7 @@ internal sealed class TestApp(bool liveTransport = false) : WebApplicationFactor
     { Database = $"directory_test_{Guid.NewGuid():N}", Pooling = false }.ConnectionString;
 
     public FakeSso Sso { get; } = new();
+    public FakeGradebookSchedule Schedule { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -28,6 +30,7 @@ internal sealed class TestApp(bool liveTransport = false) : WebApplicationFactor
         {
             if (!liveTransport) services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(OutboxPublisher)));
             services.AddHttpClient<SsoClient>().ConfigurePrimaryHttpMessageHandler(() => Sso);
+            services.AddHttpClient<IGradebookSchedule, GradebookScheduleClient>().ConfigurePrimaryHttpMessageHandler(() => Schedule);
             services.AddSingleton<TimeProvider>(new TestClock());
         });
     }

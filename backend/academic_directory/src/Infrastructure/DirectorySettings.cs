@@ -2,6 +2,7 @@ namespace AcademicDirectory.Infrastructure;
 
 public sealed class DirectorySettings
 {
+    public string SchedulingBaseUrl { get; set; } = "";
     public string Database { get; set; } = "";
     public string BootstrapServers { get; set; } = "";
     public string Redis { get; set; } = "";

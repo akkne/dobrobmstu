@@ -70,3 +70,5 @@ Gateway направляет /api/v1/classroom-reservations и вложенны�
 | `POST /api/v1/portal-activity` | Действующая сессия, JSON `{section}` со значением portal, schedule, calls, assistant, support или news | 204. Записывает факт использования клиентом под текущей ролью |
 
 `GET /api/v1/admin/operations/sources/{source}` требует роль admin. Доступны фиксированные источники `library`, `context` и `integrations`. Настройки сетевых адресов поступают из Compose. Неизвестный или ненастроенный источник даёт 404, недоступный — 503. Внутренние маршруты владельцев наружу не пересылаются.
+
+Шлюз направляет `/api/v1/academic/me/grades` и `/api/v1/academic/gradebook/*` в [Academic Directory](../../academic_directory/docs/api-schema.md). `GET /api/v1/admin/scheduling/lessons` использует маршрут администратора Scheduling.

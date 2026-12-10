@@ -63,3 +63,9 @@ GET /internal/v1/classroom-reservations/rooms/{id}/schedule доступен т�
 | GET /admin/scheduling/requests/{id}/occupancy | Роль admin | Занятые интервалы в аудитории, пересекающие запрошенный интервал. Формат календаря бронирования, максимум 100 записей |
 
 `GET /api/v1/admin/scheduling/data-overview` требует роль admin и возвращает `{updatedAt,lastChange,lastImportAt,oldestPendingAt,pending,scheduled}`. Время последнего изменения расписания и возраст ожидающего события берутся из журнала Scheduling.
+
+## Пары для журнала успеваемости
+
+`GET /api/v1/admin/scheduling/lessons?from=…&to=…&cursor=…&limit=…` требует роль admin и принимает интервал до суток с явными смещениями. Возвращает `items` и `nextCursor`. Включает действующие пары с началом в полуоткрытом интервале.
+
+`GET /internal/v1/gradebook/lessons/{id}` вызывается справочником с пользовательской сессией. Администратор видит любую действующую пару, преподаватель только пару со своим teacherAccountId. Оба метода возвращают карточки из полей `id`, `title`, `startsAt`, `endsAt`, `groupIds`, `subgroupIds`, `offeringId`, `revision`. [Журнал успеваемости](../../../docs/gradebook.md)

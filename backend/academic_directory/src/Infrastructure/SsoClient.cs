@@ -9,10 +9,7 @@ public sealed class SsoClient(HttpClient client)
     {
         var telegram = request.Path.StartsWithSegments("/internal/v1/telegram");
         using var outgoing = new HttpRequestMessage(HttpMethod.Get, telegram ? "/internal/v1/telegram/profile" : "/api/v1/users/me");
-        var auth = request.Headers.Authorization;
-        if (auth.Count == 1) outgoing.Headers.TryAddWithoutValidation("Authorization", (string?)auth);
-        if (!telegram && request.Cookies.TryGetValue("__Host-sso", out var cookie))
-            outgoing.Headers.TryAddWithoutValidation("Cookie", $"__Host-sso={Uri.EscapeDataString(cookie)}");
+        CopySession(request, outgoing, telegram);
         if (!outgoing.Headers.Any()) throw new DirectoryError(401, "invalid_session");
         try
         {
@@ -28,5 +25,13 @@ public sealed class SsoClient(HttpClient client)
         {
             throw DirectoryError.Unavailable();
         }
+    }
+
+    internal static void CopySession(HttpRequest request, HttpRequestMessage outgoing, bool telegram)
+    {
+        var auth = request.Headers.Authorization;
+        if (auth.Count == 1) outgoing.Headers.TryAddWithoutValidation("Authorization", (string?)auth);
+        if (!telegram && request.Cookies.TryGetValue("__Host-sso", out var cookie))
+            outgoing.Headers.TryAddWithoutValidation("Cookie", $"__Host-sso={Uri.EscapeDataString(cookie)}");
     }
 }

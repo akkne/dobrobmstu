@@ -26,6 +26,7 @@ public sealed class DirectoryDb(DbContextOptions<DirectoryDb> options) : DbConte
         model.Entity<Enrollment>().HasKey(x => new { x.OfferingId, x.StudentProfileId });
         model.Entity<Person>().HasIndex(x => x.AccountId).IsUnique();
         model.Entity<Grade>().HasIndex(x => new { x.StudentProfileId, x.OfferingId, x.AssessmentId }).IsUnique();
+        model.Entity<Grade>().HasIndex(x => new { x.LessonId, x.OfferingId, x.StudentProfileId, x.AssessmentKind }).IsUnique();
         model.Entity<GradeImport>().HasIndex(x => new { x.AccountId, x.Key }).IsUnique();
         model.Entity<OutboxMessage>().HasIndex(x => new { x.EntityType, x.EntityId, x.EntityVersion }).IsUnique();
         model.Entity<OutboxMessage>().HasIndex(x => new { x.PublishedAt, x.OccurredAt });

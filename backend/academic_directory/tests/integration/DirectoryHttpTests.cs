@@ -38,6 +38,68 @@ public sealed class DirectoryHttpTests
     }
 
     [Fact]
+    public async Task LessonGradebook_EnforcesRosterAndRevisions_AndPublishesOnlyCommittedGrades()
+    {
+        await using var app = new TestApp();
+        using var c = await app.StartAsync();
+        await SeedAsync(app, c);
+        await AddAsync(c, "profiles", new { id = "s2", name = "Other student" });
+        await AddAsync(c, "memberships", new { id = "m2", studentProfileId = "s2", groupId = "g", validFrom = "2026-09-01" });
+        await AddAsync(c, "teachers", new { id = "t", name = "Teacher", accountId = app.Sso.Teacher });
+        await AddAsync(c, "subgroups", new { id = "sub", name = "Lab", groupId = "g", offeringId = "o" });
+        await AddAsync(c, "subgroup-memberships", new { id = "sm", subgroupId = "sub", studentProfileId = "s", validFrom = "2026-12-09" });
+        await AddAsync(c, "teaching-assignments", new { id = "a", teacherId = "t", offeringId = "o", subgroupId = "sub", validFrom = "2026-09-01" });
+        var starts = DateTimeOffset.Parse("2026-12-08T22:00:00Z");
+        var lesson = new AcademicDirectory.Application.GradebookLesson("lesson", "Physics", starts, starts.AddHours(1), ["g"], [], "o", 5);
+        app.Schedule.Lessons.Add("lesson", lesson);
+        app.Schedule.Lessons.Add("another-teacher", lesson with { Id = "another-teacher" });
+        app.Schedule.Lessons.Add("subgroup", lesson with { Id = "subgroup", SubgroupIds = ["sub"] });
+        const string root = "academic/gradebook/lessons/";
+        const string path = root + "lesson";
+        const string lab = path + "/students/s/assessments/lab";
+        var points = new { lessonRevision = 5, revision = 0, points = 0m, maxPoints = 10m };
+
+        Assert.Equal(2, (await GetAsync(c, path)).GetProperty("students").GetArrayLength());
+        Assert.Single((await GetAsync(c, root + "subgroup")).GetProperty("students").EnumerateArray());
+        var adminGrade = await JsonAsync(await c.PutAsJsonAsync(path + "/students/s2/assessments/seminar", points));
+        Assert.Equal("seminar", adminGrade.GetProperty("assessmentKind").GetString());
+
+        As(c, "teacher");
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync(root + "another-teacher")).StatusCode);
+        Assert.Equal("s", Assert.Single((await GetAsync(c, path)).GetProperty("students").EnumerateArray()).GetProperty("studentProfileId").GetString());
+        Assert.Empty((await GetAsync(c, path)).GetProperty("grades").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PutAsJsonAsync(path + "/students/s2/assessments/lab", points)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PutAsJsonAsync(lab, points with { lessonRevision = 4 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync(lab, points with { points = 10.01m })).StatusCode);
+        var created = await JsonAsync(await c.PutAsJsonAsync(lab, points));
+        Assert.Equal("0", created.GetProperty("value").GetString());
+        Assert.Equal(starts, created.GetProperty("assessedAt").GetDateTimeOffset());
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PutAsJsonAsync(lab, points)).StatusCode);
+        var changed = await JsonAsync(await c.PutAsJsonAsync(lab, points with { revision = 1, points = 7.25m }));
+        Assert.Equal(2, changed.GetProperty("revision").GetInt32());
+
+        As(c, "student");
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PutAsJsonAsync(lab, points)).StatusCode);
+        var personal = Assert.Single((await GetAsync(c, "academic/me/grades")).GetProperty("items").EnumerateArray());
+        Assert.Equal("Physics", personal.GetProperty("subject").GetString());
+        Assert.Equal("7.25", personal.GetProperty("value").GetString());
+        Assert.Equal("lab", personal.GetProperty("assessmentKind").GetString());
+        As(c, "other");
+        Assert.Empty((await GetAsync(c, "academic/me/grades")).GetProperty("items").EnumerateArray());
+
+        As(c, "admin");
+        using var deletion = new HttpRequestMessage(HttpMethod.Delete,
+            path + "/grades/" + created.GetProperty("gradeId").GetString() + "?lessonRevision=5");
+        deletion.Headers.TryAddWithoutValidation("If-Match", "2");
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(deletion)).StatusCode);
+        As(c, "student");
+        Assert.Empty((await GetAsync(c, "academic/me/grades")).GetProperty("items").EnumerateArray());
+        await using var db = app.Open();
+        Assert.Equal(4, await db.Outbox.CountAsync(x => x.EntityType == "grade"));
+    }
+
+    [Fact]
     public async Task TelegramGroups_WhenProfileIsAdmin_ExcludesUnrelatedGroupsAndRejectsWebCommands()
     {
         await using var app = new TestApp();
@@ -285,10 +347,10 @@ public sealed class DirectoryHttpTests
         Assert.Equal(1, list.GetProperty("items").GetArrayLength());
         Assert.Equal(1, (await GetAsync(c, Admin + "grades?limit=1&cursor=" + list.GetProperty("nextCursor").GetString())).GetProperty("items").GetArrayLength());
         As(c, "other");
-        Assert.Equal(0, (await GetAsync(c, "academic/me/grades")).GetArrayLength());
+        Assert.Equal(0, (await GetAsync(c, "academic/me/grades")).GetProperty("items").GetArrayLength());
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/internal/v1/context/grade/" + id)).StatusCode);
         As(c, "student");
-        Assert.Equal(2, (await GetAsync(c, "academic/me/grades?offeringId=o")).GetArrayLength());
+        Assert.Equal(2, (await GetAsync(c, "academic/me/grades?offeringId=o")).GetProperty("items").GetArrayLength());
         Assert.Equal("10", (await GetAsync(c, "/internal/v1/context/grade/" + id)).GetProperty("data").GetProperty("value").GetString());
         As(c, "admin");
         using var del = new HttpRequestMessage(HttpMethod.Delete, path);

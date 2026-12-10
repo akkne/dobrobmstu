@@ -1,4 +1,4 @@
-"""Academic directory, BMSTU schedule catalog, rooms, teams, news, and sample grades."""
+"""Academic directory, BMSTU schedule catalog, rooms, teams, and news."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from unicodedata import category, normalize
 from zoneinfo import ZoneInfo
 
 from portal_service.domain.models import (
-    GradeRecord,
     GroupInfo,
     LessonKind,
     LessonRecord,
@@ -371,36 +370,6 @@ _NEWS_ITEMS: tuple[NewsItem, ...] = (
     ),
 )
 
-_SAMPLE_GRADES: tuple[GradeRecord, ...] = (
-    GradeRecord(
-        grade_id="grade-1",
-        offering_id="off-programming",
-        subject="Алгоритмизация и программирование",
-        assessment_id="lab-1",
-        value="9",
-        scale="points-10",
-        assessed_at="2026-12-04T15:00:00+03:00",
-    ),
-    GradeRecord(
-        grade_id="grade-2",
-        offering_id="off-calculus",
-        subject="Математический анализ",
-        assessment_id="rk-1",
-        value="18",
-        scale="points-20",
-        assessed_at="2026-12-06T12:00:00+03:00",
-    ),
-    GradeRecord(
-        grade_id="grade-3",
-        offering_id="off-informatics",
-        subject="Теоретическая информатика",
-        assessment_id="hw-2",
-        value="Зачтено",
-        scale="pass-fail",
-        assessed_at="2026-12-08T16:40:00+03:00",
-    ),
-)
-
 
 def _bmstu_group(name: str, source_url: str | None = None) -> GroupInfo:
     return GroupInfo(
@@ -682,9 +651,3 @@ class BmstuScheduleCatalog:
 
     def get_news(self, news_id: str) -> NewsItem | None:
         return next((item for item in _NEWS_ITEMS if item.id == news_id), None)
-
-    def list_grades(self, user_id: str, offering_id: str | None = None) -> list[GradeRecord]:
-        _ = user_id
-        if offering_id:
-            return [g for g in _SAMPLE_GRADES if g.offering_id == offering_id]
-        return list(_SAMPLE_GRADES)

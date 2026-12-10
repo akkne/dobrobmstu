@@ -49,6 +49,12 @@ namespace AcademicDirectory.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("AssessmentKind")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LessonId")
+                        .HasColumnType("text");
+
                     b.Property<string>("OfferingId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -76,6 +82,9 @@ namespace AcademicDirectory.Infrastructure.Migrations
                     b.HasIndex("OfferingId");
 
                     b.HasIndex("StudentProfileId", "OfferingId", "AssessmentId")
+                        .IsUnique();
+
+                    b.HasIndex("LessonId", "OfferingId", "StudentProfileId", "AssessmentKind")
                         .IsUnique();
 
                     b.ToTable("Grades");

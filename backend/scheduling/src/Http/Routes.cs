@@ -65,6 +65,14 @@ public static class Routes
             var (skip, limit) = Page(http);
             return await reads.RoomScheduleAsync(Ids.Check(id), Time(http, 1), skip, limit, ct);
         });
+        app.MapGet("/internal/v1/gradebook/lessons/{id}", async (string id, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+            await reads.GradebookLessonAsync(await owners.IdentifyAsync(ct), Ids.Check(id), ct));
+        api.MapGet("/admin/scheduling/lessons", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+        {
+            var actor = await owners.IdentifyAsync(ct);
+            var (skip, limit) = Page(http);
+            return await reads.GradebookScheduleAsync(actor, Time(http, 1), skip, limit, ct);
+        });
         api.MapGet("/admin/scheduling/requests", async (HttpRequest http, IOwners owners, AdminRequestReads reads, CancellationToken ct) =>
         {
             (await owners.IdentifyAsync(ct)).RequireAdmin();

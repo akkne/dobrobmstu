@@ -9,7 +9,7 @@
 | OfferingGroups, Enrollments | Составные ключи (OfferingId, GroupId) и (OfferingId, StudentProfileId) задают коллективное и индивидуальное зачисление |
 | Subgroups, Assignments | Подгруппа относится к паре группа/курс. У назначения есть TeacherId, OfferingId, необязательный SubgroupId и период |
 | Memberships, SubgroupMemberships, Roles | Отдельный ID периода. Конец исключён, null оставляет период открытым. Роль хранит PersonId, GroupId и UUID автора GrantedBy. Перевод закрывает родительский и затронутые дочерние периоды |
-| Grades | Уникальный ключ (StudentProfileId, OfferingId, AssessmentId). Значение и шкала текстовые. AssessedAt хранится в UTC, Revision — положительное целое, UpdatedBy — UUID администратора |
+| Grades | Уникальный ключ (StudentProfileId, OfferingId, AssessmentId). Значение и шкала текстовые. AssessedAt хранится в UTC, Revision — положительное целое, UpdatedBy — UUID автора изменения. Nullable LessonId и AssessmentKind добавляет миграция LessonGradebook. Для заполненных полей уникален (LessonId, OfferingId, StudentProfileId, AssessmentKind). Старые строки сохраняются без ссылки на пару |
 | Imports | Уникальный ключ (AccountId, Key), SHA-256 исходных байтов, UUID результата, время и числа Created, Updated, Unchanged |
 | Outbox | UUID события, EntityType, EntityId, EntityVersion, точная строка JSON, OccurredAt, PublishedAt. Уникальность тройки тип/ID/версия. Первая версия равна 1. Завершение публикации и удаление предметной строки сохраняют историю версий |
 | PublisherLocks | Единственная строка сериализует отправку между репликами до подтверждения Kafka |

@@ -10,7 +10,6 @@ from portal_service.domain.models import (
     BookingRequestRecord,
     Caller,
     ConversationRecord,
-    GradeRecord,
     GroupInfo,
     GroupPostRecord,
     LessonRecord,
@@ -112,10 +111,6 @@ class ScheduleCatalog(Protocol):
 
     def get_news(self, news_id: str) -> NewsItem | None:
         """Return single published news item."""
-        ...
-
-    def list_grades(self, user_id: str, offering_id: str | None = None) -> list[GradeRecord]:
-        """Return grades visible to the user."""
         ...
 
 

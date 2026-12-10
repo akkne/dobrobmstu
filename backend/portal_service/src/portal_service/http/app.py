@@ -244,28 +244,6 @@ def create_app(
         store.set_selected_group(caller.id, body.groupId)
         return {"selectedGroupId": body.groupId}
 
-    @app.get("/api/v1/academic/me/grades")
-    def get_my_grades(
-        caller: CallerDep,
-        offeringId: str | None = None,
-    ) -> dict[str, object]:
-        items = cat.list_grades(caller.id, offeringId)
-        return {
-            "items": [
-                {
-                    "gradeId": g.grade_id,
-                    "offeringId": g.offering_id,
-                    "subject": g.subject,
-                    "assessmentId": g.assessment_id,
-                    "value": g.value,
-                    "scale": g.scale,
-                    "assessedAt": g.assessed_at,
-                }
-                for g in items
-            ],
-            "nextCursor": None,
-        }
-
     @app.get("/api/v1/groups")
     def list_groups(
         caller: CallerDep,
