@@ -19,21 +19,21 @@ import type { Language } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function IntegrationsView() {
-  const { lang, authMode, ssoUser } = usePortal();
+  const { lang, ssoUser } = usePortal();
   const result = useSearchParams().get("oauth");
 
-  return <main className="grid gap-5">
+  return <div className="grid gap-5">
     <PageHeader
       title={tr(lang, "Интеграции календарей", "Calendar integrations")}
       backHref="/settings"
       backLabel={tr(lang, "Настройки", "Settings")}
     />
-    {authMode === "live" && ssoUser ? <IntegrationWorkspace key={ssoUser.id} lang={lang} oauth={result} />
+    {ssoUser ? <IntegrationWorkspace key={ssoUser.id} lang={lang} oauth={result} />
       : <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid gap-3">
         <p className="text-sm text-ink-secondary">{tr(lang, "Войдите, чтобы подключить внешний календарь.", "Sign in to connect an external calendar.")}</p>
         <div><PrimaryPill onClick={() => openAuth()}>{tr(lang, "Войти", "Sign in")}</PrimaryPill></div>
       </InteractiveCard>}
-  </main>;
+  </div >;
 }
 
 function IntegrationWorkspace({ lang, oauth }: { lang: Language; oauth: string | null }) {

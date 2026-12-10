@@ -26,6 +26,7 @@ internal static class NewsRoutes
             await ListAsync(news, limit, cursor, publicOnly: false, ParseStatus(status), AdminNews.From, ct));
         admin.MapGet("/{id:guid}", async (Guid id, NewsService news, CancellationToken ct) =>
             AdminNews.From(await news.ReadAsync(id, publicOnly: false, ct)));
+        admin.MapGet("/overview", NewsOverview.ReadAsync);
         admin.MapPost("", CreateAsync);
         admin.MapPatch("/{id:guid}", ReviseAsync);
         admin.MapDelete("/{id:guid}", DeleteAsync);

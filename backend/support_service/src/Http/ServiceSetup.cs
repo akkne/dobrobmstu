@@ -37,6 +37,8 @@ internal static class ServiceSetup
             };
         });
         services.AddScoped<TicketService>();
+        services.AddScoped<WorkService>();
+        services.AddScoped<IWorkStore, WorkStore>();
         services.AddScoped<ITicketStore, TicketStore>();
         services.AddHttpClient<SsoSession>((provider, client) =>
             Configure(client, provider.GetRequiredService<IOptions<SupportOptions>>().Value.SsoOrigin, 5))

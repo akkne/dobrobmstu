@@ -9,22 +9,28 @@
 | Владелец и подробный контракт | Действует | Проект |
 | --- | --- | --- |
 | [API Gateway](../backend/api_gateway/docs/api-schema.md) | Проксирует SSO, помощника, комнаты и сообщения встреч. `GET /health/ready` проверяет SSO. С `infra/compose/compose.messenger.yaml` шлюз публикует команды Messenger в Kafka и проксирует чтение | Маршруты к новым владельцам |
-| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
+| [SSO](../backend/sso/docs/api-schema.md) | `/users`, `/users/directory`, `/session`, `/sessions`, `/password`, `/email`, `/admin/users` | — |
 | [Calling](../backend/live_lectures/docs/api-schema.md) | `/live-rooms`: комната, приглашение и ротация, допуск, присутствие, состав, отзыв и медиасигнализация | Совместимый Go-контроллер, публикация ревизий доступа в Kafka |
 | [Chat встреч](../backend/chat_service/docs/api-schema.md) | `GET /live-rooms/{roomId}/chat/messages`, `PUT /live-rooms/{roomId}/chat/messages/{clientMessageId}`; служебные проверки допуска и барьер | Загрузка и чтение `/live-rooms/{roomId}/chat/attachments`, потребление событий комнаты |
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | Учебный профиль, группы, помещения, преподаватели, ведомость и импорт CSV. Методы под /academic, /admin/academic, /groups, /directory, /offerings, /teachers | Расширение интеграций CRM |
 | [Scheduling](../backend/scheduling/docs/api-schema.md) | Расписание группы, загрузка занятия, проверка помещений, заявки и решения. Публичные пути под /groups/{groupId}/schedule, /admin/scheduling, /rooms и /requests | Загрузка производственной выгрузки |
+| [Очередь Scheduling](../backend/scheduling/docs/api-schema.md#очередь-администратора) | Очередь броней и переносов, проверка занятости и сводка под `/admin/scheduling` | Роль admin |
 | [Routing](../backend/routing/docs/api-schema.md) | `/routing/campuses` для каталога, карт, поиска помещений и расчёта пути через Gateway и SSO | — |
 | [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания, недельная сводка `/planner/workload` и календарь `/me/calendar` | Интеграции внешних календарей |
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
-| [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
-| [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`. С AI-оверлеем также доступны история, черновики и решения под `/support/tickets` | — |
+| [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. Список сообщает, доступно ли создание, а история поддерживает чтение последних сообщений. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
+| [Состояние портала](../backend/api_gateway/docs/api-schema.md#состояние-портала) | Трафик, готовность и агрегаты активности под `/admin/operations`. Навигационные события под `/portal-activity` | Gateway и SSO |
+| [Журнал успеваемости](../backend/academic_directory/docs/api-schema.md#журнал-пары) | `/academic/me/grades`, `/academic/gradebook/lessons/*` | Личная ведомость привязана к аккаунту SSO. Запись баллов доступна преподавателю пары с назначением, администратор имеет полный доступ |
+| [Пары для журнала](../backend/scheduling/docs/api-schema.md#пары-для-журнала-успеваемости) | `GET /admin/scheduling/lessons` | Роль admin |
+| [Предметные сводки](admin-workspace.md) | `/admin/users/overview`, `/admin/news/overview`, `/admin/academic/grades/import/overview`, `/admin/scheduling/data-overview`, `/live-rooms/overview`, `/admin/operations/sources/{source}` | Роль admin |
+| [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`, рабочие карточки под `/support/staff/work` и сводка под `/support/staff/overview`. С AI-оверлеем также доступны история, черновики, решения и переписка под `/support/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
-| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
+| [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources, action и необязательное намерение intent | Чтение через общий AI Context |
+| [Диагностика доставки](../backend/notifications/docs/api-schema.md#диагностика-доставки) | `/admin/delivery/overview` и `/admin/delivery/issues` | Роль admin |
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | [GET/POST/DELETE /users/me/telegram-link в SSO](../backend/sso/docs/api-schema.md#привязка-telegram), личные /start, /help и /reset_password, выбор языка и группы, расписание, Copilot, Kafka-задания | — |
 
-В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом. [Контракт вложений](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
+В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом, а личные диалоги по результатам поиска в справочнике создаются через `POST /api/v1/messenger/conversations/direct` с сохранением карточки собеседника (`peer`). [Контракт Portal Service](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
 
 ## Асинхронный обмен
 
@@ -42,7 +48,7 @@
 
 ## Учётные записи и сессии
 
-SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm и /password/reset. GET /password/telegram возвращает диплинк бота для сброса пароля. POST /password/reset принимает одноразовый токен, выданный в привязанном личном чате. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. Регистрация с учебными данными принимает ФИО, название группы, номер студенческого билета и форму обучения. `GET/PATCH /users/me/student-profile` читает и сохраняет учебные данные владельца. [HTTP API SSO](../backend/sso/docs/api-schema.md)
+SSO реализует публичные POST /users, /session, /session/refresh, /email/resend, /email/confirm и /password/reset. GET /password/telegram возвращает диплинк бота для сброса пароля. POST /password/reset принимает одноразовый токен, выданный в привязанном личном чате. Вошедшему пользователю доступны GET, PATCH и DELETE /users/me, POST /password/change, DELETE /session и DELETE /sessions. Администратор создаёт и удаляет аккаунты через POST /admin/users и DELETE /admin/users/{id}, читает GET /admin/users и GET /admin/users/{id}, меняет роль и блокировку через PATCH /admin/users/{id}. При регистрации можно выбрать роль `teacher` с ФИО либо `student` с ФИО, группой, номером студенческого билета и формой обучения. `GET /users/directory` ищет собеседника по ФИО и роли, возвращает группу и учебные данные для карточки. `GET /users/directory/{id}` читает карточку по идентификатору. `GET/PATCH /users/me/student-profile` читает и сохраняет учебные данные владельца. [HTTP API SSO](../backend/sso/docs/api-schema.md)
 
 ## Онлайн-лекции
 
@@ -60,7 +66,7 @@ SSO реализует публичные POST /users, /session, /session/refres
 | --- | --- | --- |
 | GET /groups | Вошедший пользователь | 200, список доступных групп с id и name |
 | GET /groups/{groupId}/schedule | Доступ к группе. Параметры from и to задают интервал | 200, занятия с id, title, startsAt, endsAt, room. Пустой список допустим |
-| POST /assistant/questions | Активная сессия. Обязательное поле question, необязательное groupId. Сервер проверяет выбранную группу | 200, text, sources и action. Вопрос о расписании только читает данные |
+| POST /assistant/questions | Активная сессия. Обязательное поле question, необязательное groupId. Сервер проверяет выбранную группу | 200, text, sources, action и intent. Намерения workload_plan, create_event и feature_help открывают планировщик по действию пользователя |
 
 Пример вопроса при выбранной учебной группе и ответ до начала занятия:
 
@@ -120,3 +126,9 @@ AI Call предоставляет `POST /api/v1/assistant/planner/events` и `P
 ## Кабинет преподавателя
 
 Planner обслуживает `GET /api/v1/planner/teaching/calendar` и `PUT /api/v1/planner/teaching/lessons/{id}/materials` для роли `teacher`. Scheduling проверяет привязку каждого занятия к текущему аккаунту. `GET /api/v1/me/calendar` может включать материалы видимых занятий. Создание конференции использует `PUT /api/v1/live-rooms/{roomId}` с `conferenceId` из календаря. [API Planner](../backend/planner/docs/api-schema.md) · [API звонков](../backend/live_lectures/docs/api-schema.md)
+
+В живом ЛКС список задач раздела «Учёба» и вкладка нагрузки используют Personal Planner. Сводка `GET /api/v1/planner/workload` содержит группу `noSubject` в `taskGroups`. В календаре параметр `includeUndated=true` добавляет открытые задачи без срока. [Формат задач, нагрузки и календаря](../backend/planner/docs/api-schema.md)
+
+Portal Service обслуживает резервные маршруты каталога и рабочего пространства по [своему контракту](../backend/portal_service/docs/api-schema.md). Каталог использует настроенную университетскую выгрузку. При отсутствии выбранной группы его `GET /academic/me` возвращает `selectedGroupId: null`. Запросы `POST /assistant/questions` проходят через Gateway в AI Call Service.
+
+Portal Service хранит события группы и выдаёт их через `/api/v1/group-events`. Создание доступно назначенному старосте, удаление доступно автору. [Контракт событий группы](../backend/portal_service/docs/api-schema.md)

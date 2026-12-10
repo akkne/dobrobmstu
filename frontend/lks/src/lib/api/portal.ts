@@ -28,12 +28,25 @@ const ScheduleTeachersListSchema = z.object({
 const RoomApiSchema = z.object({
   id: z.string(),
   label: z.string(),
-  buildingRu: z.string(),
-  buildingEn: z.string(),
   capacity: z.number().int(),
   equipment: z.array(z.string()),
-  accessible: z.boolean(),
+  buildingRu: z.string().optional(),
+  buildingEn: z.string().optional(),
 });
+const roomDirectoryCard = z.union([
+  RoomApiSchema,
+  z.object({ data: z.object({
+    id: z.string(), number: z.string(), building: z.string(), capacity: z.number().int(), equipment: z.array(z.string()),
+  }) }).transform(({ data }) => ({ ...data, label: data.number, buildingRu: data.building, buildingEn: data.building })),
+]);
+
+export const readRoomCard = (id: string, lang: Language, signal?: AbortSignal) =>
+  apiJson(`/api/v1/directory/rooms/${encodeURIComponent(id)}`, roomDirectoryCard, { lang, signal });
+
+export const searchRooms = (query: string, lang: Language, signal?: AbortSignal) =>
+  apiJson(`/api/v1/search?q=${encodeURIComponent(query)}`, z.object({ rooms: z.array(RoomApiSchema) }), { lang, signal });
+
+export type AvailableRoom = z.infer<typeof RoomApiSchema>;
 
 const BookingApiSchema = z.object({
   id: z.string(),
@@ -71,20 +84,6 @@ const NewsApiSchema = z.object({
   ])),
 });
 
-const GradesApiSchema = z.object({
-  items: z.array(
-    z.object({
-      gradeId: z.string(),
-      offeringId: z.string(),
-      subject: z.string(),
-      assessmentId: z.string(),
-      value: z.string(),
-      scale: z.string(),
-      assessedAt: z.string(),
-    }),
-  ),
-});
-
 export function apiLessonToUi(item: z.infer<typeof ApiLessonSchema>): Lesson {
   return {
     id: item.id,
@@ -116,6 +115,15 @@ function compareApiLessons(
   const byEnd = a.endsAt.localeCompare(b.endsAt);
   if (byEnd !== 0) return byEnd;
   return a.id.localeCompare(b.id);
+}
+
+const academicProfile = z.object({
+  selectedGroupId: z.string().nullish(),
+  groups: z.array(z.union([GroupOptionSchema, z.string()])),
+});
+
+export async function readAcademicProfile(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/academic/me", academicProfile, { lang, signal });
 }
 
 export async function fetchGroups(
@@ -269,10 +277,6 @@ export async function cancelBookingRequestApi(
   );
 }
 
-export async function fetchCampusNews(lang: Language) {
-  return apiJson("/api/v1/news", NewsApiSchema, { lang });
-}
-
-export async function fetchStudentGrades(lang: Language) {
-  return apiJson("/api/v1/academic/me/grades", GradesApiSchema, { lang });
+export async function fetchCampusNews(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/news", NewsApiSchema, { lang, signal });
 }

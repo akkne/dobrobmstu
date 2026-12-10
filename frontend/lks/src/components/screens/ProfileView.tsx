@@ -21,14 +21,13 @@ import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { DEMO_ROLES, tr, word } from "@/lib/i18n/dictionaries";
+import { ROLE_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function ProfileView() {
   const {
     lang,
-    authMode,
     ssoUser,
     displayName,
     profileInfo,
@@ -44,18 +43,18 @@ export function ProfileView() {
 
   const unreadCount = contacts.filter((c) => c.unread).length;
   const emailDisplay =
-    authMode === "live" && ssoUser
+    ssoUser
       ? ssoUser.email
-      : profileInfo.email || tr(lang, "Локальный профиль", "Local demo profile");
+      : profileInfo.email;
 
   return (
     <div className="grid gap-5">
       <PageHeader
         title={tr(lang, "Личный кабинет", "My account")}
         subtitle={
-          authMode === "live" && ssoUser
+          ssoUser
             ? tr(lang, "Авторизованная сессия Burmalstu SSO", "Authenticated Burmalstu SSO session")
-            : tr(lang, "Автономный деморежим", "Offline demo mode")
+            : null
         }
         actions={
           <>
@@ -82,7 +81,7 @@ export function ProfileView() {
                 <h2 className="truncate text-[20px] font-bold text-ink">{displayName}</h2>
                 <p className="truncate text-[13px] text-ink-muted">{emailDisplay}</p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <Chip>{word(lang, DEMO_ROLES[effectiveRole])}</Chip>
+                  <Chip>{effectiveRole && word(lang, ROLE_LABELS[effectiveRole])}</Chip>
                   <button
                     type="button"
                     onClick={() => openDialog("group")}
@@ -102,9 +101,9 @@ export function ProfileView() {
           </div>
 
           <div className="border-t border-hairline pt-3 grid gap-3">
-            <div className="flex items-center justify-between gap-2 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
               <span className="flex items-center gap-2 text-ink-secondary">
-                <Bell className="h-4 w-4 text-accent" aria-hidden="true" />
+                <Bell className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                 {tr(lang, "Уведомления о парах", "Class change notifications")}
               </span>
               <Chip neutral={!profileInfo.notices}>
@@ -130,7 +129,7 @@ export function ProfileView() {
             </div>
           </div>
 
-          {authMode === "live" && ssoUser && (
+          {ssoUser && (
             <div className="border-t border-hairline pt-3 flex flex-wrap gap-2">
               <DangerPill
                 onClick={() => {
@@ -147,31 +146,31 @@ export function ProfileView() {
         <div className="overview-reveal overview-reveal-secondary grid grid-cols-2 gap-3 content-start">
           <InteractiveCard rim dotGrid accent="blue" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-ink-muted">{tr(lang, "Пар в неделе", "Weekly classes")}</span>
-              <CalendarDays className="h-4 w-4 text-accent" aria-hidden="true" />
+              <span className="min-w-0 text-[12px] text-ink-muted">{tr(lang, "Пар в неделе", "Weekly classes")}</span>
+              <CalendarDays className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             </div>
-            <strong className="text-[24px] font-bold text-ink tabular-nums">{lessons.length}</strong>
+            <strong className="text-[21px] sm:text-[24px] font-bold text-ink tabular-nums">{lessons.length}</strong>
           </InteractiveCard>
           <InteractiveCard rim dotGrid accent="violet" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-ink-muted">{tr(lang, "Открытых задач", "Open tasks")}</span>
-              <CheckSquare className="h-4 w-4 text-[var(--tint-violet-ink)]" aria-hidden="true" />
+              <span className="min-w-0 text-[12px] text-ink-muted">{tr(lang, "Открытых задач", "Open tasks")}</span>
+              <CheckSquare className="h-4 w-4 shrink-0 text-[var(--tint-violet-ink)]" aria-hidden="true" />
             </div>
-            <strong className="text-[24px] font-bold text-ink tabular-nums">{pendingTasks.length}</strong>
+            <strong className="text-[21px] sm:text-[24px] font-bold text-ink tabular-nums">{pendingTasks.length}</strong>
           </InteractiveCard>
           <InteractiveCard rim dotGrid accent="amber" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-ink-muted">{tr(lang, "Непрочитанных чатов", "Unread chats")}</span>
-              <MessageCircle className="h-4 w-4 text-[var(--tint-amber-ink)]" aria-hidden="true" />
+              <span className="min-w-0 text-[12px] text-ink-muted">{tr(lang, "Непрочитанных чатов", "Unread chats")}</span>
+              <MessageCircle className="h-4 w-4 shrink-0 text-[var(--tint-amber-ink)]" aria-hidden="true" />
             </div>
-            <strong className="text-[24px] font-bold text-ink tabular-nums">{unreadCount}</strong>
+            <strong className="text-[21px] sm:text-[24px] font-bold text-ink tabular-nums">{unreadCount}</strong>
           </InteractiveCard>
           <InteractiveCard rim dotGrid accent="teal" className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-ink-muted">{tr(lang, "Активных заявок", "Booking requests")}</span>
-              <Ticket className="h-4 w-4 text-[var(--tint-teal-ink)]" aria-hidden="true" />
+              <span className="min-w-0 text-[12px] text-ink-muted">{tr(lang, "Активных заявок", "Booking requests")}</span>
+              <Ticket className="h-4 w-4 shrink-0 text-[var(--tint-teal-ink)]" aria-hidden="true" />
             </div>
-            <strong className="text-[24px] font-bold text-ink tabular-nums">{bookings.length}</strong>
+            <strong className="text-[21px] sm:text-[24px] font-bold text-ink tabular-nums">{bookings.length}</strong>
           </InteractiveCard>
 
           <InteractiveCard
@@ -189,7 +188,7 @@ export function ProfileView() {
             </PrimaryPill>
           </InteractiveCard>
         </div>
-        {authMode === "live" && ssoUser && (ssoUser.role === "student" || ssoUser.role === "lead") && (
+        {ssoUser && (ssoUser.role === "student" || ssoUser.role === "lead") && (
           <StudentProfileCard key={ssoUser.id} lang={lang} />
         )}
       </div>

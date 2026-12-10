@@ -103,9 +103,9 @@ public sealed class DirectoryQueries(DirectoryDb db, DirectoryAccess access, Act
     public async Task<object> LessonTeacherAsync(Guid accountId, CancellationToken ct)
     {
         var cards = await (from person in db.People
-                          join teacher in db.Teachers on person.Id equals teacher.PersonId
-                          where person.AccountId == accountId
-                          select new { teacher.Id, person.Name }).Take(2).ToListAsync(ct);
+                           join teacher in db.Teachers on person.Id equals teacher.PersonId
+                           where person.AccountId == accountId
+                           select new { teacher.Id, person.Name }).Take(2).ToListAsync(ct);
         if (cards.Count != 1) throw DirectoryError.Missing();
         var card = cards[0];
         var entityVersion = await journal.VersionAsync("teacher", card.Id, ct);

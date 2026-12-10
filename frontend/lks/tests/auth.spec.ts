@@ -67,6 +67,7 @@ test("registration resumes after email verification and returns to the portal pa
     expect(payload).toEqual({
       email: account.email,
       password: "my-test-password",
+      role: "student",
       studentProfile: {
         fullName: "Иванов Иван Иванович",
         group: "иу5 – 12/4",
@@ -96,7 +97,8 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Пароль").fill("my-test-password");
   await page.getByRole("button", { name: "Продолжить" }).click();
-  await expect(page.getByRole("heading", { name: "Учебные данные" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Роль и данные профиля" })).toBeVisible();
+  await page.getByRole("radio", { name: "Студент", exact: true }).check();
   expect(registered).toBe(false);
   await page.getByLabel("ФИО").fill("Иванов Иван Иванович");
   await page.getByLabel("Учебная группа").fill("Несуществующая группа");
@@ -127,6 +129,36 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByRole("button", { name: "Подтвердить и войти" }).click();
   await expect(page).toHaveURL(baseURL + destination);
   await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
+});
+
+test("teacher registration asks for the name and submits without student details", async ({ page }) => {
+  const teacher = { ...account, role: "teacher", displayName: "Петров Пётр Петрович" };
+  await page.route("**/api/v1/users", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      email: teacher.email, password: "my-test-password", role: "teacher", displayName: teacher.displayName,
+    });
+    return route.fulfill({ status: 201, json: teacher });
+  });
+  await page.route("**/api/v1/session", (route) => route.fulfill({ json: { ...session, user: teacher } }));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: teacher }));
+  await page.goto("/auth?mode=register");
+  await page.getByLabel("Email").fill(teacher.email);
+  await page.getByLabel("Пароль").fill("my-test-password");
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await page.getByRole("radio", { name: "Студент", exact: true }).check();
+  await expect(page.getByLabel("Учебная группа")).toBeVisible();
+  await page.getByRole("radio", { name: "Преподаватель", exact: true }).check();
+  await expect(page.getByLabel("Учебная группа")).toHaveCount(0);
+  await page.getByLabel("ФИО").fill(teacher.displayName);
+  await page.getByRole("button", { name: /Переключить язык/ }).click();
+  await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
+  await expect(page.getByLabel("Full name")).toHaveValue(teacher.displayName);
+  await expect(page.getByLabel("Study group")).toHaveCount(0);
+  const registration = page.waitForResponse((response) =>
+    response.request().method() === "POST" && response.url().endsWith("/api/v1/users"));
+  await page.getByRole("button", { name: "Create account" }).click();
+  expect((await registration).status()).toBe(201);
+  await expect(page).toHaveURL(/\/teacher$/);
 });
 
 test("study details can be edited in the account and remain saved after reloading", async ({ page }) => {
@@ -294,6 +326,10 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
 
   await page.goto("/calendar?date=2026-12-09");
   await expect(page.getByText("Загрузка календаря…")).toBeVisible();
+  const calendarContent = page.getByRole("main");
+  await expect(calendarContent.getByRole("button", { name: "Добавить событие", exact: true })).toBeVisible();
+  await expect(calendarContent.getByText(account.displayName, { exact: true })).toHaveCount(0);
+  await expect(calendarContent.getByRole("button", { name: "Выйти", exact: true })).toHaveCount(0);
   gate.resolve();
   const early = page.getByRole("link", { name: /Линейная алгебра/ }).first();
   const late = page.getByRole("link", { name: /Базы данных/ }).first();
@@ -311,9 +347,12 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await switchLanguage(page, "en");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-11");
   await expect(early).toBeVisible();
+  await expect(calendarContent.getByRole("button", { name: "Add event", exact: true })).toBeVisible();
+  await expect(calendarContent.getByText(account.displayName, { exact: true })).toHaveCount(0);
+  await expect(calendarContent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
 });
 
-test("assistant quick and typed questions use the gateway and localize service errors", async ({ page }) => {
+test("assistant typed questions use the gateway and localize service errors", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem(
     "burmalstu.sso.v1", JSON.stringify({ access: "test-access" }),
   ));
@@ -331,14 +370,22 @@ test("assistant quick and typed questions use the gateway and localize service e
   });
 
   await page.goto("/ai");
-  const quickQuestion = page.getByRole("button", { name: "Во сколько начинается следующая пара?" });
-  await quickQuestion.click();
-  await expect(quickQuestion).toBeDisabled();
+  await expect(page.getByText("Спросите о расписании или книгах НТБ")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Чем помочь сегодня, Student\?/ })).toBeVisible();
+  await expect(page.getByText(/Поиск по библиотеке НТБ — начните запрос/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "«Каталог:»", exact: true })).toHaveCount(0);
+
+  const question = page.getByRole("textbox", { name: "Спросить помощника" });
+  await question.fill("Во сколько начинается следующая пара?");
+  await question.press("Enter");
+  await expect(question).toBeDisabled();
   await expect(page.getByText("Помощник готовит ответ...")).toBeVisible();
   answer.resolve();
   await expect(page.getByText("Ответ из API")).toBeVisible();
 
   await switchLanguage(page, "en");
+  await expect(page.getByText(/Library search — start your query/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "“Library:”", exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Ask the assistant" }).fill("Who teaches my next class?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const error = page.getByRole("alert").filter({ hasText: "The model is temporarily unavailable." });
@@ -466,7 +513,8 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.getByRole("link", { name: /Календарь/ }).click();
   await expect(page).toHaveURL(/\/calendar$/);
 
-  await page.getByRole("button", { name: "Выйти", exact: true }).click();
+  await page.getByRole("button", { name: /Профиль:/ }).click();
+  await page.getByRole("dialog", { name: "Аккаунт" }).getByRole("button", { name: "Выйти", exact: true }).click();
   // Release Account A's delayed assistant response while sign-out is completing
   lateAssistantGate.resolve();
   logoutGate.resolve();

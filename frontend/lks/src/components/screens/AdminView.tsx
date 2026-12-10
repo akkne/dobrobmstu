@@ -10,13 +10,12 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { PortalApiError } from "@/lib/api/client";
 import { createAdminUser, listAdminUsers, updateAdminUserAccess } from "@/lib/api/sso";
-import { openAuth } from "@/lib/auth-navigation";
-import { DEMO_ROLES, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
+import { ROLE_LABELS, mapApiErrorMessage, tr, word } from "@/lib/i18n/dictionaries";
 import { SsoRoleSchema, type SsoRole, type SsoUser } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
-export function AdminView() {
-  const { lang, authMode, ssoUser, effectiveRole, bookings, setRole, announce } = usePortal();
+export function AdminView({ embedded = false }: { embedded?: boolean }) {
+  const { lang, ssoUser, effectiveRole, bookings, announce } = usePortal();
 
   const [users, setUsers] = useState<SsoUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -31,7 +30,7 @@ export function AdminView() {
   const [creating, setCreating] = useState(false);
 
   const loadUsers = useCallback(async () => {
-    if (authMode !== "live" || !ssoUser || effectiveRole !== "admin") return;
+    if (!ssoUser || effectiveRole !== "admin") return;
     setLoading(true);
     setLoadError("");
     try {
@@ -46,10 +45,10 @@ export function AdminView() {
     } finally {
       setLoading(false);
     }
-  }, [authMode, ssoUser, effectiveRole, lang]);
+  }, [ssoUser, effectiveRole, lang]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUser || effectiveRole !== "admin") return;
+    if (!ssoUser || effectiveRole !== "admin") return;
     let active = true;
     void listAdminUsers(lang)
       .then((list) => {
@@ -69,7 +68,7 @@ export function AdminView() {
     return () => {
       active = false;
     };
-  }, [authMode, ssoUser, effectiveRole, lang]);
+  }, [ssoUser, effectiveRole, lang]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,12 +111,12 @@ export function AdminView() {
 
   const pendingBookingsCount = bookings.filter((b) => b.status === "pending").length;
   const roleOptions = SsoRoleSchema.options.map((role) => (
-    <option key={role} value={role}>{word(lang, DEMO_ROLES[role])}</option>
+    <option key={role} value={role}>{word(lang, ROLE_LABELS[role])}</option>
   ));
 
   return (
     <div className="grid gap-5">
-      <PageHeader
+      {!embedded && <PageHeader
         title={tr(lang, "Администрирование", "Administration")}
         subtitle={tr(
           lang,
@@ -132,7 +131,7 @@ export function AdminView() {
             </span>
           </Link>
         }
-      />
+      />}
 
       {effectiveRole !== "admin" ? (
         <InteractiveCard rim dotGrid tilt={false} accent="amber" className="grid gap-3 max-w-[600px]">
@@ -147,40 +146,6 @@ export function AdminView() {
               "User management and booking approval require the Administrator role.",
             )}
           </p>
-          {authMode === "demo" && (
-            <div className="flex flex-wrap gap-2">
-              <PrimaryPill onClick={() => openAuth()}>
-                {tr(lang, "Войти через SSO", "Sign in via SSO")}
-              </PrimaryPill>
-              <GlassPill onClick={() => setRole("admin")}>
-                {tr(lang, "Включить демороль «Администратор»", "Switch to Administrator demo role")}
-              </GlassPill>
-            </div>
-          )}
-        </InteractiveCard>
-      ) : authMode !== "live" || !ssoUser ? (
-        <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid gap-3 max-w-[680px]">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px] font-semibold text-ink">
-              {tr(lang, "Режим администратора (Демо)", "Administrator mode (Demo)")}
-            </h2>
-            <Chip neutral>{tr(lang, "Офлайн", "Offline")}</Chip>
-          </div>
-          <p className="text-[14px] text-ink-muted">
-            {tr(
-              lang,
-              "Управление пользователями SSO (/api/v1/admin/users) активно при подключённом сервере авторизации. В деморежиме вы можете подтверждать и отклонять заявки на аудитории и пересдачи.",
-              "SSO user directory management (/api/v1/admin/users) requires an active live SSO session. In demo mode you can approve/reject classroom and retake requests.",
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/requests" className="btn-primary-pill">
-              {tr(lang, "Открыть очередь заявок", "Open requests queue")}
-            </Link>
-            <GlassPill onClick={() => openAuth()}>
-              {tr(lang, "Войти через SSO", "Sign in via SSO")}
-            </GlassPill>
-          </div>
         </InteractiveCard>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
@@ -214,7 +179,7 @@ export function AdminView() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Chip neutral={u.disabled}>
-                        {u.disabled ? tr(lang, "Отключён", "Disabled") : word(lang, DEMO_ROLES[u.role])}
+                        {u.disabled ? tr(lang, "Отключён", "Disabled") : word(lang, ROLE_LABELS[u.role])}
                       </Chip>
                     </div>
                   </div>

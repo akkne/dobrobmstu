@@ -77,7 +77,7 @@ public sealed class TicketTests
                 service.DecideAsync(outsider, ticket.Id, "keep", default))).Status);
 
             var retained = await db.Tickets.SingleAsync(x => x.Id == ticket.Id);
-            retained.RecordAdvice(new Advice("Справка", "Guidance", "projector", "1", "Проектор", "Projector"));
+            retained.RecordAdvice(new Advice("Справка", "Guidance", "projector", "1", "Проектор", "Projector"), TimeProvider.System.GetUtcNow());
             await db.SaveChangesAsync();
 
             var outcomes = await Task.WhenAll(DecideAsync("keep"), DecideAsync("keep"));
@@ -89,7 +89,7 @@ public sealed class TicketTests
 
             var otherCommand = Guid.NewGuid();
             var other = await service.CreateAsync(owner, otherCommand, draft, default);
-            (await db.Tickets.SingleAsync(x => x.Id == other.Id)).RecordAdvice(null);
+            (await db.Tickets.SingleAsync(x => x.Id == other.Id)).RecordAdvice(null, TimeProvider.System.GetUtcNow());
             await db.SaveChangesAsync();
             var withdrawn = await Use(db).DecideAsync(owner, other.Id, "withdraw", default);
             Assert.Null(withdrawn.Description);
@@ -119,6 +119,86 @@ public sealed class TicketTests
         {
             await db.Database.EnsureDeletedAsync();
         }
+    }
+
+    [Fact]
+    public async Task StaffWork_WhenRetriedAndReopened_PersistsPublicAndPrivateHistoryAndAggregates()
+    {
+        var options = TestDatabase();
+        await using var db = new SupportDb(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            var owner = Guid.NewGuid();
+            var staff = Guid.NewGuid();
+            var clock = new TestClock(DateTimeOffset.UtcNow.AddDays(-2));
+            var intake = new TicketService(new TicketStore(db), clock);
+            var work = new WorkService(new WorkStore(db), clock);
+            var draft = await intake.CreateAsync(owner, Guid.NewGuid(), new("facilities", "Room 312", "Projector"), default);
+            (await db.Tickets.SingleAsync()).RecordAdvice(null, clock.GetUtcNow());
+            await db.SaveChangesAsync();
+            await intake.DecideAsync(owner, draft.Id, "keep", default);
+            clock.Now = clock.Now.AddHours(30);
+
+            var page = await work.ListAsync("overdue", null, null, null, "Room", staff, 0, 1, null, null, default);
+            var ticket = Assert.Single(page.Items);
+            Assert.Equal(1, page.Total);
+            Assert.Equal(1, (await work.OverviewAsync(7, default)).Overdue);
+
+            var assign = Command(ticket.Revision, "assign") with { AssigneeId = staff };
+            var key = Guid.NewGuid();
+            var assigned = await Change(assign, key);
+            Assert.Equal(staff, assigned.Ticket.AssigneeId);
+            Assert.Equal(assigned.Ticket.Revision, (await Change(assign, key)).Ticket.Revision);
+            Assert.Equal("work_conflict", (await Assert.ThrowsAsync<SupportFailure>(() =>
+                Change(Command(ticket.Revision, "close")))).Code);
+
+            var noted = await Change(Command(assigned.Ticket.Revision, "note", "Private notes"));
+            Assert.Empty((await work.ThreadAsync(draft.Id, owner, null, default)).History);
+            var answered = await Change(Command(noted.Ticket.Revision, "clarify", "Which projector?"));
+            var publicThread = await work.ThreadAsync(draft.Id, owner, null, default);
+            Assert.Equal("Which projector?", Assert.Single(publicThread.History).Text);
+            Assert.Null(publicThread.History[0].ActorId);
+            Assert.Null(publicThread.Ticket.AssigneeId);
+            Assert.Equal(404, (await Assert.ThrowsAsync<SupportFailure>(() =>
+                work.ThreadAsync(draft.Id, Guid.NewGuid(), null, default))).Status);
+
+            clock.Now = clock.Now.AddMinutes(1);
+            var closed = await Change(Command(answered.Ticket.Revision, "close"));
+            clock.Now = clock.Now.AddMinutes(1);
+            var reopened = await work.ChangeAsync(draft.Id, owner, false, Guid.NewGuid(),
+                Command(closed.Ticket.Revision, "unresolved"), (_, _) => Task.FromResult(false), default);
+            Assert.Equal(1, reopened.Ticket.ReopenCount);
+            Assert.Null(reopened.Ticket.ClosedAt);
+            clock.Now = clock.Now.AddMinutes(1);
+            var summary = await work.OverviewAsync(7, default);
+            Assert.Equal(1, summary.Open);
+            Assert.Equal(0, summary.Overdue);
+            Assert.Equal(1, summary.Current.Opened);
+            Assert.Equal(1, summary.Current.Closed);
+            Assert.Equal(1, summary.Current.Reopened);
+            Assert.Equal(1, summary.Current.ClosedTickets);
+            Assert.Equal(1, summary.Current.ReopenedAfterClose);
+            Assert.Equal(1, summary.Current.Replied);
+            Assert.Equal(1, summary.Current.AiUnavailable);
+            Assert.Equal(30, summary.Current.MeanReplyHours);
+
+            WorkCommand Command(int revision, string action, string? text = null) =>
+                new(revision, action, text, null, null, null, null, null, null);
+            Task<WorkThread> Change(WorkCommand command, Guid? id = null) =>
+                work.ChangeAsync(draft.Id, staff, true, id ?? Guid.NewGuid(), command,
+                    (_, _) => Task.FromResult(true), default);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static TicketService Use(SupportDb db) => new(new TicketStore(db), TimeProvider.System);

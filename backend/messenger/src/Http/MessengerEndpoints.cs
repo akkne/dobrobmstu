@@ -24,18 +24,20 @@ internal static class MessengerEndpoints
     private static async Task<IResult> ListAsync(HttpContext http, IMessengerStore store, CancellationToken ct)
     {
         var items = await store.ListAsync(SessionFilter.Actor(http), ct);
-        return Results.Ok(new { items });
+        return Results.Ok(new { items, canStartConversation = true });
     }
 
     private static async Task<IResult> HistoryAsync(string id, HttpContext http, IMessengerStore store, CancellationToken ct)
     {
         var query = http.Request.Query;
+        var tail = query.ContainsKey("tail");
         if (!Guid.TryParseExact(id, "D", out var conversation)
+            || (tail && (query["tail"].Count != 1 || query["tail"][0] != "true" || query.ContainsKey("cursor")))
             || !ParseNumber(query, "cursor", 0, out var cursor)
             || !ParseNumber(query, "limit", 50, out var limit) || limit is < 1 or > 100)
             return RequestErrors.Response(http, 400);
 
-        var page = await store.HistoryAsync(SessionFilter.Actor(http), conversation.ToString(), cursor, (int)limit, ct);
+        var page = await store.HistoryAsync(SessionFilter.Actor(http), conversation.ToString(), tail ? null : cursor, (int)limit, ct);
         return page is null ? RequestErrors.Response(http, 404) : Results.Ok(page);
     }
 

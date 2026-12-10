@@ -3,34 +3,39 @@ import {
   ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type TextInputProps, type ViewStyle,
 } from "react-native";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { errorText, useSettings, type Action, type Resource } from "./state";
 
 const light = {
   canvas: "#F5F8FD", glass: "rgba(255,255,255,.80)", dock: "rgba(255,255,255,.82)",
   edge: "rgba(186,206,235,.60)", inset: "rgba(241,246,253,.92)", ink: "#0F172A",
   muted: "#5B677A", accent: "#0558CC", cta: "#0B74FF", selected: "#E3EEFF",
-  glow: "rgba(166,204,255,.55)", danger: "#8F2639", dark: false,
+  glow: "rgba(166,204,255,.55)", danger: "#8F2639", warning: "#9A5B00", dark: false,
 };
 const dark = {
   canvas: "#070C18", glass: "rgba(23,34,58,.88)", dock: "rgba(20,30,52,.88)",
   edge: "rgba(148,180,235,.22)", inset: "rgba(10,16,30,.74)", ink: "#F1F5F9",
   muted: "#94A3B8", accent: "#8EC0FF", cta: "#1B72F5", selected: "rgba(59,142,255,.18)",
-  glow: "rgba(28,100,242,.23)", danger: "#FFACB9", dark: true,
+  glow: "rgba(28,100,242,.23)", danger: "#FFACB9", warning: "#FCD34D", dark: true,
 };
 export const palettes = { light, dark };
 export const PaletteContext = createContext(light);
 export const usePalette = () => useContext(PaletteContext);
 
-export function Label({ children, kind = "body" }: { children: ReactNode; kind?: "body" | "muted" | "accent" | "title" | "heading" | "metric" }) {
+export function Label({ children, kind = "body" }: { children: ReactNode; kind?: "body" | "muted" | "accent" | "warning" | "danger" | "title" | "heading" | "metric" }) {
   const p = usePalette();
-  const color = kind === "muted" ? p.muted : kind === "accent" ? p.accent : p.ink;
+  const color = kind === "muted" ? p.muted : kind === "accent" ? p.accent
+    : kind === "warning" ? p.warning : kind === "danger" ? p.danger : p.ink;
   return <Text accessibilityRole={kind === "title" || kind === "heading" ? "header" : undefined}
     style={[styles[kind], { color }]}>{children}</Text>;
 }
 
-export function Page({ children }: { children: ReactNode }) {
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView>;
+export function Page({ children, scrollRef, onContentSizeChange }: {
+  children: ReactNode; scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>; onContentSizeChange?: () => void;
+}) {
+  return <ScrollView ref={scrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+    onContentSizeChange={onContentSizeChange} contentContainerStyle={styles.page}>{children}</ScrollView>;
 }
 
 export function Card({ children, title }: { children: ReactNode; title?: string }) {
@@ -45,16 +50,31 @@ export function Row({ children, style }: { children: ReactNode; style?: ViewStyl
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Button({ label, onPress, primary, disabled, selected, role = "button" }: {
+export function Button({ label, onPress, primary, disabled, selected, role = "button", icon: Icon, iconOnly, variant }: {
   label: string; onPress: () => void; primary?: boolean; disabled?: boolean; selected?: boolean; role?: "button" | "radio";
+  icon?: LucideIcon; iconOnly?: boolean; variant?: "plain" | "danger";
 }) {
   const p = usePalette();
-  return <Pressable accessibilityRole={role} accessibilityState={role === "radio" ? { disabled, checked: selected } : { disabled, selected }}
-    onPress={onPress} disabled={disabled} style={({ pressed }) => [styles.button, {
-      backgroundColor: primary ? p.cta : selected ? p.selected : p.inset,
-      borderColor: primary ? p.cta : p.edge, opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
+  const cta = p.dark ? "#1B67E4" : "#065CD5";
+  const segment = selected !== undefined || role === "radio";
+  const plain = variant === "plain";
+  const danger = variant === "danger";
+  const color = primary ? "#FFFFFF" : danger ? p.danger : selected || plain ? p.accent : p.ink;
+  const surface = p.dark ? "#212E49" : "#FFFFFF";
+  const edge = p.dark ? "#344663" : "#DCE7F5";
+  return <Pressable accessibilityRole={role} accessibilityLabel={label}
+    accessibilityState={role === "radio" ? { disabled, checked: selected } : { disabled, selected }}
+    onPress={onPress} disabled={disabled}
+    style={({ pressed }) => [styles.button, primary && !iconOnly && styles.primaryButton, iconOnly && styles.squareButton, {
+      backgroundColor: primary ? cta : plain ? "transparent" : pressed || selected ? p.selected : segment ? p.inset : surface,
+      borderColor: plain ? "transparent" : primary ? cta : danger ? p.danger : selected ? p.accent : edge,
+      opacity: disabled ? 0.45 : primary && pressed ? 0.82 : 1,
+      transform: [{ scale: pressed ? 0.98 : 1 }],
     }]}>
-    <Text style={{ color: primary ? "#FFFFFF" : selected ? p.accent : p.ink, fontWeight: "600", textAlign: "center" }}>{label}</Text>
+    {primary && <LinearGradient colors={["rgba(255,255,255,.16)", "rgba(255,255,255,0)"]}
+      pointerEvents="none" style={StyleSheet.absoluteFill} />}
+    {Icon && <Icon size={iconOnly ? 19 : 16} strokeWidth={2} color={color} accessible={false} importantForAccessibility="no" />}
+    {!iconOnly && <Text style={[styles.buttonLabel, { color, fontSize: primary ? 15 : 14 }]}>{label}</Text>}
   </Pressable>;
 }
 
@@ -134,7 +154,13 @@ const styles = StyleSheet.create({
   page: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 16, paddingBottom: 26, gap: 14 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   card: { padding: 15, borderRadius: 24, borderWidth: 1, gap: 10, overflow: "hidden" },
-  button: { minHeight: 44, paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  button: {
+    minHeight: 44, maxWidth: "100%", paddingHorizontal: 15, paddingVertical: 9, borderWidth: 1, borderRadius: 22,
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, overflow: "hidden",
+  },
+  primaryButton: { minHeight: 46, borderRadius: 24, paddingHorizontal: 18 },
+  squareButton: { width: 44, paddingHorizontal: 0, borderRadius: 12 },
+  buttonLabel: { flexShrink: 1, fontWeight: "600", textAlign: "center", lineHeight: 20 },
   entry: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   field: { gap: 5 },
   input: { paddingHorizontal: 12, paddingVertical: 9, minHeight: 46, borderWidth: 1, borderRadius: 14, fontSize: 16 },
@@ -143,5 +169,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 21, fontVariant: ["tabular-nums"] },
   muted: { fontSize: 13, lineHeight: 18, fontVariant: ["tabular-nums"] },
   accent: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  warning: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  danger: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
   metric: { fontSize: 29, fontWeight: "700", fontVariant: ["tabular-nums"], letterSpacing: -0.9 },
 });

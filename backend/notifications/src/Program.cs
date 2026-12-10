@@ -11,5 +11,6 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<NotificationDatabase>().Database.MigrateAsync();
 app.MapNotifications();
 app.MapDelivery();
+app.MapDeliveryOverview();
 app.MapPushDevices();
 await app.RunAsync();

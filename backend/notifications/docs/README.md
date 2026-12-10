@@ -17,3 +17,5 @@ backend/notifications/tests/integration/consume-probe.sh
 [Проверка показателей в PostgreSQL](metrics.md) доступна оператору стенда.
 
 Мобильная доставка включается параметром `NOTIFICATIONS_PUSH_ENABLED=true`. Если Expo-проект требует подпись серверных запросов, задайте `NOTIFICATIONS_EXPO_ACCESS_TOKEN` в окружении Notifications. Для локального тестового HTTP-адаптера можно задать `NOTIFICATIONS_EXPO_ORIGIN`. [Сценарии мобильной приёмки](../../../app/SCENARIOS.md)
+
+Для панели администратора сервис предоставляет сводку доставки Telegram и push, задержку подтверждения и диагностический список проблемных заданий. [Метрики](metrics.md#панель-администратора)

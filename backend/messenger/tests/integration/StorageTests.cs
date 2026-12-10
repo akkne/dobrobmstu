@@ -63,6 +63,9 @@ public sealed class StorageTests
             var next = await store.HistoryAsync(member, conversation, 1, 2, token);
             Assert.Equal(new long[] { 2, 3 }, next!.Items.Select(m => m.Seq));
             Assert.Null(next.NextCursor);
+            var latest = await store.HistoryAsync(member, conversation, null, 1, token);
+            Assert.Equal(3, Assert.Single(latest!.Items).Seq);
+            Assert.Null(latest.NextCursor);
             Assert.Null(await store.HistoryAsync(outsider, conversation, 0, 1, token));
 
             // Membership changes can originate independently of a cached page or an enqueued send.

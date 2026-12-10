@@ -13,7 +13,7 @@
 | /offerings/{id} | Курс с группами, подгруппами и преподавателями в пределах прав |
 | /teachers?query=…, /teachers/{id} | Поиск по имени, до 100 совпадений, либо карточка с кафедрой, кабинетом, опубликованным контактом и доступными курсами |
 | /directory/rooms/{id} | id, number, building, capacity, equipment[] |
-| /academic/me/grades?offeringId=… | Массив своих оценок с gradeId, offeringId, assessmentId, value, scale и assessedAt. Отсутствие оценок даёт [] |
+| /academic/me/grades?offeringId=… | Объект items, nextCursor (null). Строка содержит gradeId, offeringId, subject, termId, assessmentId, assessmentKind, lessonId, value, scale и assessedAt. Пустая ведомость возвращает items: [] |
 
 ## Команды
 
@@ -44,6 +44,18 @@ DELETE /admin/academic/subgroup-memberships/{id} и DELETE /admin/academic/teach
 | POST /admin/academic/grades/import | multipart/form-data с одним полем file, заголовок Idempotency-Key. Ответ 200 с importId, created, updated, unchanged |
 
 CSV в UTF-8, до 1 МиБ и 1000 строк данных. Заголовок — `studentProfileId,offeringId,assessmentId,value,scale,assessedAt`. Допускаются поля в кавычках, запятые внутри кавычек, UTF-8 BOM и время с явным смещением. Сервер проверяет ссылки и уникальность попыток до фиксации. Равные строки с новым ключом учитываются в unchanged. Тот же администратор при повторе ключа с идентичными байтами получает исходный результат, с другими байтами — 409.
+
+### Журнал пары
+
+| Метод и путь | Вход и ответ |
+| --- | --- |
+| GET /academic/gradebook/lessons/{lessonId} | 200 с `lesson` (id, title, startsAt, endsAt, groupIds, subgroupIds, offeringId, revision), `students` (studentProfileId, name) и `grades` (строки ведомости) |
+| PUT /academic/gradebook/lessons/{lessonId}/students/{studentId}/assessments/{kind} | JSON `{lessonRevision, revision, points, maxPoints}`. Для новой оценки revision = 0. Ответ 200 со строкой ведомости |
+| DELETE /academic/gradebook/lessons/{lessonId}/grades/{id}?lessonRevision=… | Только admin. Заголовок If-Match содержит текущую ревизию оценки. Ответ 204 |
+
+Посетитель с ролью admin видит полный состав пары. Преподаватель видит состав в пределах действующего назначения и своей пары Scheduling. Членства действуют на учебную дату пары в Europe/Moscow. Неизвестные и недоступные объекты возвращают 404. Студент на маршрутах журнала получает 403. При отсутствии курса или изменении ревизии возвращается 409 с кодом `lesson_offering_missing` или `conflict`. При отказе Scheduling возвращается 503.
+
+Виды работ: `seminar`, `homework`, `midterm`, `lab`, `practice`, `test`, `project`, `credit`, `exam`, `other`. Числа points и maxPoints имеют до двух десятичных знаков, диапазон `0 ≤ points ≤ maxPoints ≤ 100`, максимум положительный. В ответе они представлены десятичными строками `value` и `scale`. Для прежних строк lessonId и assessmentKind равны null. В административном PATCH для строки пары доступны баллы и максимум. Время оценивания сохраняется первоначальным. CSV изменяет оценки обычной ведомости. Повтор PUT с текущей ревизией и прежними баллами возвращает сохранённую оценку.
 
 ## Внутренний API
 
@@ -76,3 +88,5 @@ CSV в UTF-8, до 1 МиБ и 1000 строк данных. Заголовок 
 Подтверждённое создание, изменение или удаление оценки создаёт событие `grades` в `notifications.events.v1` для связанного аккаунта студента. Уведомление сообщает о факте изменения, без значения оценки. Неизменившаяся строка импорта не публикуется повторно.
 
 `GET /internal/v1/context/lesson-teacher/{accountId}` по действующей SSO-сессии разрешает UUID преподавателя из Scheduling в карточку `teacher`. Возвращает `entityType`, `entityId`, `entityVersion`, `data.id` и `data.name`. При отсутствии однозначной карточки возвращает 404.
+
+`GET /api/v1/admin/academic/grades/import/overview?days=1` требует роль admin и допускает 1, 7 и 30 дней. Ответ `{updatedAt,lastImportAt,rows}`. Элемент `rows` содержит `previous,files,created,updated,unchanged`. Только подтверждённые импорты попадают в выборку.

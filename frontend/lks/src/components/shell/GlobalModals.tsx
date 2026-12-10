@@ -13,39 +13,28 @@ import {
   Globe,
   LogOut,
   Palette,
-  RotateCcw,
   Search,
   Settings,
   Ticket,
   User,
   Users,
-  Video,
 } from "lucide-react";
 import { LessonRow } from "@/components/shared/LessonRow";
 import { UniversityWidgetContent } from "@/components/shell/UniversityWidgetsContent";
-import { Chip, FileFormatBadge, UserAvatar, WorkflowStatusChip } from "@/components/ui/Badges";
+import { Chip, UserAvatar, WorkflowStatusChip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassModal } from "@/components/ui/GlassModal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { getRoom } from "@/lib/domain/calendar";
+import { UNIVERSITY_WIDGETS } from "@/lib/domain/university-widgets";
+import { campusDay } from "@/lib/i18n/format";
 import {
-  DOCUMENTS_LIST,
-  RETAKE_SLOTS,
-  TODAY,
-  UNIVERSITY_WIDGETS,
-} from "@/lib/domain/demo-data";
-import {
-  buildCalendarIcs,
-  downloadBlob,
-  downloadBuiltinDocument,
   exportTasksFile,
   parseCalendarIcsImport,
   parseTasksJsonImport,
 } from "@/lib/domain/exchange";
-import { DEMO_ROLES, KIND_LABELS, SCREEN_TITLES, TASK_PRIORITIES, tr, word } from "@/lib/i18n/dictionaries";
+import { ROLE_LABELS, KIND_LABELS, SCREEN_TITLES, TASK_PRIORITIES, tr, word } from "@/lib/i18n/dictionaries";
 import {
   addDays,
-  clock,
   dateLabel,
   dateShort,
   formatTimeRange,
@@ -64,7 +53,6 @@ export function GlobalModals() {
     setLang,
     theme,
     setTheme,
-    authMode,
     ssoUser,
     effectiveRole,
     dialog,
@@ -79,16 +67,14 @@ export function GlobalModals() {
     lessons,
     tasks,
     visibleTasks,
-    plan,
-    placed,
     events,
     retakes,
+    retakeSlots,
     meetings,
     bookingFilter,
     profileInfo,
     saveTask,
     deleteTask,
-    applyPlan,
     addEvent,
     deleteEvent,
     requestRetake,
@@ -97,9 +83,9 @@ export function GlobalModals() {
     saveMeeting,
     toggleMeetingStarted,
     saveProfileInfo,
+    downloadCalendar,
     importTasksBatch,
     importEventsBatch,
-    resetDemo,
     signOut,
     announce,
   } = portal;
@@ -133,10 +119,7 @@ export function GlobalModals() {
       title = tr(lang, "Аккаунт", "Account");
       const menuRowClass =
         "group flex items-center gap-2.5 rounded-xl px-2 py-2 text-left text-[13px] font-medium text-ink transition-colors hover:bg-inset cursor-pointer";
-      const emailOrGroup =
-        authMode === "live" && ssoUser
-          ? ssoUser.email
-          : selectedGroupName || profileInfo.email || tr(lang, "Демопрофиль", "Demo profile");
+      const emailOrGroup = ssoUser?.email ?? selectedGroupName;
 
       body = (
         <div className="grid gap-3">
@@ -146,7 +129,7 @@ export function GlobalModals() {
               <div className="flex items-center justify-between gap-2">
                 <strong className="truncate text-[14px] font-bold text-ink">{displayName}</strong>
                 <Chip className="!px-2 !py-0.5 !text-[10px]">
-                  {word(lang, DEMO_ROLES[effectiveRole])}
+                  {effectiveRole && word(lang, ROLE_LABELS[effectiveRole])}
                 </Chip>
               </div>
               <span className="truncate text-[12px] text-ink-muted">{emailOrGroup}</span>
@@ -154,6 +137,21 @@ export function GlobalModals() {
           </div>
 
           <div className="grid gap-0.5">
+            {selectedGroupName && (
+              <button
+                type="button"
+                onClick={() => openDialog("group")}
+                className={`${menuRowClass} sm:hidden`}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="flex-1 min-w-0 truncate">
+                  {tr(lang, "Группа", "Group")}: {selectedGroupName}
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -272,7 +270,6 @@ export function GlobalModals() {
           </div>
 
           <div className="grid gap-0.5 border-t border-hairline pt-2">
-            {authMode === "live" ? (
               <button
                 type="button"
                 onClick={() => {
@@ -286,18 +283,7 @@ export function GlobalModals() {
                 </span>
                 <span className="text-danger">{tr(lang, "Выйти", "Sign out")}</span>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openDialog("reset-demo")}
-                className={`${menuRowClass} text-danger`}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-danger-bg text-danger">
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span>{tr(lang, "Сбросить демоданные", "Reset demo data")}</span>
-              </button>
-            )}
+
           </div>
         </div>
       );
@@ -351,33 +337,6 @@ export function GlobalModals() {
       break;
     }
 
-    case "reset-demo": {
-      title = tr(lang, "Сбросить демоданные?", "Reset demo data?");
-      body = (
-        <div className="grid gap-3">
-          <p className="text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "Вернутся исходные задачи, события и переписка. Локальные изменения будут удалены.",
-              "The original tasks, events and conversations will be restored. Local changes will be removed.",
-            )}
-          </p>
-          <div>
-            <DangerPill
-              onClick={() => {
-                resetDemo();
-                resetAndClose();
-                router.push("/");
-              }}
-            >
-              {tr(lang, "Сбросить", "Reset")}
-            </DangerPill>
-          </div>
-        </div>
-      );
-      break;
-    }
-
     case "search": {
       title = tr(lang, "Поиск по порталу", "Search portal");
       const needle = portalQuery.trim().toLowerCase();
@@ -405,9 +364,6 @@ export function GlobalModals() {
             ),
           )
         : [];
-      const docMatches = needle
-        ? DOCUMENTS_LIST.filter((d) => word(lang, d.title).toLowerCase().includes(needle))
-        : [];
       const widgetMatches = needle
         ? UNIVERSITY_WIDGETS.filter((w) => word(lang, w.title).toLowerCase().includes(needle))
         : [];
@@ -423,7 +379,6 @@ export function GlobalModals() {
       const hasAny =
         navMatches.length +
           lessonMatches.length +
-          docMatches.length +
           widgetMatches.length +
           groupMatches.length >
         0;
@@ -489,23 +444,6 @@ export function GlobalModals() {
                         {dateShort(entry.day, lang)} · {entry.start}
                       </small>
                     </span>
-                  </button>
-                ))}
-                {docMatches.length > 0 && (
-                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                    {tr(lang, "Документы", "Documents")}
-                  </div>
-                )}
-                {docMatches.map((doc) => (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => downloadBuiltinDocument({ id: doc.id, lessons, group })}
-                    className="flex items-center gap-2.5 py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
-                  >
-                    <FileFormatBadge format={doc.format} />
-                    <span className="flex-1 text-ink">{word(lang, doc.title)}</span>
-                    <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                   </button>
                 ))}
                 {widgetMatches.length > 0 && (
@@ -590,8 +528,8 @@ export function GlobalModals() {
               return;
             }
             if (
-              date < TODAY ||
-              date > addDays(TODAY, 30) ||
+              date < campusDay() ||
+              date > addDays(campusDay(), 30) ||
               !Number.isInteger(minutes) ||
               minutes < 5 ||
               minutes > 480 ||
@@ -645,9 +583,9 @@ export function GlobalModals() {
               <input
                 type="date"
                 name="date"
-                min={TODAY}
-                max={addDays(TODAY, 30)}
-                defaultValue={existing?.date ?? TODAY}
+                min={campusDay()}
+                max={addDays(campusDay(), 30)}
+                defaultValue={existing?.date ?? campusDay()}
                 required
                 className="glass-inset rounded-[9px] px-2.5 py-2"
               />
@@ -756,7 +694,7 @@ export function GlobalModals() {
       title = isGroup
         ? tr(lang, "Событие группы", "Group event")
         : tr(lang, "Личное событие", "Personal event");
-      if (!isGroup && portal.authMode === "live" && portal.ssoUser) {
+      if (!isGroup && portal.ssoUser) {
         body = <LiveEventEditor key={portal.ssoUser.id} onClose={resetAndClose} />;
         break;
       }
@@ -811,7 +749,7 @@ export function GlobalModals() {
               <input
                 type="date"
                 name="day"
-                defaultValue={portal.day || TODAY}
+                defaultValue={portal.day || campusDay()}
                 required
                 className="glass-inset rounded-[9px] px-2.5 py-2"
               />
@@ -857,12 +795,12 @@ export function GlobalModals() {
     }
 
     case "event-details": {
-      if (portal.authMode === "live" && portal.ssoUser && modalId) {
+      const ev = events.find((item) => item.id === modalId);
+      if (!ev && portal.ssoUser && modalId) {
         title = tr(lang, "Личное событие", "Personal event");
         body = <LiveEventEditor key={`${portal.ssoUser.id}:${modalId}`} id={modalId} onClose={resetAndClose} />;
         break;
       }
-      const ev = events.find((item) => item.id === modalId);
       title = ev?.title ?? "";
       body = ev ? (
         <div className="grid gap-3">
@@ -884,97 +822,6 @@ export function GlobalModals() {
       break;
     }
 
-    case "preview-plan": {
-      title = tr(lang, "Добавить план в календарь", "Add plan to calendar");
-      body = (
-        <div className="grid gap-3">
-          <p className="text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "В этих окнах нет занятий. Дедлайны останутся прежними.",
-              "These slots are free of classes. Due dates stay the same.",
-            )}
-          </p>
-          <div className="grid gap-2">
-            {plan.slots.map((slot, idx) => (
-              <div key={`${slot.task.id}-${idx}`}>
-                <span className="tabular-num block text-[11px] text-ink-muted">
-                  {dateShort(slot.day, lang)} · {clock(slot.start)}–{clock(slot.end)}
-                </span>
-                <strong className="text-ink">{slot.task.title}</strong>
-              </div>
-            ))}
-          </div>
-          <div>
-            <PrimaryPill
-              onClick={() => {
-                applyPlan();
-                resetAndClose();
-                router.push("/calendar");
-              }}
-            >
-              {tr(lang, "Добавить окна", "Add time blocks")}
-            </PrimaryPill>
-          </div>
-        </div>
-      );
-      break;
-    }
-
-    case "plan-task": {
-      const task = tasks.find((t) => t.id === modalId);
-      if (task) {
-        const proposed = plan.slots.filter((s) => s.task.id === task.id);
-        const missed = plan.missed.find((m) => m.task.id === task.id);
-        const cat =
-          task.group === "homework"
-            ? tr(lang, "Домашнее задание", "Homework")
-            : task.group === "prep"
-              ? tr(lang, "Подготовка", "Preparation")
-              : tr(lang, "Задача", "Task");
-        title = task.title;
-        body = (
-          <div className="grid gap-3">
-            {task.description && <p className="text-[13px] text-ink-muted">{task.description}</p>}
-            <p className="tabular-num text-[13px] text-ink">
-              {cat} · {tr(lang, "Сдать до", "Due")} {dateLabel(task.date, lang)} ·{" "}
-              {task.minutes} {tr(lang, "мин", "m")}
-            </p>
-            {proposed.length > 0 && (
-              <div className="grid gap-1">
-                <h3 className="text-[14px] font-semibold text-ink">
-                  {tr(lang, "Свободные окна после занятий", "Free slots after classes")}
-                </h3>
-                {proposed.map((s, idx) => (
-                  <p key={idx} className="tabular-num text-[13px] text-ink-muted">
-                    {dateShort(s.day, lang)} · {clock(s.start)}–{clock(s.end)}
-                  </p>
-                ))}
-              </div>
-            )}
-            {missed && (
-              <p className="text-[13px] text-ink-muted">
-                {tr(lang, "Без окна до срока", "No slot before the deadline")} ·{" "}
-                {missed.minutes} {tr(lang, "мин", "m")}
-              </p>
-            )}
-            <div>
-              <GlassPill
-                onClick={() => {
-                  resetAndClose();
-                  router.push("/study");
-                }}
-              >
-                {tr(lang, "Все задачи", "All tasks")}
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </GlassPill>
-            </div>
-          </div>
-        );
-      }
-      break;
-    }
-
     case "conference": {
       const lesson = lessons.find((l) => l.id === modalId);
       const meeting = meetings.find((m) => m.lesson === modalId);
@@ -986,7 +833,7 @@ export function GlobalModals() {
             {formatTimeRange(lesson, lang)} ·{" "}
             {meeting?.started
               ? tr(lang, "Идёт конференция", "Live now")
-              : tr(lang, "Учебная демокомната", "Demo classroom")}
+              : tr(lang, "Конференция не началась", "Conference has not started")}
           </p>
           {meeting?.url && meeting.started ? (
             <a
@@ -998,10 +845,7 @@ export function GlobalModals() {
               {tr(lang, "Открыть видеовстречу", "Open video meeting")}
             </a>
           ) : (
-            <div className="glass-inset grid place-items-center gap-2 rounded-[14px] px-3 py-8 text-ink-secondary">
-              <Video className="h-7 w-7 text-accent" aria-hidden="true" />
-              <span>{tr(lang, "Локальная демокомната", "Local demo room")}</span>
-            </div>
+            null
           )}
           <div>
             <GlassPill onClick={resetAndClose}>
@@ -1087,13 +931,13 @@ export function GlobalModals() {
     }
 
     case "booking-request": {
-      const room = getRoom(modalId);
+      const roomId = modalId;
       title = tr(lang, "Заявка на бронирование", "Booking request");
       body =
-        room && bookingFilter ? (
+        roomId && bookingFilter ? (
           <div className="grid gap-3">
             <p className="text-[13px] text-ink-muted">
-              {room.name} · {formatTimeRange(bookingFilter, lang)}
+              {roomId} · {formatTimeRange(bookingFilter, lang)}
             </p>
             <form
               className="grid gap-2.5"
@@ -1101,7 +945,7 @@ export function GlobalModals() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 const purpose = String(new FormData(e.currentTarget).get("title") ?? "").trim();
-                const res = await submitBookingRequest(room.id, purpose);
+                const res = await submitBookingRequest(roomId, purpose);
                 if (!res.ok) {
                   setFormError(res.error ?? tr(lang, "Ошибка отправки", "Submit failed"));
                   return;
@@ -1187,7 +1031,7 @@ export function GlobalModals() {
       const canReview = effectiveRole === "admin" || effectiveRole === "teacher";
       body = (
         <div className="grid divide-y divide-hairline">
-          {RETAKE_SLOTS.map((slot) => {
+          {retakeSlots.map((slot) => {
             const req = retakes.find((r) => r.slot === slot.id && r.group === group);
             return (
               <div key={slot.id} className="grid gap-2 py-3">
@@ -1196,7 +1040,7 @@ export function GlobalModals() {
                   {req && <WorkflowStatusChip status={req.status} lang={lang} />}
                 </div>
                 <p className="text-[13px] text-ink-muted">
-                  {formatTimeRange(slot, lang)} · {getRoom(slot.room)?.name ?? slot.room}
+                  {formatTimeRange(slot, lang)} · {slot.room}
                 </p>
                 {req?.status === "pending" && canReview ? (
                   <div className="flex flex-wrap gap-2">
@@ -1292,24 +1136,12 @@ export function GlobalModals() {
                       </button>
                     ))}
                   </div>
-                  {entries.some((e) => e.kind !== "lecture") && (
-                    <div>
-                      <GlassPill
-                        onClick={() =>
-                          downloadBuiltinDocument({ id: "assignment", lessons, group })
-                        }
-                      >
-                        <Download className="h-4 w-4" aria-hidden="true" />
-                        {tr(lang, "Материалы к практическим занятиям", "Practice materials")}
-                      </GlassPill>
-                    </div>
-                  )}
                   {relevant.map((t) => (
                     <p key={t.id} className="text-[12px] text-ink-muted">
                       {t.title} · {tr(lang, "Сдать до", "Due")} {dateLabel(t.date, lang)}
                     </p>
                   ))}
-                  {RETAKE_SLOTS.some((s) => s.title === subject) && (
+                  {retakeSlots.some((s) => s.title === subject) && (
                     <div>
                       <GlassPill onClick={() => openDialog("retakes")}>
                         {tr(lang, "Контроль и пересдача", "Assessment and retake")}
@@ -1392,9 +1224,9 @@ export function GlobalModals() {
               className="glass-inset rounded-[9px] px-2.5 py-2"
             />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
+          <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
             {tr(lang, "Фото профиля", "Profile photo")}
-            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" />
+            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" className="w-full max-w-full min-w-0 text-[13px]" />
           </label>
           {profileInfo.avatar && (
             <label className="flex items-center gap-2 text-[13px] text-ink-secondary">
@@ -1434,30 +1266,18 @@ export function GlobalModals() {
             </p>
             <div>
               <GlassPill
-                onClick={() =>
-                  downloadBlob(
-                    "burmalstu-calendar.ics",
-                    buildCalendarIcs({
-                      lessons,
-                      events,
-                      retakes,
-                      placed,
-                      group,
-                      includeExtra: true,
-                    }),
-                    "text/calendar;charset=utf-8",
-                  )
-                }
+                onClick={downloadCalendar}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 {tr(lang, "Скачать ICS", "Download ICS")}
               </GlassPill>
             </div>
-            <label className="grid gap-1 text-[13px] text-ink-muted">
+            <label className="grid min-w-0 gap-1 text-[13px] text-ink-muted">
               {tr(lang, "Импортировать события из ICS", "Import events from ICS")}
               <input
                 type="file"
                 accept=".ics,text/calendar"
+                className="w-full max-w-full min-w-0 text-[13px]"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
@@ -1467,7 +1287,7 @@ export function GlobalModals() {
                   }
                   try {
                     const text = await file.text();
-                    importEventsBatch(parseCalendarIcsImport(text));
+                    await importEventsBatch(parseCalendarIcsImport(text));
                     e.target.value = "";
                   } catch {
                     e.target.value = "";
@@ -1502,11 +1322,12 @@ export function GlobalModals() {
                 </GlassPill>
               ))}
             </div>
-            <label className="grid gap-1 text-[13px] text-ink-muted">
+            <label className="grid min-w-0 gap-1 text-[13px] text-ink-muted">
               {tr(lang, "Импортировать задачи Burmalstu из JSON", "Import Burmalstu tasks from JSON")}
               <input
                 type="file"
                 accept=".json,application/json"
+                className="w-full max-w-full min-w-0 text-[13px]"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
@@ -1516,7 +1337,7 @@ export function GlobalModals() {
                   }
                   try {
                     const text = await file.text();
-                    importTasksBatch(parseTasksJsonImport(text));
+                    await importTasksBatch(parseTasksJsonImport(text));
                     e.target.value = "";
                   } catch {
                     e.target.value = "";

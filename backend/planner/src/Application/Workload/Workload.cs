@@ -35,8 +35,6 @@ public sealed class Workload(PlannerStore store, Preferences preferences, Calend
             var allocated = byTarget[entry.Id].Sum(block => WorkFields.AllocatedMinutes(
                 CalendarData.Interval(block), (string?)block.Fields["status"] == "done", now, due));
             var offering = KnownOffering((string?)fields["offeringId"], names);
-            if (offering is null && (string?)fields["lessonId"] is { } lessonId)
-                offering = lessonOfferings.GetValueOrDefault(lessonId);
             return new WorkloadTask(entry.Id, (string?)fields["category"] ?? "other",
                 (string?)(state["personalPriority"] ?? state["priority"]) ?? "normal", state.Text("status") == "done",
                 estimate, estimate.HasValue ? Math.Max(0, estimate.Value - allocated) : null, dueDay, due, offering);

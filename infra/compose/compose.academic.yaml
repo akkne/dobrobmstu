@@ -148,6 +148,7 @@ services:
 
   api-gateway:
     environment:
+      Operations__Sources__Context: http://ai-context:8080
       ReverseProxy__Routes__portal-groups__ClusterId: academic-directory
       ReverseProxy__Routes__portal-academic__ClusterId: academic-directory
       ReverseProxy__Routes__portal-teachers__ClusterId: academic-directory

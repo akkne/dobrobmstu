@@ -124,7 +124,7 @@ def build_app(
         return await failure(request, ServiceError("database_unavailable"))
 
     @app.post("/api/v1/assistant/questions", response_model=AnswerOutput)
-    async def ask(body: QuestionInput, request: Request) -> AnswerOutput:
+    async def ask(body: QuestionInput, request: Request, response: Response) -> AnswerOutput:
         authorization = request.headers.get("Authorization")
         cookie = request.cookies.get(SSO_COOKIE)
         user = await sessions.authenticate(authorization, cookie)
@@ -143,6 +143,9 @@ def build_app(
             library = owner if isinstance(owner, ContextSession) else None
             answer = await Questions(owner, planner, settings.timezone, library).ask(
                 user, body.groupId, body.question, lang, now
+            )
+            response.headers["X-Portal-Answer-Source"] = (
+                "with_source" if answer.sources else "without_source"
             )
             return output(answer)
 

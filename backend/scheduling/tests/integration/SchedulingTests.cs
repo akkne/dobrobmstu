@@ -40,6 +40,16 @@ public sealed class SchedulingTests
         await api.CallAsync(HttpMethod.Get, teaching + "/" + lesson, "other-teacher", 404);
         Assert.Empty((await api.CallAsync(HttpMethod.Get, teaching + Period, "other-teacher", 200)).GetProperty("items").EnumerateArray());
         await api.CallAsync(HttpMethod.Get, teaching + Period, "student", 403);
+        const string gradebook = "/internal/v1/gradebook/lessons/";
+        var card = await api.CallAsync(HttpMethod.Get, gradebook + lesson, "teacher", 200);
+        Assert.Equal("lab", card.GetProperty("subgroupIds")[0].GetString());
+        await api.CallAsync(HttpMethod.Get, gradebook + lesson, "other-teacher", 404);
+        await api.CallAsync(HttpMethod.Get, gradebook + lesson, "student", 403);
+        await api.CallAsync(HttpMethod.Get, gradebook + lesson, "admin", 200);
+        const string adminLessons = "/api/v1/admin/scheduling/lessons";
+        await api.CallAsync(HttpMethod.Get, adminLessons + Period, "teacher", 403);
+        Assert.Contains((await api.CallAsync(HttpMethod.Get, adminLessons + Period, "admin", 200)).GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("id").GetString() == lesson);
         await api.CallAsync(HttpMethod.Put, path, "admin", 201, Body(0, room), key);
         await api.CallAsync(HttpMethod.Put, path, "admin", 409, Body(0, room + "-new"), key);
         await api.CallAsync(HttpMethod.Put, path, "admin", 409, Body(0, room));
@@ -59,6 +69,18 @@ public sealed class SchedulingTests
         app.Owner.DirectoryDown = false;
         var transfer = new { kind = "transfer", roomId = room + "-new", lessonId = lesson, startsAt = Start, endsAt = End };
         var request = (await api.CallAsync(HttpMethod.Post, "/api/v1/requests", "teacher", 201, transfer)).GetProperty("id").GetString();
+        var queue = "/api/v1/admin/scheduling/requests?status=pending&kind=transfer&room=" + room + "-new";
+        await api.CallAsync(HttpMethod.Get, queue, "teacher", 403);
+        var listed = await api.CallAsync(HttpMethod.Get, queue, "admin", 200);
+        var row = Assert.Single(listed.GetProperty("items").EnumerateArray());
+        Assert.Equal(request, row.GetProperty("request").GetProperty("id").GetString());
+        Assert.Equal("Room " + room + "-new", row.GetProperty("room").GetString());
+        Assert.Equal(JsonValueKind.String, row.GetProperty("createdAt").ValueKind);
+        var overview = await api.CallAsync(HttpMethod.Get, "/api/v1/admin/scheduling/overview?days=7", "admin", 200);
+        Assert.True(overview.GetProperty("pending").GetInt32() >= 1);
+        var occupancy = await api.CallAsync(HttpMethod.Get,
+            "/api/v1/admin/scheduling/requests/" + request + "/occupancy", "admin", 200);
+        Assert.Empty(occupancy.GetProperty("items").EnumerateArray());
         var decision = "/api/v1/requests/" + request + "/decision";
         await api.CallAsync(HttpMethod.Post, decision, "admin", 200, new { decision = "approve", revision = 1 });
         var moved = await api.CallAsync(HttpMethod.Get, context, "student", 200);

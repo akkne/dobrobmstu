@@ -2,7 +2,7 @@
 
 [Демостенд для жюри](../infra/runbooks/jury.md) — чистый локальный запуск, тестовые аккаунты и диагностика.
 
-[API Gateway](../backend/api_gateway/docs/README.md) — внешний адрес, маршруты и проверка доступности SSO.
+[API Gateway](../backend/api_gateway/docs/README.md) — внешний адрес, маршруты и [метрики состояния портала](../backend/api_gateway/docs/metrics.md).
 
 [SSO](../backend/sso/docs/README.md) — запуск, контракт управления аккаунтами, модель данных и проверка восстановления пароля.
 
@@ -21,6 +21,10 @@
 [Онлайн-лекции](live-lectures/README.md) — приглашения, участники, чат, звук, камера и демонстрация экрана, [запуск клиента](live-lectures/FRONTEND.md) и план разработки.
 
 [Academic Directory](../backend/academic_directory/docs/README.md), [Scheduling](../backend/scheduling/docs/README.md), [Personal Planner](../backend/planner/docs/README.md) и [AI Context](../backend/ai_context/docs/README.md) — запуск, HTTP API, миграции и обработка учебных событий Kafka.
+
+[Журнал успеваемости](gradebook.md) — личные оценки, журнал пары и порядок проверки доступа.
+
+[Панель администратора](admin-workspace.md) — сводка, обращение от поступления до решения, очередь бронирования и управление аккаунтами.
 
 [Support Service](../backend/support_service/docs/README.md) — обращения в службы, документы AI Context и Kafka. [Метрики](../backend/support_service/docs/metrics.md).
 
@@ -43,6 +47,6 @@
 | [Git и CI](git/README.md), [Docker и выкладка](../infra/README.md) | При изменении проверок, настроек репозитория или порядка запуска |
 | [Сквозная приёмка](../tests/README.md), [проверки сервиса](../backend/sso/tests/README.md) | При изменении ожидаемого результата или порядка проверки |
 
-[AI Call Service](../backend/ai_call_service/docs/README.md) — локальные вопросы, проекции и блокеры синхронизации.
+[AI Call Service](../backend/ai_call_service/docs/README.md) — локальные вопросы, проекции, блокеры синхронизации и [метрики ответа](../backend/ai_call_service/docs/metrics.md).
 
 [Classroom Reservation](../backend/classroom_reservation/docs/README.md) — подбор, бронирование и календарь аудитории. [Метрики](../backend/classroom_reservation/docs/metrics.md)

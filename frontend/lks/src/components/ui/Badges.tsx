@@ -104,8 +104,16 @@ export function UserAvatar({
     size === "sm"
       ? "h-[26px] w-[26px] text-[11px]"
       : size === "lg"
-        ? "h-[58px] w-[58px] text-[22px]"
+        ? "h-[58px] w-[58px] text-[20px]"
         : "h-[33px] w-[33px] text-[11px]";
+  const clean = name.trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  const initials =
+    clean.length <= 2
+      ? clean.toUpperCase() || "П"
+      : parts.length >= 2
+        ? `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase()
+        : (clean[0] ?? "П").toUpperCase();
   return (
     <span
       aria-hidden="true"
@@ -115,7 +123,7 @@ export function UserAvatar({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
       ) : (
-        (name[0] ?? "П")
+        initials
       )}
     </span>
   );

@@ -47,7 +47,7 @@ internal sealed class PushWorker(IServiceScopeFactory scopes, TimeProvider clock
                 await db.SaveChangesAsync(ct);
             }
             catch (DbUpdateException error) when (error.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation })
+            { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation })
             {
                 db.Entry(delivery).State = EntityState.Detached;
                 continue;

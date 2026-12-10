@@ -9,6 +9,7 @@ import { GlobalModals } from "@/components/shell/GlobalModals";
 import { ToastRegion } from "@/components/ui/ToastRegion";
 import { tr } from "@/lib/i18n/dictionaries";
 import { openAuth, teacherHome } from "@/lib/auth-navigation";
+import { usePortalActivity } from "./usePortalActivity";
 import { usePortal } from "@/lib/store/PortalContext";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
@@ -21,7 +22,9 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   const { lang, openDialog, dialog, hydrated, authChecking, ssoUser } = usePortal();
   const isTeacher = ssoUser?.role === "teacher";
   const pending = !isAuth && (!hydrated || authChecking);
-  const blocked = !isAuth && isTeacher !== isTeacherPage;
+  const isTeacherArea = isTeacher && (isTeacherPage || pathname === "/messages");
+  const blocked = !isAuth && (!ssoUser || (isTeacher ? !isTeacherArea : isTeacherPage));
+  usePortalActivity(pending || blocked ? undefined : ssoUser?.id, pathname, lang);
 
   useEffect(() => {
     if (pending || !blocked) return;
@@ -31,7 +34,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   }, [pending, blocked, isTeacher, ssoUser, router]);
 
   useEffect(() => {
-    if (isAuth || isTeacherPage || pending || blocked) return;
+    if (isAuth || isTeacherArea || pending || blocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && (e.code === "KeyK" || e.key.toLowerCase() === "k")) {
         const target = e.target as HTMLElement | null;
@@ -48,7 +51,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isAuth, isTeacherPage, pending, blocked, openDialog, dialog]);
+  }, [isAuth, isTeacherArea, pending, blocked, openDialog, dialog]);
 
   if (pending || blocked) {
     return <div className="app-canvas min-h-dvh" />;
@@ -64,7 +67,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
         >
           {tr(lang, "К содержимому", "Skip to content")}
         </a>
-        <TopHeader searchView={view} teacher={isTeacherPage} />
+        <TopHeader searchView={view} teacher={isTeacherArea} />
         <main
           id="burmalstu-main"
           tabIndex={-1}
@@ -84,7 +87,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
             {children}
           </motion.div>
         </main>
-        {!isAuth && !isTeacherPage && (
+        {!isAuth && !isTeacherArea && (
           <>
             <FloatingDock searchView={view} />
             <GlobalModals />

@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Download,
   GraduationCap,
   RotateCcw,
   Search,
@@ -21,8 +20,6 @@ import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCar
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
-import { downloadBuiltinDocument } from "@/lib/domain/exchange";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { dateLabel, formatDuration, formatTimeRange, mins } from "@/lib/i18n/format";
 import type { LessonKind } from "@/lib/schemas/portal";
@@ -33,9 +30,8 @@ type CurriculumFilter = "all" | "practice" | "deadlines";
 const CARD_ACCENTS: CardAccent[] = ["blue", "teal", "violet", "amber", "emerald"];
 
 export function CurriculumView() {
-  const {
+  const { retakeSlots,
     lang,
-    group,
     selectedGroupName,
     lessons,
     visibleTasks,
@@ -77,7 +73,7 @@ export function CurriculumView() {
       );
       const doneCount = relevantTasks.filter((t) => t.done).length;
       const hasPractice = entries.some((e) => e.kind !== "lecture");
-      const hasRetake = RETAKE_SLOTS.some((s) => s.title === subject);
+      const hasRetake = retakeSlots.some((s) => s.title === subject);
 
       return {
         subject,
@@ -92,7 +88,7 @@ export function CurriculumView() {
         hasRetake,
       };
     });
-  }, [lessons, visibleTasks]);
+  }, [lessons, retakeSlots, visibleTasks]);
 
   const totalWeeklyMinutes = disciplines.reduce((sum, d) => sum + d.weeklyMinutes, 0);
   const allLinkedTasks = disciplines.reduce((sum, d) => sum + d.relevantTasks.length, 0);
@@ -148,43 +144,43 @@ export function CurriculumView() {
       <div className="overview-reveal grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <InteractiveCard accent="blue" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "Дисциплин", "Courses")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]">
               <BookOpen className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {disciplines.length}
           </strong>
         </InteractiveCard>
 
         <InteractiveCard accent="teal" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "Занятий в плане", "Planned classes")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {lessons.length}
           </strong>
         </InteractiveCard>
 
         <InteractiveCard accent="emerald" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "Прогресс задач", "Task progress")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
           <div className="grid gap-1.5">
-            <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+            <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
               {allLinkedTasks ? `${doneLinkedTasks}/${allLinkedTasks}` : "100%"}
             </strong>
             <div className="h-1.5 overflow-hidden rounded-full bg-selected" aria-hidden="true">
@@ -200,14 +196,14 @@ export function CurriculumView() {
 
         <InteractiveCard accent="violet" rim dotGrid tilt={false} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-ink-muted">
+            <span className="min-w-0 text-[12px] font-medium text-ink-muted">
               {tr(lang, "Учебная нагрузка", "Study load")}
             </span>
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
               <Clock className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <strong className="tabular-num text-[26px] font-bold tracking-tight text-ink">
+          <strong className="tabular-num text-[21px] sm:text-[26px] font-bold tracking-tight text-ink">
             {formatDuration(totalWeeklyMinutes, lang)}
           </strong>
         </InteractiveCard>
@@ -414,20 +410,8 @@ export function CurriculumView() {
                           </div>
                         )}
 
-                        {(course.hasPractice || course.hasRetake) && (
+                        {course.hasRetake && (
                           <div className="flex flex-wrap gap-2">
-                            {course.hasPractice && (
-                              <GlassPill
-                                onClick={() =>
-                                  downloadBuiltinDocument({ id: "assignment", lessons, group })
-                                }
-                              >
-                                <Download className="h-4 w-4" aria-hidden="true" />
-                                <span>
-                                  {tr(lang, "Материалы к практическим", "Practice materials")}
-                                </span>
-                              </GlassPill>
-                            )}
                             {course.hasRetake && (
                               <GlassPill onClick={() => openDialog("retakes")}>
                                 <RotateCcw className="h-4 w-4" aria-hidden="true" />

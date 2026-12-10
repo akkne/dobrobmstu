@@ -99,3 +99,42 @@ test("requests AI guidance, translates the decision UI, and applies both decisio
   await expect(page.getByText("Your request was withdrawn.")).toBeVisible();
   await expect(page.getByText("Second projector issue")).toHaveCount(0);
 });
+
+test("reads staff responses and reopens a request in both languages", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({
+    access: "support-test-access", refresh: "support-test-refresh",
+  })));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: account }));
+  const id = "15ae97d1-80aa-4102-92e1-4a2d0b570004";
+  const createdAt = "2026-12-10T12:00:00Z";
+  await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: {
+    items: [{ id, service: "it", description: "Wi-Fi", location: "Room 312", status: "kept", createdAt, decidedAt: createdAt, advice: null }],
+    nextCursor: null,
+  } }));
+  let revision = 5;
+  let status = "closed";
+  await page.route("**/api/v1/support/tickets/*/thread", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
+      expect(route.request().postDataJSON()).toEqual({ revision, action: "unresolved" });
+      revision++;
+      status = "in_progress";
+    }
+    const history = [
+      { revision: 4, action: "reply", text: "The Wi-Fi access point was replaced.", createdAt },
+      { revision: 5, action: "close", text: null, createdAt },
+    ];
+    if (revision === 6) history.push({ revision, action: "unresolved", text: null, createdAt });
+    return route.fulfill({ json: { ticket: { id, revision, status }, history, beforeRevision: null } });
+  });
+
+  await page.goto("/tickets");
+  await page.getByRole("button", { name: "Статус и переписка" }).click();
+  await expect(page.getByText("Ответ службы")).toBeVisible();
+  await expect(page.getByText("The Wi-Fi access point was replaced.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Проблема решена" })).toBeVisible();
+  await switchLanguage(page, "en");
+  await page.getByRole("button", { name: "Issue persists" }).click();
+  await expect(page.getByText("You reopened the request")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reply", exact: true })).toBeVisible();
+});

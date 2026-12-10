@@ -110,10 +110,10 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
         return conversations.ConvertAll(c => c.ToView());
     }
 
-    public async Task<MessagePage?> HistoryAsync(string actorId, string conversationId, long cursor, int limit,
+    public async Task<MessagePage?> HistoryAsync(string actorId, string conversationId, long? cursor, int limit,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(cursor);
+        ArgumentOutOfRangeException.ThrowIfNegative(cursor ?? 0);
         if (limit is < 1 or > 100)
         {
             throw new ArgumentOutOfRangeException(nameof(limit));
@@ -124,14 +124,15 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
         {
             return null;
         }
-        var key = $"messenger:{database.DatabaseNamespace.DatabaseName}:v1:{actorId}:{conversationId}:{conversation.LastSeq}:{cursor}:{limit}";
+        var after = cursor ?? Math.Max(0, conversation.LastSeq - limit);
+        var key = $"messenger:{database.DatabaseNamespace.DatabaseName}:v1:{actorId}:{conversationId}:{conversation.LastSeq}:{after}:{limit}";
         var cached = await _cache.GetAsync(key, cancellationToken);
         if (cached is not null)
         {
             return cached;
         }
 
-        var rows = await _messages.Find(m => m.ConversationId == conversationId && m.Seq > cursor && m.Seq <= conversation.LastSeq)
+        var rows = await _messages.Find(m => m.ConversationId == conversationId && m.Seq > after && m.Seq <= conversation.LastSeq)
             .SortBy(m => m.Seq).Limit(limit + 1).ToListAsync(cancellationToken);
         var items = rows.Take(limit).Select(m => m.ToView()).ToArray();
         var page = new MessagePage(items, rows.Count > limit ? items[^1].Seq : null);

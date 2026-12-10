@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { switchLanguage } from "./helpers";
+import { stubWorkspaceSession, switchLanguage } from "./helpers";
 
 const linkPath = "**/api/v1/users/me/telegram-link";
 
@@ -24,6 +24,7 @@ for (const language of ["ru", "en"] as const) {
       route.fulfill({ contentType: "text/plain", body: "Telegram" }),
     );
 
+    await stubWorkspaceSession(page);
     await page.goto("/profile");
     if (language === "en") {
       await switchLanguage(page, "en");
@@ -46,6 +47,7 @@ test("sends a linked account to notification settings", async ({ page }) => {
     route.fulfill({ contentType: "text/plain", body: "Notification settings" }),
   );
 
+  await stubWorkspaceSession(page);
   await page.goto("/profile");
   await page.getByRole("button", { name: "Подключить Telegram" }).click();
   await expect(page).toHaveURL("/notifications?lang=ru");
@@ -54,6 +56,5 @@ test("sends a linked account to notification settings", async ({ page }) => {
 test("asks a signed-out user to sign in and retains the profile page", async ({ page }) => {
   await page.route(linkPath, (route) => route.fulfill({ status: 401 }));
   await page.goto("/profile");
-  await page.getByRole("button", { name: "Подключить Telegram" }).click();
   await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Fprofile");
 });

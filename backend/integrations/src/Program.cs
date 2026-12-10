@@ -40,6 +40,7 @@ app.UseRateLimiter();
 if (app.Configuration.GetValue("mode", app.Configuration.GetValue("INTEGRATIONS_RUN_MODE", "all")) != "worker")
 {
     app.MapIntegrations();
+    app.MapGet("/internal/v1/operations/overview", IntegrationOverview.ReadAsync);
 }
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");

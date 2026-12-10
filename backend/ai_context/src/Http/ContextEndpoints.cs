@@ -16,6 +16,7 @@ public static class ContextEndpoints
         app.MapGet("/health/ready", async (ContextDb db, CancellationToken ct) =>
             await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
         app.MapPost("/internal/v1/context/query", QueryAsync);
+        app.MapGet("/internal/v1/operations/overview", ProjectionOverview.ReadAsync);
     }
 
     private static async Task<IResult> QueryAsync(HttpContext context, QueryService service, IOptions<ContextSettings> settings)

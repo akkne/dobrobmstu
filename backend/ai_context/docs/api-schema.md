@@ -64,3 +64,5 @@ curl -sS -X POST http://ai-context:8080/internal/v1/context/query \
 ## Документы для обращений
 
 `GET /internal/v1/context/support-documents/{service}` принимает `X-Support-Documents-Key` и возвращает `{documents}`. Службы — `academic`, `it`, `facilities`, `library`. В каждом документе есть `id`, `version`, `service`, `titleRu`, `titleEn`, `textRu`, `textEn`. Без действующего ключа ответ `401`, без документов для заданной службы `404`. В Gateway маршрут отсутствует. API включается при установке `SupportDocuments__ApiKey`.
+
+`GET /internal/v1/operations/overview` предназначен для внутренней сети и возвращает `{updatedAt,pending,retrying,oldestPendingAt,rejected,lastEventAt}`. Публичный доступ проходит через административный маршрут Gateway.

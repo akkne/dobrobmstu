@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 Role = Literal["student", "teacher", "lead", "admin"]
@@ -244,6 +244,7 @@ class ConversationRecord:
     last_preview_en: str
     last_time_ru: str
     last_time_en: str
+    peer: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -318,19 +319,6 @@ class NewsItem:
 
 
 @dataclass(frozen=True)
-class GradeRecord:
-    """Student grade record."""
-
-    grade_id: str
-    offering_id: str
-    subject: str
-    assessment_id: str
-    value: str
-    scale: str
-    assessed_at: str
-
-
-@dataclass(frozen=True)
 class TeamProfile:
     """Student team-search entry."""
 
@@ -345,33 +333,3 @@ class TeamProfile:
     interest_en: str
     field_ru: str
     field_en: str
-
-
-@dataclass(frozen=True)
-class AssistantSource:
-    """Grounded citation for an assistant response."""
-
-    kind: str
-    id: str
-    group_id: str | None = None
-    starts_at: str | None = None
-    label: str | None = None
-
-
-@dataclass(frozen=True)
-class AssistantAction:
-    """Explicit confirmation draft action (never auto-executed)."""
-
-    kind: Literal["create_ticket"]
-    service: str
-    location: str
-    description: str
-
-
-@dataclass(frozen=True)
-class AssistantResponse:
-    """Assistant reply payload matching docs/api-schema.md."""
-
-    text: str
-    sources: tuple[AssistantSource, ...] = field(default_factory=tuple)
-    action: AssistantAction | None = None

@@ -78,29 +78,29 @@ export function LiveEventEditor({ id, onClose }: { id?: string; onClose: () => v
   }
 
   if (id && !current) return <p role="status">{error || tr(lang, "Загрузка события…", "Loading event…")}</p>;
-  const input = "glass-inset rounded-[9px] px-2.5 py-2";
+  const input = "glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2";
   return (
     <form className="grid gap-3" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <fieldset disabled={pending} className="grid gap-2">
-        <label className="grid gap-1">{tr(lang, "Название", "Title")}
+      <fieldset disabled={pending} className="grid min-w-0 gap-2">
+        <label className="grid min-w-0 gap-1">{tr(lang, "Название", "Title")}
           <input className={input} required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} />
         </label>
-        <label><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)} /> {tr(lang, "Весь день", "All day")}</label>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="grid gap-1">{tr(lang, "Дата начала", "Start date")}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)} /> {tr(lang, "Весь день", "All day")}</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label className="grid min-w-0 gap-1">{tr(lang, "Дата начала", "Start date")}
             <input className={input} required type="date" value={date} onChange={e => {
               setDate(e.target.value);
               if (endDate === date || endDate < e.target.value) setEndDate(e.target.value);
             }} />
           </label>
-          <label className="grid gap-1">{tr(lang, "Дата окончания", "End date")}
+          <label className="grid min-w-0 gap-1">{tr(lang, "Дата окончания", "End date")}
             <input className={input} required type="date" min={date} value={endDate} onChange={e => setEndDate(e.target.value)} />
           </label>
           {!allDay && <>
-            <label className="grid gap-1">{tr(lang, "Время начала", "Start time")}
+            <label className="grid min-w-0 gap-1">{tr(lang, "Время начала", "Start time")}
               <input className={input} required type="time" value={start} onChange={e => setStart(e.target.value)} />
             </label>
-            <label className="grid gap-1">{tr(lang, "Время окончания", "End time")}
+            <label className="grid min-w-0 gap-1">{tr(lang, "Время окончания", "End time")}
               <input className={input} required type="time" value={end} onChange={e => setEnd(e.target.value)} />
             </label>
           </>}

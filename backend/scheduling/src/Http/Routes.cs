@@ -65,6 +65,36 @@ public static class Routes
             var (skip, limit) = Page(http);
             return await reads.RoomScheduleAsync(Ids.Check(id), Time(http, 1), skip, limit, ct);
         });
+        app.MapGet("/internal/v1/gradebook/lessons/{id}", async (string id, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+            await reads.GradebookLessonAsync(await owners.IdentifyAsync(ct), Ids.Check(id), ct));
+        api.MapGet("/admin/scheduling/lessons", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+        {
+            var actor = await owners.IdentifyAsync(ct);
+            var (skip, limit) = Page(http);
+            return await reads.GradebookScheduleAsync(actor, Time(http, 1), skip, limit, ct);
+        });
+        api.MapGet("/admin/scheduling/requests", async (HttpRequest http, IOwners owners, AdminRequestReads reads, CancellationToken ct) =>
+        {
+            (await owners.IdentifyAsync(ct)).RequireAdmin();
+            var (skip, limit) = Page(http);
+            return await reads.ListAsync(http.Query["status"], http.Query["kind"], http.Query["room"], skip, limit, ct);
+        });
+        api.MapGet("/admin/scheduling/data-overview", async (IOwners owners, SchedulingDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            (await owners.IdentifyAsync(ct)).RequireAdmin();
+            return await ScheduleDataOverview.ReadAsync(db, clock, ct);
+        });
+        api.MapGet("/admin/scheduling/overview", async (HttpRequest http, IOwners owners, AdminRequestReads reads, CancellationToken ct) =>
+        {
+            (await owners.IdentifyAsync(ct)).RequireAdmin();
+            return await reads.OverviewAsync(Integer(http, "days", 1), ct);
+        });
+        api.MapGet("/admin/scheduling/requests/{id:guid}/occupancy", async (Guid id, IOwners owners, AdminRequestReads reads, CancellationToken ct) =>
+        {
+            var actor = await owners.IdentifyAsync(ct);
+            actor.RequireAdmin();
+            return await reads.OccupancyAsync(actor, id, ct);
+        });
         api.MapPut("/admin/scheduling/rooms/{id}", async (string id, HttpContext http, IOwners owners, ICommands store, Placements placements, CancellationToken ct) =>
         {
             var actor = await owners.IdentifyAsync(ct);

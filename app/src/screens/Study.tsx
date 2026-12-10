@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import {
-  block, event, items, meeting, query, retakes, segment, task, type Lesson,
+  block, event, items, meeting, query, retakes, segment, type Lesson,
 } from "../api/contracts";
+import { asPortalTask, readWorkTasks } from "../api/workload";
 import {
-  addDays, addMonths, clock, dateShort, dayNum, formatDay, formatDuration, monthStart, monthTitle,
+  addDays, addMonths, clock, dateShort, dayNum, deadlineRemainingMinutes, formatDay, formatDuration,
+  formatRemainingTime, monthStart, monthTitle,
   safeMeetingUrl, today, validInterval, weekStart,
 } from "../dates";
 import { loadSchedule, useSchedule } from "../schedule";
@@ -36,7 +38,7 @@ export function Overview() {
   const { group, user, navigate } = usePortal();
   const day = today();
   const lessons = useSchedule(api, group, day, addDays(day, 7));
-  const tasks = useResource(() => api.request("/planner/tasks", items(task)).then((r) => r.items.filter((item) => !item.done)), api.lang);
+  const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask).filter((item) => !item.done)), api.lang);
   const meetings = useResource(() => api.request("/meetings", items(meeting)).then((r) => r.items), api.lang);
   return <Page>
     <View style={{ gap: 5 }}>
@@ -58,7 +60,8 @@ export function Overview() {
       <Data resource={tasks}>{(list) => <>
         <Label kind="metric">{formatDuration(list.reduce((total, item) => total + item.minutes, 0), api.lang)}</Label>
         {list.slice(0, 3).map((item) => <Entry key={item.id} title={item.title}
-          detail={item.dueDate} onPress={() => navigate({ name: "task", task: item })} />)}
+          detail={item.dueDate ? `${dateShort(item.dueDate.slice(0, 10), api.lang)} · ${formatRemainingTime(deadlineRemainingMinutes(item.dueDate, new Date()) ?? 0, api.lang)}` : undefined}
+          onPress={() => navigate({ name: "task", task: item })} />)}
       </>}</Data>
       <Row>
         <Button label={t("Задачи", "Tasks")} onPress={() => navigate({ name: "tasks" })} />
@@ -211,7 +214,7 @@ export function LessonDetail({ lesson }: { lesson: Lesson }) {
   const { api, t, lang } = useSettings();
   const { navigate, user } = usePortal();
   const meetings = useResource(() => api.request("/meetings", items(meeting)).then((r) => r.items), lang, !lesson.room);
-  const tasks = useResource(() => api.request("/planner/tasks", items(task)).then((r) => r.items
+  const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask)
     .filter((item) => item.subject?.trim().toLowerCase() === lesson.title.trim().toLowerCase())), lang);
   const confirm = useConfirm();
   const action = useAction();

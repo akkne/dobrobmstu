@@ -1,34 +1,58 @@
 import { expect, test } from "@playwright/test";
-import { switchLanguage } from "./helpers";
-
-test("campus navigation finds a room and advances an accessible route in RU and EN", async ({ page }) => {
-  await page.goto("/navigation");
-  await expect(page.getByRole("heading", { name: "Навигация по кампусу" })).toBeVisible();
-
-  await page.getByRole("searchbox", { name: "Корпус или аудитория" }).fill("212л");
-  await page.getByRole("button", { name: /212л/ }).click();
-  await expect(page.getByRole("heading", { name: "Учебно-лабораторный корпус" })).toBeVisible();
-  await expect(page.getByLabel("Куда", { exact: true })).toHaveValue("ulc-212л");
-
-  const stepFree = page.getByRole("switch", { name: /Без лестниц/ });
-  await stepFree.click();
-  await expect(stepFree).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "Начать маршрут" }).click();
-  const liveDirection = page.locator('[aria-live="polite"]');
-  await expect(liveDirection.getByText("Начните от главного входа")).toBeVisible();
-  await page.getByRole("button", { name: "Следующий шаг" }).click();
-  await expect(liveDirection.getByText("Поднимитесь на 2 этаж")).toBeVisible();
-
-  await switchLanguage(page, "en");
-  await expect(page.getByRole("heading", { name: "Campus navigation" })).toBeVisible();
-  await expect(page.getByLabel("To", { exact: true })).toHaveValue("ulc-212л");
-  await expect(page.getByRole("switch", { name: /Step-free route/ })).toHaveAttribute("aria-checked", "true");
-  await expect(liveDirection.getByText("Take the lift to floor 2")).toBeVisible();
-});
+import { stubWorkspaceSession, switchLanguage } from "./helpers";
 
 test("university campus map opens the navigation service", async ({ page }) => {
+  await stubWorkspaceSession(page);
   await page.goto("/university");
   await page.getByRole("button", { name: /Карта кампуса: Корпуса и ориентиры/ }).click();
   await expect(page).toHaveURL(/\/navigation$/);
   await expect(page.getByRole("heading", { name: "Навигация по кампусу" })).toBeVisible();
+});
+
+test("buildings open the 3D floor and preserve the room number across languages", async ({ page }) => {
+  await stubWorkspaceSession(page);
+  await page.goto("/navigation");
+  const map = page.getByRole("group", { name: "Карта корпусов Москвы" });
+  await expect(map.getByRole("button")).toHaveCount(31);
+  await map.getByRole("button", { name: "A1 · Главный учебный корпус" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Кабинет 191", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Аудитория 191" })).toBeVisible();
+  await switchLanguage(page, "en");
+  await expect(page.getByRole("status").filter({ hasText: "Room 191" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Floors" }).getByRole("button", { name: "Floor 4", exact: true }).click();
+  await page.getByRole("button", { name: "Room 429ю", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Room 429ю" })).toContainText("Floor 4");
+  await page.getByRole("button", { name: "Back to campus map" }).click();
+  await page.getByRole("button", { name: "Top view" }).click();
+  await page.getByRole("searchbox", { name: "Room number" }).fill("212л");
+  await page.getByRole("button", { name: "E1 · 212л", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Room location unverified" })).toBeVisible();
+});
+
+test("camera controls, floor shortcuts and illustrative rooms work with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await stubWorkspaceSession(page);
+  await page.goto("/navigation");
+  const map = page.getByRole("group", { name: "Карта корпусов Москвы" });
+  await expect(map.getByText("Бауманская", { exact: false })).toBeVisible();
+  const pin = map.getByRole("button", { name: "B7 · Информационные технологии" });
+  await expect(pin).toHaveAttribute("style", /left:/);
+  const start = await pin.getAttribute("style");
+  await page.getByRole("button", { name: "Повернуть вправо" }).click();
+  await expect(pin).not.toHaveAttribute("style", start!);
+  await page.getByRole("button", { name: "Приблизить", exact: true }).click();
+  await page.getByRole("button", { name: "Весь план" }).click();
+  await pin.press("Enter");
+  await switchLanguage(page, "en");
+  const floors = page.getByRole("navigation", { name: "Floors" });
+  await floors.getByRole("button", { name: "Floor 3" }).click();
+  await floors.getByRole("button", { name: "Floor 5" }).click();
+  const room = page.getByRole("button", { name: "Space 2", exact: true });
+  await expect(room).toHaveAttribute("style", /left:/);
+  const before = await room.getAttribute("style");
+  await room.press("Enter");
+  await expect(room).toHaveAttribute("aria-pressed", "true");
+  await expect(room).not.toHaveAttribute("style", before!);
+  await expect(page.getByRole("status").filter({ hasText: "Space 2" })).toContainText("Floor 5");
 });

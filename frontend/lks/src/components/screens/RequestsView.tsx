@@ -8,8 +8,6 @@ import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { getRoom } from "@/lib/domain/calendar";
-import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatTimeRange } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -20,6 +18,7 @@ export function RequestsView() {
     effectiveRole,
     bookings,
     retakes,
+    retakeSlots,
     decideBooking,
     cancelBooking,
     refreshBooking,
@@ -77,7 +76,7 @@ export function RequestsView() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <strong className="text-[15px] text-ink wrap-anywhere">
-                        {getRoom(item.room)?.name ?? item.room} · {item.title}
+                        {item.room} · {item.title}
                       </strong>
                       <Chip neutral>
                         {item.kind === "transfer"
@@ -140,18 +139,18 @@ export function RequestsView() {
               />
             ) : (
               retakes.map((ret) => {
-                const slot = RETAKE_SLOTS.find((s) => s.id === ret.slot);
+                const slot = retakeSlots.find((s) => s.id === ret.slot);
                 return (
                   <article key={ret.id} className="grid gap-2 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-[14px] text-ink">
+                      <strong className="text-[14px] text-ink wrap-anywhere">
                         {slot?.title ?? ret.slot} ({ret.group})
                       </strong>
                       <WorkflowStatusChip status={ret.status} lang={lang} />
                     </div>
                     {slot && (
                       <p className="text-[12px] text-ink-muted tabular-nums">
-                        {formatTimeRange(slot, lang)} · {getRoom(slot.room)?.name ?? slot.room}
+                        {formatTimeRange(slot, lang)} · {slot.room}
                       </p>
                     )}
                     {canReview && ret.status === "pending" && (

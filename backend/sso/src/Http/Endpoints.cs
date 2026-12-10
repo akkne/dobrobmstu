@@ -16,7 +16,7 @@ public static class Endpoints
 
         var guest = api.MapGroup("").RequireRateLimiting(HttpConfiguration.PublicPolicy);
         guest.MapPost(ApiRoutes.Users, async (RegisterInput input, IAccountService service, CancellationToken ct) =>
-            Results.Json(await service.RegisterStudentAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), ct),
+            Results.Json(await service.RegisterPublicAsync(input.Email, input.DisplayName, input.Password, input.StudentProfile?.ToDraft(), input.Role, ct),
                 statusCode: StatusCodes.Status201Created));
         guest.MapPost(ApiRoutes.Session, (LoginInput input, ISessionService service, CancellationToken ct) =>
             service.LoginAsync(input.Login, input.Password, ct));
@@ -44,6 +44,25 @@ public static class Endpoints
 
         var member = api.MapGroup("");
         member.AddEndpointFilter<AuthenticationFilter>();
+        member.MapGet(ApiRoutes.UsersDirectory, async (string? query, [FromQuery] Guid[] id, string? role,
+            int? limit, Caller caller, IAccountService service, CancellationToken ct) =>
+        {
+            Role? parsedRole = null;
+            if (role is not null)
+            {
+                if (!Enum.TryParse<Role>(role.Trim(), ignoreCase: true, out var parsed) ||
+                    parsed is not (Role.Student or Role.Lead or Role.Teacher or Role.Admin))
+                    throw new AccountError(Failure.InvalidInput);
+                parsedRole = parsed;
+            }
+            return new { items = await service.FindDirectoryEntriesAsync(caller.Account.Id, query, id, parsedRole, limit, ct) };
+        });
+        member.MapGet(ApiRoutes.UsersDirectory + ApiRoutes.ById, async (Guid id, Caller caller,
+            IAccountService service, CancellationToken ct) =>
+        {
+            var items = await service.FindDirectoryEntriesAsync(caller.Account.Id, null, [id], null, null, ct);
+            return items.Count == 0 ? Results.NotFound() : Results.Ok(items[0]);
+        });
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
         member.MapGet(ApiRoutes.MyStudentProfile, (Caller caller) =>
@@ -84,6 +103,7 @@ public static class Endpoints
 
         var admin = member.MapGroup(ApiRoutes.AdminUsers);
         admin.AddEndpointFilter<AdminFilter>();
+        admin.MapGet("/overview", AccountOverview.ReadAsync);
         admin.MapPost("", (CreateUserInput input, IAccountService service) =>
             Results.Json(service.Register(input.Email, input.DisplayName, input.Password, input.Role, input.LeadGroupId), statusCode: StatusCodes.Status201Created));
         admin.MapDelete(ApiRoutes.ById, async (Guid id, Caller caller, IAccountService service, CancellationToken ct) =>

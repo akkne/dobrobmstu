@@ -7,7 +7,6 @@ export const ThemeSchema = z.enum(["light", "dark"]);
 export type Theme = z.infer<typeof ThemeSchema>;
 
 export const RoleSchema = z.enum(["student", "lead", "teacher", "admin"]);
-export type DemoRole = z.infer<typeof RoleSchema>;
 
 export const SsoRoleSchema = RoleSchema;
 export type SsoRole = z.infer<typeof SsoRoleSchema>;
@@ -109,8 +108,8 @@ export const TaskSchema = z.object({
   id: z.string(),
   title: z.string().min(1).max(100),
   description: z.string().max(160),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  minutes: z.number().int().min(5).max(480),
+  date: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+  minutes: z.number().int().min(1).max(10080).nullable(),
   done: z.boolean(),
   group: TaskCategorySchema,
   subject: z.string().max(150).optional(),
@@ -133,6 +132,7 @@ export const ChatMessageSchema = z.object({
   id: z.string().optional(),
   text: LocalizedTextSchema,
   time: z.string(),
+  sentAt: z.string().optional(),
   own: z.boolean().optional(),
   preview: z.string().optional(),
   file: AttachmentSchema.optional(),
@@ -140,13 +140,41 @@ export const ChatMessageSchema = z.object({
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 
+export const PersonRoleSchema = z.enum(["student", "lead", "teacher", "admin", "service"]);
+export type PersonRole = z.infer<typeof PersonRoleSchema>;
+
+export const StudyModeSchema = z.enum(["fullTime", "partTime", "correspondence"]);
+export type StudyMode = z.infer<typeof StudyModeSchema>;
+
+export const DirectoryPersonSchema = z.object({
+  id: z.string().min(1),
+  fullName: z.string().min(1),
+  displayName: z.string().optional(),
+  role: PersonRoleSchema,
+  groupId: z.string().nullish(),
+  groupName: z.string().nullish(),
+  leadGroupId: z.string().nullish(),
+  studyMode: StudyModeSchema.nullish(),
+  faculty: z.string().nullish(),
+  department: z.string().nullish(),
+  officeRoom: z.string().nullish(),
+  disciplines: z.array(z.string()).optional(),
+  contactEmail: z.string().nullish(),
+  avatar: z.string().nullish(),
+  scheduleTeacherId: z.string().nullish(),
+  bio: LocalizedTextSchema.optional(),
+});
+export type DirectoryPerson = z.infer<typeof DirectoryPersonSchema>;
+
 export const ContactThreadSchema = z.object({
   id: z.string(),
   name: LocalizedTextSchema,
   initials: LocalizedTextSchema,
   preview: LocalizedTextSchema,
   time: LocalizedTextSchema,
+  memberIds: z.array(z.string()).optional(),
   unread: z.boolean(),
+  peer: DirectoryPersonSchema.nullish(),
   messages: z.array(ChatMessageSchema),
 });
 export type ContactThread = z.infer<typeof ContactThreadSchema>;
@@ -266,32 +294,6 @@ export type AssistantHistoryEntry = { id: string; question: string } & (
   | { status: "error"; code: string; requestId?: string }
 );
 
-export const OfflineStorageSchema = z.object({
-  lang: LanguageSchema.optional(),
-  theme: ThemeSchema.optional(),
-  group: z.string().optional(),
-  contact: z.string().optional(),
-  placed: z.array(PlacedSlotSchema).optional(),
-  tasks: z.array(TaskSchema).optional(),
-  conversations: z
-    .array(
-      z.object({
-        id: z.string(),
-        unread: z.boolean(),
-        messages: z.array(ChatMessageSchema),
-      }),
-    )
-    .optional(),
-  role: RoleSchema.optional(),
-  profileInfo: ProfileInfoSchema.optional(),
-  plannerPrefs: PlannerPrefsSchema.optional(),
-  events: z.array(CalendarEventSchema).optional(),
-  bookings: z.array(BookingRecordSchema).optional(),
-  retakes: z.array(RetakeRecordSchema).optional(),
-  groupPosts: z.array(GroupPostSchema).optional(),
-  meetings: z.array(MeetingRecordSchema).optional(),
-  tickets: z.array(TicketRecordSchema).optional(),
-});
 
 export type AsyncState<T> =
   | { status: "idle" }

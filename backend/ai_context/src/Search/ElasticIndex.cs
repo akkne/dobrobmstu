@@ -23,8 +23,12 @@ public sealed class ElasticIndex(IHttpClientFactory factory, IConfiguration conf
         using var client = factory.CreateClient("elastic");
         await EnsureIndexAsync(client, _index, new
         {
-            source = Keyword(), entityType = Keyword(), entityId = Keyword(), entityVersion = new { type = "long" },
-            suppressed = new { type = "boolean" }, text = Russian()
+            source = Keyword(),
+            entityType = Keyword(),
+            entityId = Keyword(),
+            entityVersion = new { type = "long" },
+            suppressed = new { type = "boolean" },
+            text = Russian()
         }, ct);
         await WriteAsync(client, _index, id, projection.EntityVersion, document, ct);
     }
@@ -34,9 +38,16 @@ public sealed class ElasticIndex(IHttpClientFactory factory, IConfiguration conf
         using var client = factory.CreateClient("elastic");
         await EnsureIndexAsync(client, _library, new
         {
-            source = Keyword(), entityType = Keyword(), entityId = Keyword(), entityVersion = new { type = "long" },
-            suppressed = new { type = "boolean" }, isbn = Keyword(),
-            title = Russian(), authors = Russian(), subjects = Russian(), publisher = Russian()
+            source = Keyword(),
+            entityType = Keyword(),
+            entityId = Keyword(),
+            entityVersion = new { type = "long" },
+            suppressed = new { type = "boolean" },
+            isbn = Keyword(),
+            title = Russian(),
+            authors = Russian(),
+            subjects = Russian(),
+            publisher = Russian()
         }, ct);
         var document = new
         {
@@ -106,8 +117,10 @@ public sealed class ElasticIndex(IHttpClientFactory factory, IConfiguration conf
         {
             multi_match = new
             {
-                query = NormalizeText(query), fields = new[] { "title^4", "authors^3", "subjects^2", "publisher" },
-                type = "cross_fields", @operator = "and"
+                query = NormalizeText(query),
+                fields = new[] { "title^4", "authors^3", "subjects^2", "publisher" },
+                type = "cross_fields",
+                @operator = "and"
             }
         };
         return FindAsync(_library, match, 8, true, ct);

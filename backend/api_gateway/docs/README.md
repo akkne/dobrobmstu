@@ -34,3 +34,5 @@ docker compose --project-directory . -f infra/compose/compose.yaml config --quie
 В базовой конфигурации раздел переписки обслуживает локальный фасад. Настройка `Messenger__Enabled=true` подключает команды создания диалога и отправки сообщения к Kafka. Задайте `Messenger__BootstrapServers` и адрес чтения `ReverseProxy__Clusters__messenger__Destinations__messenger__Address`. Сервис проверяет сессию по тому же адресу SSO, который настроен для маршрута учётных записей. [Запуск Messenger](../../messenger/docs/README.md)
 
 [API](api-schema.md) · [Данные](database-schema.md) · [Карта бэкенда](../../../docs/backend-plan.md)
+
+Панель администратора читает ограниченные по времени показатели внешних операций, готовность настроенных upstream и агрегаты активности. [Метрики](metrics.md)

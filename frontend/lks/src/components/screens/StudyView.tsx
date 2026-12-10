@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -16,10 +16,11 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
+import { LiveWorkloadTaskForm, taskDueDay } from "@/components/shared/LiveWorkloadTaskForm";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { TaskRow } from "@/components/shared/TaskRow";
 import {
-  categoryLabel,
+  CATEGORY_COLOR, categoryLabel,
   intensityBadgeClass,
   intensityLabel,
 } from "@/components/shared/WorkloadAnalytics";
@@ -28,30 +29,25 @@ import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
-import { computeGradesSummary, DEMO_SUBJECT_GRADES } from "@/lib/domain/grades-data";
-import type { PlanSlot } from "@/lib/domain/planner";
-import { computeWorkloadAnalytics } from "@/lib/domain/workload-analytics";
+import {
+  changeWorkloadStatus, deleteWorkloadTask, readWorkload, readWorkloadTasks, saveWorkloadTask,
+  type WorkloadSnapshot, type WorkloadTask,
+} from "@/lib/api/workload";
+import { planningError } from "@/lib/domain/personal-calendar";
 import { tr } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay, formatDuration } from "@/lib/i18n/format";
-import type {
-  CalendarEvent,
-  Language,
-  Lesson,
-  PlannerPrefs,
-  PortalTask,
-  TaskCategory,
-} from "@/lib/schemas/portal";
+import type { Language, PortalTask } from "@/lib/schemas/portal";
+import type { WorkloadSummary } from "@/lib/domain/workload-analytics";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const TOOL_TILE =
   "group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors hover:bg-hover";
 
-function tasksByDeadline(tasks: PortalTask[]) {
-  const groups = new Map<string, PortalTask[]>();
+function tasksByDeadline<T extends Pick<PortalTask, "date" | "priority">>(tasks: T[]) {
+  const groups = new Map<string, T[]>();
   const ordered = [...tasks].sort(
     (a, b) =>
-      a.date.localeCompare(b.date) ||
+      (a.date || "9999").localeCompare(b.date || "9999") ||
       Number(b.priority === "high") - Number(a.priority === "high"),
   );
   for (const task of ordered) {
@@ -62,28 +58,84 @@ function tasksByDeadline(tasks: PortalTask[]) {
   return groups;
 }
 
+type StudyLoad = { key: string } & (
+  | { status: "ready"; snapshot: WorkloadSnapshot; tasks: WorkloadTask[] }
+  | { status: "error"; message: string }
+);
+
 export function StudyView() {
+  const { ssoUser } = usePortal();
+  return ssoUser ? <StudyWorkspace key={ssoUser.id} /> : null;
+}
+
+function StudyWorkspace() {
   const {
-    lang,
-    day,
-    visibleTasks,
-    pendingTasks,
-    lessons,
-    events,
-    placed,
-    plannerPrefs,
-    openDialog,
+    lang, lessons, retakeSlots,
+    openDialog, personalCalendarRevision, refreshPersonalCalendar,
   } = usePortal();
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
   const selectedFilter = useRef<HTMLButtonElement>(null);
+  const [loaded, setLoaded] = useState<StudyLoad>();
+  const [editor, setEditor] = useState<{ task: WorkloadTask | null }>();
+  const [busy, setBusy] = useState(false);
+  const [writeError, setWriteError] = useState("");
+  const command = useRef<AbortController | null>(null);
+  const key = lang + ":" + personalCalendarRevision;
+  const loadError = tr(lang, "Не удалось загрузить задачи и нагрузку.", "Tasks and workload could not be loaded.");
+  useEffect(() => {
+    const request = new AbortController();
+    void Promise.all([readWorkload("", lang, request.signal), readWorkloadTasks(lang, request.signal)])
+      .then(([snapshot, tasks]) => {
+        if (!request.signal.aborted) setLoaded({ key, status: "ready", snapshot, tasks });
+      })
+      .catch(error => {
+        if (!request.signal.aborted) setLoaded({ key, status: "error", message: planningError(error, loadError) });
+      });
+    return () => request.abort();
+  }, [lang, key, loadError]);
+  useEffect(() => () => command.current?.abort(), []);
 
+  async function write(action: (signal: AbortSignal) => Promise<unknown>, close = false) {
+    if (command.current) return;
+    const request = new AbortController();
+    command.current = request;
+    setBusy(true);
+    setWriteError("");
+    try {
+      await action(request.signal);
+      if (!request.signal.aborted) {
+        if (close) setEditor(undefined);
+        refreshPersonalCalendar();
+      }
+    } catch (error) {
+      if (!request.signal.aborted) setWriteError(planningError(error, tr(lang, "Не удалось сохранить задачу.", "The task could not be saved.")));
+    } finally {
+      command.current = null;
+      if (!request.signal.aborted) setBusy(false);
+    }
+  }
+
+  const current = loaded?.key === key ? loaded : undefined;
+  const snapshot = current?.status === "ready" ? current.snapshot : undefined;
+  const realTasks = current?.status === "ready" ? current.tasks : [];
+  const taskRows = realTasks.map(task => ({
+    id: task.id, title: task.title, description: task.description ?? "", date: taskDueDay(task),
+    minutes: task.estimatedMinutes ?? null, done: task.status === "done", group: task.category, priority: task.priority,
+    subject: snapshot?.offerings.find(course => course.id === task.offeringId)?.title ?? categoryLabel("noSubject", lang),
+  }));
+  const rowsById = new Map(realTasks.map(task => [task.id, task]));
   const showCompleted = filter === "completed";
-  const completed = visibleTasks.filter((task) => task.done);
-  const upcomingByDeadline = tasksByDeadline(pendingTasks);
-  const groups = showCompleted ? tasksByDeadline(completed) : upcomingByDeadline;
+  const completed = taskRows.filter((task) => task.done);
+  const upcoming = taskRows.filter(task => !task.done);
+  const groups = tasksByDeadline(showCompleted ? completed : upcoming);
+  const analytics = snapshot && {
+    ...snapshot, ...snapshot.totals, taskCategories: snapshot.taskGroups ?? snapshot.taskCategories,
+    taskPendingMinutes: snapshot.totals.openTaskMinutes,
+  };
+  const taskLoadState = snapshot ? null : current?.status === "error" ? (
+    <StateBlock variant="error" message={current.message} retryLabel={tr(lang, "Повторить", "Retry")} onRetry={refreshPersonalCalendar} />
+  ) : <StateBlock variant="loading" message={tr(lang, "Загрузка задач…", "Loading tasks…")} />;
   const courseCount = new Set(lessons.map((l) => l.title)).size;
-  const fallGrades = DEMO_SUBJECT_GRADES.filter((g) => g.semester === "fall-2026");
-  const gradesSummary = computeGradesSummary(fallGrades);
 
   return (
     <div className="grid gap-5">
@@ -91,9 +143,10 @@ export function StudyView() {
         title={tr(lang, "Учёба", "Study")}
         actions={
           <PrimaryPill
+            disabled={!snapshot || busy}
             onClick={() => {
               setFilter("upcoming");
-              openDialog("new-task");
+              setEditor({ task: null });
             }}
           >
             <Plus className="size-4" aria-hidden="true" />
@@ -103,6 +156,18 @@ export function StudyView() {
       />
 
       <MeetingNoticeBanner />
+      {writeError && <p role="alert" className="text-danger">{writeError}</p>}
+      {editor && snapshot && <LiveWorkloadTaskForm key={editor.task?.id ?? "new"} task={editor.task}
+        offerings={snapshot.offerings} timeZone={snapshot.timeZone} lang={lang} pending={busy}
+        onCancel={() => setEditor(undefined)}
+        onSave={input => void write(signal => saveWorkloadTask(input, editor.task, lang, signal), true)}
+        onDelete={() => {
+          if (editor.task) {
+            const task = editor.task;
+            void write(signal => deleteWorkloadTask(task, lang, signal), true);
+          }
+        }} />}
+
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <InteractiveCard
@@ -130,7 +195,7 @@ export function StudyView() {
                 {
                   value: "upcoming",
                   label: tr(lang, "Предстоит", "Upcoming"),
-                  count: pendingTasks.length,
+                  count: upcoming.length,
                 },
                 {
                   value: "completed",
@@ -146,29 +211,30 @@ export function StudyView() {
 
           <div
             className="grid gap-3"
-            onChange={(event) => {
-              if (event.target === document.activeElement) selectedFilter.current?.focus();
-            }}
           >
             {Array.from(groups, ([day, tasks]) => (
               <div key={day}>
                 <h3 className="flex items-center gap-2 rounded-lg bg-hover px-2.5 py-2 text-[13px] font-semibold text-ink-secondary">
                   <CalendarDays className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
-                  <time dateTime={day}>
+                  {day ? <time dateTime={day}>
                     {capitalize(formatDay(day, lang, { weekday: "long", day: "numeric", month: "long" }))}
-                  </time>
+                  </time> : tr(lang, "Без срока", "No deadline")}
                 </h3>
                 <ul role="list" className="divide-y divide-hairline">
-                  {tasks.map((task) => (
-                    <li key={task.id}>
-                      <TaskRow task={task} groupedByDate />
-                    </li>
-                  ))}
+                  {tasks.map(task => {
+                    const record = rowsById.get(task.id);
+                    return <li key={task.id}>
+                      <TaskRow task={task} groupedByDate pending={busy}
+                        onToggle={record ? done => void write(signal => changeWorkloadStatus(record, done, lang, signal)) : undefined}
+                        onEdit={record ? record.kind === "personalTask" ? () => setEditor({ task: record }) : null : undefined} />
+                    </li>;
+                  })}
                 </ul>
               </div>
             ))}
 
-            {groups.size === 0 && (
+            {taskLoadState}
+            {!taskLoadState && groups.size === 0 && (
               <StateBlock
                 variant="empty"
                 icon={showCompleted ? undefined : <CheckCircle2 className="size-4" aria-hidden="true" />}
@@ -183,19 +249,7 @@ export function StudyView() {
         </InteractiveCard>
 
         <aside className="grid min-w-0 gap-4">
-          <StudyWorkload
-            lang={lang}
-            day={day}
-            lessons={lessons}
-            events={events}
-            placed={placed}
-            plannerPrefs={plannerPrefs}
-            visibleTasks={visibleTasks}
-            pendingTasks={pendingTasks}
-            upcomingByDeadline={upcomingByDeadline}
-            completed={completed.length}
-            totalTasks={visibleTasks.length}
-          />
+          {analytics && <StudyWorkload lang={lang} analytics={analytics} perDay={analytics.deadlineLoads} />}
 
           <InteractiveCard
             as="section"
@@ -243,7 +297,7 @@ export function StudyView() {
                     {tr(lang, "Пересдачи", "Retakes")}
                   </span>
                   <span className="block text-[12px] text-ink-muted tabular-num">
-                    {tr(lang, `Доступно слотов: ${RETAKE_SLOTS.length}`, `Available slots: ${RETAKE_SLOTS.length}`)}
+                    {tr(lang, `Доступно слотов: ${retakeSlots.length}`, `Available slots: ${retakeSlots.length}`)}
                   </span>
                 </span>
                 <ChevronRight
@@ -261,11 +315,7 @@ export function StudyView() {
                     {tr(lang, "Успеваемость", "Academic progress")}
                   </span>
                   <span className="block text-[12px] text-ink-muted tabular-num">
-                    {tr(
-                      lang,
-                      `Средний балл: ${gradesSummary.gpa.toFixed(2)} · ${gradesSummary.avgScore}/100`,
-                      `GPA: ${gradesSummary.gpa.toFixed(2)} · ${gradesSummary.avgScore}/100`,
-                    )}
+                    {tr(lang, "Мои оценки по предметам", "My grades by subject")}
                   </span>
                 </span>
                 <ChevronRight
@@ -281,58 +331,18 @@ export function StudyView() {
   );
 }
 
-const STUDY_CATEGORY_COLOR: Record<TaskCategory, string> = {
-  homework: "var(--kind-lecture-line)",
-  prep: "var(--kind-online-line)",
-  other: "var(--kind-seminar-line)",
-};
-
-function StudyWorkload({
-  lang,
-  day,
-  lessons,
-  events,
-  placed,
-  plannerPrefs,
-  visibleTasks,
-  pendingTasks,
-  upcomingByDeadline,
-  completed,
-  totalTasks,
-}: {
+function StudyWorkload({ lang, analytics, perDay }: {
   lang: Language;
-  day: string;
-  lessons: Lesson[];
-  events: CalendarEvent[];
-  placed: PlanSlot[];
-  plannerPrefs: PlannerPrefs;
-  visibleTasks: PortalTask[];
-  pendingTasks: PortalTask[];
-  upcomingByDeadline: Map<string, PortalTask[]>;
-  completed: number;
-  totalTasks: number;
+  analytics: Pick<WorkloadSummary, "intensity" | "taskCategories" | "completedTasks" | "totalTasks" | "completionPct" | "taskPendingMinutes">;
+  perDay: Array<{ day: string; minutes: number }>;
 }) {
-  const analytics = computeWorkloadAnalytics({
-    referenceDay: day,
-    lessons,
-    visibleTasks,
-    pendingTasks,
-    events,
-    placed,
-    plannerPrefs,
-  });
-  const perDay = Array.from(upcomingByDeadline, ([d, tasks]) => ({
-    day: d,
-    minutes: tasks.reduce((sum, task) => sum + task.minutes, 0),
-  }));
-  const totalMinutes = perDay.reduce((sum, { minutes }) => sum + minutes, 0);
+  const { completedTasks: completed, totalTasks, taskPendingMinutes: totalMinutes, completionPct } = analytics;
   const maxMinutes = perDay.reduce((max, { minutes }) => Math.max(max, minutes), 1);
   const completionLabel = tr(
     lang,
     `Выполнено ${completed} из ${totalTasks}`,
     `Completed ${completed} of ${totalTasks}`,
   );
-  const completionPct = totalTasks ? (100 * completed) / totalTasks : 0;
 
   return (
     <InteractiveCard
@@ -372,7 +382,7 @@ function StudyWorkload({
         </div>
       </div>
 
-      {totalMinutes > 0 && (
+      {analytics.taskCategories.some(category => category.pendingCount > 0) && (
         <div className="grid gap-2 border-t border-hairline pt-3">
           <h3 className="text-[13px] font-semibold text-ink-secondary">
             {tr(lang, "По типам задач", "By task type")}
@@ -385,7 +395,7 @@ function StudyWorkload({
                   key={cat.category}
                   style={{
                     width: `${Math.max(4, cat.sharePct)}%`,
-                    backgroundColor: STUDY_CATEGORY_COLOR[cat.category],
+                    backgroundColor: CATEGORY_COLOR[cat.category],
                   }}
                   className="block h-full border-r border-canvas/50 last:border-r-0"
                 />
@@ -396,7 +406,7 @@ function StudyWorkload({
               <span key={cat.category} className="inline-flex items-center gap-1.5">
                 <span
                   className="size-2 rounded-full"
-                  style={{ backgroundColor: STUDY_CATEGORY_COLOR[cat.category] }}
+                  style={{ backgroundColor: CATEGORY_COLOR[cat.category] }}
                   aria-hidden="true"
                 />
                 <span>{categoryLabel(cat.category, lang)}</span>

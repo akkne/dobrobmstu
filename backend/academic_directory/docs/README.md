@@ -2,7 +2,7 @@
 
 Academic Directory обслуживает учебные профили, группы, полномочия, курсы, преподавателей, аудитории и оценки. Администратор наполняет пустую PostgreSQL через HTTP. Каждый защищённый запрос проверяет текущую сессию в SSO. Границы учебного дня сервис определяет в Europe/Moscow. Готовность PostgreSQL проверяет `GET /health/ready`.
 
-[Команды администратора и импорт](commands.md) · [HTTP и события](api-schema.md) · [Таблицы и миграции](database-schema.md) · [Тесты](../tests/README.md)
+[Журнал успеваемости](../../../docs/gradebook.md) · [Команды администратора и импорт](commands.md) · [HTTP и события](api-schema.md) · [Таблицы и миграции](database-schema.md) · [Тесты](../tests/README.md)
 
 ## Запуск
 
@@ -11,12 +11,13 @@ Academic Directory обслуживает учебные профили, гру�
 ```bash
 export ConnectionStrings__Database='Host=localhost;Database=academic_directory;Username=directory;Password=local-example'
 export Sso__BaseUrl=http://localhost:8081
+export Scheduling__BaseUrl=http://localhost:8082
 export Kafka__BootstrapServers=localhost:9092
 export Redis__ConnectionString=localhost:6379
 dotnet run --project src/AcademicDirectory.csproj
 ```
 
-У роли PostgreSQL должны быть права миграции в выделенной БД. Процесс применяет миграции перед открытием порта 8080. Docker-образ собирается из каталога сервиса командой `docker build -t academic-directory .`. В сети Compose адрес сервиса — `http://academic-directory:8080`. SSO по умолчанию доступен по `http://sso:8080`, Kafka по `kafka:9092`, Redis по `redis:6379`. Для записи и проверки прав требуется PostgreSQL, для защищённых запросов также SSO. Недоступность Kafka задерживает публикацию. При отказе Redis карточка аудитории читается из БД.
+У роли PostgreSQL должны быть права миграции в выделенной БД. Процесс применяет миграции перед открытием порта 8080. Docker-образ собирается из каталога сервиса командой `docker build -t academic-directory .`. В сети Compose адрес сервиса — `http://academic-directory:8080`. SSO по умолчанию доступен по `http://sso:8080`, Kafka по `kafka:9092`, Redis по `redis:6379`. Журнал проверяет пару по Scheduling (по умолчанию http://scheduling:8080). Для записи и проверки прав требуется PostgreSQL, для защищённых запросов также SSO. Недоступность Kafka задерживает публикацию. При отказе Redis карточка аудитории читается из БД.
 
 Фоновый издатель использует топик `academic-directory.events.v1`. При отключённом автосоздании топиков оператор создаёт его до запуска издателя. Счётчик строк импорта работает в .NET Meter. Экспорт и панель настраиваются окружением. [Метрики и запрос](metrics.md)
 
@@ -28,3 +29,5 @@ dotnet run --project src/AcademicDirectory.csproj
 
 
 Изменение оценки создаёт отдельное событие для Notifications на UUID аккаунта студента в той же транзакции. Содержание оценки читается в личном кабинете. [Контракт уведомлений](../../notifications/docs/api-schema.md)
+
+Панель администратора читает дату последней принятой ведомости и агрегаты подтверждённых импортов. [Метрики](metrics.md)

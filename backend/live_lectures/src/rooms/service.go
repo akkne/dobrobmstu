@@ -96,6 +96,8 @@ func (s *Service) Do(ctx context.Context, c Command) (Result, error) {
 	var r Result
 	var err error
 	switch c.Operation {
+	case Overview:
+		r, err = s.read(ctx, c, operation.overview)
 	case ListRooms:
 		r, err = s.read(ctx, c, operation.list)
 	case GetRoom:

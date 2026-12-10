@@ -99,12 +99,25 @@ export function RoomView({
   const [narrow, setNarrow] = useState(false);
 
   useEffect(() => {
-    const width = matchMedia("(max-width:767px)");
+    const width = matchMedia("(max-width:959px)");
     const update = () => setNarrow(width.matches);
     queueMicrotask(update);
     width.addEventListener("change", update);
     return () => width.removeEventListener("change", update);
   }, []);
+
+  const activeForReporting = current?.state === "live";
+  useEffect(() => {
+    if (!activeForReporting) return;
+    const controller = new AbortController();
+    void authRequest(lang.current)("/api/v1/portal-activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ section: "calls" }),
+      signal: controller.signal,
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [activeForReporting, roomId, user.id]);
 
   const loaded = current !== null;
   useEffect(() => {

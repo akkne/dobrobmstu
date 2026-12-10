@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PersonalPlanner;
 
-public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, Calendar calendar, Preferences preferences, WorkItems work, TimeProvider clock)
+public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, Calendar calendar, Preferences preferences, WorkItems work, TimeProvider clock, IOwners owners)
 {
     private async Task<(bool Done, int Minutes, int Priority)> WorkAsync(PlannerEntry target, Guid user, int fallback, CancellationToken ct)
     {
@@ -76,7 +76,15 @@ public sealed class Proposals(PlannerStore store, PlannerDb db, Access access, C
             foreach (var node in input.Array("newTasks", 10))
             {
                 var task = node as JsonObject ?? throw PlannerError.Invalid("newTasks");
-                task.Only("title", "estimatedMinutes", "priority", "due", "category");
+                task.Only("title", "estimatedMinutes", "priority", "due", "category", "subjectHint");
+                if (task["subjectHint"] is not null)
+                {
+                    var hint = TitleKey(task.Text("subjectHint", 240));
+                    var matches = (await owners.OfferingNamesAsync(ct))
+                        .Where(pair => TitleKey(pair.Value) == hint).Take(2).ToArray();
+                    if (matches.Length == 1) task["offeringId"] = matches[0].Key;
+                }
+                task.Remove("subjectHint");
                 WorkFields.ValidateClassification(task);
                 var title = task.Text("title");
                 var key = TitleKey(title);

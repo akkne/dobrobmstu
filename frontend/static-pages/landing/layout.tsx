@@ -5,8 +5,7 @@ import { SkipLink } from "../components/skip-link";
 import { accountUrl } from "../lib/config";
 import type { Locale } from "../../admin/src/contracts";
 import { landing, type LandingCopy } from "./copy";
-import { FlowLines, ProductPreview } from "./product-preview";
-import { featureVisuals } from "./feature-visuals";
+import { FlowLines } from "./flow-lines";
 
 const sections = ["/#features", "/#students", "/#instructors", "/news"];
 
@@ -68,7 +67,6 @@ export function Hero({ text }: { text: LandingCopy }) {
           <a href="#features" className="button landing-action secondary-action">{text.whatsInside}<span aria-hidden="true">↓</span></a>
         </div>
       </div>
-      <ProductPreview text={text} />
     </div>
   </section>;
 }
@@ -78,16 +76,12 @@ export function FeatureSections({ text }: { text: LandingCopy }) {
     <section id="features" className="shell section-pad" aria-labelledby="feature-heading">
       <h2 id="feature-heading">{text.features}</h2>
       <div className="bento">
-        {text.cards.map(([title, description], i) => {
-          const Visual = featureVisuals[i];
-          return <article className="feature-card panel" key={title}>
-            <div className="feature-copy">
-              <h3>{title}</h3><p>{description}</p>
-            </div>
-            <div className="feature-visual" aria-hidden="true"><Visual text={text} /></div>
-            {(i === 2 || i === 3 || i === 4) && <span className="feature-status">{text.demo}</span>}
-          </article>;
-        })}
+        {text.cards.map(([title, description]) => (
+          <article className="feature-card panel" key={title}>
+            <h3>{title}</h3>
+            <p>{description}</p>
+          </article>
+        ))}
       </div>
     </section>
     <div className="shell audience-grid">

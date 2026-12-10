@@ -10,7 +10,6 @@ from portal_service.domain.models import (
     BookingRequestRecord,
     Caller,
     ConversationRecord,
-    GradeRecord,
     GroupInfo,
     GroupPostRecord,
     LessonRecord,
@@ -98,7 +97,7 @@ class ScheduleCatalog(Protocol):
         """Return teacher details."""
         ...
 
-    def list_retake_slots(self) -> list[RetakeSlot]:
+    def list_retake_slots(self, group_id: str) -> list[RetakeSlot]:
         """List retake slots."""
         ...
 
@@ -114,15 +113,11 @@ class ScheduleCatalog(Protocol):
         """Return single published news item."""
         ...
 
-    def list_grades(self, user_id: str, offering_id: str | None = None) -> list[GradeRecord]:
-        """Return grades visible to the user."""
-        ...
-
 
 class PortalRepository(Protocol):
     """Persistent store for planner, bookings, notes, messages, tickets, and workspace state."""
 
-    def get_selected_group(self, user_id: str) -> str:
+    def get_selected_group(self, user_id: str) -> str | None:
         """Get user's currently selected group id."""
         ...
 

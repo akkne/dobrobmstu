@@ -53,7 +53,7 @@ public sealed class OwnerStub : HttpMessageHandler
             if (!teacher && id != CourseStudent) return Result(HttpStatusCode.OK, new { items = Array.Empty<object>() });
             var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri.Query);
             return query.TryGetValue("cursor", out var courseCursor) && courseCursor == "courses/2"
-                ? Result(HttpStatusCode.OK, new { items = new[] { new { offeringId = Offering } }, nextCursor = (string?)null })
+                ? Result(HttpStatusCode.OK, new { items = new[] { new { offeringId = Offering, name = "Physics" } }, nextCursor = (string?)null })
                 : Result(HttpStatusCode.OK, new { items = new[] { new { offeringId = "other-course" } }, nextCursor = "courses/2" });
         }
         if (path == $"/internal/v1/offerings/{Offering}/access")

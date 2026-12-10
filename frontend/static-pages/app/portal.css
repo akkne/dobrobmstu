@@ -38,7 +38,8 @@ h3 { font-size: 1.25rem; }
 .skip:focus { top: .7rem; }
 .shell { width: min(100% - 2rem, 76rem); margin-inline: auto; }
 .site-header { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--glass) 88%, transparent); }
-.header-inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.header-inner { min-height: 72px; padding-block: .6rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+@media (max-width: 480px) { .brand { font-size: 1.4rem; } }
 .brand { display: inline-flex; gap: .6rem; align-items: center; text-decoration: none; color: var(--ink); font-size: 1.65rem; font-weight: 780; letter-spacing: -.08em; }
 .brand svg { color: var(--accent); }
 .preferences, .actions, .toolbar { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
@@ -57,15 +58,15 @@ button:hover, .button:hover { background: var(--selected); }
 .not-found { min-block-size: 100dvh; display: grid; place-items: center; text-align: center; }
 .not-found h1 { margin: 0; }
 .muted { color: var(--muted); }
-.notice { padding: .8rem 1rem; background: var(--inset); border: 1px solid var(--line); border-radius: 12px; }
-.error { color: var(--danger); }
+.notice { padding: .8rem 1rem; background: var(--inset); border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.error { color: var(--danger); overflow-wrap: anywhere; }
 .danger { color: var(--danger); }
 .news-markdown { overflow-wrap: anywhere; }
 .news-markdown pre { overflow: auto; background: var(--inset); padding: 1rem; border-radius: 12px; }
 .news-markdown blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 3px solid var(--accent); color: var(--secondary); }
 .news-markdown img, .media-video video { height: auto; border-radius: 12px; }
 .media-video { margin: 1rem 0; }
-.media-video figcaption { color: var(--secondary); font-size: .9rem; }
+.media-video figcaption { color: var(--secondary); font-size: .9rem; overflow-wrap: anywhere; }
 .file-link { overflow-wrap: anywhere; }
 .file-link small { margin-inline-start: .4rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }

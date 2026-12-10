@@ -38,6 +38,10 @@ const Proposal = z.object({
 });
 export type PlanPreview = z.infer<typeof Proposal>;
 const Confirmation = z.object({ blockIds: z.array(z.string()), createdTaskIds: z.array(z.string()).optional() });
+export const TaskDue = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("date"), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), timeZone: z.string() }),
+  z.object({ kind: z.literal("dateTime"), at: z.string().datetime({ offset: true }), timeZone: z.string() }),
+]);
 const Calendar = z.object({
   items: z.array(z.object({
     kind: z.enum(["lesson", "personalEvent", "studyBlock", "deadline"]),
@@ -50,10 +54,14 @@ const Calendar = z.object({
     materials: PublishedLessonMaterials.optional(),
     interval: Interval.nullish(),
     conflict: z.boolean().optional(),
+    due: TaskDue.optional(),
+    taskSubject: z.string().nullish(),
   })),
   sources: z.object({ scheduling: z.string(), directory: z.string(), planner: z.string() }),
+  undatedTasks: z.object({ id: z.string(), title: z.string(), taskSubject: z.string().nullish() }).array().default([]),
 });
 export type PersonalCalendarItem = z.infer<typeof Calendar>["items"][number];
+export type UndatedCalendarTask = z.infer<typeof Calendar>["undatedTasks"][number];
 
 export const addNaturalEvent = (text: string, key: string, lang: Language, signal?: AbortSignal) =>
   apiJson("/api/v1/assistant/planner/events", z.discriminatedUnion("status", [
@@ -77,8 +85,9 @@ export const confirmPersonalPlan = (
   method: "POST", body: { revision, itemIds }, idempotencyKey: key, lang, signal,
 });
 
-export const readPersonalCalendar = (from: string, to: string, lang: Language, signal?: AbortSignal) =>
-  apiJson(`/api/v1/me/calendar?${new URLSearchParams({ from, to })}`, Calendar, { lang, signal });
+export const readPersonalCalendar = (from: string, to: string, lang: Language, signal?: AbortSignal, includeUndated = false) =>
+  apiJson(`/api/v1/me/calendar?${new URLSearchParams(includeUndated ? { from, to, includeUndated: "true" } : { from, to })}`,
+    Calendar, { lang, signal });
 
 export const readPersonalEvent = (id: string, lang: Language, signal?: AbortSignal) =>
   apiJson(`/api/v1/planner/events/${encodeURIComponent(id)}`, Event, { lang, signal });

@@ -155,11 +155,11 @@ export function TeacherDesk({
 
       {live && (
         <div className="glass-strong grid gap-3 rounded-[16px] p-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[16px] font-bold text-ink wrap-anywhere">
               {live.title}
             </h3>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-semibold text-accent-text">
+            <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-semibold text-accent-text">
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full bg-accent"

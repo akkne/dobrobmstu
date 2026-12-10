@@ -20,7 +20,7 @@ import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { TODAY } from "@/lib/domain/demo-data";
+import { campusDay } from "@/lib/i18n/format";
 import { TICKET_STATUS, tr, word, WORKFLOW_STATUS } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -33,7 +33,6 @@ export function OverviewView() {
     displayName,
     lessons,
     pendingTasks,
-    plan,
     groupPosts,
     group,
     selectedGroupName,
@@ -43,19 +42,15 @@ export function OverviewView() {
     bookings,
     tickets,
   } = usePortal();
+  const today = campusDay();
 
   const [contactQuery, setContactQuery] = useState("");
 
   const upcomingTasks = useMemo(
     () => [...pendingTasks]
-      .sort((a, b) => a.date.localeCompare(b.date) || Number(b.priority === "high") - Number(a.priority === "high"))
-      .slice(0, 3)
-      .map((task) => ({
-        task,
-        nextSlot: plan.slots.find((slot) => slot.task.id === task.id),
-        hasUnscheduledTime: plan.missed.some((item) => item.task.id === task.id && item.minutes > 0),
-      })),
-    [pendingTasks, plan],
+      .sort((a, b) => Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date) || Number(b.priority === "high") - Number(a.priority === "high"))
+      .slice(0, 3),
+    [pendingTasks],
   );
 
   const postsForGroup = groupPosts.filter((p) => p.group === group).slice(0, 2);
@@ -98,7 +93,7 @@ export function OverviewView() {
       <PageHeader
         title={tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
         subtitle={[
-          capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" })),
+          capitalize(formatDay(today, lang, { weekday: "long", day: "numeric", month: "long" })),
           selectedGroupName,
         ].filter(Boolean).join(" · ")}
         actions={
@@ -132,9 +127,9 @@ export function OverviewView() {
 
           {upcomingTasks.length ? (
             <ul className="grid gap-2">
-              {upcomingTasks.map(({ task, nextSlot, hasUnscheduledTime }) => (
+              {upcomingTasks.map((task) => (
                 <li key={task.id}>
-                  <TaskRow task={task} deadline={{ nextSlot, hasUnscheduledTime }} />
+                  <TaskRow task={task} deadline />
                 </li>
               ))}
             </ul>
@@ -151,12 +146,12 @@ export function OverviewView() {
       </div>
 
       {(effectiveRole === "teacher" || effectiveRole === "admin") && (
-        <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Link href="/rooms" className="block group">
+        <div className="overview-reveal overview-reveal-secondary grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Link href="/rooms" className="block group min-w-0">
             <InteractiveCard rim accent="blue" className="flex h-full items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <Building2 className="h-5 w-5 text-accent" aria-hidden="true" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Building2 className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0">
                   <strong className="block text-[14px] text-ink">
                     {tr(lang, "Подбор аудиторий", "Find a room")}
                   </strong>
@@ -166,16 +161,16 @@ export function OverviewView() {
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </InteractiveCard>
           </Link>
-          <Link href="/requests" className="block group">
+          <Link href="/requests" className="block group min-w-0">
             <InteractiveCard rim accent="teal" className="flex h-full items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <CalendarDays className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0">
                   <strong className="block text-[14px] text-ink">
                     {tr(lang, "Заявки на аудитории", "Room requests")}
                   </strong>
@@ -186,16 +181,16 @@ export function OverviewView() {
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </InteractiveCard>
           </Link>
-          <Link href="/tickets" className="block group">
+          <Link href="/tickets" className="block group min-w-0">
             <InteractiveCard rim accent="violet" className="flex h-full items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <Ticket className="h-5 w-5 text-accent" aria-hidden="true" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Ticket className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0">
                   <strong className="block text-[14px] text-ink">
                     {tr(lang, "Обращения в службы", "Support tickets")}
                   </strong>
@@ -205,7 +200,7 @@ export function OverviewView() {
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </InteractiveCard>

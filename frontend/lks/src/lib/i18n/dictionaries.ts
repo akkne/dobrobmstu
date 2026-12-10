@@ -31,7 +31,7 @@ export const CALENDAR_VIEWS: Record<"day" | "week" | "month" | "year", [string, 
   year: ["Год", "Year"],
 };
 
-export const DEMO_ROLES: Record<"student" | "lead" | "teacher" | "admin", [string, string]> = {
+export const ROLE_LABELS: Record<"student" | "lead" | "teacher" | "admin", [string, string]> = {
   student: ["Студент", "Student"],
   lead: ["Староста", "Group representative"],
   teacher: ["Преподаватель", "Instructor"],
@@ -93,7 +93,7 @@ export const SCREEN_TITLES: Record<string, [string, string]> = {
 };
 
 export const SHORT_DOCK_LABELS: Record<string, [string, string]> = {
-  calendar: ["Календ.", "Calendar"],
+  calendar: ["Календ.", "Cal"],
   messages: ["Чаты", "Chats"],
   university: ["Вуз", "Campus"],
 };

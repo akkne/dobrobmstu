@@ -20,7 +20,7 @@
 
 ## Временный локальный фасад портала (`portal-service`)
 
-В базовой конфигурации маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
+В базовой конфигурации маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-events/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
 
 ## Учебные сервисы
 
@@ -59,3 +59,16 @@ Gateway направляет /api/v1/classroom-reservations и вложенны�
 ## Обращения в службы
 
 Оверлей [infra/compose/compose.support.yaml](../../../infra/compose/compose.support.yaml) направляет `/api/v1/support/*` в Support Service. Сервис проверяет сессию SSO и права на обращения. Служебные методы AI Call и AI Context остаются во внутренней сети. [Контракт Support Service](../../support_service/docs/api-schema.md)
+
+## Состояние портала
+
+| Метод и путь | Доступ и вход | Результат |
+| --- | --- | --- |
+| `GET /api/v1/admin/operations/traffic` | Роль admin, `days=1,7,30`, по умолчанию 1 | Счётчики HTTP по операции и исходу, верхняя граница p95 по группе, последние ответы 5xx с идентификатором запроса. Включает границы периодов и начало наблюдения |
+| `GET /api/v1/admin/operations/health` | Роль admin | Текущая готовность настроенных сервисов, статус HTTP и задержка проверки, если был ответ |
+| `GET /api/v1/admin/operations/activity` | Роль admin | Уникальные аккаунты по последней роли и разделу за 7 и 30 календарных дней, включая текущий день UTC. Признак неполного сбора и начало наблюдения |
+| `POST /api/v1/portal-activity` | Действующая сессия, JSON `{section}` со значением portal, schedule, calls, assistant, support или news | 204. Записывает факт использования клиентом под текущей ролью |
+
+`GET /api/v1/admin/operations/sources/{source}` требует роль admin. Доступны фиксированные источники `library`, `context` и `integrations`. Настройки сетевых адресов поступают из Compose. Неизвестный или ненастроенный источник даёт 404, недоступный — 503. Внутренние маршруты владельцев наружу не пересылаются.
+
+Шлюз направляет `/api/v1/academic/me/grades` и `/api/v1/academic/gradebook/*` в [Academic Directory](../../academic_directory/docs/api-schema.md). `GET /api/v1/admin/scheduling/lessons` использует маршрут администратора Scheduling.

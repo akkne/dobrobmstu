@@ -42,11 +42,12 @@ internal static class SupportEndpoints
                 var body = await ReadAsync<DecideTicket>(http);
                 return Results.Ok(await tickets.DecideAsync(caller.Id, id, body.Decision, http.RequestAborted));
             }));
+        WorkEndpoints.Map(routes);
         app.MapGet("/health/ready", async (SupportDb db, CancellationToken ct) =>
             await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
     }
 
-    private static Guid CommandId(HttpContext http) =>
+    internal static Guid CommandId(HttpContext http) =>
         http.Request.Headers["Idempotency-Key"].Count == 1 &&
         Guid.TryParse(http.Request.Headers["Idempotency-Key"][0], out var key) && key != Guid.Empty
             ? key : throw new SupportFailure(400, "invalid_idempotency_key");
@@ -66,14 +67,14 @@ internal static class SupportEndpoints
             ? parsed : throw new SupportFailure(400, "invalid_page");
     }
 
-    private static async Task<T> ReadAsync<T>(HttpContext http) where T : class
+    internal static async Task<T> ReadAsync<T>(HttpContext http) where T : class
     {
         if (!http.Request.HasJsonContentType()) throw new SupportFailure(400, "invalid_input");
         return await http.Request.ReadFromJsonAsync<T>(http.RequestAborted) ??
             throw new SupportFailure(400, "invalid_input");
     }
 
-    private static Task<IResult> HandleAsync(HttpContext http, SsoSession session, Func<Caller, Task<IResult>> action) =>
+    internal static Task<IResult> HandleAsync(HttpContext http, SsoSession session, Func<Caller, Task<IResult>> action) =>
         HandleAsync(http, async () => await action(await session.IdentifyAsync(http)));
 
     private static async Task<IResult> HandleAsync(HttpContext http, Func<Task<IResult>> action)
@@ -108,7 +109,7 @@ internal static class SupportEndpoints
             401 => ("Войдите в личный кабинет.", "Sign in to the portal."),
             403 => ("Нет доступа к очереди обращений.", "You don’t have access to the support queue."),
             404 => ("Обращение не найдено.", "Support request not found."),
-            409 when code == "decision_conflict" => ("Состояние обращения изменилось. Обновите список.", "The request status changed. Refresh the list."),
+            409 when code is "decision_conflict" or "work_conflict" => ("Состояние обращения изменилось. Обновите список.", "The request status changed. Refresh the list."),
             409 => ("Этот ключ уже использован для другого обращения.", "This key already belongs to a different request."),
             429 => ("Повторите отправку через минуту.", "Try again in one minute."),
             503 => ("Сервис обращений временно недоступен.", "Support is temporarily unavailable."),
