@@ -139,6 +139,7 @@
 | [Выбор учебной группы по серверному справочнику](0149-server-study-group-selection.md) | 2026-12-10 |
 | [Расположение виджетов университета](0150-university-widget-layout.md) | 2026-12-10 |
 | [Карточки записей календаря](0151-calendar-entry-details.md) | 2026-12-10 |
-| [Мониторинг портала через OpenTelemetry, Prometheus и Loki](0152-portal-observability.md) | 2026-12-10 |
+| [Кабинеты и коридоры иллюстративного плана](0152-campus-room-layout.md) | 2026-12-10 |
+| [Мониторинг портала через OpenTelemetry, Prometheus и Loki](0153-portal-observability.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
