@@ -235,6 +235,40 @@ class SqlitePortalRepository:
         with self._connect() as conn:
             conn.executescript(_SCHEMA_SQL)
             conn.commit()
+        self._remove_retired_workspace_records()
+
+    def _remove_retired_workspace_records(self) -> None:
+        with self._tx(immediate=True) as conn:
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
+                return
+            conn.execute(
+                """DELETE FROM tasks WHERE revision = 1 AND created_at = ?
+                   AND id IN (owner_user_id || ':program', owner_user_id || ':math',
+                              owner_user_id || ':seminar', owner_user_id || ':download')""",
+                ("2026-12-09T10:00:00+03:00",),
+            )
+            conn.execute(
+                """DELETE FROM notes WHERE revision = 1 AND saved = 0
+                   AND id IN (owner_user_id || ':calculus', owner_user_id || ':english',
+                              owner_user_id || ':project')""",
+            )
+            conn.execute(
+                """DELETE FROM messages WHERE
+                   (conversation_id = user_id || ':office' AND client_message_id IN ('seed-off-1', 'seed-off-2'))
+                   OR (conversation_id = user_id || ':tutor' AND client_message_id = 'seed-tut-1')
+                   OR (conversation_id = user_id || ':irina' AND client_message_id = 'seed-iri-1')""",
+            )
+            conn.execute(
+                """DELETE FROM conversations
+                   WHERE id IN (user_id || ':office', user_id || ':tutor', user_id || ':irina')
+                   AND NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id)""",
+            )
+            conn.execute(
+                """UPDATE conversations SET title_ru = 'Архив переписки', title_en = 'Archived messages',
+                   initials_ru = 'АП', initials_en = 'AM', unread = 0
+                   WHERE id IN (user_id || ':office', user_id || ':tutor', user_id || ':irina')""",
+            )
+            conn.execute("PRAGMA user_version = 1")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._db_path, timeout=15.0, isolation_level=None)
@@ -261,230 +295,19 @@ class SqlitePortalRepository:
         with self._connect() as conn:
             conn.execute("SELECT 1").fetchone()
 
-    def _ensure_user_seeds(self, conn: sqlite3.Connection, user_id: str) -> None:
-        row = conn.execute(
-            "SELECT selected_group FROM user_settings WHERE user_id = ?", (user_id,)
-        ).fetchone()
-        if row is not None:
-            return
-        conn.execute(
-            "INSERT INTO user_settings (user_id, selected_group) VALUES (?, ?)",
-            (user_id, "ИУ5-12/4"),
-        )
-        now = "2026-12-09T10:00:00+03:00"
-        seed_tasks = [
-            (
-                "program",
-                "Сдать практику по программированию",
-                "Проверить код и прикрепить файл",
-                "2026-12-09",
-                105,
-                "normal",
-                "homework",
-                None,
-                None,
-                "todo",
-                0,
-            ),
-            (
-                "math",
-                "Решить задачи по матанализу",
-                "Решить задачи 3–5 из конспекта",
-                "2026-12-10",
-                75,
-                "normal",
-                "homework",
-                None,
-                None,
-                "todo",
-                0,
-            ),
-            (
-                "seminar",
-                "Подготовиться к семинару",
-                "Повторить тему и записать вопросы",
-                "2026-12-11",
-                50,
-                "normal",
-                "prep",
-                None,
-                None,
-                "todo",
-                0,
-            ),
-            (
-                "download",
-                "Скачать расписание",
-                "Сохранить файл для просмотра офлайн",
-                "2026-12-09",
-                10,
-                "normal",
-                "other",
-                None,
-                None,
-                "done",
-                1,
-            ),
-        ]
-        for tid, title, desc, due, mins, prio, cat, subj, ogrp, status, done in seed_tasks:
-            conn.execute(
-                """INSERT INTO tasks (id, owner_user_id, title, description, due_date, minutes,
-                   priority, category, subject, owner_group, status, done, revision, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
-                (
-                    f"{user_id}:{tid}",
-                    user_id,
-                    title,
-                    desc,
-                    due,
-                    mins,
-                    prio,
-                    cat,
-                    subj,
-                    ogrp,
-                    status,
-                    done,
-                    now,
-                    now,
-                ),
-            )
-        seed_notes = [
-            (
-                "calculus",
-                "Математический анализ",
-                "Пределы и непрерывность",
-                "Повторить свойства пределов\nРазобрать примеры с лекции\nРешить задачи 3–5",
-                "2026-12-09",
-            ),
-            (
-                "english",
-                "Семинар по английскому",
-                "Обсудить тему презентации",
-                "Подготовить два варианта темы и примеры для обсуждения.",
-                "2026-12-08",
-            ),
-            (
-                "project",
-                "Идеи для проекта",
-                "Варианты тем и распределение задач",
-                "Сверить идеи на встрече группы. Записать, кто за что отвечает.",
-                "2026-12-07",
-            ),
-        ]
-        for nid, title, sub, txt, d in seed_notes:
-            conn.execute(
-                "INSERT INTO notes (id, owner_user_id, title, subtitle, text, date, saved, revision) VALUES (?, ?, ?, ?, ?, ?, 0, 1)",
-                (f"{user_id}:{nid}", user_id, title, sub, txt, d),
-            )
-        seed_convs = [
-            (
-                "office",
-                "Учебный офис",
-                "Academic office",
-                "УО",
-                "AO",
-                1,
-                "Обновление расписания",
-                "Schedule update",
-                "10:24",
-                "10:24",
-            ),
-            (
-                "tutor",
-                "Куратор группы",
-                "Group tutor",
-                "КГ",
-                "GT",
-                1,
-                "Встреча группы",
-                "Group meeting",
-                "Вчера",
-                "Yesterday",
-            ),
-            (
-                "irina",
-                "Ирина Волкова",
-                "Ирина Волкова",
-                "ИВ",
-                "ИВ",
-                0,
-                "Материалы к семинару",
-                "Seminar materials",
-                "09:17",
-                "09:17",
-            ),
-        ]
-        for cid, tru, ten, iru, ien, unread, pru, pen, time_ru, time_en in seed_convs:
-            conn.execute(
-                """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
-                   unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (f"{user_id}:{cid}", user_id, tru, ten, iru, ien, unread, pru, pen, time_ru, time_en),
-            )
-        seed_msgs = [
-            (
-                "office",
-                1,
-                "seed-off-1",
-                "office",
-                "Учебный офис",
-                "Занятие по программированию сегодня пройдёт онлайн. Ссылка на конференцию — в разделе «Учёба».",
-                "2026-12-09T10:24:00+03:00",
-                0,
-            ),
-            (
-                "office",
-                2,
-                "seed-off-2",
-                user_id,
-                "Вы",
-                "Спасибо, увидел!",
-                "2026-12-09T10:26:00+03:00",
-                1,
-            ),
-            (
-                "tutor",
-                1,
-                "seed-tut-1",
-                "tutor",
-                "Куратор группы",
-                "Напоминаю про встречу группы в пятницу после занятий.",
-                "2026-12-08T18:40:00+03:00",
-                0,
-            ),
-            (
-                "irina",
-                1,
-                "seed-iri-1",
-                "irina",
-                "Ирина Волкова",
-                "К семинару повторите свойства пределов и разберите задачи 3–5.",
-                "2026-12-09T09:17:00+03:00",
-                0,
-            ),
-        ]
-        for cid, seq, cmid, aid, aname, txt, sat, own in seed_msgs:
-            conn.execute(
-                """INSERT INTO messages (id, conversation_id, user_id, seq, client_message_id,
-                   author_user_id, author_name, text, sent_at, own)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (str(uuid.uuid4()), f"{user_id}:{cid}", user_id, seq, cmid, aid, aname, txt, sat, own),
-            )
-
-    def get_selected_group(self, user_id: str) -> str:
+    def get_selected_group(self, user_id: str) -> str | None:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             row = conn.execute(
                 "SELECT selected_group FROM user_settings WHERE user_id = ?", (user_id,)
             ).fetchone()
-            return str(row["selected_group"]) if row else "ИУ5-12/4"
+            return str(row["selected_group"]) if row else None
 
     def set_selected_group(self, user_id: str, group_id: str) -> None:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             conn.execute(
-                "UPDATE user_settings SET selected_group = ? WHERE user_id = ?",
-                (group_id, user_id),
+                """INSERT INTO user_settings (user_id, selected_group) VALUES (?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET selected_group = excluded.selected_group""",
+                (user_id, group_id),
             )
 
     @staticmethod
@@ -529,7 +352,6 @@ class SqlitePortalRepository:
         self, user_id: str, status: TaskStatus | None = None
     ) -> list[PersonalTaskRecord]:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             if status is not None:
                 rows = conn.execute(
                     "SELECT * FROM tasks WHERE owner_user_id = ? AND status = ? ORDER BY due_date ASC, created_at ASC",
@@ -558,7 +380,6 @@ class SqlitePortalRepository:
     ) -> PersonalTaskRecord:
         tid = f"task-{uuid.uuid4().hex[:12]}"
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             conn.execute(
                 """INSERT INTO tasks (id, owner_user_id, title, description, due_date, minutes,
                    priority, category, subject, owner_group, status, done, revision, created_at, updated_at)
@@ -1297,7 +1118,6 @@ class SqlitePortalRepository:
 
     def list_notes(self, user_id: str) -> list[NoteRecord]:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             rows = conn.execute(
                 "SELECT * FROM notes WHERE owner_user_id = ? ORDER BY saved DESC, date DESC",
                 (user_id,),
@@ -1321,7 +1141,6 @@ class SqlitePortalRepository:
     ) -> NoteRecord:
         nid = f"note-{uuid.uuid4().hex[:12]}"
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             conn.execute(
                 "INSERT INTO notes (id, owner_user_id, title, subtitle, text, date, saved, revision) VALUES (?, ?, ?, ?, ?, ?, 0, 1)",
                 (nid, user_id, title, subtitle, text, date_iso),
@@ -1385,7 +1204,6 @@ class SqlitePortalRepository:
 
     def list_conversations(self, user_id: str) -> list[ConversationRecord]:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             rows = conn.execute(
                 "SELECT * FROM conversations WHERE user_id = ? ORDER BY rowid ASC", (user_id,)
             ).fetchall()
@@ -1407,7 +1225,6 @@ class SqlitePortalRepository:
 
     def list_messages(self, user_id: str, conversation_id: str) -> list[MessageRecord]:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             conv = conn.execute(
                 "SELECT id FROM conversations WHERE user_id = ? AND id = ?",
                 (user_id, conversation_id),
@@ -1447,7 +1264,6 @@ class SqlitePortalRepository:
         attachment: bytes | None = None,
     ) -> tuple[MessageRecord, str]:
         with self._tx(immediate=True) as conn:
-            self._ensure_user_seeds(conn, user_id)
             conv = conn.execute(
                 "SELECT id FROM conversations WHERE user_id = ? AND id = ?",
                 (user_id, conversation_id),
@@ -1460,11 +1276,15 @@ class SqlitePortalRepository:
             ).fetchone()
             if existing is not None:
                 saved_file = conn.execute(
-                    "SELECT content FROM message_attachments WHERE message_id = ?", (existing["id"],)
+                    "SELECT content FROM message_attachments WHERE message_id = ?",
+                    (existing["id"],),
                 ).fetchone()
                 saved_content = bytes(saved_file["content"]) if saved_file else None
-                if (str(existing["text"]) != text or existing["attachment_name"] != attachment_name
-                        or saved_content != attachment):
+                if (
+                    str(existing["text"]) != text
+                    or existing["attachment_name"] != attachment_name
+                    or saved_content != attachment
+                ):
                     raise ConflictError(
                         "message_conflict",
                         "Идентификатор сообщения использован с другим содержимым.",
@@ -1511,7 +1331,8 @@ class SqlitePortalRepository:
             )
             if attachment is not None:
                 conn.execute(
-                    "INSERT INTO message_attachments (message_id, content) VALUES (?, ?)", (mid, attachment)
+                    "INSERT INTO message_attachments (message_id, content) VALUES (?, ?)",
+                    (mid, attachment),
                 )
             short_time = sent_at[11:16] if len(sent_at) >= 16 else "12:00"
             preview = text or (attachment_name or "")

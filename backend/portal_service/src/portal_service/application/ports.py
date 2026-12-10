@@ -97,7 +97,7 @@ class ScheduleCatalog(Protocol):
         """Return teacher details."""
         ...
 
-    def list_retake_slots(self) -> list[RetakeSlot]:
+    def list_retake_slots(self, group_id: str) -> list[RetakeSlot]:
         """List retake slots."""
         ...
 
@@ -117,7 +117,7 @@ class ScheduleCatalog(Protocol):
 class PortalRepository(Protocol):
     """Persistent store for planner, bookings, notes, messages, tickets, and workspace state."""
 
-    def get_selected_group(self, user_id: str) -> str:
+    def get_selected_group(self, user_id: str) -> str | None:
         """Get user's currently selected group id."""
         ...
 

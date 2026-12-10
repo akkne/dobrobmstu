@@ -116,13 +116,6 @@ class ProposalConfirmInput(StrictModel):
     itemIds: list[str] = Field(default_factory=list, max_length=200)
 
 
-class AssistantQuestionInput(StrictModel):
-    """Assistant Q&A request matching docs/api-schema.md."""
-
-    question: str = Field(min_length=1, max_length=2000)
-    groupId: str | None = Field(default=None, min_length=1, max_length=128)
-
-
 class NoteCreateInput(StrictModel):
     """Create personal note."""
 

@@ -18,7 +18,6 @@ class Settings:
     timezone_name: str
     bind_host: str
     port: int
-    reference_today: str
 
     @property
     def tz(self) -> ZoneInfo:
@@ -49,7 +48,6 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     if port <= 0 or port > 65535:
         raise ValueError("PORTAL_PORT must be between 1 and 65535")
 
-    reference_today = source.get("PORTAL_REFERENCE_TODAY", "2026-12-09").strip()
     return Settings(
         sso_origin=sso_origin,
         db_path=Path(db_raw),
@@ -57,5 +55,4 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         timezone_name=timezone_name,
         bind_host=bind_host,
         port=port,
-        reference_today=reference_today,
     )

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 Role = Literal["student", "teacher", "lead", "admin"]
@@ -332,33 +332,3 @@ class TeamProfile:
     interest_en: str
     field_ru: str
     field_en: str
-
-
-@dataclass(frozen=True)
-class AssistantSource:
-    """Grounded citation for an assistant response."""
-
-    kind: str
-    id: str
-    group_id: str | None = None
-    starts_at: str | None = None
-    label: str | None = None
-
-
-@dataclass(frozen=True)
-class AssistantAction:
-    """Explicit confirmation draft action (never auto-executed)."""
-
-    kind: Literal["create_ticket"]
-    service: str
-    location: str
-    description: str
-
-
-@dataclass(frozen=True)
-class AssistantResponse:
-    """Assistant reply payload matching docs/api-schema.md."""
-
-    text: str
-    sources: tuple[AssistantSource, ...] = field(default_factory=tuple)
-    action: AssistantAction | None = None
