@@ -9,7 +9,7 @@
   --landing-edge: #384e6d;
 }
 .landing-header { position: relative; z-index: 2; }
-.landing-header .header-inner { min-height: 68px; flex-wrap: nowrap; }
+.landing-header .header-inner { min-height: 68px; padding-inline: clamp(14px, 2.4vw, 26px); flex-wrap: nowrap; }
 .landing-header nav, .footer-inner nav { display: flex; gap: clamp(.7rem, 1.7vw, 1.7rem); }
 .landing-header nav a, .footer-inner nav a {
   color: var(--secondary); text-decoration: none; font-weight: 630; font-size: .91rem; padding: .45rem 0;
@@ -118,7 +118,7 @@
   .preferences { gap: .3rem; }
   .header-actions .landing-action { padding-inline: .59rem; }
   .header-actions .landing-action span { display: none; }
-  .landing-header .header-inner { width: min(100% - 1.35rem, 76rem); gap: .25rem; }
+  .landing-header .header-inner { gap: .25rem; }
   .landing-header .brand { font-size: 1.45rem; gap: .38rem; }
   .landing-header .brand svg { width: 25px; height: 25px; }
   .feature-card { padding-inline: .75rem; }
