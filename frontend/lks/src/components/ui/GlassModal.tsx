@@ -26,13 +26,18 @@ export function GlassModal({
 }: GlassModalProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const focusTimer = setTimeout(() => {
       const container = panelRef.current;
-      if (!container) return;
+      if (!container || container.contains(document.activeElement)) return;
       const firstInput = container.querySelector<HTMLElement>(
         "input:not([type=hidden]), select, textarea",
       );
@@ -43,7 +48,7 @@ export function GlassModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       } else if (e.key === "Tab" && panelRef.current) {
         const focusables = Array.from(
           panelRef.current.querySelectorAll<HTMLElement>(
@@ -68,7 +73,7 @@ export function GlassModal({
       window.removeEventListener("keydown", onKey);
       previousFocusRef.current?.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
