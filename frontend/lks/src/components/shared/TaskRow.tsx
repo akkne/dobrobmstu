@@ -11,18 +11,21 @@ import { usePortal } from "@/lib/store/PortalContext";
 
 interface TaskRowProps {
   task: PortalTask;
+  groupedByDate?: boolean;
   deadline?: {
     nextSlot?: Pick<PlanSlot, "day" | "start" | "end">;
     hasUnscheduledTime: boolean;
   };
 }
 
-export function TaskRow({ task, deadline }: TaskRowProps) {
+export function TaskRow({ task, groupedByDate = false, deadline }: TaskRowProps) {
   const { lang, effectiveRole, toggleTask, openDialog } = usePortal();
   const canEdit = !task.ownerGroup || effectiveRole === "lead";
   const date = dateShort(task.date, lang);
   const duration = formatDuration(task.minutes, lang);
   const nextSlot = deadline?.nextSlot;
+  const highPriority = !task.done && task.priority === "high";
+  const description = [task.subject, task.description].filter(Boolean).join(" · ");
 
   return (
     <div className={deadline ? "deadline-task grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 rounded-xl border pr-1.5" : "flex min-w-0 items-center gap-1"}>
@@ -46,23 +49,34 @@ export function TaskRow({ task, deadline }: TaskRowProps) {
         </span>
         <span className="min-w-0 flex-1 wrap-anywhere">
           <span className="flex items-center gap-1.5 min-w-0">
-            {!task.done && task.priority === "high" && (
+            {highPriority && !groupedByDate && (
               <span
                 aria-hidden="true"
                 className="h-2 w-2 shrink-0 rounded-full bg-danger"
               />
             )}
-            <strong className={`font-semibold ${deadline ? "line-clamp-2 text-[14px]" : "block truncate"} ${task.done ? "line-through text-ink-muted" : "text-ink"}`}>
+            <strong className={`font-semibold ${deadline ? "line-clamp-2 text-[14px]" : groupedByDate ? "text-sm" : "block truncate"} ${task.done ? "line-through text-ink-muted" : "text-ink"}`}>
               {task.title}
             </strong>
           </span>
-          {(task.subject || task.description) && (
+          {(description || (groupedByDate && highPriority)) && (
             <small className={deadline ? "block truncate text-[12px] text-ink-muted" : "block text-[13px] text-ink-muted"}>
-              {[task.subject, task.description].filter(Boolean).join(" · ")}
+              {groupedByDate && highPriority && (
+                <span className="font-medium text-danger">
+                  {tr(lang, "Высокий приоритет", "High priority")}
+                  {description && <span className="text-ink-muted"> · </span>}
+                </span>
+              )}
+              {description}
             </small>
           )}
         </span>
-        {!task.done && !deadline && (
+        {!task.done && groupedByDate && (
+          <span className="tabular-num shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-xs font-medium text-ink-secondary">
+            {duration}
+          </span>
+        )}
+        {!task.done && !groupedByDate && !deadline && (
           <span className="tabular-num shrink-0 text-right text-[12px] text-ink-muted">
             {date} · {duration}
             {task.priority === "high" ? ` · ${tr(lang, "Высокий приоритет", "High priority")}` : ""}
