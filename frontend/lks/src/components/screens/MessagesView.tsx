@@ -2,9 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Paperclip, Search, Send, X } from "lucide-react";
-import { UserAvatar } from "@/components/ui/Badges";
+import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { PrimaryPill, RoundButton } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { TODAY } from "@/lib/domain/demo-data";
 import { decodeBase64Bytes, downloadBlob } from "@/lib/domain/exchange";
 import { tr, word } from "@/lib/i18n/dictionaries";
@@ -79,13 +81,20 @@ export function MessagesView() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
+  const unreadTotal = contacts.filter((c) => c.unread).length;
+
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Мессенджер", "Messages")}
-        </h1>
-      </div>
+      <PageHeader
+        title={tr(lang, "Мессенджер", "Messages")}
+        eyebrow={
+          unreadTotal > 0 ? (
+            <Chip>
+              {unreadTotal} {tr(lang, "непрочитано", "unread")}
+            </Chip>
+          ) : undefined
+        }
+      />
 
       <GlassPanel
         padded={false}
@@ -105,16 +114,19 @@ export function MessagesView() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={tr(lang, "Поиск", "Search")}
-                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink"
+                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink outline-none"
               />
             </div>
           </div>
 
           <div className="grid divide-y divide-hairline overflow-y-auto max-h-[300px] md:max-h-[560px]">
             {filteredContacts.length === 0 ? (
-              <p className="p-4 text-[13px] text-ink-muted">
-                {tr(lang, "Диалоги не найдены", "No conversations found")}
-              </p>
+              <div className="p-3">
+                <StateBlock
+                  variant="empty"
+                  message={tr(lang, "Диалоги не найдены", "No conversations found")}
+                />
+              </div>
             ) : (
               filteredContacts.map((contact) => {
                 const selected = contact.id === activeContact?.id;
@@ -130,10 +142,20 @@ export function MessagesView() {
                     type="button"
                     aria-current={selected ? "true" : undefined}
                     onClick={() => setSelectedContactId(contact.id)}
-                    className={`flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
-                      selected ? "bg-selected" : "hover:bg-hover"
+                    className={`relative flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                      selected
+                        ? "bg-selected"
+                        : contact.unread
+                          ? "bg-selected/35 hover:bg-hover"
+                          : "hover:bg-hover"
                     }`}
                   >
+                    {selected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
+                      />
+                    )}
                     <UserAvatar name={word(lang, contact.initials)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">

@@ -6,9 +6,11 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlassPill, RoundButton } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
 import { COMPACT_TITLES, DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
 import { CALENDAR_VIEWS, KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
@@ -157,7 +159,7 @@ export function CalendarView() {
           item.status === "moved" ? "is-moved" : ""
         } ${
           item.status === "cancelled" ? "is-cancelled" : ""
-        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[7px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] transition-shadow`}
+        } flex flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] px-1.5 py-1 text-left cursor-pointer hover:ring-1 hover:ring-[var(--kind-line)] hover:shadow-glass hover:-translate-y-px transition-all duration-150`}
       >
         <strong
           className={`line-clamp-2 text-[11px] xl:text-[12px] font-semibold leading-tight ${
@@ -198,28 +200,27 @@ export function CalendarView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {title}
-          </h1>
-          {subtitle && <p className="mt-1 text-[13px] text-ink-muted">{subtitle}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title={title}
+        subtitle={subtitle || undefined}
+        actions={
           <GlassPill onClick={() => openDialog("personal-event")}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             {tr(lang, "Добавить событие", "Add event")}
           </GlassPill>
-        </div>
-      </div>
+        }
+      />
 
       <MeetingNoticeBanner />
 
       {scheduleError && (
-        <GlassPanel className="flex flex-wrap items-center justify-between gap-3 border-danger-border">
-          <p className="text-[13px] text-danger">{scheduleError.message}</p>
-          <GlassPill onClick={retrySchedule}>{tr(lang, "Повторить", "Retry")}</GlassPill>
-        </GlassPanel>
+        <StateBlock
+          variant="error"
+          message={scheduleError.message}
+          requestId={scheduleError.requestId}
+          retryLabel={tr(lang, "Повторить", "Retry")}
+          onRetry={retrySchedule}
+        />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(245px,28.5%)] gap-4 items-start">
@@ -434,9 +435,11 @@ export function CalendarView() {
                   placed,
                   group,
                 }).length === 0 && (
-                  <p className="mt-3 text-[13px] text-ink-muted">
-                    {tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
-                  </p>
+                  <StateBlock
+                    variant="empty"
+                    message={tr(lang, "На выбранный день занятий нет", "No classes scheduled for this day")}
+                    className="mt-3"
+                  />
                 )}
 
               <div className="flex flex-wrap items-center gap-3.5 px-0.5 pt-2.5 text-[12px] text-ink-muted">

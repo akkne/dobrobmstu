@@ -55,8 +55,10 @@ export function AssistantReplyCard({
   const activeAction = reply?.action ?? liveAction ?? null;
 
   return (
-    <div className="glass-strong self-start max-w-[88%] rounded-[6px_16px_16px_16px] px-3.5 py-3 flex items-start gap-2.5">
-      <Sparkles className="mt-0.5 h-[17px] w-[17px] shrink-0 text-accent" aria-hidden="true" />
+    <div className="glass-strong self-start max-w-[88%] rounded-[6px_18px_18px_18px] px-4 py-3 flex items-start gap-3">
+      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] bg-selected text-accent">
+        <Sparkles className="h-4 w-4" aria-hidden="true" />
+      </span>
       <div className="grid gap-2 min-w-0">
         {reply ? (
           <>

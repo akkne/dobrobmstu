@@ -2,11 +2,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Send, Sparkles, Ticket } from "lucide-react";
+import { ChevronRight, Loader2, Send, Sparkles, Ticket } from "lucide-react";
 import { AssistantReplyCard } from "@/components/shared/AssistantReplyCard";
 import { Chip } from "@/components/ui/Badges";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import {
   buildContextualAssistantAnswer,
   buildPresetAssistantAnswer,
@@ -35,7 +38,7 @@ export function AssistantView() {
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  }, [aiHistory.length]);
+  }, [aiHistory.length, asking]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,33 +55,28 @@ export function AssistantView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "AI-помощник", "AI Assistant")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              `Расписание группы ${group}, дедлайны, кампус и черновики обращений`,
-              `${group} timetable, deadlines, campus locations and ticket drafts`,
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip neutral>
-            <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            {authMode === "live"
-              ? tr(lang, "Контекстный сервис", "Live context")
-              : tr(lang, "Демоконтекст", "Demo context")}
-          </Chip>
-          <Link href="/tickets" className="btn-glass-pill">
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Обращения", "Tickets")}</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={tr(lang, "AI-помощник", "AI Assistant")}
+        subtitle={tr(
+          lang,
+          `Расписание группы ${group}, дедлайны, кампус и черновики обращений`,
+          `${group} timetable, deadlines, campus locations and ticket drafts`,
+        )}
+        actions={
+          <>
+            <Chip neutral>
+              <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              {authMode === "live"
+                ? tr(lang, "Контекстный сервис", "Live context")
+                : tr(lang, "Демоконтекст", "Demo context")}
+            </Chip>
+            <Link href="/tickets" className="btn-glass-pill">
+              <Ticket className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Обращения", "Tickets")}</span>
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(250px,30%)_1fr] gap-4 items-start">
         <GlassPanel as="aside" className="grid gap-3">
@@ -87,17 +85,23 @@ export function AssistantView() {
               {tr(lang, "Быстрые вопросы", "Quick questions")}
             </h2>
           </div>
-          <div className="grid gap-2">
+          <div className="grid gap-2.5">
             {QUICK_PROMPTS.map((pair, idx) => (
-              <button
+              <InteractiveCard
                 key={pair[1]}
-                type="button"
+                as="button"
+                accent="blue"
+                tilt={false}
+                padded={false}
                 onClick={() => askPrompt(idx, pair)}
-                className="glass-inset flex items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-left text-[13px] font-medium text-ink transition-colors hover:bg-selected hover:text-accent-text cursor-pointer"
+                className="group flex items-center justify-between gap-2 rounded-[16px] px-3.5 py-3 text-[13px] font-medium text-ink"
               >
                 <span className="wrap-anywhere">{word(lang, pair)}</span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-              </button>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-accent transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </InteractiveCard>
             ))}
           </div>
 
@@ -117,9 +121,9 @@ export function AssistantView() {
             <h2 className="text-[16px] font-semibold text-ink">
               {tr(lang, "Диалог в текущей сессии", "Current session thread")}
             </h2>
-            <span className="text-[12px] text-ink-muted tabular-nums">
+            <Chip neutral className="tabular-num">
               {aiHistory.length}
-            </span>
+            </Chip>
           </div>
 
           <div
@@ -127,13 +131,16 @@ export function AssistantView() {
             className="grid gap-3 max-h-[54dvh] min-h-[260px] overflow-y-auto pr-1 content-start"
           >
             {aiHistory.length === 0 ? (
-              <div className="glass-inset rounded-[16px] p-4 text-[13px] text-ink-muted">
-                {tr(
+              <StateBlock
+                variant="empty"
+                icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
+                title={tr(lang, "Спросите о расписании или кампусе", "Ask about timetable or campus")}
+                message={tr(
                   lang,
                   "Выберите быстрый вопрос слева или введите свой запрос ниже.",
                   "Pick a quick question on the left or ask your own question below.",
                 )}
-              </div>
+              />
             ) : (
               aiHistory.map((entry) => {
                 const reply = entry.liveReply
@@ -169,6 +176,16 @@ export function AssistantView() {
                   </div>
                 );
               })
+            )}
+
+            {asking && (
+              <div
+                role="status"
+                className="glass-strong self-start inline-flex items-center gap-2 rounded-[6px_16px_16px_16px] px-3.5 py-2.5 text-[13px] text-ink-muted"
+              >
+                <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+                <span>{tr(lang, "Помощник готовит ответ...", "Assistant is thinking...")}</span>
+              </div>
             )}
           </div>
 
