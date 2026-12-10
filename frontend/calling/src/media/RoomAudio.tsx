@@ -3,10 +3,18 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   MediaFailure,
-  mediaPut,
-  negotiate,
+  connectMedia,
+  mediaAccessEnded,
   type MediaRequest,
 } from "./transport";
+import {
+  HeadphonesIcon,
+  MicIcon,
+  MicOffIcon,
+  MonitorSpeakerIcon,
+  VolumePlayIcon,
+} from "../ui/icons";
+import s from "../conference/room.module.css";
 
 type Status =
   | "off"
@@ -17,9 +25,12 @@ type Status =
   | "permission"
   | "play";
 type Source = "mic" | "tab";
+
 const words = {
   ru: {
     title: "Звук",
+    microphone: "Микрофон",
+    tabLabel: "Звук вкладки",
     level: "Уровень звука",
     start: "Включить микрофон",
     listen: "Слушать лекцию",
@@ -38,6 +49,8 @@ const words = {
   },
   en: {
     title: "Audio",
+    microphone: "Microphone",
+    tabLabel: "Tab audio",
     level: "Audio level",
     start: "Enable microphone",
     listen: "Listen to lecture",
@@ -55,11 +68,15 @@ const words = {
       "Audio source unavailable. Check permission and choose a source with audio.",
   },
 };
+
+const VU_WEIGHTS = [0.35, 0.55, 0.72, 0.88, 1.0, 0.94, 0.85, 0.76, 0.68, 0.54, 0.42, 0.3];
+
 type Props = {
   roomId: string;
   role: "host" | "listener";
   language: "ru" | "en";
   request: MediaRequest;
+  onLevel?: (level: number) => void;
 };
 
 async function capture(source: Source): Promise<MediaStreamTrack> {
@@ -81,31 +98,47 @@ export function RoomAudio({
   role,
   language,
   request,
+  onLevel,
 }: Props): ReactElement {
   const [status, setStatus] = useState<Status>("off");
   const [meterTrack, setMeterTrack] = useState<MediaStreamTrack | null>(null);
+  const [rms, setRms] = useState(0);
   const meter = useRef<HTMLMeterElement>(null);
   const [active, setActive] = useState(false);
   const [source, setSource] = useState<Source>("mic");
   const el = useRef<HTMLAudioElement>(null);
   const api = useRef(request);
+  const levelCb = useRef(onLevel);
   const session = useRef<AbortController | null>(null);
   const peer = useRef<RTCPeerConnection | null>(null);
   const local = useRef<MediaStreamTrack | null>(null);
   const t = words[language];
+
   useEffect(() => {
     api.current = request;
   }, [request]);
+
+  useEffect(() => {
+    levelCb.current = onLevel;
+  }, [onLevel]);
+
   useEffect(
     () => () => {
       session.current?.abort();
       local.current?.stop();
+      levelCb.current?.(0);
     },
     [roomId, role],
   );
 
   useEffect(() => {
-    if (!meterTrack) return;
+    if (!meterTrack) {
+      queueMicrotask(() => {
+        setRms(0);
+        levelCb.current?.(0);
+      });
+      return;
+    }
     const context = new AudioContext();
     const input = context.createMediaStreamSource(
       new MediaStream([meterTrack]),
@@ -118,8 +151,10 @@ export function RoomAudio({
       analyser.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const sample of samples) sum += sample * sample;
-      if (meter.current)
-        meter.current.value = Math.min(1, Math.sqrt(sum / samples.length));
+      const value = Math.min(1, Math.sqrt(sum / samples.length) * 2.4);
+      if (meter.current) meter.current.value = value;
+      setRms(value);
+      levelCb.current?.(value);
     }, 120);
     return () => {
       clearInterval(timer);
@@ -134,6 +169,8 @@ export function RoomAudio({
     session.current = null;
     setActive(false);
     setMeterTrack(null);
+    setRms(0);
+    levelCb.current?.(0);
     local.current?.stop();
     local.current = null;
     setStatus("off");
@@ -167,94 +204,33 @@ export function RoomAudio({
     }
     const call: MediaRequest = (path, init) => api.current(path, init);
     while (!signal.aborted) {
-      const id = crypto.randomUUID();
-      const path = "/api/v1/live-rooms/" + roomId + "/connections/" + id;
-      const attempt = new AbortController();
-      const abort = () => attempt.abort();
-      signal.addEventListener("abort", abort, { once: true });
-      let lease: ReturnType<typeof setTimeout> | undefined;
-      const owned: { pc?: RTCPeerConnection } = {};
-      let reason = "";
       setStatus("connecting");
-      try {
-        await negotiate(
-          call,
-          path,
-          attempt.signal,
-          local.current,
-          (pc, expiry) => {
-            owned.pc = pc;
-            peer.current = pc;
-            const renew = async () => {
-              try {
-                if (Date.now() > expiry - 60000) {
-                  abort();
-                  return;
-                }
-                await mediaPut(call, path + "/lease", attempt.signal);
-                if (!attempt.signal.aborted) lease = setTimeout(renew, 10000);
-              } catch (e) {
-                reason = e instanceof MediaFailure ? e.code : "";
-                abort();
-              }
-            };
-            lease = setTimeout(renew, 10000);
-            pc.onconnectionstatechange = () => {
-              if (pc.connectionState === "connected" && !attempt.signal.aborted)
-                setStatus((previous) =>
-                  previous === "play" ? previous : "on",
-                );
-              if (
-                pc.connectionState === "failed" ||
-                pc.connectionState === "disconnected"
-              )
-                abort();
-            };
-            pc.ontrack = (event) => {
-              const audio = el.current;
-              if (audio) {
-                audio.srcObject = new MediaStream([event.track]);
-                void audio.play().catch(() => {
-                  if (!attempt.signal.aborted) setStatus("play");
-                });
-              }
-              event.track.onended = abort;
-            };
-          },
-        );
-        if (!attempt.signal.aborted)
-          await new Promise<void>((resolve) =>
-            attempt.signal.addEventListener("abort", () => resolve(), {
-              once: true,
-            }),
-          );
-      } catch (e) {
-        if (e instanceof MediaFailure) reason = e.code;
-      } finally {
-        attempt.abort();
-        clearTimeout(lease);
-        signal.removeEventListener("abort", abort);
-        owned.pc?.close();
-        if (peer.current === owned.pc) {
-          peer.current = null;
-          if (el.current) el.current.srcObject = null;
-        }
-        await call(path, {
-          method: "DELETE",
-          signal: AbortSignal.timeout(4000),
-        }).catch(() => {});
-      }
+      const reason = await connectMedia({
+        request: call,
+        mediaPath: "/api/v1/live-rooms/" + roomId,
+        signal,
+        track: local.current,
+        onPeer: (pc) => {
+          peer.current = pc;
+        },
+        onConnected: () => setStatus((prev) => (prev === "play" ? prev : "on")),
+        onTrack: (track, attempt) => {
+          const audio = el.current;
+          if (!audio) return;
+          audio.srcObject = new MediaStream([track]);
+          void audio.play().catch(() => {
+            if (!attempt.aborted) setStatus("play");
+          });
+        },
+        onClosed: (pc) => {
+          if (peer.current === pc) {
+            peer.current = null;
+            if (el.current) el.current.srcObject = null;
+          }
+        },
+      });
       if (signal.aborted) return;
-      if (
-        [
-          "unauthorized",
-          "forbidden",
-          "participant_removed",
-          "room_closed",
-          "admission_expired",
-          "unsupported_media",
-        ].includes(reason)
-      ) {
+      if (mediaAccessEnded(reason)) {
         stop();
         setStatus("error");
         return;
@@ -293,51 +269,125 @@ export function RoomAudio({
   }
 
   return (
-    <section aria-label={t.title}>
-      <p role="status">{t[status]}</p>
+    <section aria-label={t.title} className={s.audioPod}>
+      <p role="status" className={s.audioStatus}>
+        <span
+          aria-hidden="true"
+          className={s.statusDot}
+          data-state={status}
+        />
+        <span>{t[status]}</span>
+      </p>
+
       <audio ref={el} autoPlay />
-      {meterTrack && <meter ref={meter} min={0} max={1} aria-label={t.level} />}
-      {active ? (
+
+      {meterTrack && (
         <>
-          {role === "host" && (status === "on" || status === "permission") && (
-            <button
-              type="button"
-              onClick={() =>
-                void switchSource(source === "mic" ? "tab" : "mic")
-              }
-            >
-              {source === "mic" ? t.tab : t.mic}
-            </button>
-          )}
-          {role === "listener" && status === "play" && (
-            <button
-              type="button"
-              onClick={() =>
-                void el.current
-                  ?.play()
-                  .then(() => setStatus("on"))
-                  .catch(() => setStatus("play"))
-              }
-            >
-              {t.resume}
-            </button>
-          )}
-          <button type="button" onClick={stop}>
-            {t.stop}
-          </button>
-        </>
-      ) : (
-        <>
-          <button type="button" onClick={() => void start()}>
-            {role === "host" ? t.start : t.listen}
-          </button>
-          {role === "host" && (
-            <button type="button" onClick={() => void start("tab")}>
-              {t.tab}
-            </button>
-          )}
+          <meter
+            ref={meter}
+            min={0}
+            max={1}
+            aria-label={t.level}
+            className="sr-only"
+          />
+          <div className={s.vuBars} aria-hidden="true">
+            {VU_WEIGHTS.map((weight, idx) => {
+              const threshold = (idx + 1) / VU_WEIGHTS.length;
+              const lit = rms >= threshold * 0.55;
+              const height = Math.round(
+                5 + weight * (lit ? 14 * Math.max(0.35, rms) : 4),
+              );
+              return (
+                <i
+                  key={idx}
+                  data-lit={lit}
+                  style={{ height: `${height}px` }}
+                />
+              );
+            })}
+          </div>
         </>
       )}
+
+      <div className={s.audioActions}>
+        {active ? (
+          <>
+            <button
+              type="button"
+              className={s.dockBtn}
+              aria-label={t.stop}
+              title={t.stop}
+              aria-pressed={true}
+              onClick={stop}
+            >
+              <MicOffIcon className="h-4 w-4" />
+              <span>{role === "listener" ? t.title : source === "mic" ? t.microphone : t.tabLabel}</span>
+            </button>
+            {role === "host" && (status === "on" || status === "permission") && (
+              <button
+                type="button"
+                className={s.dockBtn}
+                aria-label={source === "mic" ? t.tab : t.mic}
+                title={source === "mic" ? t.tab : t.mic}
+                onClick={() =>
+                  void switchSource(source === "mic" ? "tab" : "mic")
+                }
+              >
+                {source === "mic" ? (
+                  <MonitorSpeakerIcon className="h-4 w-4" />
+                ) : (
+                  <MicIcon className="h-4 w-4" />
+                )}
+                <span>{source === "mic" ? t.tabLabel : t.microphone}</span>
+              </button>
+            )}
+            {role === "listener" && status === "play" && (
+              <button
+                type="button"
+                className={s.dockBtn}
+                onClick={() =>
+                  void el.current
+                    ?.play()
+                    .then(() => setStatus("on"))
+                    .catch(() => setStatus("play"))
+                }
+              >
+                <VolumePlayIcon className="h-4 w-4" />
+                <span>{t.resume}</span>
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={s.dockBtn}
+              aria-label={role === "host" ? t.start : t.listen}
+              title={role === "host" ? t.start : t.listen}
+              onClick={() => void start()}
+            >
+              {role === "host" ? (
+                <MicIcon className="h-4 w-4" />
+              ) : (
+                <HeadphonesIcon className="h-4 w-4" />
+              )}
+              <span>{role === "host" ? t.microphone : t.listen}</span>
+            </button>
+            {role === "host" && (
+              <button
+                type="button"
+                className={s.dockBtn}
+                aria-label={t.tab}
+                title={t.tab}
+                onClick={() => void start("tab")}
+              >
+                <MonitorSpeakerIcon className="h-4 w-4" />
+                <span>{t.tabLabel}</span>
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

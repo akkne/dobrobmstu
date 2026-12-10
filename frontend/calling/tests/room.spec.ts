@@ -16,9 +16,6 @@ const author = { userId: account.id, displayName: account.displayName };
 const labels = [
   {
     lang: "RU",
-    sign: "Войти в портал",
-    email: "Электронная почта",
-    password: "Пароль",
     title: "Название лекции",
     start: "Начать лекцию",
     roster: "Участники (2)",
@@ -34,9 +31,6 @@ const labels = [
   },
   {
     lang: "EN",
-    sign: "Sign in to the portal",
-    email: "Email",
-    password: "Password",
     title: "Lecture title",
     start: "Start lecture",
     roster: "Participants (2)",
@@ -57,7 +51,12 @@ for (const l of labels)
       " teacher starts a lecture, retries a chat message and ends for everyone",
     async ({ page }) => {
       let roomId = "";
-      let signedIn = false;
+      await page.addInitScript(() => {
+        sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({
+          access: "test-access",
+          refresh: "test-refresh",
+        }));
+      });
       const sent: string[] = [];
       await page.route("**/api/v1/**", async (route) => {
         const url = new URL(route.request().url()),
@@ -65,20 +64,7 @@ for (const l of labels)
           method = route.request().method();
         const json = (data: unknown, status = 200) =>
           route.fulfill({ json: data, status });
-        if (path.endsWith("/users/me"))
-          return signedIn ? json(account) : json({ code: "unauthorized" }, 401);
-        if (path.endsWith("/session") && method === "POST") {
-          expect(route.request().postDataJSON()).toEqual({
-            login: "teacher@example.test",
-            password: "test-password",
-          });
-          signedIn = true;
-          return json({
-            user: account,
-            accessToken: "test-access",
-            refreshToken: "test-refresh",
-          });
-        }
+        if (path.endsWith("/users/me")) return json(account);
         expect(route.request().headers().authorization).toBe(
           "Bearer test-access",
         );
@@ -137,10 +123,6 @@ for (const l of labels)
       });
       await page.goto("/");
       await page.getByRole("button", { name: l.lang, exact: true }).click();
-      await page.getByRole("button", { name: l.sign }).click();
-      await page.getByLabel(l.email).fill("teacher@example.test");
-      await page.getByLabel(l.password).fill("test-password");
-      await page.getByRole("button", { name: l.sign }).click();
       await page.getByLabel(l.title).fill("Algorithms");
       await page.getByRole("button", { name: l.start }).click();
       await expect(

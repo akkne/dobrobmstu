@@ -1,6 +1,6 @@
 # 20. Критерии приёмки (Acceptance Criteria & Definition of Done)
 
-Этот документ служит финальным чеклистом проверки готовности Integration Platform перед вводом в эксплуатацию.
+Этот документ служит финальным чеклистом проверки готовности Integration Platform перед вводом в эксплуатацию. [Проверенные сценарии и открытые пункты](implementation-status.md).
 
 ---
 
@@ -12,7 +12,7 @@
 
 ## 2. Безопасность и управление доступом
 - [ ] Проверка сессии выполняется через `backend/sso` (`GET /api/v1/users/me`); чужие `connectionId`, `syncConfigId`, `jobId` и `conflictId` возвращают `404` / `403`.
-- [ ] OAuth 2.0 использует PKCE (`S256`), одноразовый `IntegrationOAuthStates`, привязку к cookie `__Host-potok-oauth` и минимальные Sensitive scopes (`calendarlist.readonly` + `events.readonly`/`events`).
+- [ ] OAuth 2.0 использует PKCE (`S256`), одноразовый `IntegrationOAuthStates`, привязку к cookie `__Host-burmalstu-oauth` и минимальные Sensitive scopes (`calendarlist.readonly` + `events.readonly`/`events`).
 - [ ] Apple iCloud подключается строго по App-Specific Password через `https://caldav.icloud.com`; основной пароль Apple Account нигде не запрашивается.
 - [ ] Все секреты зашифрованы Envelope Encryption (AES-256-GCM с AAD-привязкой к владельцу); поддерживается ротация ключей `rotate-keys`.
 - [ ] Конкурентный refresh токенов защищён распределённой арендой в БД (`RefreshLeaseOwner`).
@@ -32,6 +32,6 @@
 
 ## 4. API, Frontend (RU/EN) и эксплуатация
 - [ ] Реализованы все 17 endpoint'ов `/api/v1/integrations/*` за YARP `api_gateway` с `Idempotency-Key` и ошибками в формате `{code, message, requestId}`.
-- [ ] UI `Settings -> Integrations` соответствует дизайн-системе «поток.» ([DESIGN.md](../../DESIGN.md)), поддерживает Light/Dark темы, все 9 состояний, онбординг Apple, управление с клавиатуры и полностью переведён на RU и EN.
+- [ ] UI `Settings -> Integrations` соответствует дизайн-системе Burmalstu ([DESIGN.md](../../DESIGN.md)), поддерживает Light/Dark темы, все 9 состояний, онбординг Apple, управление с клавиатуры и полностью переведён на RU и EN.
 - [ ] Фоновые очереди используют `SKIP LOCKED`, `DeduplicationKey`, exponential backoff with jitter, DLQ, автопродление webhooks за 24 ч и резервный polling раз в 6 ч.
 - [ ] Настроены `/health/live`, `/health/ready`, Prometheus/OTel метрики, алерты и проверены все 14 тестовых сценариев из [15-testing-strategy.md](15-testing-strategy.md).

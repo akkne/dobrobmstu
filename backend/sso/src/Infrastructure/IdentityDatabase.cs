@@ -11,9 +11,12 @@ public sealed class IdentityDatabase(DbContextOptions<IdentityDatabase> options)
     public DbSet<EmailAction> EmailActions => Set<EmailAction>();
     public DbSet<MockPaymentMail> MockPaymentMailbox => Set<MockPaymentMail>();
 
+    public DbSet<TelegramLink> TelegramLinks => Set<TelegramLink>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.ApplyConfiguration(new AccountConfiguration());
+        model.ApplyConfiguration(new TelegramLinkConfiguration());
         model.ApplyConfiguration(new SessionConfiguration());
         model.ApplyConfiguration(new EmailActionConfiguration());
         model.ApplyConfiguration(new MockPaymentMailConfiguration());

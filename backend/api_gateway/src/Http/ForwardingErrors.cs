@@ -16,11 +16,7 @@ internal sealed class ForwardingErrors(RequestDelegate next, ILogger<ForwardingE
 
         var timeout = http.Response.StatusCode == StatusCodes.Status504GatewayTimeout;
         logger.LogWarning("Request {RequestId} failed with {ForwarderError}", http.TraceIdentifier, failure.Error);
-        var language = http.Request.GetTypedHeaders().AcceptLanguage?
-            .Where(item => item.Quality != 0)
-            .OrderByDescending(item => item.Quality ?? 1)
-            .Select(item => item.Value.Value?.Split('-')[0].ToLowerInvariant())
-            .FirstOrDefault(value => value is "en" or "ru") ?? "ru";
+        var language = ResponseLanguage.Select(http.Request);
 
         http.Response.StatusCode = timeout ? StatusCodes.Status504GatewayTimeout : StatusCodes.Status502BadGateway;
         http.Response.Headers.ContentLanguage = language;

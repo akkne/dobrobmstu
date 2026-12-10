@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
@@ -15,7 +16,7 @@ import {
 import { errorText, type Words } from "./strings";
 import { newId } from "../lectures/invitations";
 import { PreparedLink } from "./PreparedLink";
-import s from "./room.module.css";
+import { AlertIcon, LinkIcon, RadioIcon, RefreshIcon } from "../ui/icons";
 
 async function deskRooms(request: Request, signal: AbortSignal) {
   const rows = new Map<string, Room>();
@@ -52,6 +53,7 @@ export function TeacherDesk({
   const [title, setTitle] = useState("");
   const active = useRef<AbortController | null>(null);
   const intents = useRef(new Map<string, { id: string; title: string }>());
+
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -129,79 +131,167 @@ export function TeacherDesk({
     }
     void save(intent.id, name, mode === "prepare");
   }
+
   const live = rooms.find(
     (row) => row.state === "live" || row.state === "ending",
   );
   const lessons = rooms.filter((row) => row.state === "prepared");
+
   return (
-    <section className={s.desk}>
-      <h2>{t.teacher}</h2>
-      {!ready && !error && <p role="status">{t.loading}</p>}
+    <section className="glass-panel grid min-w-0 content-start gap-4 p-5 sm:p-6">
+      <div className="flex items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className="grid h-8 w-8 place-items-center rounded-xl bg-accent-soft text-accent-text"
+        >
+          <RadioIcon className="h-4 w-4" />
+        </span>
+        <h2 className="text-[19px] font-bold tracking-tight text-ink">
+          {t.teacher}
+        </h2>
+      </div>
+
+      {!ready && !error && (
+        <p role="status" className="text-[14px] text-ink-muted">
+          {t.loading}
+        </p>
+      )}
+
       {error && (
-        <p role="alert">
-          {errorText(t, error)}{" "}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-danger-border bg-danger-bg px-3.5 py-2.5 text-[13px] font-medium text-danger"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertIcon className="h-4 w-4 shrink-0" />
+            <span>{errorText(t, error)}</span>
+          </span>
           <button
+            type="button"
             onClick={() => {
               setError("");
               setRevision((v) => v + 1);
             }}
+            className="btn-glass-pill !min-h-[36px] !px-3 text-[12px]"
           >
-            {t.refresh}
+            <RefreshIcon className="h-3.5 w-3.5" />
+            <span>{t.refresh}</span>
           </button>
-        </p>
-      )}
-      {live && (
-        <div className={s.preparedLesson}>
-          <h3>{live.title}</h3>
-          <button onClick={() => onRoom(live)}>{t.resume}</button>
         </div>
       )}
+
+      {live && (
+        <div className="glass-strong grid gap-3 rounded-[16px] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[16px] font-bold text-ink wrap-anywhere">
+              {live.title}
+            </h3>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-semibold text-accent-text">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-accent"
+              />
+              {t.live}
+            </span>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => onRoom(live)}
+              className="btn-primary-pill"
+            >
+              {t.resume}
+            </button>
+          </div>
+        </div>
+      )}
+
       {ready && (
-        <form className={s.form} onSubmit={submit}>
-          <label>
-            {t.title}
+        <form className="grid gap-3" onSubmit={submit}>
+          <div className="grid gap-1.5">
+            <label
+              htmlFor="lecture-title-input"
+              className="text-[13px] font-semibold text-ink-secondary"
+            >
+              {t.title}
+            </label>
             <input
+              id="lecture-title-input"
               name="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
               maxLength={160}
               pattern=".*\S.*"
+              className="min-h-[44px] w-full rounded-[12px] border border-input-border bg-glass-strong px-3.5 py-2 text-[15px] text-ink"
             />
-          </label>
-          <div className={s.deskActions}>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
             {!live && (
-              <button type="submit" value="start" disabled={busy}>
+              <button
+                type="submit"
+                value="start"
+                disabled={busy}
+                className="btn-primary-pill"
+              >
                 {t.start}
               </button>
             )}
-            <button type="submit" value="prepare" disabled={busy}>
-              {t.prepare}
+            <button
+              type="submit"
+              value="prepare"
+              disabled={busy}
+              className="btn-glass-pill"
+            >
+              <LinkIcon className="h-4 w-4 text-accent-text" />
+              <span>{t.prepare}</span>
             </button>
           </div>
         </form>
       )}
+
       {lessons.length > 0 && (
-        <section aria-label={t.prepared}>
-          <h3>{t.prepared}</h3>
-          {lessons.map((lesson) => (
-            <article key={lesson.id} className={s.preparedLesson}>
-              <h4>{lesson.title}</h4>
-              {lesson.id === selected ? (
-                <PreparedLink roomId={lesson.id} request={request} t={t} />
-              ) : (
-                <button onClick={() => setSelected(lesson.id)}>
-                  {t.showLink}
-                </button>
-              )}
-              <button
-                disabled={busy || !!live}
-                onClick={() => void save(lesson.id, lesson.title, false)}
+        <section
+          aria-label={t.prepared}
+          className="grid gap-3 border-t border-hairline pt-4"
+        >
+          <h3 className="text-[15px] font-semibold text-ink">{t.prepared}</h3>
+          <div className="grid gap-2.5">
+            {lessons.map((lesson) => (
+              <article
+                key={lesson.id}
+                className="glass-strong grid gap-3 rounded-[16px] p-4"
               >
-                {t.startLesson}
-              </button>
-            </article>
-          ))}
+                <h4 className="text-[15px] font-bold text-ink wrap-anywhere">
+                  {lesson.title}
+                </h4>
+                {lesson.id === selected ? (
+                  <PreparedLink roomId={lesson.id} request={request} t={t} />
+                ) : (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(lesson.id)}
+                      className="btn-glass-pill !min-h-[40px] text-[13px]"
+                    >
+                      <LinkIcon className="h-4 w-4 text-accent-text" />
+                      <span>{t.showLink}</span>
+                    </button>
+                  </div>
+                )}
+                <div>
+                  <button
+                    type="button"
+                    disabled={busy || !!live}
+                    onClick={() => void save(lesson.id, lesson.title, false)}
+                    className="btn-primary-pill !min-h-[40px] text-[13px]"
+                  >
+                    {t.startLesson}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       )}
     </section>

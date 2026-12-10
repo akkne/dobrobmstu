@@ -22,4 +22,6 @@ class Projections(Protocol):
 
     async def read(self, user_id: UUID, group_id: str, plan: Plan, now: datetime) -> Snapshot: ...
 
+
+class ReadyProjections(Projections, Protocol):
     async def ready(self) -> None: ...

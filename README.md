@@ -6,7 +6,7 @@
 
 | Где искать | Что там находится |
 | --- | --- |
-| [План бэкенда](docs/backend-plan.md) | 13 сервисов, их стек, данные и этапы разработки |
+| [План бэкенда](docs/backend-plan.md) | 15 сервисов, их стек, данные и этапы разработки |
 | [Карта документации](docs/README.md) | Требования, проектные решения и правила разработки |
 | [Задачи пользователей](docs/features-description.md) | Обязательный минимум, профильные сценарии и критерии приёмки |
 | [Общий контракт API](docs/api-schema.md) | Предлагаемый интерфейс портала |
@@ -14,12 +14,20 @@
 | [Документация микросервиса](docs/microservices/README.md) | Порядок ведения собственного API и схемы БД |
 | [tests/](tests/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
 
-[Тестовый сервис нотификаций](backend/notifications/docs/README.md) читает технические записи из Kafka. Запуск после настройки `.env` — `docker compose up -d --build notifications`.
+[Messenger](backend/messenger/docs/README.md) обслуживает переписку портала вне лекций. С конфигурацией `compose.messenger.yaml` команды идут через Kafka, участники читают историю через Gateway.
 
-[Telegram-бот расписания](backend/telegram_bot/docs/README.md) присылает расписание на завтра и напоминает о парах выбранной группы.
+[Сервис нотификаций](backend/notifications/docs/README.md) принимает события Kafka, хранит ленту и планирует отправку. Запуск после настройки `.env` — `docker compose up -d --build notifications`.
+
+[Telegram](backend/telegram_bot/docs/README.md) показывает расписание из учебного профиля, принимает вопросы к Copilot и доставляет уведомления по веб-настройкам.
+
+Учебные сервисы доступны через API Gateway. Academic Directory хранит справочник и оценки, Scheduling — занятия и заявки, Personal Planner — личные записи и общие задания. Их изменения поступают через Kafka в AI Context. [Запуск учебного контура](infra/README.md#учебные-сервисы-и-доставка-в-ai-context) · [События и права чтения](docs/portal-events.md)
+
+[Support Service](backend/support_service/docs/README.md) принимает обращения, запрашивает справку у AI Call и регистрирует обращения после подтверждения пользователем.
 
 ## Локальная работа
 
 Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
 
 [AI Call Service](backend/ai_call_service/docs/README.md) отвечает о занятиях через Gateway и SSO. Синхронизация университетских данных ожидает согласования; в пустой БД сервис сообщает об этом явно.
+
+[Бронирование аудиторий](backend/classroom_reservation/docs/README.md) подключается оверлеем Compose к вкладке «Университет».

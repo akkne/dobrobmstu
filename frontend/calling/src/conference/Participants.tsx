@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
 import {
   checked,
@@ -12,6 +13,7 @@ import {
 } from "./api";
 import { parseInvite, type Invite } from "./invite";
 import { errorText, type Words } from "./strings";
+import { AlertIcon, CheckIcon, CopyIcon, RefreshIcon } from "../ui/icons";
 import s from "./room.module.css";
 
 export async function finish(
@@ -40,6 +42,7 @@ export async function finish(
   }
   throw new DOMException("Aborted", "AbortError");
 }
+
 export function Participants({
   members,
   host,
@@ -69,16 +72,19 @@ export function Participants({
   const [confirm, setConfirm] = useState<"rotate" | Participant | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef<AbortController | null>(null);
+
   useEffect(
     () => () => {
       active.current?.abort();
     },
     [],
   );
+
   useEffect(() => {
     if (confirm) dialog.current?.showModal();
     else dialog.current?.close();
   }, [confirm]);
+
   useEffect(() => {
     if (!host || !showRemoved) return;
     const ctrl = new AbortController();
@@ -103,6 +109,7 @@ export function Participants({
       clearTimeout(timer);
     };
   }, [host, path, request, showRemoved, onTerminal]);
+
   async function act(fn: (signal: AbortSignal) => Promise<void>) {
     if (active.current) return;
     const ctrl = new AbortController();
@@ -123,6 +130,7 @@ export function Participants({
       if (!ctrl.signal.aborted) setBusy(false);
     }
   }
+
   async function share(invite: Invite, signal: AbortSignal) {
     if (signal.aborted) return;
     try {
@@ -135,6 +143,7 @@ export function Participants({
       }
     }
   }
+
   function copyInvite() {
     void act(async (signal) => {
       const invite = parseInvite(
@@ -145,6 +154,7 @@ export function Participants({
       await share(invite, signal);
     });
   }
+
   function confirmAction() {
     const target = confirm;
     if (!target) return;
@@ -176,68 +186,124 @@ export function Participants({
         );
     });
   }
+
   return (
     <div className={s.people}>
       {host && (
-        <div className={s.tools}>
-          <button disabled={busy} onClick={copyInvite}>
-            {t.copy}
-          </button>
-          <button disabled={busy} onClick={() => setConfirm("rotate")}>
-            {t.rotate}
-          </button>
+        <div className={`glass-inset ${s.inviteCard}`}>
+          <div className={s.tools}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={copyInvite}
+              className="btn-primary-pill !min-h-[40px] text-[13px]"
+            >
+              <CopyIcon className="h-4 w-4" />
+              <span>{t.copy}</span>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirm("rotate")}
+              className="btn-glass-pill !min-h-[40px] text-[13px]"
+            >
+              <RefreshIcon className="h-4 w-4 text-accent-text" />
+              <span>{t.rotate}</span>
+            </button>
+          </div>
+          {feedback && (
+            <p
+              role="status"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success"
+            >
+              <CheckIcon className="h-4 w-4 shrink-0" />
+              <span>{t[feedback]}</span>
+            </p>
+          )}
+          {manual && (
+            <input
+              aria-label={t.manual}
+              readOnly
+              value={manual}
+              className={s.manualInput}
+              onFocus={(e) => e.target.select()}
+            />
+          )}
         </div>
       )}
-      {feedback && <p role="status">{t[feedback]}</p>}
-      {manual && (
-        <input
-          aria-label={t.manual}
-          readOnly
-          value={manual}
-          onFocus={(e) => e.target.select()}
-        />
+
+      {error && (
+        <p role="alert" className={s.bannerAlert}>
+          <AlertIcon className="h-4 w-4 shrink-0" />
+          <span>{errorText(t, error)}</span>
+        </p>
       )}
-      {error && <p role="alert">{errorText(t, error)}</p>}
+
       <ul>
-        {members.map((p) => (
-          <li key={p.userId}>
-            <div>
-              <strong>
-                {p.displayName}
-                {p.userId === userId && " · " + t.you}
-              </strong>
-              <small>
-                {t[p.role]} · {t[p.presence]} · {t[p.audio]}
-              </small>
-            </div>
-            {host && p.role === "listener" && (
-              <button
-                disabled={busy}
-                aria-label={t.remove + " " + p.displayName}
-                onClick={() => setConfirm(p)}
-              >
-                {t.remove}
-              </button>
-            )}
-          </li>
-        ))}
+        {members.map((p) => {
+          const initial = Array.from(p.displayName)[0]?.toUpperCase() ?? "У";
+          return (
+            <li key={p.userId}>
+              <div className={s.personInfo}>
+                <span aria-hidden="true" className={s.personAvatar}>
+                  {initial}
+                  <span
+                    className={s.presenceBadge}
+                    data-presence={p.presence}
+                  />
+                </span>
+                <div className={s.personText}>
+                  <strong>
+                    {p.displayName}
+                    {p.userId === userId && " · " + t.you}
+                  </strong>
+                  <small>
+                    {t[p.role]} · {t[p.presence]} · {t[p.audio]}
+                  </small>
+                </div>
+              </div>
+              {host && p.role === "listener" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={t.remove + " " + p.displayName}
+                  onClick={() => setConfirm(p)}
+                  className="btn-danger-pill !min-h-[40px] !px-3 text-[12px]"
+                >
+                  {t.remove}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
+
       {host && (
-        <>
-          <button
-            aria-expanded={showRemoved}
-            onClick={() => setShowRemoved(!showRemoved)}
-          >
-            {t.removedList}
-          </button>
+        <div className="grid gap-2.5 border-t border-hairline pt-3">
+          <div>
+            <button
+              type="button"
+              aria-expanded={showRemoved}
+              onClick={() => setShowRemoved(!showRemoved)}
+              className="btn-glass-pill !min-h-[40px] text-[13px]"
+            >
+              {t.removedList}
+            </button>
+          </div>
           {showRemoved && (
             <ul>
-              {!removed.length && <li>{t.none}</li>}
+              {!removed.length && (
+                <li className="text-[13px] text-ink-muted">{t.none}</li>
+              )}
               {removed.map((p) => (
                 <li key={p.userId}>
-                  <strong>{p.displayName}</strong>
+                  <strong className="text-[13px] font-semibold text-ink">
+                    {p.displayName}
+                  </strong>
                   <button
+                    type="button"
                     disabled={busy}
+                    className="btn-glass-pill !min-h-[40px] !px-3 text-[12px]"
                     onClick={() =>
                       void act(async (signal) =>
                         share(
@@ -263,18 +329,32 @@ export function Participants({
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
+
       <dialog
         ref={dialog}
+        className={s.modalDialog}
         onCancel={() => setConfirm(null)}
         aria-label={confirm === "rotate" ? t.rotate : t.remove}
       >
         <h2>{confirm === "rotate" ? t.rotate : confirm?.displayName}</h2>
         <p>{confirm === "rotate" ? t.rotateConfirm : t.removeConfirm}</p>
         <div className={s.tools}>
-          <button onClick={() => setConfirm(null)}>{t.cancel}</button>
-          <button onClick={confirmAction}>
+          <button
+            type="button"
+            className="btn-glass-pill"
+            onClick={() => setConfirm(null)}
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            className={
+              confirm === "rotate" ? "btn-primary-pill" : "btn-danger-solid"
+            }
+            onClick={confirmAction}
+          >
             {confirm === "rotate" ? t.rotate : t.remove}
           </button>
         </div>

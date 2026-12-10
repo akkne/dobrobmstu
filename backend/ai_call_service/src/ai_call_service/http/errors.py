@@ -1,4 +1,8 @@
 MESSAGES = {
+    "support_context_unavailable": (
+        "Документы службы временно недоступны.",
+        "Support documents are temporarily unavailable.",
+    ),
     "invalid_input": ("Некорректный запрос.", "Invalid request."),
     "unauthorized": ("Войдите в систему.", "Sign in."),
     "not_found": ("Группа не найдена или недоступна.", "Group not found or inaccessible."),
@@ -6,6 +10,7 @@ MESSAGES = {
     "data_stale": ("Данные устарели. Повторите позже.", "Data is stale. Try again later."),
     "data_outside_coverage": ("Интервал не покрыт данными.", "Interval is outside data coverage."),
     "too_many_results": ("Слишком много занятий в интервале.", "Too many classes in the interval."),
+    "planner_unavailable": ("Планировщик недоступен.", "Personal Planner is unavailable."),
     "sso_unavailable": ("Сервис входа недоступен.", "Sign-in service unavailable."),
     "database_unavailable": ("Хранилище недоступно.", "Database unavailable."),
     "model_unavailable": ("Модель недоступна.", "Model unavailable."),

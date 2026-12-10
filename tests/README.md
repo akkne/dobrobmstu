@@ -14,3 +14,20 @@
 | Отказ источника | Вызвать сбой чтения расписания и проверить соседний раздел | Явная ошибка получения данных, без вымышленного времени пары. Остальные разделы доступны |
 
 Сценарии интерфейса проходят на RU и EN, с клавиатуры и при узком экране. Средства запуска и сброса фиксируются вместе с первой реализацией.
+
+## Уведомления и Telegram
+
+На отдельном Compose-проекте с тестовой БД задайте `COMPOSE_FILE=compose.yaml:tests/notifications/compose.yaml`, поднимите `docker compose up -d --build api-gateway telegram-bot` и выполните `python3 tests/notifications_flow.py http://localhost:8000`. Проверка использует реальные SSO, Gateway, Kafka и базы SSO и Notifications. Вместо внешнего Telegram запускается локальный Bot API с синтетическим токеном и тестовым личным чатом.
+
+На отдельном тестовом стенде задайте `COMPOSE_FILE=compose.yaml:compose.academic.yaml:tests/academic/compose.yaml`, поднимите учебный контур по [инструкции](../infra/README.md) и создайте тестового администратора по [паспорту SSO](../backend/sso/docs/README.md). Экспортируйте CONTEXT_SERVICE_KEY, SSO_ADMIN_EMAIL и SSO_ADMIN_PASSWORD. Следующие проверки создают синтетические записи и используют реальные PostgreSQL, Kafka и Elasticsearch.
+
+```bash
+python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)"
+python3 tests/academic/kafka_replay.py
+```
+
+Первая проверка создаёт группу, аудиторию, пару и личную задачу через Gateway, проверяет доставку всех трёх источников, перенос пары на вторую версию и изоляцию другого студента. Вторая отправляет в Kafka повтор, запоздалое событие и запись с повреждённым конвертом и проверяет версию в Elasticsearch после обработки партиций.
+
+## Messenger
+
+`python3 tests/messenger_flow.py http://localhost:8000` создаёт три временные учётные записи, отправляет команды через Kafka, проверяет квитанции, пагинацию, повтор отправки, конфликт текста и границы доступа. Используйте тестовый экземпляр с отключённой почтой SSO. Аккаунты удаляются при завершении, история тестового диалога сохраняется. На отдельном стенде с `tests/messenger/compose.yaml` добавьте `--service "http://$(docker compose port messenger 8080)"` для проверки метрики сохранений. [Запуск и тесты хранилища](../backend/messenger/tests/README.md)

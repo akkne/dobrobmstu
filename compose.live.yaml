@@ -68,7 +68,7 @@ services:
     build: ./backend/live_lectures
     networks: [default, sso-api, live-data, chat-api]
     environment:
-      ASPNETCORE_URLS: http://+:8080
+      LIVE_LISTEN_ADDR: ":8080"
       LIVE_DB_CONNECTION: Host=live-db;Database=live_lectures;Username=live;Password=${LIVE_DB_PASSWORD}
       LIVE_SSO_ORIGIN: http://sso:8080
       LIVE_PORTAL_ORIGIN: ${LIVE_PORTAL_ORIGIN:-https://localhost:8443}
@@ -106,12 +106,15 @@ services:
     depends_on:
       live-mongo-init:
         condition: service_completed_successfully
+  lks:
+    networks: [default]
   calling:
     restart: unless-stopped
     build:
       context: ./frontend/calling
       args:
         CALLING_API_ORIGIN: http://api-gateway:8080
+        CALLING_ASSET_PREFIX: /calling-assets
     networks: [default]
     depends_on:
       api-gateway:

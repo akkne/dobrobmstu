@@ -16,6 +16,7 @@ public partial class Program
         app.UseRateLimiter();
         app.MapReadiness();
         app.MapSso();
+        app.MapTelegram();
         await app.RunAsync();
     }
 }

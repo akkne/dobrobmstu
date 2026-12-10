@@ -14,9 +14,9 @@ services:
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.janus
-    command: ["--configs-folder=/etc/janus", "--nat-1-1=${LIVE_MEDIA_IP:-127.0.0.1}", "--keep-private-host", "--rtp-port-range=20000-20255", "--session-timeout=12"]
+    command: ["--configs-folder=/etc/janus", "--nat-1-1=${LIVE_MEDIA_IP:-127.0.0.1}", "--keep-private-host", "--rtp-port-range=20000-20511", "--session-timeout=12"]
     ports:
-      - "20000-20255:20000-20255/udp"
+      - "20000-20511:20000-20511/udp"
     networks:
       live-media:
         ipv4_address: 10.228.92.10
@@ -48,7 +48,7 @@ services:
       - --listening-ip=10.228.92.11
       - --relay-ip=10.228.92.11
       - --min-port=21000
-      - --max-port=21255
+      - --max-port=22023
       - --no-multicast-peers
       - --log-file=stdout
     ports:
@@ -90,6 +90,7 @@ services:
       retries: 30
   live-edge:
     restart: unless-stopped
+    depends_on: [lks, calling]
     build:
       context: ./infra/live-lectures
       dockerfile: Dockerfile.edge

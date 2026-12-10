@@ -40,3 +40,11 @@
 | 503 | model_parameters_rejected, model_capabilities_rejected | Модель не прошла проверку допуска |
 
 `GET /health/ready` внутри AI и `/health/assistant/ready` через Gateway возвращают 200 `{status:"ready"}` либо 503 с тем же конвертом ошибок. Проверка готовности не утверждает, что проекции уже заполнены.
+
+## Вопросы из Telegram
+
+`POST /internal/v1/telegram/questions` использует тот же запрос и ответ. В этом маршруте обязателен `groupId`, а `Authorization: Telegram …` проверяет Personal Planner через SSO. Copilot разрешает запрос при единственной актуальной группе аккаунта, затем читает её занятия в Personal Planner. Для вопросов о ближайшей паре интервал составляет 14 дней. При недоступности планировщика возвращается 503 с кодом `planner_unavailable`.
+
+## Справка для обращения
+
+Внутренний `POST /internal/v1/support/advice` обрабатывает запросы Support Service с действительным `X-Support-Key`. Тело содержит код `service` и `description` длиной 1–400 символов. AI Call получает двуязычные документы службы из AI Context, локальная Ollama выбирает подходящий ID или `null`. Ответ `200` содержит `textRu`, `textEn` и поля источника `documentId`, `documentVersion`, `titleRu`, `titleEn`; при отсутствии соответствия поля источника равны `null`, текст описывает общий порядок рассмотрения. `401` означает отклонённый ключ, `429` — занятые слоты, `503` — недоступные документы, модель или недопустимый результат модели. В Gateway путь отсутствует. [Настройка](../../support_service/docs/README.md)
