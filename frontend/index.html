@@ -123,32 +123,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 }
 #burmalstu-mockup {
   color-scheme: light dark;
-  --canvas: light-dark(#f5f8fd, #070c18);
-  --glow-left: light-dark(#c2ddff, #0d2248);
-  --glow-right: light-dark(#dce8ff, #102343);
-  --glass: light-dark(#fbfdff, #111a2e);
-  --raised: light-dark(#fff, #17223a);
-  --inset: light-dark(#f0f5fc, #0b1325);
-  --selected: light-dark(#e4efff, #192e4e);
-  --ink: light-dark(#0f172a, #f1f5f9);
-  --secondary: light-dark(#334155, #cbd5e1);
-  --muted: light-dark(#566378, #a5b2c7);
-  --line: light-dark(#e4ebf5, #25324a);
-  --rim: light-dark(#d9e5f5, #2b3a54);
-  --shine: light-dark(#fff, #263650);
-  --accent: light-dark(#0b74ff, #3b8eff);
-  --cta: light-dark(#0762de, #1d64d1);
-  --accent-text: light-dark(#0558cc, #8ec0ff);
-  --lecture: light-dark(#e5effc, #1b2d49);
-  --lecture-line: light-dark(#5481bc, #86afe8);
-  --lecture-text: light-dark(#31557d, #b2cef4);
-  --seminar: light-dark(#e4f2ee, #182f32);
-  --seminar-line: light-dark(#4e8d7e, #73b5a4);
-  --seminar-text: light-dark(#2b6558, #a6dacb);
-  --practice: light-dark(#ebedf4, #252b3e);
-  --practice-line: light-dark(#7886a5, #98a7cb);
-  --practice-text: light-dark(#4c5976, #c4cce1);
-  --red: light-dark(#b92b2b, #fca5a5);
+  --canvas: light-dark(#f5f8fd, #04070c);
+  --glow-top: light-dark(transparent, #385c7a);
+  --glow-left: light-dark(#c2ddff, #315672);
+  --glow-right: light-dark(#dce8ff, #19364d);
+  --glass: light-dark(#fbfdff, #101e2b);
+  --raised: light-dark(#fff, #182735);
+  --inset: light-dark(#f0f5fc, #070e17);
+  --selected: light-dark(#e4efff, #253e53);
+  --ink: light-dark(#0f172a, #f0f6fa);
+  --secondary: light-dark(#334155, #d3e1eb);
+  --muted: light-dark(#566378, #aebfce);
+  --line: light-dark(#e4ebf5, #293d4e);
+  --rim: light-dark(#d9e5f5, #3a5267);
+  --shine: light-dark(#fff, #2a4255);
+  --accent: light-dark(#0b74ff, #9dc9e1);
+  --cta: light-dark(#0762de, #b4d7e9);
+  --cta-ink: light-dark(#fff, #101d28);
+  --accent-text: light-dark(#0558cc, #bfdef0);
+  --lecture: light-dark(#e5effc, #1d354a);
+  --lecture-line: light-dark(#5481bc, #88b8dc);
+  --lecture-text: light-dark(#31557d, #bfdcf0);
+  --seminar: light-dark(#e4f2ee, #1a3436);
+  --seminar-line: light-dark(#4e8d7e, #81b9b0);
+  --seminar-text: light-dark(#2b6558, #b7dbd5);
+  --practice: light-dark(#ebedf4, #2e3046);
+  --practice-line: light-dark(#7886a5, #aaa5d1);
+  --practice-text: light-dark(#4c5976, #d4d0ed);
+  --red: light-dark(#b92b2b, #f3b2be);
   --shadow: 0 8px 32px -4px light-dark(#0f234511, #0006), inset 0 1px 0 var(--shine);
   --r-panel: 24px;
   --r-inset: 16px;
@@ -160,7 +162,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   isolation: isolate;
   width: 100%;
   min-width: 0;
-  background: radial-gradient(65% 43% at 2% 102%, var(--glow-left), transparent 100%),
+  background: radial-gradient(60% 65% at 62% -14%, var(--glow-top), transparent 100%),
+              radial-gradient(65% 43% at 2% 102%, var(--glow-left), transparent 100%),
               radial-gradient(65% 49% at 100% 100%, var(--glow-right), transparent 100%), var(--canvas);
   color: var(--ink);
   font: 400 .875rem/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -208,7 +211,7 @@ html[data-theme="dark"] #burmalstu-mockup { color-scheme: dark; }
 #burmalstu-mockup button.p-round { width: 34px; padding: 0; }
 #burmalstu-mockup button.p-square { width: 36px; min-height: 36px; padding: 0; border-radius: 10px; }
 #burmalstu-mockup button.p-ghost { background: transparent; border-color: transparent; }
-#burmalstu-mockup button.p-primary { color: #fff; background: var(--cta); border-color: transparent; }
+#burmalstu-mockup button.p-primary { color: var(--cta-ink); background: var(--cta); border-color: transparent; }
 #burmalstu-mockup button.p-pill:hover:not(:disabled), #burmalstu-mockup button.p-round:hover:not(:disabled) { box-shadow: inset 0 0 0 100px light-dark(#0f234509, #ffffff10); }
 #burmalstu-mockup .p-main { position: relative; max-width: 1360px; margin: 0 auto; padding: 25px clamp(14px, 2.3vw, 26px) 25px; }
 #burmalstu-mockup .p-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin: 0 0 20px; }
@@ -250,7 +253,7 @@ html[data-theme="dark"] #burmalstu-mockup { color-scheme: dark; }
 }
 #burmalstu-mockup .p-grid-day b { display: grid; place-items: center; width: 28px; aspect-ratio: 1; border-radius: 50%; color: var(--ink); font-size: .875rem; }
 #burmalstu-mockup .p-grid-day[aria-current="date"], #burmalstu-mockup .p-track.p-today { background: color-mix(in srgb, var(--selected) 48%, var(--glass)); }
-#burmalstu-mockup .p-grid-day[aria-current="date"] b { background: var(--cta); color: #fff; }
+#burmalstu-mockup .p-grid-day[aria-current="date"] b { background: var(--cta); color: var(--cta-ink); }
 #burmalstu-mockup .p-scale, #burmalstu-mockup .p-track { position: relative; min-height: calc(var(--hour-height) * 12); }
 #burmalstu-mockup .p-scale span { position: absolute; left: 0; top: calc(var(--tick) * var(--hour-height)); transform: translateY(3px); color: var(--muted); font-size: .625rem; }
 #burmalstu-mockup .p-track { border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour-height) - 1px), var(--line) calc(var(--hour-height) - 1px) var(--hour-height)); }
@@ -319,11 +322,11 @@ html[data-theme="dark"] #burmalstu-mockup { color-scheme: dark; }
 #burmalstu-mockup .p-time-chip { border-radius: 9px; }
 #burmalstu-mockup .p-chip.is-neutral { background: var(--practice); color: var(--practice-text); }
 #burmalstu-mockup .p-chip.p-file { border-radius: 7px; min-width: 43px; justify-content: center; font-size: .625rem; }
-#burmalstu-mockup .p-chip.p-pdf { background: light-dark(#fdecec, #43242c); color: var(--red); }
-#burmalstu-mockup .p-chip.p-ics { background: light-dark(#efeaff, #31264b); color: light-dark(#5535bf, #d2bfff); }
+#burmalstu-mockup .p-chip.p-pdf { background: light-dark(#fdecec, #412735); color: var(--red); }
+#burmalstu-mockup .p-chip.p-ics { background: light-dark(#efeaff, #343148); color: light-dark(#5535bf, #ded5f2); }
 #burmalstu-mockup .p-check { flex: 0 0 auto; appearance: none; margin: 0; width: 19px; height: 19px; border: 1.5px solid var(--muted); border-radius: 50%; }
 #burmalstu-mockup .p-check:checked { background: var(--cta); border-color: var(--cta); }
-#burmalstu-mockup .p-check:checked::after { content: "✓"; color: #fff; display: block; font-size: .75rem; line-height: 16px; text-align: center; }
+#burmalstu-mockup .p-check:checked::after { content: "✓"; color: var(--cta-ink); display: block; font-size: .75rem; line-height: 16px; text-align: center; }
 #burmalstu-mockup .p-task-rollup { padding-top: 9px; border-top: 1px solid var(--line); }
 #burmalstu-mockup .p-task-meta { flex: 0 0 auto; text-align: right; }
 #burmalstu-mockup .p-lesson-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
@@ -386,7 +389,7 @@ html[data-theme="dark"] #burmalstu-mockup { color-scheme: dark; }
 }
 #burmalstu-mockup .p-campus-preview > :last-child { grid-column: 1 / -1; }
 #burmalstu-mockup .p-campus-preview .p-icon { color: var(--accent-text); }
-#burmalstu-mockup .p-overlay:not(:empty) { position: absolute; inset: 0; z-index: 5; background: light-dark(#1a2e4b40, #0206119c); display: grid; justify-items: center; align-items: start; padding: 69px 14px 14px; }
+#burmalstu-mockup .p-overlay:not(:empty) { position: absolute; inset: 0; z-index: 5; background: light-dark(#1a2e4b40, #03070db8); display: grid; justify-items: center; align-items: start; padding: 69px 14px 14px; }
 #burmalstu-mockup .p-modal { width: min(100%, 440px); max-width: 100%; }
 #burmalstu-mockup .p-modal form, #burmalstu-mockup .p-modal label { display: grid; gap: 7px; }
 #burmalstu-mockup .p-modal form { gap: 12px; }
@@ -441,7 +444,7 @@ html[data-theme="dark"] #burmalstu-mockup { color-scheme: dark; }
 
 /* The document shell keeps navigation available while long sections scroll. */
 html { background: #f5f8fd; color-scheme: light; }
-html[data-theme="dark"] { background: #070c18; color-scheme: dark; }
+html[data-theme="dark"] { background: #04070c; color-scheme: dark; }
 body { margin: 0; }
 #burmalstu-mockup button:not(:disabled), #burmalstu-mockup summary, #burmalstu-mockup label.p-row { cursor: pointer; }
 #burmalstu-mockup .p-top {
@@ -653,7 +656,7 @@ html:has(#burmalstu-mockup .p-modal) { overflow: hidden; }
   const fileLimitBytes = 256 * 1024;
   const localFileLimit = 5;
   const tabs = [
-    ["overview", "house", "Обзор", "Overview"], ["calendar", "calendar-days", "Календарь", "Calendar"],
+    ["overview", "house", "Главная", "Home"], ["calendar", "calendar-days", "Календарь", "Calendar"],
     ["study", "graduation-cap", "Учёба", "Study"], ["ai", "sparkles", "AI", "AI"],
     ["messages", "message-circle", "Мессенджер", "Messages"],
     ["university", "university", "Университет", "University"], ["notes", "notebook", "Заметки", "Notes"],
@@ -871,7 +874,7 @@ ZW50LnhtbFBLBQYAAAAAAwADALkAAADmAwAAAAA=
   function header() {
     const active = state.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     return `<div class="p-lockup">
-      ${btn("nav", tr("Burmalstu", "Burmalstu"), {glyph:"waves", classes:"p-brand", value:"overview", aria:tr("Burmalstu, обзор", "Burmalstu, overview")})}
+      ${btn("nav", tr("Burmalstu", "Burmalstu"), {glyph:"waves", classes:"p-brand", value:"overview", aria:`Burmalstu, ${screenName("overview")}`})}
       <span class="p-crumb">${screenName(state.screen)}</span>
     </div><div class="p-tools">
       ${chip(tr("Демо", "Demo"), "is-neutral")}

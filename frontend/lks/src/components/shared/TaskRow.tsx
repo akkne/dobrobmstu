@@ -44,7 +44,7 @@ export function TaskRow({ task, groupedByDate = false, deadline }: TaskRowProps)
             aria-hidden="true"
             className="grid h-[19px] w-[19px] place-items-center rounded-full border-[1.5px] border-placeholder bg-transparent transition-all duration-200 peer-checked:scale-105 peer-checked:border-accent-cta peer-checked:bg-accent-cta peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
           >
-            {task.done && <Check className="h-3 w-3 text-white stroke-[2.6]" />}
+            {task.done && <Check className="h-3 w-3 text-accent-cta-ink stroke-[2.6]" />}
           </span>
         </span>
         <span className="min-w-0 flex-1 wrap-anywhere">
