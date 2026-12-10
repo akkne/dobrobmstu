@@ -15,10 +15,13 @@ DEMO = "bmstu-186244"
 
 
 def compose(*args, stdin=None):
-    return subprocess.run(
-        ["docker", "compose", "--project-directory", ".", *args],
-        input=stdin, text=True, capture_output=True, check=True, timeout=120,
-    ).stdout.strip()
+    try:
+        return subprocess.run(
+            ["docker", "compose", "--project-directory", ".", *args],
+            input=stdin, text=True, capture_output=True, check=True, timeout=120,
+        ).stdout.strip()
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Compose {' '.join(args)} failed: {exc.stderr.strip()}") from exc
 
 
 def address(service):
@@ -61,7 +64,7 @@ def caught_up():
     offsets = broker("consumer-groups", "--group", "ai-context-v1", "--describe")
     partitions = [line.split() for line in offsets.splitlines()
                   if line.split()[:2] == ["ai-context-v1", TOPIC]]
-    return len(partitions) == 1 and all(row[4] == "0" or row[5] == "0" for row in partitions)
+    return len(partitions) == 1 and partitions[0][3:6] == ["8", "8", "0"]
 
 
 def run():
@@ -120,9 +123,13 @@ def run():
                       for f in context_search("9780000011011")), "v1 through Context and Elasticsearch")
     assert [x["id"] for x in assistant_search("ISBN: 9780000011011")] == [BOOK]
     assert [x["id"] for x in assistant_search("Каталог: LIB001 контрольная книга")] == [BOOK]
-    records = broker("console-consumer", "--topic", TOPIC, "--from-beginning", "--max-messages", "4",
-                     "--timeout-ms", "15000", "--property", "print.key=true", "--property", "key.separator=|")
-    events = [json.loads(line.split("|", 1)[1]) for line in records.splitlines()]
+    records = broker("console-consumer", "--topic", TOPIC, "--partition", "0", "--from-beginning", "--max-messages", "4",
+                     "--timeout-ms", "15000", "--formatter-property", "print.key=true",
+                     "--formatter-property", "key.separator=|")
+    delivered = [line.split("|", 1) for line in records.splitlines() if line.startswith("book/")]
+    assert len(delivered) == 4, records
+    events = [json.loads(payload) for _, payload in delivered]
+    assert [key for key, _ in delivered] == [f"book/{event['entityId']}" for event in events]
     first = [event for event in events if event["entityId"] == BOOK]
     assert len(first) == 1 and first[0]["type"] == "BookCreated"
     print("PASS import: 3 books, 2 rejected, 4 Kafka events including demo baseline; Context + AI Call found the new book.")
@@ -151,7 +158,7 @@ def run():
     original_event = first[0]
     conflict = {**original_event, "eventId": str(uuid4()), "data": {**original_event["data"], "title": "Conflict"}}
     wrong = {**original_event, "eventId": str(uuid4()), "entityVersion": 3, "type": "BookUpdated"}
-    broker("console-producer", "--topic", TOPIC, "--property", "parse.key=true", "--property", "key.separator=|",
+    broker("console-producer", "--topic", TOPIC, "--reader-property", "parse.key=true", "--reader-property", "key.separator=|",
            stdin="".join(f"book/{BOOK}|{json.dumps(event)}\n" for event in (original_event, conflict, wrong)))
     until(caught_up, "offsets committed after duplicate and rejected deliveries")
     assert indexed(BOOK)["_version"] == 2
