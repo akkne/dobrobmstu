@@ -6,6 +6,7 @@ import { CheckCircle2, ChevronRight, Notebook, Plus } from "lucide-react";
 import { motion } from "framer-motion";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { TaskRow } from "@/components/shared/TaskRow";
+import { TelegramLinkButton } from "@/components/shared/TelegramLinkButton";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -51,6 +52,7 @@ export function StudyView() {
               <Plus className="h-4 w-4" aria-hidden="true" />
               {tr(lang, "Добавить задачу", "Add task")}
             </PrimaryPill>
+            <TelegramLinkButton lang={lang} />
             <GlassPill onClick={() => openDialog("curriculum")}>
               {tr(lang, "Учебная программа", "Curriculum")}
             </GlassPill>

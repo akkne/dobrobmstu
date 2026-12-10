@@ -82,7 +82,7 @@ export async function issueLink(request: Request): Promise<string> {
   if (
     !record(value) ||
     typeof value.url !== "string" ||
-    !/^https:\/\/t\.me\/[A-Za-z0-9_]+\?start=[A-Za-z0-9_-]{43}$/.test(value.url)
+    !/^https:\/\/t\.me\/[A-Za-z0-9_]{3,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(value.url)
   )
     throw new ApiError("bad_response");
   return value.url;
