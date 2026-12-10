@@ -68,5 +68,7 @@
 | [Дизайн Liquid Glass и панели Телемоста для звонков](0062-calling-liquid-glass-telemost-ui.md) | 2026-12-10 |
 | [Квитанция отправки сообщения в MongoDB](0063-chat-transaction-receipt.md) | 2026-12-10 |
 | [Операции комнат и режим транзакций PostgreSQL](0064-lecture-room-operation-dispatch.md) | 2026-12-10 |
+| [Привязка Telegram и учебный контекст портала](0065-telegram-portal-context.md) | 2026-12-10 |
+| [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -27,7 +27,7 @@ test("notification preferences retain edits across languages and handle conflict
     }),
   );
   await page.route("**/api/v1/users/me/telegram-link", (route) =>
-    route.fulfill({ json: { linked: false } }),
+    route.fulfill({ json: { linked: true } }),
   );
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ json: [] }),
@@ -44,9 +44,11 @@ test("notification preferences retain edits across languages and handle conflict
     return route.fulfill({ json: values });
   });
   await page.goto("/notifications");
+  await expect(page.getByText(/расписание из вашего учебного профиля/)).toBeVisible();
   await page.getByRole("checkbox", { name: "Баллы и оценки" }).uncheck();
   await page.getByRole("spinbutton", { name: /Начало занятий/ }).fill("45");
   await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByText(/your academic timetable and AI Copilot/)).toBeVisible();
   await expect(
     page.getByRole("checkbox", { name: "Grades and scores" }),
   ).not.toBeChecked();

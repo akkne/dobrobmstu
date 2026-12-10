@@ -30,6 +30,7 @@ services:
         for topic in academic-directory.events.v1 scheduling.events.v1 planner.events.v1; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic notifications.events.v1 --partitions 1 --replication-factor 1
     depends_on:
       kafka:
         condition: service_healthy
@@ -162,6 +163,19 @@ services:
       academic-topics:
         condition: service_completed_successfully
       context-search:
+        condition: service_started
+
+  telegram-bot:
+    environment:
+      TELEGRAM_SCHEDULING_EVENTS: "true"
+    depends_on:
+      academic-topics:
+        condition: service_completed_successfully
+      planner:
+        condition: service_started
+      scheduling:
+        condition: service_started
+      academic-directory:
         condition: service_started
 
   api-gateway:

@@ -1,7 +1,8 @@
 aiohttp==3.14.5
 aiokafka==0.15.0
-aiosqlite==0.22.1
+annotated-types==0.8.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+typing-extensions==4.16.0
+typing-inspection==0.4.5
 tzdata==2026.6
-icalendar==7.3.3
-recurring-ical-events==3.10.3
-asyncpg==0.32.0

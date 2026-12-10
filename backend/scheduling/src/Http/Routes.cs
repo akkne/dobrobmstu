@@ -12,12 +12,10 @@ public static class Routes
         app.MapGet("/health/ready", async (SchedulingDb db, CancellationToken ct) =>
             await db.Gates.AnyAsync(x => x.Id == "commands", ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
         var api = app.MapGroup("/api/v1");
-        api.MapGet("/groups/{id}/schedule", async (string id, HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
-        {
-            var actor = await owners.IdentifyAsync(ct);
-            var (skip, limit) = Page(http);
-            return await reads.GroupAsync(actor, Ids.Check(id), Time(http, 92), skip, limit, ct);
-        });
+        api.MapGet("/groups/{id}/schedule", ReadGroupAsync);
+        app.MapGet("/internal/v1/telegram/groups/{id}/schedule", ReadGroupAsync);
+        app.MapGet("/internal/v1/telegram/lessons/{id}/changes/{revision:long}", async (string id, long revision, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+            await reads.IsVisibleChangeAsync(await owners.IdentifyAsync(ct), Ids.Check(id), revision, ct));
         api.MapGet("/rooms", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
         {
             (await owners.IdentifyAsync(ct)).RequireTeacher(true);
@@ -64,6 +62,13 @@ public static class Routes
         });
         app.MapGet("/internal/v1/context/{entityType}/{entityId}", async (string entityType, string entityId, IOwners owners, ScheduleReads reads, CancellationToken ct) =>
             await reads.ContextAsync(await owners.IdentifyAsync(ct), entityType, entityId, ct));
+    }
+
+    private static async Task<SchedulePage> ReadGroupAsync(string id, HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct)
+    {
+        var actor = await owners.IdentifyAsync(ct);
+        var (skip, limit) = Page(http);
+        return await reads.GroupAsync(actor, Ids.Check(id), Time(http, 92), skip, limit, ct);
     }
 
     private static Interval Time(HttpRequest request, int days) =>

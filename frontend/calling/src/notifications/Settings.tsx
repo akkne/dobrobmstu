@@ -327,8 +327,8 @@ export function Settings({
         {binding.state === "ok" && binding.value && (
           <p className="text-[13px] text-ink-muted">
             {tr(
-              "Для расписания выберите группу командой /group в боте. Баллы подключаются через /grades.",
-              "Choose your timetable group with /group in the bot. Use /grades to connect module scores.",
+              "В боте доступны расписание из вашего учебного профиля и AI Copilot. Типы уведомлений и время напоминаний настраиваются здесь.",
+              "The bot offers your academic timetable and AI Copilot. Manage notification types and reminder times here.",
             )}
           </p>
         )}

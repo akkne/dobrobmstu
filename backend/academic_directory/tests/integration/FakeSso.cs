@@ -13,8 +13,11 @@ internal sealed class FakeSso : HttpMessageHandler
     public bool Offline { get; set; }
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        Assert.Equal("http://sso.test/api/v1/users/me", request.RequestUri!.ToString());
+        var path = request.RequestUri!.AbsolutePath;
+        Assert.Contains(path, new[] { "/api/v1/users/me", "/internal/v1/telegram/profile" });
         var token = request.Headers.Authorization?.Parameter;
+        if ((request.Headers.Authorization?.Scheme == "Telegram") != (path == "/internal/v1/telegram/profile"))
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         if (request.Headers.TryGetValues("Cookie", out var cookies))
         {
             Assert.Equal("__Host-sso=student", Assert.Single(cookies));

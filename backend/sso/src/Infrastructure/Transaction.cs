@@ -24,7 +24,7 @@ public sealed class Transaction(IdentityDatabase db) : ITransaction
             }
             catch (Exception ex) when (ex is DbUpdateConcurrencyException ||
                 ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected } ||
-                ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: DatabaseIndexes.AccountMailPurpose })
+                ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: DatabaseIndexes.AccountMailPurpose or DatabaseIndexes.TelegramChat or DatabaseIndexes.TelegramAccount })
             {
                 if (attempt >= MaximumAttempts) throw new AccountError(Failure.Conflict);
                 db.ChangeTracker.Clear();

@@ -15,7 +15,8 @@ public sealed class OutboxPublisher(IServiceScopeFactory scopes, TimeProvider ti
             older.EntityId == x.EntityId && older.EntityVersion < x.EntityVersion))
             .OrderBy(x => x.OccurredAt).ThenBy(x => x.Id).FirstOrDefaultAsync(ct);
         if (item == null) return false;
-        await transport.SendAsync($"{item.EntityType}/{item.EntityId}", item.Envelope, ct);
+        var topic = item.EntityType == EventJournal.GradeNotification ? "notifications.events.v1" : "academic-directory.events.v1";
+        await transport.SendAsync(topic, $"{item.EntityType}/{item.EntityId}", item.Envelope, ct);
         db.Entry(item).CurrentValues.SetValues(item with { PublishedAt = time.GetUtcNow() });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

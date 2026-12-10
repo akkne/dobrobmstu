@@ -17,7 +17,7 @@
 
 ## Уведомления и Telegram
 
-На отдельном Compose-проекте с тестовой БД задайте `COMPOSE_FILE=compose.yaml:tests/notifications/compose.yaml`, поднимите `docker compose up -d --build api-gateway telegram-bot` и выполните `python3 tests/notifications_flow.py http://localhost:8000`. Проверка использует реальные SSO, Gateway, Kafka и обе базы. Вместо внешнего Telegram запускается локальный Bot API с синтетическим токеном и тестовым личным чатом.
+На отдельном Compose-проекте с тестовой БД задайте `COMPOSE_FILE=compose.yaml:tests/notifications/compose.yaml`, поднимите `docker compose up -d --build api-gateway telegram-bot` и выполните `python3 tests/notifications_flow.py http://localhost:8000`. Проверка использует реальные SSO, Gateway, Kafka и базы SSO и Notifications. Вместо внешнего Telegram запускается локальный Bot API с синтетическим токеном и тестовым личным чатом.
 
 На отдельном тестовом стенде задайте `COMPOSE_FILE=compose.yaml:compose.academic.yaml:tests/academic/compose.yaml`, поднимите учебный контур по [инструкции](../infra/README.md) и создайте тестового администратора по [паспорту SSO](../backend/sso/docs/README.md). Экспортируйте CONTEXT_SERVICE_KEY, SSO_ADMIN_EMAIL и SSO_ADMIN_PASSWORD. Следующие проверки создают синтетические записи и используют реальные PostgreSQL, Kafka и Elasticsearch.
 

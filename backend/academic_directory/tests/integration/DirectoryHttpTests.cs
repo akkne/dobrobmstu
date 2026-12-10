@@ -38,6 +38,28 @@ public sealed class DirectoryHttpTests
     }
 
     [Fact]
+    public async Task TelegramGroups_WhenProfileIsAdmin_ExcludesUnrelatedGroupsAndRejectsWebCommands()
+    {
+        await using var app = new TestApp();
+        using var c = await app.StartAsync();
+        await SeedAsync(app, c);
+        Assert.Equal(2, (await GetAsync(c, "groups")).GetArrayLength());
+        const string groups = "/internal/v1/telegram/groups";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(groups)).StatusCode);
+
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Telegram", "admin");
+        Assert.Empty((await GetAsync(c, groups)).EnumerateArray());
+        Assert.False((await GetAsync(c, groups + "/g/access")).GetProperty("canRead").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("groups")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await c.PostAsJsonAsync(Admin + "groups", new { id = "unrelated", name = "Unrelated" })).StatusCode);
+
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Telegram", "student");
+        Assert.Equal("g", Assert.Single((await GetAsync(c, groups)).EnumerateArray()).GetProperty("id").GetString());
+        Assert.False((await GetAsync(c, groups + "/new/access")).GetProperty("canRead").GetBoolean());
+    }
+
+    [Fact]
     public async Task Directory_TransferAndRevocation_EnforceCurrentScopeForEveryLookup()
     {
         await using var app = new TestApp();
@@ -271,6 +293,19 @@ public sealed class DirectoryHttpTests
         await using var db = app.Open();
         var versions = await db.Outbox.Where(x => x.EntityType == "grade" && x.EntityId == id).OrderBy(x => x.EntityVersion).Select(x => x.EntityVersion).ToListAsync();
         Assert.Equal(new long[] { 1, 2, 3, 4 }, versions);
+
+        var transport = new RecordingTransport();
+        while (await OutboxPublisher.PublishNextAsync(db, transport, TimeProvider.System, default)) { }
+        var notifications = transport.Sent.Where(x => x.Topic == "notifications.events.v1").ToArray();
+        Assert.Equal(5, notifications.Length);
+        Assert.Equal(5, notifications.Select(x =>
+        {
+            using var json = JsonDocument.Parse(x.Json);
+            Assert.Equal(app.Sso.Student, json.RootElement.GetProperty("recipientId").GetGuid());
+            Assert.Equal("grades", json.RootElement.GetProperty("type").GetString());
+            Assert.False(json.RootElement.TryGetProperty("value", out _));
+            return json.RootElement.GetProperty("eventId").GetGuid();
+        }).Distinct().Count());
     }
 
     [Fact]

@@ -66,6 +66,15 @@ public static class Routes
         authenticated.MapGet("/api/v1/me/calendar", (string from, string to, HttpContext h, Calendar calendar, CancellationToken ct) =>
             calendar.ReadAsync(User(h), Input.Range(Input.Instant(from, "from"), Input.Instant(to, "to"), 31), ct));
 
+        var telegram = authenticated.MapGroup("/internal/v1/telegram");
+        telegram.MapGet("/groups", async (HttpContext http, IOwners owners, CancellationToken ct) =>
+            new { userId = User(http), groups = await owners.GroupsAsync(ct) });
+        telegram.MapGet("/groups/{group}/schedule", async (string group, string from, string to, IOwners owners, CancellationToken ct) =>
+            new { items = await owners.LessonsAsync(group, Input.Range(Input.Instant(from, "from"), Input.Instant(to, "to"), 31), ct) });
+
+        telegram.MapGet("/lessons/{id}/changes/{revision:long}", (string id, long revision, IOwners owners, CancellationToken ct) =>
+            owners.CanReadLessonChangeAsync(id, revision, ct));
+
         authenticated.MapGet("/internal/v1/context/{entityType}/{entityId:guid}", async (string entityType, Guid entityId, HttpContext h, Access access, CancellationToken ct) =>
         {
             if (entityType is not (Types.Task or Types.Assignment or Types.Progress or Types.Event or Types.Block or Types.Reminder)) throw PlannerError.Hidden();

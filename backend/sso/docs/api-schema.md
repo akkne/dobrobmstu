@@ -44,3 +44,9 @@
 ## Привязка Telegram
 
 Telegram Service проверяет сессию через обычный GET /api/v1/users/me и использует возвращённый id. Одноразовую ссылку, погашение и отзыв обслуживает [Telegram Service](../../telegram_bot/docs/api-schema.md). Все Telegram-идентификаторы принадлежат его базе.
+
+## Привязка Telegram
+
+`GET /api/v1/users/me/telegram-link` возвращает `{linked}`. `POST` возвращает 201 с `{url, expiresAt}` для настроенного имени бота. `DELETE` возвращает 204 и отзывает привязку, активную ссылку и делегированные полномочия.
+
+Внутренние маршруты `/internal/v1/telegram/redeem`, `/resolve` и `/recipients` требуют отдельный ключ сервиса в `Authorization: Bearer …`. Погашение принимает `{token, chatId, language}` и возвращает 204 или 404. `GET /resolve` принимает один параметр `chatId` или `userId`, возвращает `{id, role, chatId, language, accessToken}` или 404. `GET /recipients?after=<UUID>` возвращает до 100 UUID активных связанных аккаунтов. `GET /internal/v1/telegram/profile` проверяет `Authorization: Telegram …`, срок действия, текущую роль и состояние привязки. Обычная сессия портала и Telegram-полномочия имеют разные контракты.
