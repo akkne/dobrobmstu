@@ -102,10 +102,10 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
 
   await expect(page.getByRole("list", { name: "Слушатели на сцене" })
     .getByText(student.displayName)).toBeVisible();
+  const invite = page.getByRole("button", { name: "Пригласить", exact: true });
   const participants = page.getByRole("button", { name: "Участники (2)" });
-  await page.getByRole("button", { name: "Приглашение", exact: true }).click();
-  const roster = page.getByRole("complementary", { name: "Участники" });
-  await expect(roster.getByRole("list").getByText(student.displayName)).toBeVisible();
+  await invite.click();
+  await expect(page.getByRole("complementary", { name: "Пригласить" })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -115,9 +115,11 @@ test("room controls, permission errors and side panels stay usable in RU and EN"
   const close = page.getByRole("button", { name: "Назад", exact: true });
   await expect(close).toBeFocused();
   await close.press("Escape");
-  await expect(page.getByRole("button", { name: "Приглашение", exact: true })).toBeFocused();
+  await expect(invite).toBeFocused();
   await participants.click();
-  await page.getByRole("button", { name: "Назад", exact: true }).click();
+  const roster = page.getByRole("complementary", { name: "Участники" });
+  await expect(roster.getByRole("list").getByText(student.displayName)).toBeVisible();
+  await close.click();
   await expect(participants).toBeFocused();
 
   await page.getByRole("button", { name: /^Чат/ }).click();
