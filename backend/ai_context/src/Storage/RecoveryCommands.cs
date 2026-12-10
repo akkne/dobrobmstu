@@ -1,4 +1,5 @@
 using AiContext.Events;
+using AiContext.Library;
 using AiContext.Search;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,15 @@ public static class RecoveryCommands
         if (args is ["reindex"])
         {
             await IndexQueue.ReplayAsync(db, services.GetRequiredService<TimeProvider>(), ct);
+            return true;
+        }
+        if (args.FirstOrDefault() == "import-library")
+        {
+            if (args.Length != 2 || new FileInfo(args[1]).Length > 2_097_152)
+                throw new InvalidOperationException("Usage: import-library JSON_FILE (up to 2 MiB)");
+            await using var input = File.OpenRead(args[1]);
+            var count = await services.GetRequiredService<LibraryCatalog>().ImportAsync(input, ct);
+            Console.WriteLine($"Catalog versions imported: {count}");
             return true;
         }
         if (args.FirstOrDefault() != "replay-rejection") return false;

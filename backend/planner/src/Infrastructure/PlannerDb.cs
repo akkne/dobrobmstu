@@ -6,6 +6,7 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : DbContext(o
 {
     public DbSet<PlannerEntry> Entries => Set<PlannerEntry>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<EventReceipt> EventReceipts => Set<EventReceipt>();
     public DbSet<Confirmation> Confirmations => Set<Confirmation>();
     public DbSet<TransactionGate> Gates => Set<TransactionGate>();
 
@@ -25,6 +26,9 @@ public sealed class PlannerDb(DbContextOptions<PlannerDb> options) : DbContext(o
         message.HasIndex(m => new { m.EntityId, m.EntityVersion }).IsUnique();
         message.HasIndex(m => new { m.PublishedAt, m.Sequence });
         message.Property(m => m.Envelope).HasColumnType("jsonb");
+        var receipt = model.Entity<EventReceipt>();
+        receipt.HasKey(r => new { r.OwnerId, r.Operation, r.Key });
+        receipt.Property(r => r.Result).HasColumnType("jsonb");
         model.Entity<Confirmation>().HasKey(c => new { c.OwnerId, c.Key });
         model.Entity<TransactionGate>().HasData(new TransactionGate { Id = 1 }, new TransactionGate { Id = 2 });
     }

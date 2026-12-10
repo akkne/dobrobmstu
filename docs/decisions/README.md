@@ -43,7 +43,7 @@
 | [Контекст и вызов локальной модели](0037-assistant-context-boundary.md) | 2026-12-10 |
 | [Каналы пользовательских уведомлений](0038-notification-channels.md) | 2026-12-10 |
 | [Таблица расписания и отписка в Telegram](0039-telegram-digest-table-unsubscribe.md) | 2026-12-10 |
-| [Задачи из AI-плана на «Обзоре»](0040-overview-study-plan.md) | 2026-12-09 |
+| [Задачи из AI-плана на «Главной»](0040-overview-study-plan.md) | 2026-12-09 |
 | [Вкладка «Университет» в доке](0041-university-dock.md) | 2026-12-09 |
 | [Меню профиля и настройки](0042-account-navigation.md) | 2026-12-09 |
 | [Сценарии автономного портала](0043-offline-portal-workflows.md) | 2026-12-09 |
@@ -72,10 +72,25 @@
 | [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
 | [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
+| [Ревизии публикаций News и курсоры ленты](0069-news-core.md) | 2026-12-10 |
 | [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
+| [Мобильный клиент burmalstu](0069-burmalstu-mobile.md) | 2026-12-10 |
+| [Роль старосты и данные профиля](0074-representative-and-profile-details.md) | 2026-12-10 |
+| [Мобильная доставка событий Notifications](0072-mobile-push-delivery.md) | 2026-12-10 |
+| [Общие данные мобильного клиента и ЛКС](0073-shared-mobile-web-workspace.md) | 2026-12-10 |
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
 | [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
-| [Дедлайны и календарь на «Обзоре»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
-| [Лобби и управление звонком Burmalstu](0078-calling-workspace.md) | 2026-12-10 |
+| [News Admin и публичный портал](0073-news-portal-web.md) | 2026-12-10 |
+| [Каталог литературы в AI Context](0074-ai-library-catalog.md) | 2026-12-10 |
+| [AI Call читает контекст по действующей SSO-сессии](0075-ai-call-current-context.md) | 2026-12-10 |
+| [Естественный язык для личного планирования](0076-ai-personal-planning.md) | 2026-12-10 |
+| [Дедлайны и календарь на «Главной»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
+| [Обращения с предварительной справкой AI](0078-support-service.md) | 2026-12-10 |
+| [Список задач в разделе «Учёба»](0079-study-task-list.md) | 2026-12-10 |
+| [Лобби и управление звонком Burmalstu](0080-calling-workspace.md) | 2026-12-10 |
+| [Перезапуск Docker Compose и общий образ PostgreSQL](0081-compose-restart-policy.md) | 2026-12-09 |
+| [Закрытое хранилище вложений News](0082-news-media.md) | 2026-12-10 |
+| [Внутреннее чтение AI Context, первоначальный прототип](0083-ai-context-http-reader.md) | 2026-12-10 |
+| [Тёмная палитра и название главной страницы портала](0085-portal-dark-palette.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

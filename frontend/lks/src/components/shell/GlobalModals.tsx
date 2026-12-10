@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveEventEditor } from "@/components/shared/LiveEventEditor";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -41,7 +42,7 @@ import {
   parseCalendarIcsImport,
   parseTasksJsonImport,
 } from "@/lib/domain/exchange";
-import { KIND_LABELS, TASK_PRIORITIES, tr, word } from "@/lib/i18n/dictionaries";
+import { KIND_LABELS, SCREEN_TITLES, TASK_PRIORITIES, tr, word } from "@/lib/i18n/dictionaries";
 import {
   addDays,
   clock,
@@ -345,7 +346,7 @@ export function GlobalModals() {
       title = tr(lang, "Поиск по порталу", "Search portal");
       const needle = portalQuery.trim().toLowerCase();
       const navMatches = [
-        ["/", tr(lang, "Обзор", "Overview")],
+        ["/", word(lang, SCREEN_TITLES.overview)],
         ["/calendar", tr(lang, "Календарь", "Calendar")],
         ["/study", tr(lang, "Учёба", "Study")],
         ["/ai", "AI"],
@@ -723,8 +724,8 @@ export function GlobalModals() {
               setFormError(tr(lang, "Заполните обязательные поля.", "Fill in the required fields."));
               return;
             }
-            saveNote({ id: existing?.id, title: nTitle, subtitle: sub, text });
-            resetAndClose();
+            void saveNote({ id: existing?.id, title: nTitle, subtitle: sub, text })
+              .then((id) => { if (id) resetAndClose(); });
           }}
         >
           <label className="grid gap-1 text-[13px] text-ink-secondary">
@@ -802,6 +803,10 @@ export function GlobalModals() {
       title = isGroup
         ? tr(lang, "Событие группы", "Group event")
         : tr(lang, "Личное событие", "Personal event");
+      if (!isGroup && portal.authMode === "live" && portal.ssoUser) {
+        body = <LiveEventEditor key={portal.ssoUser.id} onClose={resetAndClose} />;
+        break;
+      }
       body = (
         <form
           className="grid gap-3"
@@ -899,6 +904,11 @@ export function GlobalModals() {
     }
 
     case "event-details": {
+      if (portal.authMode === "live" && portal.ssoUser && modalId) {
+        title = tr(lang, "Личное событие", "Personal event");
+        body = <LiveEventEditor key={`${portal.ssoUser.id}:${modalId}`} id={modalId} onClose={resetAndClose} />;
+        break;
+      }
       const ev = events.find((item) => item.id === modalId);
       title = ev?.title ?? "";
       body = ev ? (

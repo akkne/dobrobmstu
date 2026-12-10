@@ -41,20 +41,46 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     expect(errors).toEqual([]);
   });
 
-  test("switches RU/EN language and Light/Dark themes across navigation", async ({ page }) => {
+  test("uses the selected theme and the translated home name across the portal", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
+    const html = page.locator("html");
+    const nav = page.getByRole("navigation", { name: /Основная навигация|Main navigation/ });
     await expect(page.getByRole("heading", { name: /Привет/ })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Главная", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Burmalstu, Главная" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+    await page.getByRole("button", { name: /Переключить тему/i }).click();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(4, 7, 12)");
+
+    await page.getByRole("button", { name: "Поиск по порталу", exact: true }).click();
+    const search = page.getByRole("dialog", { name: "Поиск по порталу" });
+    await search.getByRole("searchbox", { name: "Название занятия или раздела" }).fill("Главная");
+    await expect(search.getByRole("button", { name: "Главная", exact: true })).toBeVisible();
+    await expect(page.locator(".bg-scrim")).toHaveCSS("background-color", "rgba(3, 7, 13, 0.72)");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: /Переключить язык/i }).click();
+    await expect(html).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { name: /Hi,/ })).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Burmalstu, Home" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Toggle color theme|Переключить тему/i }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-    await page.getByRole("link", { name: "Study" }).click();
-    await expect(page).toHaveURL(/\/study$/);
+    await nav.getByRole("link", { name: "Study", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
+    const addTask = page.getByRole("button", { name: "Add task" });
+    await expect(addTask).toHaveCSS("background-color", "rgb(180, 215, 233)");
+    await expect(addTask).toHaveCSS("color", "rgb(16, 29, 40)");
+
+    await page.getByRole("button", { name: "Search portal", exact: true }).click();
+    const englishSearch = page.getByRole("dialog", { name: "Search portal" });
+    await englishSearch.getByRole("searchbox", { name: "Class or section name" }).fill("Home");
+    await englishSearch.getByRole("button", { name: "Home", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /Hi,/ })).toBeVisible();
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(html).toHaveAttribute("lang", "en");
   });
 
   test("overview puts compact deadlines and the day calendar in the first row", async ({ page, isMobile }) => {
@@ -142,15 +168,49 @@ test.describe("Burmalstu LKS Portal E2E", () => {
   test("task creation, completion toggle, and AI workload plan apply/remove", async ({ page }) => {
     await page.goto("/study");
 
+    const tasks = page.getByRole("region", { name: "Задачи", exact: true });
+    const workload = page.getByRole("region", { name: "Распределение нагрузки", exact: true });
+    await expect(tasks.getByRole("button", { name: "Предстоит 3" })).toHaveAttribute("aria-pressed", "true");
+    await expect(tasks.getByRole("checkbox", { name: "Скачать расписание" })).toHaveCount(0);
+    await tasks.getByRole("button", { name: "Выполнено 1", exact: true }).click();
+    await expect(tasks.getByRole("checkbox", { name: "Скачать расписание" })).toBeChecked();
+
     await page.getByRole("button", { name: /Добавить задачу/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
+    await expect(dialog.getByText("Заполните обязательные поля.")).toBeVisible();
+    const deadline = await dialog.getByLabel("Срок сдачи").inputValue();
     await dialog.getByLabel(/Название/).fill("Лаба по архитектуре");
     await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
 
-    await expect(page.getByText("Лаба по архитектуре").first()).toBeVisible();
+    const added = tasks.getByRole("checkbox", { name: "Лаба по архитектуре" });
+    await expect(added).not.toBeChecked();
+    await expect(tasks.locator("time").first()).toHaveAttribute("datetime", deadline);
+    await expect(workload.getByText("Выполнено 1 из 5")).toBeVisible();
+    await added.press("Space");
+    await expect(tasks.getByRole("button", { name: "Предстоит 3" })).toBeFocused();
+    await expect(workload.getByText("Выполнено 2 из 5")).toBeVisible();
+    await expect(added).toHaveCount(0);
 
-    await page.goto("/planner");
+    await page.getByRole("button", { name: "Переключить язык" }).click();
+    const tasksEn = page.getByRole("region", { name: "Tasks", exact: true });
+    await tasksEn.getByRole("button", { name: "Completed 2", exact: true }).click();
+    await expect(tasksEn.getByRole("list")).toHaveCount(1);
+    const completed = tasksEn.getByRole("checkbox", { name: "Лаба по архитектуре" });
+    await expect(completed).toBeChecked();
+    await completed.press("Space");
+    await tasksEn.getByRole("button", { name: "Upcoming 4", exact: true }).click();
+    await tasksEn.getByRole("button", { name: /Edit task.*Лаба по архитектуре/ }).click();
+    await expect(dialog.getByLabel("Title")).toHaveValue("Лаба по архитектуре");
+    await dialog.getByLabel("Title").clear();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Fill in the required fields.")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: "Open planner" }).click();
+    await expect(page).toHaveURL(/\/planner$/);
+    await page.getByRole("button", { name: "Switch interface language" }).click();
     await page.getByRole("button", { name: /Добавить в календарь/ }).click();
     const preview = page.getByRole("dialog");
     await expect(preview).toBeVisible();
@@ -162,7 +222,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("button", { name: /Добавить в календарь/ })).toBeVisible();
   });
 
-  test("AI quick question, source navigation, and ticket draft workflow", async ({ page }) => {
+  test("AI quick question, source navigation, and support sign-in", async ({ page }) => {
     await page.goto("/ai");
 
     await page.getByRole("button", { name: /Когда следующая пара/ }).click();
@@ -177,13 +237,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
 
     await page.goto("/tickets");
-    await page.getByLabel(/Местоположение/).fill("Главный корпус, 322к");
-    await page.getByLabel(/Что нужно сделать/).fill("Не включается проектор на паре");
-    await page.getByRole("button", { name: /Предпросмотр черновика/ }).click();
-
-    await expect(page.getByText("Предпросмотр черновика")).toBeVisible();
-    await page.getByRole("button", { name: /Подтвердить и отправить/ }).click();
-    await expect(page.getByText("Не включается проектор на паре").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Войти", exact: true })).toHaveAttribute("href", "/auth#returnTo=%2Ftickets");
   });
 
   test("messenger chat selection and outgoing message", async ({ page }) => {

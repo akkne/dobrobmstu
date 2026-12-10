@@ -7,16 +7,20 @@ import {
   askLiveAssistant,
   cancelBookingRequestApi,
   createBookingRequestApi,
-  createTicketApi,
   decideBookingRequestApi,
   fetchBookingRequestApi,
   fetchGroupSchedule,
   fetchGroups,
   listBookingRequests,
-  listTicketsApi,
   selectAcademicGroup,
 } from "@/lib/api/portal";
-import { fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
+import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
+import { markThreadRead, postMessage, readHistory, readThreads } from "@/lib/api/messages";
+import {
+  bookmarkNote, markTask, readEvents, readNotes, readTasks, removeWorkspaceRecord,
+  writeEvent, writeNote, writeTask, type WorkspaceOptions,
+} from "@/lib/api/workspace";
+import { listSupportTickets, serviceName } from "@/lib/api/support";
 import {
   ALTERNATIVE_LESSONS,
   DEMO_GROUPS,
@@ -157,6 +161,8 @@ export interface PortalStateValue {
   plan: ReturnType<typeof computeStudyPlan>;
   plannerPrefs: PlannerPrefs;
   events: CalendarEvent[];
+  personalCalendarRevision: number;
+  refreshPersonalCalendar: () => void;
   bookings: BookingRecord[];
   retakes: RetakeRecord[];
   groupPosts: GroupPost[];
@@ -200,12 +206,12 @@ export interface PortalStateValue {
   deleteEvent: (eventId: string) => void;
   // Notes
   setSelectedNoteId: (noteId: string) => void;
-  saveNote: (payload: { id?: string; title: string; subtitle: string; text: string }) => string;
+  saveNote: (payload: { id?: string; title: string; subtitle: string; text: string }) => Promise<string | null>;
   deleteNote: (noteId: string) => void;
   toggleNoteBookmark: (noteId: string) => void;
   // Messages
   setSelectedContactId: (contactId: string) => void;
-  sendMessage: (contactId: string, text: string, attachment?: Attachment) => void;
+  sendMessage: (contactId: string, text: string, attachment?: Attachment) => Promise<boolean>;
   // AI
   askPrompt: (promptIndex: number, promptPair: [string, string]) => void;
   askCustomQuestion: (question: string) => Promise<void>;
@@ -223,7 +229,7 @@ export interface PortalStateValue {
   addGroupPost: (title: string) => void;
   saveMeeting: (lessonId: string, url: string) => void;
   toggleMeetingStarted: (lessonId: string, started: boolean) => void;
-  submitTicket: (input: { service: string; location: string; description: string }) => Promise<void>;
+  refreshSupportSummary: () => void;
   setTeamFilter: (filter: { skill: string; interest: string; field: string }) => void;
   // Profile / Exchange / Auth
   saveProfileInfo: (info: ProfileInfo) => void;
@@ -278,6 +284,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     end: "20:00",
     weekends: true,
   });
+  const [personalCalendarRevision, setPersonalCalendarRevision] = useState(0);
+  const refreshPersonalCalendar = useCallback(() => setPersonalCalendarRevision(version => version + 1), []);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [retakes, setRetakes] = useState<RetakeRecord[]>([]);
@@ -614,6 +622,102 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const ssoUserId = ssoUser?.id ?? null;
 
+  const workspaceSequence = useRef({ tasks: 0, notes: 0, events: 0, threads: 0, messages: 0 });
+  const workspaceWrites = useRef({ tasks: 0, notes: 0, events: 0, threads: 0, messages: 0 });
+  type WorkspaceSection = keyof typeof workspaceSequence.current;
+
+  const runWorkspace = useCallback(async <T,>(
+    section: WorkspaceSection, load: (options: WorkspaceOptions) => Promise<T>,
+    commit: (value: T) => void, write = true,
+  ): Promise<boolean> => {
+    const epoch = sessionEpochRef.current;
+    const signal = sessionAbortRef.current?.signal;
+    if (!write && workspaceWrites.current[section]) return false;
+    const sequence = ++workspaceSequence.current[section];
+    if (write) ++workspaceWrites.current[section];
+    try {
+      const value = await load({ lang, signal });
+      if (epoch !== sessionEpochRef.current || signal?.aborted || (!write && sequence !== workspaceSequence.current[section])) return false;
+      commit(value);
+      return true;
+    } catch (error) {
+      if (epoch === sessionEpochRef.current && !signal?.aborted) {
+        announce(mapApiErrorMessage(error instanceof PortalApiError ? error.code : "unavailable", lang));
+      }
+      return false;
+    } finally {
+      if (write) --workspaceWrites.current[section];
+    }
+  }, [announce, lang]);
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId) return;
+    let active = true;
+    const refresh = () => {
+      void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);
+      void runWorkspace("notes", readNotes, (data) => {
+        if (!active) return;
+        setNotes(data);
+        setSelectedNoteId((id) => data.some((note) => note.id === id) ? id : data[0]?.id ?? "");
+      }, false);
+      void runWorkspace("events", (options) => readEvents(group, options),
+        (data) => { if (active) setEvents(data); }, false);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, [authMode, group, runWorkspace, ssoUserId]);
+
+
+  const liveThreadSelected = contacts.some((item) => item.id === selectedContactId);
+  const messageAttempt = useRef<{ epoch: number; draft: string; id: string } | null>(null);
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId) return;
+    let active = true;
+    const refresh = () => {
+      void runWorkspace("threads", readThreads, (threads) => {
+        if (!active) return;
+        setContacts((previous) => threads.map((item) => ({
+          ...item, messages: previous.find((row) => row.id === item.id)?.messages ?? [],
+        })));
+        setSelectedContactId((id) => threads.some((item) => item.id === id) ? id : threads[0]?.id ?? "");
+      }, false);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, [authMode, ssoUserId, runWorkspace]);
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId || !selectedContactId || !liveThreadSelected) return;
+    let active = true;
+    const refresh = () => {
+      void runWorkspace("messages", (options) => readHistory(selectedContactId, options), (messages) => {
+        if (active) setContacts((threads) => threads.map((item) => item.id === selectedContactId ? { ...item, messages } : item));
+      }, false);
+    };
+    refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 12000);
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [authMode, ssoUserId, selectedContactId, runWorkspace, liveThreadSelected]);
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId) return;
+    const controller = new AbortController();
+    const epoch = sessionEpochRef.current;
+    const refresh = () => {
+      void fetchProfileDetails(lang, controller.signal).then((details) => {
+        if (controller.signal.aborted || epoch !== sessionEpochRef.current) return;
+        setProfileInfo((prev) => ({ ...prev, email: details.contactEmail ?? "", avatar: details.avatar ?? "" }));
+      }).catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { controller.abort(); window.removeEventListener("focus", refresh); };
+  }, [authMode, ssoUserId, lang]);
+
+
   // Fetch accessible groups for authenticated user
   useEffect(() => {
     if (authMode !== "live" || !ssoUserId) return;
@@ -675,7 +779,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authMode, ssoUserId, groupsState.status, group, day, view, scheduleRetryToken, loadLiveSchedule]);
 
-  // Sync bookings and tickets in live mode
+  // Sync bookings in live mode.
   useEffect(() => {
     if (authMode !== "live" || !ssoUserId) return;
     const epoch = sessionEpochRef.current;
@@ -701,17 +805,35 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
-    listTicketsApi(langRef.current, ctrl.signal)
-      .then((res) => {
-        if (epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
-        setTickets(res.items);
-      })
-      .catch(() => {});
-
     return () => {
       ctrl.abort();
     };
   }, [authMode, ssoUserId]);
+
+  const [supportSummaryVersion, setSupportSummaryVersion] = useState(0);
+  const refreshSupportSummary = useCallback(() => setSupportSummaryVersion((value) => value + 1), []);
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId) return;
+    const epoch = sessionEpochRef.current;
+    const ctrl = new AbortController();
+    listSupportTickets(lang, null, ctrl.signal)
+      .then(({ items }) => {
+        if (epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
+        setTickets(items.flatMap((item) => item.status === "kept" ? [{
+          id: item.id,
+          service: serviceName(item.service, lang),
+          location: item.location ?? "",
+          description: item.description ?? "",
+          createdAt: item.createdAt,
+          status: "pending" as const,
+        }] : []));
+      })
+      .catch(() => {
+        if (epoch === sessionEpochRef.current && !ctrl.signal.aborted) setTickets([]);
+      });
+    return () => ctrl.abort();
+  }, [authMode, ssoUserId, lang, supportSummaryVersion]);
 
   const scheduleLoading =
     authChecking ||
@@ -883,14 +1005,33 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTask = useCallback(
     (taskId: string, done: boolean) => {
+      if (authMode === "live") {
+        const current = tasks.find((item) => item.id === taskId);
+        if (!current) return;
+        void runWorkspace("tasks", (options) => markTask(taskId, done, current.revision, options), (task) => {
+          setTasks((items) => items.map((item) => item.id === task.id ? task : item));
+          if (done) setPlacedRaw((items) => items.filter((item) => item.taskId !== task.id));
+        });
+        return;
+      }
       setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, done } : t)));
       announce(tr(lang, "Нагрузка пересчитана", "Workload updated"));
     },
-    [lang, announce],
+    [authMode, tasks, runWorkspace, lang, announce],
   );
 
   const saveTask = useCallback(
     (payload: Omit<PortalTask, "id" | "done"> & { id?: string; ownerGroup?: string }) => {
+      if (authMode === "live") {
+        const current = tasks.find((item) => item.id === payload.id);
+        const ownerGroup = payload.ownerGroup ? ssoUser?.leadGroupId ?? payload.ownerGroup : undefined;
+        void runWorkspace("tasks", (options) => writeTask({ ...payload, ownerGroup, revision: current?.revision }, options), (task) => {
+          setTasks((items) => current ? items.map((item) => item.id === task.id ? task : item) : [...items, task]);
+          setPlacedRaw((items) => items.filter((item) => item.taskId !== task.id));
+          announce(tr(lang, "Задача сохранена", "Task saved"));
+        });
+        return;
+      }
       if (payload.id) {
         setTasks((prev) =>
           prev.map((t) =>
@@ -930,16 +1071,24 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         announce(tr(lang, "Задача добавлена", "Task added"));
       }
     },
-    [tasks.length, lang, announce],
+    [authMode, ssoUser, tasks, runWorkspace, lang, announce],
   );
 
   const deleteTask = useCallback(
     (taskId: string) => {
+      if (authMode === "live") {
+        void runWorkspace("tasks", (options) => removeWorkspaceRecord("tasks", taskId, options), () => {
+          setTasks((items) => items.filter((task) => task.id !== taskId));
+          setPlacedRaw((items) => items.filter((slot) => slot.taskId !== taskId));
+          announce(tr(lang, "Задача удалена", "Task deleted"));
+        });
+        return;
+      }
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
       setPlacedRaw((prev) => prev.filter((slot) => slot.taskId !== taskId));
       announce(tr(lang, "Задача удалена", "Task deleted"));
     },
-    [lang, announce],
+    [authMode, runWorkspace, lang, announce],
   );
 
   const applyPlan = useCallback(() => {
@@ -968,23 +1117,48 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const addEvent = useCallback(
     (ev: Omit<CalendarEvent, "id">) => {
+      if (authMode === "live") {
+        const input = ev.kind === "groupEvent" ? { ...ev, group: ssoUser?.leadGroupId ?? ev.group } : ev;
+        void runWorkspace("events", (options) => writeEvent(input, options), (event) => {
+          setEvents((items) => [...items, event]);
+          announce(tr(lang, "Событие добавлено в календарь", "Event added to Calendar"));
+        });
+        return;
+      }
       const id = `evt-${Date.now()}`;
       setEvents((prev) => [...prev, { ...ev, id }]);
       announce(tr(lang, "Событие добавлено в календарь", "Event added to Calendar"));
     },
-    [lang, announce],
+    [authMode, ssoUser, runWorkspace, lang, announce],
   );
 
   const deleteEvent = useCallback(
     (eventId: string) => {
+      if (authMode === "live") {
+        void runWorkspace("events", (options) => removeWorkspaceRecord("events", eventId, options), () => {
+          setEvents((items) => items.filter((event) => event.id !== eventId));
+          announce(tr(lang, "Событие удалено", "Event deleted"));
+        });
+        return;
+      }
       setEvents((prev) => prev.filter((e) => e.id !== eventId));
       announce(tr(lang, "Событие удалено", "Event deleted"));
     },
-    [lang, announce],
+    [authMode, runWorkspace, lang, announce],
   );
 
   const saveNote = useCallback(
-    (payload: { id?: string; title: string; subtitle: string; text: string }) => {
+    async (payload: { id?: string; title: string; subtitle: string; text: string }) => {
+      if (authMode === "live") {
+        let savedId: string | null = null;
+        await runWorkspace("notes", (options) => writeNote(payload, options), (note) => {
+          savedId = note.id;
+          setNotes((items) => payload.id ? items.map((item) => item.id === note.id ? note : item) : [note, ...items]);
+          setSelectedNoteId(note.id);
+          announce(tr(lang, "Заметка сохранена", "Note saved"));
+        });
+        return savedId;
+      }
       if (payload.id) {
         setNotes((prev) =>
           prev.map((n) =>
@@ -1005,11 +1179,20 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       announce(tr(lang, "Заметка сохранена", "Note saved"));
       return id;
     },
-    [lang, announce],
+    [authMode, runWorkspace, lang, announce],
   );
 
   const deleteNote = useCallback(
     (noteId: string) => {
+      if (authMode === "live") {
+        void runWorkspace("notes", (options) => removeWorkspaceRecord("notes", noteId, options), () => {
+          const next = notes.filter((item) => item.id !== noteId);
+          setNotes((items) => items.filter((item) => item.id !== noteId));
+          setSelectedNoteId((id) => id === noteId ? next[0]?.id ?? "" : id);
+          announce(tr(lang, "Заметка удалена", "Note deleted"));
+        });
+        return;
+      }
       setNotes((prev) => {
         const next = prev.filter((n) => n.id !== noteId);
         if (selectedNoteId === noteId) {
@@ -1019,22 +1202,49 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       });
       announce(tr(lang, "Заметка удалена", "Note deleted"));
     },
-    [selectedNoteId, lang, announce],
+    [authMode, runWorkspace, notes, selectedNoteId, lang, announce],
   );
 
   const toggleNoteBookmark = useCallback((noteId: string) => {
+    if (authMode === "live") {
+      const current = notes.find((item) => item.id === noteId);
+      if (!current) return;
+      void runWorkspace("notes", (options) => bookmarkNote(noteId, !current.saved, options),
+        (note) => setNotes((items) => items.map((item) => item.id === note.id ? note : item)));
+      return;
+    }
     setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, saved: !n.saved } : n)));
-  }, []);
+  }, [authMode, notes, runWorkspace]);
 
   const selectContact = useCallback((contactId: string) => {
     setSelectedContactId(contactId);
-    setContacts((prev) =>
-      prev.map((c) => (c.id === contactId && c.unread ? { ...c, unread: false } : c)),
-    );
-  }, []);
+    const clearUnread = () => setContacts((items) =>
+      items.map((item) => item.id === contactId && item.unread ? { ...item, unread: false } : item));
+    if (authMode === "live") {
+      void runWorkspace("threads", (options) => markThreadRead(contactId, options), clearUnread);
+    } else {
+      clearUnread();
+    }
+  }, [authMode, runWorkspace]);
 
   const sendMessage = useCallback(
-    (contactId: string, text: string, attachment?: Attachment) => {
+    async (contactId: string, text: string, attachment?: Attachment) => {
+      if (authMode === "live") {
+        const epoch = sessionEpochRef.current;
+        const draft = JSON.stringify([contactId, text, attachment]);
+        if (messageAttempt.current?.draft !== draft || messageAttempt.current.epoch !== epoch) {
+          messageAttempt.current = { epoch, draft, id: crypto.randomUUID() };
+        }
+        const messageId = messageAttempt.current.id;
+        return runWorkspace("messages", (options) => postMessage(contactId, messageId, text, attachment, options), (message) => {
+          messageAttempt.current = null;
+          setContacts((items) => items.map((item) => item.id !== contactId ? item : {
+            ...item, unread: false, preview: message.preview ?? "", time: message.time,
+            messages: item.messages.some((row) => row.id === message.id) ? item.messages : [...item.messages, message],
+          }));
+          announce(tr(lang, "Сообщение отправлено", "Message sent"));
+        });
+      }
       const time = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Europe/Moscow",
         hour: "2-digit",
@@ -1063,8 +1273,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         ),
       );
       announce(tr(lang, "Сообщение добавлено в диалог", "Message added to the conversation"));
+      return true;
     },
-    [lang, announce],
+    [authMode, runWorkspace, lang, announce],
   );
 
   const askPrompt = useCallback(
@@ -1113,7 +1324,20 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           ) {
             return;
           }
-          // Fall back to deterministic contextual engine only for the active session
+          const message = err instanceof PortalApiError
+            ? mapApiErrorMessage(err.code, langRef.current, err.message)
+            : tr(langRef.current, "Помощник недоступен. Повторите запрос.", "The assistant is unavailable. Try again.");
+          setAiHistory((prev) => [
+            ...prev.slice(-19),
+            {
+              id: `ai-${Date.now()}`,
+              question: clean,
+              promptIndex: 4,
+              liveReply: { text: message, sources: [], action: null },
+            },
+          ]);
+          announce(message);
+          return;
         }
       }
       setAiHistory((prev) => [
@@ -1460,40 +1684,26 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [lang, announce],
   );
 
-  const submitTicket = useCallback(
-    async (input: { service: string; location: string; description: string }) => {
-      if (authMode === "live" && ssoUser) {
-        try {
-          const created = await createTicketApi(input, lang);
-          setTickets((prev) => [created, ...prev]);
-          announce(tr(lang, "Обращение отправлено", "Support request submitted"));
-          return;
-        } catch {
-          // fallback to local if portal service unavailable
-        }
-      }
-      setTickets((prev) => [
-        {
-          id: `tkt-${Date.now()}`,
-          service: input.service,
-          location: input.location,
-          description: input.description,
-          status: "pending",
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      announce(tr(lang, "Обращение отправлено", "Support request submitted"));
-    },
-    [authMode, ssoUser, lang, announce],
-  );
-
   const saveProfileInfo = useCallback(
     (info: ProfileInfo) => {
-      setProfileInfo(info);
-      announce(tr(lang, "Профиль сохранён", "Profile saved"));
+      const success = () => {
+        setProfileInfo(info);
+        announce(tr(lang, "Профиль сохранён", "Profile saved"));
+      };
+      if (authMode !== "live") {
+        success();
+        return;
+      }
+      const epoch = sessionEpochRef.current;
+      void updateProfileDetails(info.email, info.avatar, lang).then(() => {
+        if (epoch === sessionEpochRef.current) success();
+      }).catch((error: unknown) => {
+        if (epoch === sessionEpochRef.current) {
+          announce(mapApiErrorMessage(error instanceof PortalApiError ? error.code : "unavailable", lang));
+        }
+      });
     },
-    [lang, announce],
+    [authMode, lang, announce],
   );
 
   const importTasksBatch = useCallback(
@@ -1671,6 +1881,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     plan,
     plannerPrefs,
     events,
+    personalCalendarRevision,
+    refreshPersonalCalendar,
     bookings,
     retakes,
     groupPosts,
@@ -1726,7 +1938,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     addGroupPost,
     saveMeeting,
     toggleMeetingStarted,
-    submitTicket,
+    refreshSupportSummary,
     setTeamFilter,
     saveProfileInfo,
     importTasksBatch,

@@ -4,7 +4,7 @@ export type Request = (path: string, init?: RequestInit) => Promise<Response>;
 export type Person = {
   id: string;
   displayName: string;
-  role: "student" | "teacher" | "admin";
+  role: "student" | "teacher" | "lead" | "admin";
 };
 export type Room = {
   id: string;
@@ -46,7 +46,7 @@ export function person(v: unknown): Person {
     record(v) &&
     id(v.id) &&
     str(v.displayName) &&
-    (v.role === "student" || v.role === "teacher" || v.role === "admin")
+    (v.role === "student" || v.role === "lead" || v.role === "teacher" || v.role === "admin")
   )
     return { id: v.id, displayName: v.displayName, role: v.role };
   throw new ApiError("bad_response");

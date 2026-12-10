@@ -6,7 +6,7 @@ import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
-import { tr } from "@/lib/i18n/dictionaries";
+import { SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 
@@ -27,7 +27,7 @@ export function NotesView() {
       <PageHeader
         title={tr(lang, "Заметки", "Notes")}
         backHref="/"
-        backLabel={tr(lang, "Обзор", "Overview")}
+        backLabel={word(lang, SCREEN_TITLES.overview)}
         actions={
           <PrimaryPill onClick={() => openDialog("new-note")}>
             <Plus className="h-4 w-4" aria-hidden="true" />

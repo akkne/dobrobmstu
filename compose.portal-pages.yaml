@@ -1,0 +1,24 @@
+services:
+  portal-pages:
+    build:
+      context: ./frontend
+      dockerfile: static-pages/Dockerfile
+    restart: unless-stopped
+    networks: [sso-api]
+    environment:
+      PORTAL_API_ORIGIN: http://api-gateway:8080
+      PORTAL_ACCOUNT_URL: ${PORTAL_ACCOUNT_URL:-http://localhost:3000/auth}
+    depends_on:
+      api-gateway:
+        condition: service_started
+  portal-edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks: [sso-api]
+    ports:
+      - "127.0.0.1:${PORTAL_PAGES_PORT:-8008}:8080"
+    volumes:
+      - ./frontend/static-pages/infra/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      portal-pages:
+        condition: service_started

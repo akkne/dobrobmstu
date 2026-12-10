@@ -1,9 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Loader2, LogOut, Plus } from "lucide-react";
 import { IntegrationDayEvents } from "@/components/integrations/IntegrationEvents";
+import { LiveCalendarAgenda } from "@/components/shared/LiveCalendarAgenda";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { MiniCalendar, MonthGrid } from "@/components/shared/MiniCalendar";
 import { PlanPanel } from "@/components/shared/PlanPanel";
@@ -15,6 +17,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { computeCalendarEventsForDay, type CalendarTimelineItem } from "@/lib/domain/calendar";
+import { localDate } from "@/lib/domain/personal-calendar";
 import { COMPACT_TITLES, DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
 import { CALENDAR_VIEWS, KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import {
@@ -59,6 +62,21 @@ export function CalendarView() {
     retrySchedule,
     signOut,
   } = usePortal();
+
+  const live = authMode === "live" && ssoUser !== null;
+  const today = live ? localDate(new Date()) : TODAY;
+  const initializedAccount = useRef<string | null>(null);
+  useEffect(() => {
+    if (!live || !ssoUser || initializedAccount.current === ssoUser.id) return;
+    initializedAccount.current = ssoUser.id;
+    const requested = new URLSearchParams(window.location.search).get("date");
+    if (requested && validDate(requested)) {
+      selectDay(requested);
+      setView("day");
+    } else if (day === TODAY && today !== TODAY) {
+      selectDay(today);
+    }
+  }, [live, ssoUser, day, today, selectDay, setView]);
 
   const title =
     view === "year"
@@ -305,6 +323,11 @@ export function CalendarView() {
                 onChange={(e) => {
                   const next = e.target.value;
                   if (validDate(next)) {
+                    if (live) {
+                      const url = new URL(window.location.href);
+                      url.searchParams.delete("date");
+                      window.history.replaceState(window.history.state, "", url);
+                    }
                     selectDay(next);
                     if (view !== "day") setView("day");
                   }
@@ -322,7 +345,14 @@ export function CalendarView() {
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </RoundButton>
-              <GlassPill onClick={() => selectDay(TODAY)}>
+              <GlassPill onClick={() => {
+                if (live) {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete("date");
+                  window.history.replaceState(window.history.state, "", url);
+                }
+                selectDay(today);
+              }}>
                 {tr(lang, "Сегодня", "Today")}
               </GlassPill>
               <RoundButton
@@ -347,7 +377,9 @@ export function CalendarView() {
             />
           </div>
 
-          {scheduleLoading ? (
+          {live && ssoUser && (view === "day" || view === "week") ? (
+            <LiveCalendarAgenda key={ssoUser.id} account={ssoUser.id} day={day} week={view === "week"} />
+          ) : !live && scheduleLoading ? (
             <div
               role="status"
               aria-live="polite"
@@ -356,7 +388,7 @@ export function CalendarView() {
               <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
               <span>{tr(lang, "Загрузка расписания…", "Loading schedule…")}</span>
             </div>
-          ) : scheduleError ? (
+          ) : !live && scheduleError ? (
             <div
               role="alert"
               aria-live="assertive"
@@ -372,14 +404,6 @@ export function CalendarView() {
               </div>
               <GlassPill onClick={retrySchedule}>{tr(lang, "Повторить", "Retry")}</GlassPill>
             </div>
-          ) : authMode === "live" && groupsState.status === "ready" && groupOptions.length === 0 ? (
-            <p role="status" className="mt-4 glass-inset rounded-[14px] p-4 text-[13px] text-ink-muted">
-              {tr(
-                lang,
-                "Для этого аккаунта нет доступных учебных групп.",
-                "No study groups are available for this account.",
-              )}
-            </p>
           ) : view === "year" ? (
             <div className="mt-4 grid grid-cols-3 gap-2">
               {Array.from({ length: 12 }, (_, idx) => {
@@ -454,7 +478,7 @@ export function CalendarView() {
                         </span>
                         <b
                           className={`tabular-num grid h-7 w-7 place-items-center rounded-full text-[14px] ${
-                            isToday ? "bg-accent-cta text-white" : "text-ink"
+                            isToday ? "bg-accent-cta text-accent-cta-ink" : "text-ink"
                           }`}
                         >
                           {dayNum(colDay)}
@@ -579,7 +603,7 @@ export function CalendarView() {
         </GlassPanel>
 
         <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-1 items-start">
-          <PlanPanel />
+          {live ? <GlassPanel><Link className="underline" href="/planner">{tr(lang, "Распределение нагрузки", "Workload planning")}</Link></GlassPanel> : <PlanPanel />}
           {authMode === "live" && ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
           <GlassPanel aria-label={tr(lang, "Выбрать дату", "Select date")}>
             <MiniCalendar
