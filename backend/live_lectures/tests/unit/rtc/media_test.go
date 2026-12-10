@@ -39,7 +39,7 @@ func TestDescription(t *testing.T) {
 		{"oversize", "offer", offer + strings.Repeat("я", 33000), true, 413},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := (rtc.Description{Type: tc.kind, SDP: tc.sdp}).Validate(tc.host)
+			err := (rtc.Description{Type: tc.kind, SDP: tc.sdp}).Validate(tc.host, rtc.Audio)
 			if tc.status == 0 && err == nil {
 				return
 			}
@@ -48,6 +48,30 @@ func TestDescription(t *testing.T) {
 				t.Fatalf("expected %d, got %v", tc.status, err)
 			}
 		})
+	}
+}
+
+func TestVideoDescriptionAllowsOneTrackWithRTX(t *testing.T) {
+	const vp8 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97\r\na=rtpmap:96 VP8/90000\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\na=sendonly\r\na=ssrc-group:FID 42 43\r\na=ssrc:42 cname:video\r\na=ssrc:43 cname:video\r\n"
+	for _, source := range [...]rtc.Source{rtc.Camera, rtc.Screen} {
+		if err := (rtc.Description{Type: "offer", SDP: vp8}).Validate(true, source); err != nil {
+			t.Errorf("%s VP8 with RTX: %v", source, err)
+		}
+		h264 := strings.Replace(vp8, "VP8/90000", "H264/90000", 1)
+		if err := (rtc.Description{Type: "offer", SDP: h264}).Validate(true, source); err != nil {
+			t.Errorf("%s H264 with RTX: %v", source, err)
+		}
+		for _, invalid := range []string{
+			offer,
+			vp8 + "a=ssrc:44 cname:second\r\n",
+			vp8 + "a=ssrc-group:SIM 42 43\r\n",
+			vp8 + "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n",
+			strings.Replace(vp8, "VP8/90000", "AV1/90000", 1),
+		} {
+			if err := (rtc.Description{Type: "offer", SDP: invalid}).Validate(true, source); err == nil {
+				t.Errorf("%s accepted unsupported SDP: %q", source, invalid)
+			}
+		}
 	}
 }
 

@@ -195,7 +195,18 @@
   text-align: center;
 }
 
-.cameraPod {
+.videoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--stage-muted);
+}
+
+.videoPod {
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -205,7 +216,7 @@
   color: var(--stage-muted);
 }
 
-.cameraSurface {
+.videoSurface {
   width: min(100%, 640px);
   max-height: 48vh;
   aspect-ratio: 16 / 9;
@@ -214,8 +225,8 @@
   background: #101520;
 }
 
-.cameraSurface[hidden],
-.speaker:has(.cameraSurface:not([hidden])) .haloWrap {
+.videoSurface[hidden],
+.speaker:has(.videoSurface:not([hidden])) .haloWrap {
   display: none;
 }
 
