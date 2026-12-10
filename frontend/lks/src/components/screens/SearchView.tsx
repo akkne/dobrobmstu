@@ -17,7 +17,7 @@ export function SearchView() {
 
   const {
     lang,
-    availableGroups,
+    groupOptions,
     lessons,
     notes,
     selectGroup,
@@ -29,8 +29,14 @@ export function SearchView() {
   const needle = query.trim().toLowerCase();
 
   const matchedGroups = useMemo(
-    () => availableGroups.filter((g) => !needle || g.toLowerCase().includes(needle)),
-    [availableGroups, needle],
+    () =>
+      groupOptions.filter(
+        (g) =>
+          !needle ||
+          g.name.toLowerCase().includes(needle) ||
+          g.id.toLowerCase().includes(needle),
+      ),
+    [groupOptions, needle],
   );
 
   const matchedRooms = useMemo(
@@ -133,14 +139,14 @@ export function SearchView() {
             {matchedGroups.length ? (
               matchedGroups.map((g) => (
                 <button
-                  key={g}
+                  key={g.id}
                   type="button"
                   onClick={() => {
-                    void selectGroup(g).then(() => router.push("/calendar"));
+                    void selectGroup(g.id).then(() => router.push("/calendar"));
                   }}
                   className="btn-glass-pill"
                 >
-                  {g}
+                  {g.name}
                 </button>
               ))
             ) : (

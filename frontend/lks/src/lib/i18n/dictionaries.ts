@@ -132,7 +132,26 @@ export function mapApiErrorMessage(code: string, lang: Language, fallback?: stri
       "Idempotency key was reused with different parameters.",
     ],
     unauthorized: ["Сессия истекла. Войдите снова.", "Session expired. Please sign in again."],
+    invalid_session: ["Сессия истекла. Войдите снова.", "Session expired. Please sign in again."],
+    account_disabled: ["Учётная запись отключена.", "This account has been disabled."],
     forbidden: ["Недостаточно прав для этого действия.", "Action not permitted for your role."],
+    not_found: ["Запрошенные данные не найдены.", "The requested data was not found."],
+    revision_conflict: [
+      "Запись была изменена. Обновите данные и повторите действие.",
+      "The record was modified concurrently. Refresh and retry.",
+    ],
+    owner_unavailable: [
+      "Сервис данных временно недоступен.",
+      "The data service is temporarily unavailable.",
+    ],
+    unavailable: [
+      "Не удалось получить ответ от сервера.",
+      "Could not reach the server.",
+    ],
+    bad_response: [
+      "Сервер вернул некорректный ответ.",
+      "The server returned an invalid response.",
+    ],
     email_in_use: [
       "Этот email уже зарегистрирован.",
       "This email address is already registered.",
