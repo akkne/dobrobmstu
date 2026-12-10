@@ -382,8 +382,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           if (parsed.data.lang) initialLang = parsed.data.lang;
           if (parsed.data.theme) initialTheme = parsed.data.theme;
         }
-      } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-        initialTheme = "dark";
       }
     } catch {
       // keep memory defaults if storage unavailable

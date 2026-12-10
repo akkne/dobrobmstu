@@ -17,7 +17,7 @@ try {
   var saved = JSON.parse(localStorage.getItem("burmalstu.offline.v1") || localStorage.getItem("potok.offline.v1") || "null");
   var theme = (saved && (saved.theme === "dark" || saved.theme === "light"))
     ? saved.theme
-    : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    : "light";
   document.documentElement.dataset.theme = theme;
   if (saved && (saved.lang === "en" || saved.lang === "ru")) {
     document.documentElement.lang = saved.lang;

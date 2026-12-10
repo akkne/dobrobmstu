@@ -38,7 +38,7 @@ const dock = [
 ] as const;
 type Tab = (typeof dock)[number][0];
 
-const defaults = { lang: "ru", theme: "system", sounds: true, pushEnabled: false } satisfies Pick<AppSettings, "lang" | "theme" | "sounds" | "pushEnabled">;
+const defaults = { lang: "ru", theme: "light", sounds: true, pushEnabled: false } satisfies Pick<AppSettings, "lang" | "theme" | "sounds" | "pushEnabled">;
 type Appearance = Pick<AppSettings, "lang" | "theme" | "sounds" | "pushEnabled">;
 
 export function App() {
@@ -57,7 +57,7 @@ export function App() {
         const value = JSON.parse(raw);
         const next: Appearance = {
           lang: value.lang === "en" ? "en" : "ru",
-          theme: value.theme === "light" || value.theme === "dark" ? value.theme : "system",
+          theme: value.theme === "light" || value.theme === "dark" || value.theme === "system" ? value.theme : "light",
           sounds: value.sounds !== false,
           pushEnabled: value.pushEnabled === true,
         };
