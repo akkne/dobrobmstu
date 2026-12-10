@@ -38,6 +38,17 @@ public static class Endpoints
         member.AddEndpointFilter<AuthenticationFilter>();
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
+        member.MapGet(ApiRoutes.MyProfile + "/details", (Caller caller) =>
+            new ProfileDetails(caller.Account.ContactEmail, caller.Account.Avatar));
+        member.MapPatch(ApiRoutes.MyProfile + "/details", (ProfileDetailsInput input, Caller caller) =>
+        {
+            if (input.ContactEmail == null && input.Avatar == null) throw new AccountError(Failure.InvalidInput);
+            if (input.ContactEmail != null)
+                caller.Account.ContactEmail = input.ContactEmail.Length == 0 ? null : Rules.Email(input.ContactEmail);
+            if (input.Avatar != null)
+                caller.Account.Avatar = input.Avatar.Length == 0 ? null : Rules.Avatar(input.Avatar);
+            return new ProfileDetails(caller.Account.ContactEmail, caller.Account.Avatar);
+        });
         member.MapDelete(ApiRoutes.MyProfile, ([FromBody] DeleteInput input, Caller caller, IAccountService service) =>
         {
             service.Delete(caller.Account, input.Password);
@@ -62,7 +73,7 @@ public static class Endpoints
         var admin = member.MapGroup(ApiRoutes.AdminUsers);
         admin.AddEndpointFilter<AdminFilter>();
         admin.MapPost("", (CreateUserInput input, IAccountService service) =>
-            Results.Json(service.Register(input.Email, input.DisplayName, input.Password, input.Role), statusCode: StatusCodes.Status201Created));
+            Results.Json(service.Register(input.Email, input.DisplayName, input.Password, input.Role, input.LeadGroupId), statusCode: StatusCodes.Status201Created));
         admin.MapDelete(ApiRoutes.ById, async (Guid id, Caller caller, IAccountService service, CancellationToken ct) =>
         {
             await service.DeleteUserAsync(caller.Account, id, ct);
@@ -73,7 +84,7 @@ public static class Endpoints
         admin.MapGet(ApiRoutes.ById, async (Guid id, IAccountService service, CancellationToken ct) =>
             Profile.From(await service.GetUserAsync(id, ct)));
         admin.MapPatch(ApiRoutes.ById, (Guid id, AccessInput input, Caller caller, IAccountService service, CancellationToken ct) =>
-            service.SetAccessAsync(caller.Account, id, input.Role, input.Disabled, ct));
+            service.SetAccessAsync(caller.Account, id, input.Role, input.Disabled, ct, input.LeadGroupId));
     }
 
     private static async Task<IResult> RequestMailAsync(EmailInput input, IAccountRecovery service, MailPurpose purpose, CancellationToken ct)

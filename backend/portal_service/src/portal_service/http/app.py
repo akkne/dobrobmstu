@@ -209,6 +209,12 @@ def create_app(
 
     # --- Academic Directory ---
 
+    def require_group_representative(caller: Caller, group_id: str | None) -> None:
+        if caller.role != "lead" or not group_id or group_id != caller.lead_group_id:
+            raise ForbiddenError()
+        if cat.get_group(group_id) is None:
+            raise NotFoundError("Группа не найдена.", "Study group was not found.")
+
     @app.get("/api/v1/academic/me")
     def get_academic_me(caller: CallerDep) -> dict[str, object]:
         selected = store.get_selected_group(caller.id)
@@ -216,6 +222,7 @@ def create_app(
             "linkStatus": "linked",
             "personId": caller.id,
             "role": caller.role,
+            "leadGroupId": caller.lead_group_id,
             "selectedGroupId": selected,
             "groups": ["ИУ5-12/4", "ИУ5-12/5"],
         }
@@ -426,6 +433,8 @@ def create_app(
 
     @app.post("/api/v1/planner/tasks", status_code=201)
     def create_task(body: TaskCreateInput, caller: CallerDep) -> dict[str, object]:
+        if body.ownerGroup is not None:
+            require_group_representative(caller, body.ownerGroup)
         task = store.create_task(
             user_id=caller.id,
             title=body.title.strip(),
@@ -442,6 +451,9 @@ def create_app(
 
     @app.patch("/api/v1/planner/tasks/{task_id}")
     def patch_task(task_id: str, body: TaskPatchInput, caller: CallerDep) -> dict[str, object]:
+        current = store.get_task(task_id)
+        if current and current.owner_user_id == caller.id and current.owner_group:
+            require_group_representative(caller, current.owner_group)
         task = store.update_task(
             task_id=task_id,
             user_id=caller.id,
@@ -463,6 +475,9 @@ def create_app(
 
     @app.delete("/api/v1/planner/tasks/{task_id}", status_code=204)
     def delete_task(task_id: str, caller: CallerDep) -> Response:
+        current = store.get_task(task_id)
+        if current and current.owner_user_id == caller.id and current.owner_group:
+            require_group_representative(caller, current.owner_group)
         store.delete_task(task_id, caller.id)
         return Response(status_code=204)
 
@@ -512,6 +527,8 @@ def create_app(
 
     @app.post("/api/v1/planner/events", status_code=201)
     def create_event(body: EventCreateInput, caller: CallerDep) -> dict[str, object]:
+        if body.kind == "groupEvent":
+            require_group_representative(caller, body.groupId)
         if body.end <= body.start:
             raise ValidationError(
                 "Конец события должен быть позже начала.",
@@ -960,6 +977,7 @@ def create_app(
 
     @app.post("/api/v1/group-posts", status_code=201)
     def create_group_post(body: GroupPostCreateInput, caller: CallerDep) -> dict[str, object]:
+        require_group_representative(caller, body.groupId)
         p = store.create_group_post(
             user_id=caller.id,
             group_id=body.groupId,

@@ -8,6 +8,7 @@ export const userSchema = z.object({
   displayName: z.string(),
   email: z.string(),
   role: z.enum(["student", "lead", "teacher", "admin"]),
+  leadGroupId: z.string().nullish(),
 });
 export type User = z.infer<typeof userSchema>;
 

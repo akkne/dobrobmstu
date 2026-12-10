@@ -4,14 +4,15 @@ namespace Sso.Application;
 
 public sealed class AccountService(IAccounts store, IPasswords passwords, IAccountRecovery recovery) : IAccountService
 {
-    public Profile Register(string? address, string? name, string? password, Role role)
+    public Profile Register(string? address, string? name, string? password, Role role, string? leadGroupId = null)
     {
         var account = new Account
         {
             Email = Rules.Email(address),
             DisplayName = Rules.DisplayName(name),
             PasswordHash = passwords.Hash(Rules.NewPassword(password)),
-            Role = role
+            Role = role,
+            LeadGroupId = Rules.LeadGroup(role, leadGroupId)
         };
         store.Add(account);
         recovery.IssueVerification(account);
@@ -47,12 +48,13 @@ public sealed class AccountService(IAccounts store, IPasswords passwords, IAccou
         store.Remove(await GetUserAsync(id, ct));
     }
 
-    public async Task<Profile> SetAccessAsync(Account admin, Guid id, Role? role, bool? disabled, CancellationToken ct)
+    public async Task<Profile> SetAccessAsync(Account admin, Guid id, Role? role, bool? disabled, CancellationToken ct, string? leadGroupId = null)
     {
         if (id == admin.Id) throw new AccountError(Failure.Forbidden);
-        if (role is null && disabled is null) throw new AccountError(Failure.InvalidInput);
+        if (role is null && disabled is null && leadGroupId is null) throw new AccountError(Failure.InvalidInput);
         var target = await GetUserAsync(id, ct);
         target.Role = role ?? target.Role;
+        target.LeadGroupId = Rules.LeadGroup(target.Role, leadGroupId ?? (target.Role == Role.Lead ? target.LeadGroupId : null));
         target.Disabled = disabled ?? target.Disabled;
         await store.ClearSessionsAsync(id, ct);
         await store.ClearActionsAsync(id, MailPurpose.ResetPassword, ct);

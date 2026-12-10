@@ -46,7 +46,7 @@ class SsoIdentityClient:
 
         data = resp.json()
         role_val = data.get("role")
-        if role_val not in ("student", "teacher", "admin"):
+        if role_val not in ("student", "teacher", "lead", "admin"):
             raise UnauthorizedError()
         role: Role = role_val
         return Caller(
@@ -54,4 +54,5 @@ class SsoIdentityClient:
             email=str(data["email"]),
             display_name=str(data["displayName"]),
             role=role,
+            lead_group_id=data.get("leadGroupId"),
         )

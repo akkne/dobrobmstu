@@ -50,6 +50,7 @@ type Filter = { day: string; start: string; end: string; capacity: number; equip
 export function Rooms({ transfer }: { transfer?: Lesson }) {
   const { api, t, lang } = useSettings();
   const { user, navigate } = usePortal();
+  const canBook = user.role === "teacher" || user.role === "lead";
   const [day, setDay] = useState(transfer?.startsAt.slice(0, 10) ?? today());
   const [start, setStart] = useState(transfer?.startsAt.slice(11, 16) ?? "17:00");
   const [end, setEnd] = useState(transfer?.endsAt.slice(11, 16) ?? "18:00");
@@ -71,7 +72,7 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
 
   return <Page>
     {!!transfer && <Card title={t("Перенос занятия", "Move a class")}><Label>{transfer.title}</Label></Card>}
-    {user.role === "teacher" && <Card title={t("Подбор свободной аудитории", "Find an available room")}>
+    {canBook && <Card title={t("Подбор свободной аудитории", "Find an available room")}>
       <Field label={t("Дата (ГГГГ-ММ-ДД)", "Date (YYYY-MM-DD)")} value={day} onChangeText={setDay} maxLength={10} />
       <Field label={t("Начало (ЧЧ:ММ)", "Start (HH:MM)")} value={start} onChangeText={setStart} maxLength={5} />
       <Field label={t("Конец (ЧЧ:ММ)", "End (HH:MM)")} value={end} onChangeText={setEnd} maxLength={5} />
@@ -106,7 +107,7 @@ export function Rooms({ transfer }: { transfer?: Lesson }) {
         <Entry title={item.label} detail={`${t(item.buildingRu, item.buildingEn)} · ${item.capacity} ${t("мест", "seats")}`}
           onPress={() => navigate({ name: "room", id: item.id })} />
         <Label kind="muted">{item.equipment.map((value) => equipmentName(value, t)).join(" · ")}</Label>
-        {user.role === "teacher" && (!transfer || filter) && <Button label={t("Подать заявку", "Request booking")}
+        {canBook && (!transfer || filter) && <Button label={t("Подать заявку", "Request booking")}
           onPress={() => navigate({
             name: "booking", room: item, day: filter?.day ?? day, start: filter?.start ?? start,
             end: filter?.end ?? end, lessonId: transfer?.id,
@@ -135,7 +136,7 @@ export function RoomDetail({ id }: { id: string }) {
         <Entry title={t("Вместимость", "Capacity")} right={String(item.capacity)} />
         <Entry title={t("Оснащение", "Equipment")} detail={item.equipment.map((value) => equipmentName(value, t)).join(" · ")} />
         <Entry title={t("Доступная среда", "Accessible room")} right={item.accessible ? t("Да", "Yes") : t("Нет", "No")} />
-        {user.role === "teacher" && <Button primary label={t("Подать заявку", "Request booking")}
+        {(user.role === "teacher" || user.role === "lead") && <Button primary label={t("Подать заявку", "Request booking")}
           onPress={() => navigate({ name: "booking", room: item, day, start: "17:00", end: "18:00" })} />}
       </Card>
       <Card title={`${t("Занятость", "Schedule")} · ${dateShort(day, lang)}`}>
@@ -199,7 +200,7 @@ export function Requests() {
   };
   return <Page>
     <Row>
-      {user.role === "teacher" && <Button primary label={t("Подобрать аудиторию", "Find a room")} onPress={() => navigate({ name: "rooms" })} />}
+      {(user.role === "teacher" || user.role === "lead") && <Button primary label={t("Подобрать аудиторию", "Find a room")} onPress={() => navigate({ name: "rooms" })} />}
       <Button label={t("Обновить заявки", "Refresh requests")} onPress={resource.retry} />
     </Row>
     <Card><Data resource={resource}>{(list) => list.map((item) => <Entry key={item.id} title={item.title}
@@ -210,7 +211,7 @@ export function Requests() {
       <Label kind="muted">{item.startsAt.slice(0, 16).replace("T", " ")}–{item.endsAt.slice(11, 16)}</Label>
       {!!item.decisionReason && <Label>{item.decisionReason}</Label>}
       <Button label={t("Проверить статус", "Check status")} onPress={detail.retry} />
-      {user.role === "teacher" && item.authorUserId === user.id && ["pending", "approved"].includes(item.status) && <Button
+      {(user.role === "teacher" || user.role === "lead") && item.authorUserId === user.id && ["pending", "approved"].includes(item.status) && <Button
         label={t("Отменить заявку", "Cancel request")} disabled={action.busy}
         onPress={() => confirm(t("Отменить заявку?", "Cancel this request?"), () => void action.run(async () => {
           await api.request(`/requests/${segment(item.id)}/cancel`, booking, {

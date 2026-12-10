@@ -41,7 +41,8 @@ export const titles: Record<Screen, [string, string]> = {
 
 export function allowed(role: User["role"], route: Route) {
   if (role === "admin") return false;
-  if (route.name === "booking" || (route.name === "rooms" && route.transfer)) return role === "teacher";
+  if (route.name === "booking") return role === "teacher" || (role === "lead" && !route.lessonId);
+  if (route.name === "rooms" && route.transfer) return role === "teacher";
   if (route.name === "lead" || (route.name === "event" && route.groupEvent) ||
     (route.name === "task" && route.groupTask)) return role === "lead";
   return true;

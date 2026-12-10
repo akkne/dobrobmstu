@@ -16,7 +16,7 @@ import {
   listTicketsApi,
   selectAcademicGroup,
 } from "@/lib/api/portal";
-import { fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
+import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import {
   ALTERNATIVE_LESSONS,
   DEMO_GROUPS,
@@ -613,6 +613,22 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   );
 
   const ssoUserId = ssoUser?.id ?? null;
+
+  useEffect(() => {
+    if (authMode !== "live" || !ssoUserId) return;
+    const controller = new AbortController();
+    const epoch = sessionEpochRef.current;
+    const refresh = () => {
+      void fetchProfileDetails(lang, controller.signal).then((details) => {
+        if (controller.signal.aborted || epoch !== sessionEpochRef.current) return;
+        setProfileInfo((prev) => ({ ...prev, email: details.contactEmail ?? "", avatar: details.avatar ?? "" }));
+      }).catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { controller.abort(); window.removeEventListener("focus", refresh); };
+  }, [authMode, ssoUserId, lang]);
+
 
   // Fetch accessible groups for authenticated user
   useEffect(() => {
@@ -1490,10 +1506,24 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const saveProfileInfo = useCallback(
     (info: ProfileInfo) => {
-      setProfileInfo(info);
-      announce(tr(lang, "Профиль сохранён", "Profile saved"));
+      const success = () => {
+        setProfileInfo(info);
+        announce(tr(lang, "Профиль сохранён", "Profile saved"));
+      };
+      if (authMode !== "live") {
+        success();
+        return;
+      }
+      const epoch = sessionEpochRef.current;
+      void updateProfileDetails(info.email, info.avatar, lang).then(() => {
+        if (epoch === sessionEpochRef.current) success();
+      }).catch((error: unknown) => {
+        if (epoch === sessionEpochRef.current) {
+          announce(mapApiErrorMessage(error instanceof PortalApiError ? error.code : "unavailable", lang));
+        }
+      });
     },
-    [lang, announce],
+    [authMode, lang, announce],
   );
 
   const importTasksBatch = useCallback(

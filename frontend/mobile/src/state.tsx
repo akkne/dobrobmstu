@@ -49,6 +49,7 @@ export function errorText(error: unknown, t: Settings["t"]) {
     import_file: ["Проверьте формат и размер файла. Поддерживаются JSON задач и ICS без повторений.", "Check the file format and size. Task JSON and non-recurring ICS events are supported."],
     sharing_unavailable: ["На устройстве недоступен экспорт файлов.", "File sharing is not available on this device."],
     data_not_synchronized: ["Данные группы ещё не синхронизированы с помощником.", "The assistant has not received synchronized data for this group yet."],
+    avatar_file: ["Выберите файл PNG, JPEG или WebP размером до 260 КБ.", "Choose a PNG, JPEG or WebP file up to 260 KB."],
     invalid_input: ["Проверьте заполненные поля.", "Check the form fields."],
     invalid_preferences: ["Интервал напоминания должен быть от 0 до 1440 минут.", "Reminder lead time must be between 0 and 1440 minutes."],
     unavailable: ["Раздел временно недоступен.", "This section is temporarily unavailable."],

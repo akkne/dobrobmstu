@@ -151,7 +151,7 @@ export function Calendar({ initialDay }: { initialDay?: string }) {
 
 export function EventForm({ initial, groupEvent }: { initial: string; groupEvent?: boolean }) {
   const { api, t } = useSettings();
-  const { group, back } = usePortal();
+  const { user, back } = usePortal();
   const [title, setTitle] = useState("");
   const [day, setDay] = useState(initial);
   const [start, setStart] = useState("17:00");
@@ -166,7 +166,7 @@ export function EventForm({ initial, groupEvent }: { initial: string; groupEvent
     <Button primary label={t("Сохранить", "Save")} disabled={!title.trim() || !validInterval({ day, start, end }) || action.busy}
       onPress={() => void action.run(async () => {
         await api.request("/planner/events", event, { method: "POST", body: {
-          title: title.trim(), day, start, end, kind: groupEvent ? "groupEvent" : "personal", groupId: groupEvent ? group : null,
+          title: title.trim(), day, start, end, kind: groupEvent ? "groupEvent" : "personal", groupId: groupEvent ? user.leadGroupId : null,
         } });
         back();
       })} />

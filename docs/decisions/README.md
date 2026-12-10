@@ -74,5 +74,6 @@
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
 | [Мобильный клиент burmalstu](0069-burmalstu-mobile.md) | 2026-12-10 |
 | [Мобильная доставка событий Notifications](0070-mobile-push-delivery.md) | 2026-12-10 |
+| [Роль старосты и данные профиля](0071-representative-and-profile-details.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

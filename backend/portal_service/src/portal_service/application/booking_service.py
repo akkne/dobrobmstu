@@ -78,7 +78,7 @@ class BookingService:
         equipment: str | None = None,
     ) -> list[RoomInfo]:
         """Search rooms free during [starts_at, ends_at) matching capacity & equipment."""
-        if caller.role not in ("teacher", "admin"):
+        if caller.role not in ("teacher", "lead", "admin"):
             raise ForbiddenError(
                 "Подбор свободных аудиторий доступен преподавателю и администратору.",
                 "Room availability search is restricted to instructors and administrators.",
@@ -119,7 +119,7 @@ class BookingService:
         idempotency_key: str | None,
     ) -> tuple[BookingRequestRecord, bool]:
         """Submit a booking or transfer request."""
-        if caller.role not in ("teacher", "admin"):
+        if caller.role not in ("teacher", "lead", "admin") or (caller.role == "lead" and kind != "booking"):
             raise ForbiddenError(
                 "Подавать заявки на аудитории могут только преподаватели.",
                 "Only instructors can submit room booking requests.",

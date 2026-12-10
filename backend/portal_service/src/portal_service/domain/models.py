@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-Role = Literal["student", "teacher", "admin"]
+Role = Literal["student", "teacher", "lead", "admin"]
 LessonKind = Literal["lecture", "seminar", "practice"]
 LessonStatus = Literal["scheduled", "moved", "cancelled"]
 BookingKind = Literal["booking", "transfer"]
@@ -23,6 +23,7 @@ class Caller:
     email: str
     display_name: str
     role: Role
+    lead_group_id: str | None = None
 
 
 @dataclass(frozen=True)

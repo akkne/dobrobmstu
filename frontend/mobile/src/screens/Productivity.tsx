@@ -6,7 +6,6 @@ import { block, event, groupPost, items, note, preferences, proposal, query, seg
 import { clock, dateShort, formatDuration, localClock, today, validDate } from "../dates";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, Toggle, useConfirm } from "../ui";
-import { PickGroup } from "./Study";
 
 export function Tasks() {
   const { api, t, lang } = useSettings();
@@ -39,7 +38,7 @@ export function Tasks() {
 
 export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boolean }) {
   const { api, t, lang } = useSettings();
-  const { group, back } = usePortal();
+  const { user, back } = usePortal();
   const action = useAction();
   const confirm = useConfirm();
   const path = record ? `/planner/tasks/${segment(record.id)}` : "/planner/tasks";
@@ -70,7 +69,7 @@ export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boo
       : await api.request(current ? `/planner/tasks/${segment(current.id)}` : path, task, current ? {
         method: "PATCH", body: { ...fields, done, clearDue: !dueDate, revision: current.revision },
       } : {
-        method: "POST", body: { ...fields, ...(groupTask ? { ownerGroup: group } : {}) },
+        method: "POST", body: { ...fields, ...(groupTask ? { ownerGroup: user.leadGroupId } : {}) },
       });
     setSaved(result);
     setSavedStamp(stamp);
@@ -244,7 +243,8 @@ function PlannerPreferences({ value, save, busy }: {
 }
 
 export function Lead() {
-  const { group, navigate } = usePortal();
+  const { user, navigate } = usePortal();
+  const group = user.leadGroupId;
   const { api, t, lang } = useSettings();
   const [title, setTitle] = useState("");
   const action = useAction();
@@ -282,5 +282,5 @@ export function Lead() {
       </View>)}</Data>
       <Button label={t("Добавить событие группы", "Add group event")} onPress={() => navigate({ name: "event", day: today(), groupEvent: true })} />
     </Card>
-  </> : <PickGroup />}</Page>;
+  </> : <Card><Label>{t("Для старосты не назначена группа.", "No group is assigned to this representative.")}</Label></Card>}</Page>;
 }

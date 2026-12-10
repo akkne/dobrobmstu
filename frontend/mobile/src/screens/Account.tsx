@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { userSchema } from "../api/client";
+import { Image } from "react-native";
+import { getDocumentAsync } from "expo-document-picker";
+import { File } from "expo-file-system";
+import { z } from "zod";
+import { ApiError, userSchema } from "../api/client";
 import { group, items, query } from "../api/contracts";
 import { titles } from "../navigation";
 import { useAction, usePortal, useResource, useSettings } from "../state";
@@ -12,6 +16,7 @@ export function Profile() {
   const [success, setSuccess] = useState(false);
   const action = useAction();
   const confirm = useConfirm();
+  const details = useResource(() => api.request("/users/me/details", profileDetails), api.lang);
   const role = { student: t("Студент", "Student"), teacher: t("Преподаватель", "Instructor"),
     lead: t("Староста", "Group representative"), admin: "" }[user.role];
   return <Page>
@@ -29,6 +34,10 @@ export function Profile() {
         })} />
       {success && <Label kind="accent">{t("Имя сохранено", "Name saved")}</Label>}
       <ActionState action={action} />
+    </Card>
+    <Card title={t("Контакты и фото", "Contacts and photo")}>
+      <Data resource={details}>{(value) => <ProfileDetails key={JSON.stringify(value)}
+        initial={value} refresh={details.retry} />}</Data>
     </Card>
     <Card title={t("Аккаунт", "Account")}>
       <Entry title={t(...titles.settings)} onPress={() => navigate({ name: "settings" })} />
@@ -107,4 +116,47 @@ export function Settings() {
         }))} />
     </Card>
   </Page>;
+}
+
+const profileDetails = z.object({
+  contactEmail: z.string().nullable(),
+  avatar: z.string().nullable(),
+});
+
+function ProfileDetails({ initial, refresh }: { initial: z.infer<typeof profileDetails>; refresh: () => void }) {
+  const { api, t } = useSettings();
+  const [email, setEmail] = useState(initial.contactEmail ?? "");
+  const [avatar, setAvatar] = useState(initial.avatar ?? "");
+  const action = useAction();
+  const valid = !email.trim() || z.string().email().safeParse(email.trim()).success;
+
+  return <>
+    {!!avatar && <Image source={{ uri: avatar }} style={{ width: 76, height: 76, borderRadius: 38 }}
+      accessibilityLabel={t("Фото профиля", "Profile photo")} />}
+    <Row>
+      <Button label={t("Выбрать фото", "Choose photo")} disabled={action.busy} onPress={() => void action.run(async () => {
+        const picked = await getDocumentAsync({ type: ["image/jpeg", "image/png", "image/webp"], copyToCacheDirectory: true });
+        if (picked.canceled) return;
+        const asset = picked.assets[0];
+        const file = new File(asset.uri);
+        try {
+          if (file.size > 260000 || !asset.mimeType || !["image/jpeg", "image/png", "image/webp"].includes(asset.mimeType))
+            throw new ApiError(400, "avatar_file");
+          setAvatar(`data:${asset.mimeType};base64,${await file.base64()}`);
+        } finally {
+          if (file.exists) file.delete();
+        }
+      })} />
+      {!!avatar && <Button label={t("Убрать фото", "Remove photo")} disabled={action.busy} onPress={() => setAvatar("")} />}
+    </Row>
+    <Field label={t("Контактная почта", "Contact email")} value={email} onChangeText={setEmail}
+      keyboardType="email-address" autoCapitalize="none" maxLength={254} />
+    <Button label={t("Сохранить", "Save")} disabled={!valid || action.busy ||
+      (email.trim() === (initial.contactEmail ?? "") && avatar === (initial.avatar ?? ""))}
+      onPress={() => void action.run(async () => {
+        await api.request("/users/me/details", profileDetails, { method: "PATCH", body: { contactEmail: email.trim(), avatar } });
+        refresh();
+      })} />
+    <ActionState action={action} />
+  </>;
 }
