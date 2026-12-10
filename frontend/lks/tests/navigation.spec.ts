@@ -9,7 +9,7 @@ test("university campus map opens the navigation service", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Навигация по кампусу" })).toBeVisible();
 });
 
-test("buildings open the published floor sheet and preserve the room number across languages", async ({ page }) => {
+test("buildings open the 3D floor and preserve the room number across languages", async ({ page }) => {
   await stubWorkspaceSession(page);
   await page.goto("/navigation");
   const map = page.getByRole("group", { name: "Карта корпусов Москвы" });
@@ -20,7 +20,7 @@ test("buildings open the published floor sheet and preserve the room number acro
   await expect(page.getByRole("status").filter({ hasText: "Аудитория 191" })).toBeVisible();
   await switchLanguage(page, "en");
   await expect(page.getByRole("status").filter({ hasText: "Room 191" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Floor", exact: true }).selectOption("4");
+  await page.getByRole("navigation", { name: "Floors" }).getByRole("button", { name: "Floor 4", exact: true }).click();
   await page.getByRole("button", { name: "Room 429ю", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Room 429ю" })).toContainText("Floor 4");
   await page.getByRole("button", { name: "Back to campus map" }).click();
@@ -28,4 +28,31 @@ test("buildings open the published floor sheet and preserve the room number acro
   await page.getByRole("searchbox", { name: "Room number" }).fill("212л");
   await page.getByRole("button", { name: "E1 · 212л", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Room location unverified" })).toBeVisible();
+});
+
+test("camera controls, floor shortcuts and illustrative rooms work with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await stubWorkspaceSession(page);
+  await page.goto("/navigation");
+  const map = page.getByRole("group", { name: "Карта корпусов Москвы" });
+  await expect(map.getByText("Бауманская", { exact: false })).toBeVisible();
+  const pin = map.getByRole("button", { name: "B7 · Информационные технологии" });
+  await expect(pin).toHaveAttribute("style", /left:/);
+  const start = await pin.getAttribute("style");
+  await page.getByRole("button", { name: "Повернуть вправо" }).click();
+  await expect(pin).not.toHaveAttribute("style", start!);
+  await page.getByRole("button", { name: "Приблизить", exact: true }).click();
+  await page.getByRole("button", { name: "Весь план" }).click();
+  await pin.press("Enter");
+  await switchLanguage(page, "en");
+  const floors = page.getByRole("navigation", { name: "Floors" });
+  await floors.getByRole("button", { name: "Floor 3" }).click();
+  await floors.getByRole("button", { name: "Floor 5" }).click();
+  const room = page.getByRole("button", { name: "Space 2", exact: true });
+  await expect(room).toHaveAttribute("style", /left:/);
+  const before = await room.getAttribute("style");
+  await room.press("Enter");
+  await expect(room).toHaveAttribute("aria-pressed", "true");
+  await expect(room).not.toHaveAttribute("style", before!);
+  await expect(page.getByRole("status").filter({ hasText: "Space 2" })).toContainText("Floor 5");
 });

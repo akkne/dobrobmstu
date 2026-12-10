@@ -166,7 +166,8 @@
         "903.2",
         "903.3"
       ]
-    }
+    },
+    "levels": 11
   },
   {
     "code": "A2",
@@ -223,13 +224,15 @@
         "539т",
         "544т"
       ]
-    }
+    },
+    "levels": 5
   },
   {
     "code": "A3",
     "ru": "Инженерный бизнес и менеджмент",
     "en": "Engineering Business and Management",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "B1",
@@ -275,19 +278,22 @@
         "322х",
         "324х"
       ]
-    }
+    },
+    "levels": 4
   },
   {
     "code": "B2",
     "ru": "Квантум-парк",
     "en": "Quantum Park",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "B3",
     "ru": "Фанагорийский дворец",
     "en": "Fanagoriysky Palace",
-    "rooms": {}
+    "rooms": {},
+    "levels": 2
   },
   {
     "code": "B4",
@@ -308,43 +314,50 @@
       "6": [
         "618к"
       ]
-    }
+    },
+    "levels": 5
   },
   {
     "code": "B5",
     "ru": "Технологии защиты природы",
     "en": "Environmental Protection Technologies",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "B6",
     "ru": "Цифровое материаловедение",
     "en": "Digital Materials Science",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "B7",
     "ru": "Информационные технологии",
     "en": "Information Technologies",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "B8",
     "ru": "Федеральный испытательный центр",
     "en": "Federal Testing Center",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "B9",
     "ru": "Передовая инженерная школа",
     "en": "Advanced Engineering School",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "C1",
     "ru": "Медицинский центр",
     "en": "Medical Center",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "C2",
@@ -354,31 +367,36 @@
       "4": [
         "407бм"
       ]
-    }
+    },
+    "levels": 4
   },
   {
     "code": "C3",
     "ru": "Роботоцентр",
     "en": "Robotics Center",
-    "rooms": {}
+    "rooms": {},
+    "levels": 3
   },
   {
     "code": "C4",
     "ru": "Общежитие № 1",
     "en": "Dormitory No. 1",
-    "rooms": {}
+    "rooms": {},
+    "levels": 14
   },
   {
     "code": "C5",
     "ru": "Липгарт",
     "en": "Lipgart Building",
-    "rooms": {}
+    "rooms": {},
+    "levels": 1
   },
   {
     "code": "C6",
     "ru": "НТС",
     "en": "Scientific and Technical Center",
-    "rooms": {}
+    "rooms": {},
+    "levels": 5
   },
   {
     "code": "D1",
@@ -407,7 +425,8 @@
         "517э",
         "525э"
       ]
-    }
+    },
+    "levels": 6
   },
   {
     "code": "D2",
@@ -467,19 +486,22 @@
         "614ам",
         "615м"
       ]
-    }
+    },
+    "levels": 8
   },
   {
     "code": "D3",
     "ru": "Общежитие № 10",
     "en": "Dormitory No. 10",
-    "rooms": {}
+    "rooms": {},
+    "levels": 16
   },
   {
     "code": "D4",
     "ru": "Общежитие № 11",
     "en": "Dormitory No. 11",
-    "rooms": {}
+    "rooms": {},
+    "levels": 16
   },
   {
     "code": "E1",
@@ -636,7 +658,8 @@
         "1146.1л",
         "1147л"
       ]
-    }
+    },
+    "levels": 12
   },
   {
     "code": "E2",
@@ -660,13 +683,15 @@
     "code": "F1",
     "ru": "Общежитие «Спектр»",
     "en": "Spectrum Dormitory",
-    "rooms": {}
+    "rooms": {},
+    "levels": 7
   },
   {
     "code": "F2",
     "ru": "Общежитие «Стрела»",
     "en": "Strelka Dormitory",
-    "rooms": {}
+    "rooms": {},
+    "levels": 29
   },
   {
     "code": "F3",
@@ -678,7 +703,8 @@
     "code": "F4",
     "ru": "Общежитие № 2",
     "en": "Dormitory No. 2",
-    "rooms": {}
+    "rooms": {},
+    "levels": 10
   },
   {
     "code": "G",
