@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { TaskRow } from "@/components/shared/TaskRow";
+import {
+  categoryLabel,
+  intensityBadgeClass,
+  intensityLabel,
+} from "@/components/shared/WorkloadAnalytics";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -25,9 +30,18 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
 import { computeGradesSummary, DEMO_SUBJECT_GRADES } from "@/lib/domain/grades-data";
+import type { PlanSlot } from "@/lib/domain/planner";
+import { computeWorkloadAnalytics } from "@/lib/domain/workload-analytics";
 import { tr } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay, formatDuration } from "@/lib/i18n/format";
-import type { Language, PortalTask } from "@/lib/schemas/portal";
+import type {
+  CalendarEvent,
+  Language,
+  Lesson,
+  PlannerPrefs,
+  PortalTask,
+  TaskCategory,
+} from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const TOOL_TILE =
@@ -49,7 +63,17 @@ function tasksByDeadline(tasks: PortalTask[]) {
 }
 
 export function StudyView() {
-  const { lang, visibleTasks, pendingTasks, lessons, openDialog } = usePortal();
+  const {
+    lang,
+    day,
+    visibleTasks,
+    pendingTasks,
+    lessons,
+    events,
+    placed,
+    plannerPrefs,
+    openDialog,
+  } = usePortal();
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
   const selectedFilter = useRef<HTMLButtonElement>(null);
 
@@ -161,6 +185,13 @@ export function StudyView() {
         <aside className="grid min-w-0 gap-4">
           <StudyWorkload
             lang={lang}
+            day={day}
+            lessons={lessons}
+            events={events}
+            placed={placed}
+            plannerPrefs={plannerPrefs}
+            visibleTasks={visibleTasks}
+            pendingTasks={pendingTasks}
             upcomingByDeadline={upcomingByDeadline}
             completed={completed.length}
             totalTasks={visibleTasks.length}
@@ -250,19 +281,48 @@ export function StudyView() {
   );
 }
 
+const STUDY_CATEGORY_COLOR: Record<TaskCategory, string> = {
+  homework: "var(--kind-lecture-line)",
+  prep: "var(--kind-online-line)",
+  other: "var(--kind-seminar-line)",
+};
+
 function StudyWorkload({
   lang,
+  day,
+  lessons,
+  events,
+  placed,
+  plannerPrefs,
+  visibleTasks,
+  pendingTasks,
   upcomingByDeadline,
   completed,
   totalTasks,
 }: {
   lang: Language;
+  day: string;
+  lessons: Lesson[];
+  events: CalendarEvent[];
+  placed: PlanSlot[];
+  plannerPrefs: PlannerPrefs;
+  visibleTasks: PortalTask[];
+  pendingTasks: PortalTask[];
   upcomingByDeadline: Map<string, PortalTask[]>;
   completed: number;
   totalTasks: number;
 }) {
-  const perDay = Array.from(upcomingByDeadline, ([day, tasks]) => ({
-    day,
+  const analytics = computeWorkloadAnalytics({
+    referenceDay: day,
+    lessons,
+    visibleTasks,
+    pendingTasks,
+    events,
+    placed,
+    plannerPrefs,
+  });
+  const perDay = Array.from(upcomingByDeadline, ([d, tasks]) => ({
+    day: d,
     minutes: tasks.reduce((sum, task) => sum + task.minutes, 0),
   }));
   const totalMinutes = perDay.reduce((sum, { minutes }) => sum + minutes, 0);
@@ -285,13 +345,22 @@ function StudyWorkload({
       className="overview-reveal overview-reveal-secondary grid gap-4"
     >
       <div>
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
-            <BarChart3 className="size-[18px]" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]">
+              <BarChart3 className="size-[18px]" aria-hidden="true" />
+            </span>
+            <h2 id="study-workload-heading" className="text-lg font-bold tracking-tight text-ink">
+              {tr(lang, "Распределение нагрузки", "Workload distribution")}
+            </h2>
+          </div>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${intensityBadgeClass(
+              analytics.intensity,
+            )}`}
+          >
+            {intensityLabel(analytics.intensity, lang)}
           </span>
-          <h2 id="study-workload-heading" className="text-lg font-bold tracking-tight text-ink">
-            {tr(lang, "Распределение нагрузки", "Workload distribution")}
-          </h2>
         </div>
         <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="tabular-num text-3xl font-bold tracking-tight text-ink">
@@ -302,6 +371,41 @@ function StudyWorkload({
           </span>
         </div>
       </div>
+
+      {totalMinutes > 0 && (
+        <div className="grid gap-2 border-t border-hairline pt-3">
+          <h3 className="text-[13px] font-semibold text-ink-secondary">
+            {tr(lang, "По типам задач", "By task type")}
+          </h3>
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-inset" aria-hidden="true">
+            {analytics.taskCategories
+              .filter((cat) => cat.pendingMinutes > 0)
+              .map((cat) => (
+                <span
+                  key={cat.category}
+                  style={{
+                    width: `${Math.max(4, cat.sharePct)}%`,
+                    backgroundColor: STUDY_CATEGORY_COLOR[cat.category],
+                  }}
+                  className="block h-full border-r border-canvas/50 last:border-r-0"
+                />
+              ))}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-ink-muted tabular-num">
+            {analytics.taskCategories.map((cat) => (
+              <span key={cat.category} className="inline-flex items-center gap-1.5">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: STUDY_CATEGORY_COLOR[cat.category] }}
+                  aria-hidden="true"
+                />
+                <span>{categoryLabel(cat.category, lang)}</span>
+                <strong className="text-ink">{cat.pendingCount}</strong>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {perDay.length > 0 && (
         <div className="grid gap-2.5 border-t border-hairline pt-3">

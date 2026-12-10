@@ -16,7 +16,6 @@ import {
   RotateCcw,
   Search,
   Settings,
-  ShieldCheck,
   Ticket,
   User,
   Users,
@@ -231,23 +230,6 @@ export function GlobalModals() {
                   <ChevronRight className="h-3.5 w-3.5 text-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </button>
               </>
-            )}
-
-            {effectiveRole === "admin" && (
-              <button
-                type="button"
-                onClick={() => {
-                  resetAndClose();
-                  router.push("/admin");
-                }}
-                className={menuRowClass}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--tint-rose)] text-[var(--tint-rose-ink)]">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="flex-1">{tr(lang, "Администрирование", "Administration")}</span>
-                <ChevronRight className="h-3.5 w-3.5 text-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </button>
             )}
           </div>
 

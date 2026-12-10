@@ -68,17 +68,37 @@
   --accent-primary-text: #0558cc;
   --focus-ring: #0b74ff;
 
-  --kind-lecture-bg: #e5effc;
-  --kind-lecture-line: #5481bc;
-  --kind-lecture-ink: #31557d;
+  --kind-lecture-bg: #dbeafe;
+  --kind-lecture-line: #2563eb;
+  --kind-lecture-ink: #1d4ed8;
 
-  --kind-seminar-bg: #e4f2ee;
-  --kind-seminar-line: #4e8d7e;
-  --kind-seminar-ink: #2b6558;
+  --kind-seminar-bg: #d1fae5;
+  --kind-seminar-line: #059669;
+  --kind-seminar-ink: #047857;
 
-  --kind-practice-bg: #ebedf4;
-  --kind-practice-line: #7886a5;
-  --kind-practice-ink: #4c5976;
+  --kind-practice-bg: #ffedd5;
+  --kind-practice-line: #f97316;
+  --kind-practice-ink: #9a3412;
+
+  --kind-online-bg: #ede9fe;
+  --kind-online-line: #7c3aed;
+  --kind-online-ink: #6d28d9;
+
+  --kind-planned-bg: #e0f2fe;
+  --kind-planned-line: #0284c7;
+  --kind-planned-ink: #0369a1;
+
+  --kind-personal-bg: #fce7f3;
+  --kind-personal-line: #db2777;
+  --kind-personal-ink: #be185d;
+
+  --kind-retake-bg: #ffe4e6;
+  --kind-retake-line: #e11d48;
+  --kind-retake-ink: #be123c;
+
+  --kind-group-bg: #ccfbf1;
+  --kind-group-line: #0d9488;
+  --kind-group-ink: #0f766e;
 
   --status-danger: #b92b2b;
   --status-danger-bg: #fdecec;
@@ -158,17 +178,37 @@
   --accent-primary-text: #bfdef0;
   --focus-ring: #d1ebfa;
 
-  --kind-lecture-bg: #1d354a;
-  --kind-lecture-line: #88b8dc;
-  --kind-lecture-ink: #bfdcf0;
+  --kind-lecture-bg: #153461;
+  --kind-lecture-line: #3b82f6;
+  --kind-lecture-ink: #93c5fd;
 
-  --kind-seminar-bg: #1a3436;
-  --kind-seminar-line: #81b9b0;
-  --kind-seminar-ink: #b7dbd5;
+  --kind-seminar-bg: #0f3d33;
+  --kind-seminar-line: #10b981;
+  --kind-seminar-ink: #6ee7b7;
 
-  --kind-practice-bg: #2e3046;
-  --kind-practice-line: #aaa5d1;
-  --kind-practice-ink: #d4d0ed;
+  --kind-practice-bg: #472512;
+  --kind-practice-line: #fb923c;
+  --kind-practice-ink: #fdba74;
+
+  --kind-online-bg: #2e1d5e;
+  --kind-online-line: #a78bfa;
+  --kind-online-ink: #ddd6fe;
+
+  --kind-planned-bg: #11384d;
+  --kind-planned-line: #38bdf8;
+  --kind-planned-ink: #bae6fd;
+
+  --kind-personal-bg: #4c1938;
+  --kind-personal-line: #f472b6;
+  --kind-personal-ink: #fbcfe8;
+
+  --kind-retake-bg: #4c1726;
+  --kind-retake-line: #fb7185;
+  --kind-retake-ink: #fecdd3;
+
+  --kind-group-bg: #113b3a;
+  --kind-group-line: #2dd4bf;
+  --kind-group-ink: #99f6e4;
 
   --status-danger: #f3b2be;
   --status-danger-bg: #412735;
@@ -742,12 +782,22 @@
     --kind-ink: var(--kind-lecture-ink);
   }
 
-  .kind-seminar,
-  .kind-groupEvent,
-  .kind-retake {
+  .kind-seminar {
     --kind-bg: var(--kind-seminar-bg);
     --kind-line: var(--kind-seminar-line);
     --kind-ink: var(--kind-seminar-ink);
+  }
+
+  .kind-groupEvent {
+    --kind-bg: var(--kind-group-bg);
+    --kind-line: var(--kind-group-line);
+    --kind-ink: var(--kind-group-ink);
+  }
+
+  .kind-retake {
+    --kind-bg: var(--kind-retake-bg);
+    --kind-line: var(--kind-retake-line);
+    --kind-ink: var(--kind-retake-ink);
   }
 
   .kind-practice {
@@ -756,16 +806,22 @@
     --kind-ink: var(--kind-practice-ink);
   }
 
+  .kind-online {
+    --kind-bg: var(--kind-online-bg);
+    --kind-line: var(--kind-online-line);
+    --kind-ink: var(--kind-online-ink);
+  }
+
   .kind-planned {
-    --kind-bg: var(--surface-inset);
-    --kind-line: var(--accent-primary);
-    --kind-ink: var(--accent-primary-text);
+    --kind-bg: var(--kind-planned-bg);
+    --kind-line: var(--kind-planned-line);
+    --kind-ink: var(--kind-planned-ink);
   }
 
   .kind-personal {
-    --kind-bg: var(--surface-inset);
-    --kind-line: var(--text-muted);
-    --kind-ink: var(--text-secondary);
+    --kind-bg: var(--kind-personal-bg);
+    --kind-line: var(--kind-personal-line);
+    --kind-ink: var(--kind-personal-ink);
   }
 
   .cal-swatch {
@@ -779,16 +835,21 @@
     left: calc(var(--lane) * 100% / var(--lanes) + 2px);
     width: calc(100% / var(--lanes) - 4px);
     background-color: var(--kind-bg);
-    border-inline-start: 2.5px solid var(--kind-line);
+    border: 1px solid color-mix(in srgb, var(--kind-line) 28%, transparent);
+    border-inline-start: 3.5px solid var(--kind-line);
     color: var(--text-primary);
   }
 
   .cal-event-card.is-planned {
-    border: 1px dashed var(--kind-line);
+    border: 1.5px dashed var(--kind-line);
   }
 
-  .cal-event-card.is-online {
-    box-shadow: inset 0 0 0 1px var(--kind-line);
+  .cal-event-card.is-online,
+  .cal-agenda-card.is-online {
+    --kind-bg: var(--kind-online-bg);
+    --kind-line: var(--kind-online-line);
+    --kind-ink: var(--kind-online-ink);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--kind-online-line) 55%, transparent);
   }
 
   .cal-event-card.is-moved {
@@ -801,7 +862,8 @@
 
   .cal-agenda-card {
     background-color: var(--kind-bg);
-    border-inline-start: 2.5px solid var(--kind-line);
+    border: 1px solid color-mix(in srgb, var(--kind-line) 28%, transparent);
+    border-inline-start: 3.5px solid var(--kind-line);
   }
 
   .cal-now-line {
