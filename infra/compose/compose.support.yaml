@@ -1,48 +1,23 @@
 services:
   support-topics:
-    image: apache/kafka:latest
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic support.advice-requested.v1 --partitions 3 --replication-factor 1 --config retention.ms=-1
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic support.ticket-kept.v1 --partitions 3 --replication-factor 1
-    depends_on:
-      kafka:
-        condition: service_healthy
+    extends:
+      file: infra/compose/compose.support-access.yaml
+      service: support-topics
 
   support-db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: support
-      POSTGRES_USER: support
-      POSTGRES_PASSWORD: ${SUPPORT_DB_PASSWORD:?Set SUPPORT_DB_PASSWORD in .env}
-    networks: [support-data]
-    volumes:
-      - support-pg:/var/lib/postgresql/data
-    healthcheck:
-      test: [CMD-SHELL, "pg_isready -U support -d support"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
+    extends:
+      file: infra/compose/compose.support-access.yaml
+      service: support-db
 
   support-service:
-    build: ./backend/support_service
-    restart: unless-stopped
+    extends:
+      file: infra/compose/compose.support-access.yaml
+      service: support-service
     environment:
-      ConnectionStrings__Database: Host=support-db;Database=support;Username=support;Password=${SUPPORT_DB_PASSWORD:?Set SUPPORT_DB_PASSWORD in .env}
-      Support__Kafka: kafka:9092
-      Support__SsoOrigin: http://sso:8080
+      Support__AiEnabled: "true"
       Support__AiOrigin: http://ai-call-service:8080
       Support__AiKey: ${SUPPORT_AI_KEY:?Set SUPPORT_AI_KEY in .env}
-    networks: [default, sso-api, support-data]
     depends_on:
-      support-db:
-        condition: service_healthy
-      support-topics:
-        condition: service_completed_successfully
-      sso:
-        condition: service_started
       ai-call-service:
         condition: service_started
 

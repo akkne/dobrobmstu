@@ -63,6 +63,12 @@ class Commands:
                     f"menu:{'ru' if language == 'en' else 'en'}",
                 ),
             ],
+            [
+                Button(
+                    local(language, "Восстановить пароль", "Reset password"),
+                    f"reset_password:{language}",
+                )
+            ],
         ]
 
     async def reply(self, chat_id: int, text: str, language: Language) -> None:
@@ -112,6 +118,7 @@ class Commands:
                 "find-group",
                 "continue",
                 "language",
+                "reset_password",
             } or locale not in {"ru", "en"}:
                 return
             language = language_of(locale)
@@ -124,7 +131,7 @@ class Commands:
             raw, _, value = text.partition(" ")
             action = raw[1:].split("@", 1)[0].lower()
             value = value.strip()
-            if action not in {"start", "help"}:
+            if action not in {"start", "help", "reset_password"}:
                 return
         else:
             return
@@ -224,6 +231,9 @@ class Commands:
         await self.messenger.send(identity.chatId, local(language, *GROUP_PROMPT), prompt=True)
 
     async def _execute(self, chat: int, action: str, value: str, language: Language) -> None:
+        if action == "reset_password" or (action == "start" and value == "reset_password"):
+            await self._reset_password(chat, language)
+            return
         invalid_link = (
             action == "start"
             and bool(value)
@@ -330,3 +340,39 @@ class Commands:
         current = await self.portal.resolve(chat)
         if current is not None and current.id == identity.id:
             await self.reply(chat, text, language)
+
+    async def _reset_password(self, chat: int, language: Language) -> None:
+        if not self.web_url.startswith("https://"):
+            await self.reply(
+                chat,
+                local(
+                    language,
+                    "Восстановление пароля временно недоступно.",
+                    "Password reset is temporarily unavailable.",
+                ),
+                language,
+            )
+            return
+        challenge = await self.portal.issue_password_reset(chat)
+        url = f"{self.web_url}/auth?mode=recovery&lang={language}"
+        if challenge is None:
+            text = local(
+                language,
+                "В этом чате восстановление недоступно. Оставьте заявку в ИТ-поддержку.",
+                "Password reset is unavailable in this chat. Send a request to IT support.",
+            )
+            button = Button(
+                local(language, "Оставить заявку", "Contact support"), f"{url}&support=1", True
+            )
+        else:
+            text = local(
+                language,
+                "Откройте портал, чтобы задать новый пароль. Ссылка действует 10 минут.",
+                "Open the portal to set a new password. The link expires in 10 minutes.",
+            )
+            button = Button(
+                local(language, "Задать новый пароль", "Set a new password"),
+                f"{url}#reset={challenge.token}",
+                True,
+            )
+        await self.messenger.send(chat, text, keyboard=[[button]])

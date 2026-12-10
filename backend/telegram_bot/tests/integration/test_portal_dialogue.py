@@ -20,6 +20,7 @@ ACCOUNT = UUID("ca8f924a-bb84-432a-ad5e-dfa61607e344")
 LINK = UUID("fc5fb2bb-6c8f-4225-b0da-2efc46119419")
 TOKEN = "fixture-only"
 KEY = "fixture-only-service-key"
+RESET = "01ab" * 16
 NOW = datetime(2026, 12, 10, 10, tzinfo=MOSCOW)
 
 
@@ -41,7 +42,7 @@ class Fixture:
         self.calls.append(path)
         key = (
             f"Bearer {KEY}"
-            if path in {"redeem", "resolve", "recipients", "preferences"}
+            if path in {"redeem", "resolve", "recipients", "preferences", "password-reset"}
             else f"Telegram {TOKEN}"
         )
         assert request.headers["Authorization"] == key
@@ -54,6 +55,9 @@ class Fixture:
             self.linked = True
             self.setup_step = "language"
             return web.Response(status=204)
+        if path == "password-reset":
+            assert await request.json() == {"chatId": CHAT}
+            return web.json_response({"token": RESET}) if self.linked else web.Response(status=404)
         if path in {"resolve", "preferences"}:
             if path == "resolve":
                 assert request.query in ({"chatId": str(CHAT)}, {"userId": str(ACCOUNT)})
@@ -190,7 +194,7 @@ async def test_inline_timetable_and_copilot_validate_identity_and_use_current_gr
                     await commands.handle(incoming)
 
         assert [[cmd["command"] for cmd in item["commands"]] for item in fixture.commands] == [
-            ["start", "help"]
+            ["start", "help", "reset_password"]
         ] * 3
 
         await run(message("/start"))
@@ -216,6 +220,7 @@ async def test_inline_timetable_and_copilot_validate_identity_and_use_current_gr
         keyboard = fixture.sent[-1]["reply_markup"]["inline_keyboard"]
         assert keyboard[0][1] == {"text": "✨ AI Copilot", "callback_data": f"copilot:{language}"}
         assert keyboard[2][0]["url"] == f"https://portal.example.test/notifications?lang={language}"
+        assert keyboard[-1][0]["callback_data"] == f"reset_password:{language}"
 
         await run(callback(f"tomorrow:{language}"))
         assert fixture.calls[-3:] == ["resolve", "groups", "schedule"]
@@ -264,6 +269,46 @@ async def test_inline_timetable_and_copilot_validate_identity_and_use_current_gr
         await run(message("Next class?", reply_to_message={"from": {"id": 123}, "text": prompt}))
         assert fixture.calls[-2:] == ["resolve", "groups"]
         assert fixture.sent[-1]["text"] != "Quantum mechanics in 124"
+
+
+@pytest.mark.parametrize(
+    ("language", "command"), [("ru", "/start reset_password"), ("en", "/reset_password")]
+)
+async def test_password_reset_uses_only_private_chat_and_offers_support_for_unlinked(
+    unused_tcp_port, language, command
+):
+    fixture = Fixture()
+    async with setup(fixture, unused_tcp_port) as (telegram, portal):
+        commands = Commands(portal, telegram, lambda: NOW, "https://portal.example.test")
+
+        async def run(chat_type):
+            fixture.updates = [
+                {
+                    "update_id": 1,
+                    "message": {
+                        "chat": {"type": chat_type, "id": CHAT},
+                        "from": {"id": CHAT, "language_code": language},
+                        "text": command,
+                    },
+                }
+            ]
+            for _, incoming in await telegram.poll(0):
+                if incoming is not None:
+                    await commands.handle(incoming)
+
+        await run("group")
+        assert fixture.calls == []
+        await run("private")
+        first = fixture.sent[-1]
+        base = f"https://portal.example.test/auth?mode=recovery&lang={language}"
+        assert first["reply_markup"]["inline_keyboard"][0][0]["url"] == base + "&support=1"
+        fixture.linked = True
+        await run("private")
+        last = fixture.sent[-1]
+        assert last["chat_id"] == CHAT and last["protect_content"] is True
+        assert last["reply_markup"]["inline_keyboard"][0][0]["url"] == base + f"#reset={RESET}"
+        assert RESET not in last["text"]
+        assert fixture.calls == ["password-reset", "password-reset"]
 
 
 async def test_delivery_recognizes_revocation_and_rereads_scheduled_lesson(unused_tcp_port):

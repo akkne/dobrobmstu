@@ -44,12 +44,9 @@ public sealed class IdentityApiTests
         await using var app = new TestApp(false);
         using var client = await app.StartAsync(cookies: true);
         await RegisterAsync(client, Email);
-        foreach (var path in new[] { "password/forgot", "email/resend" })
-        {
-            var accepted = await client.PostAsJsonAsync(path, new { email = Email });
-            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
-            Assert.Empty(await accepted.Content.ReadAsStringAsync());
-        }
+        var accepted = await client.PostAsJsonAsync("email/resend", new { email = Email });
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        Assert.Empty(await accepted.Content.ReadAsStringAsync());
         Assert.Null(await app.ReadMailAsync(Email, MailPurpose.VerifyEmail));
         Assert.Null(await app.ReadMailAsync(Email, MailPurpose.ResetPassword));
 
@@ -73,7 +70,7 @@ public sealed class IdentityApiTests
     }
 
     [Fact]
-    public async Task Recovery_WhenMailEnabled_ConsumesOnlyLatestTokenAndRevokesSessions()
+    public async Task Verification_WhenMailEnabled_ConsumesOnlyLatestEmailToken()
     {
         await using var app = new TestApp(true);
         using var client = await app.StartAsync();
@@ -84,24 +81,10 @@ public sealed class IdentityApiTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("email/confirm", new { token = initial })).StatusCode);
         var verify = await app.ReadMailAsync(Email, MailPurpose.VerifyEmail);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("email/confirm", new { token = verify })).StatusCode);
-        var session = await LoginAsync(client, Email);
-        Assert.True(session.User.EmailVerified);
-        foreach (var address in new[] { Email, "unknown@example.test" })
-            Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync("password/forgot", new { email = address })).StatusCode);
-        var expired = await app.ReadMailAsync(Email, MailPurpose.ResetPassword);
-        app.Clock.Advance(TimeSpan.FromMinutes(31));
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("password/reset", new { token = expired, newPassword = NewPassword })).StatusCode);
-        await client.PostAsJsonAsync("password/forgot", new { email = Email });
-        var token = await app.ReadMailAsync(Email, MailPurpose.ResetPassword);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("email/confirm", new { token })).StatusCode);
-        var reset = new { token, newPassword = NewPassword };
-        var results = await Task.WhenAll(client.PostAsJsonAsync("password/reset", reset), client.PostAsJsonAsync("password/reset", reset));
-        Assert.Single(results, r => r.StatusCode == HttpStatusCode.NoContent);
-        Assert.Single(results, r => r.StatusCode == HttpStatusCode.BadRequest);
+        Assert.True((await LoginAsync(client, Email)).User.EmailVerified);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("password/forgot", new { email = Email })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("password/reset", new { token = verify, newPassword = NewPassword })).StatusCode);
         Assert.Null(await app.ReadMailAsync(Email, MailPurpose.ResetPassword));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("session/refresh", new { session.RefreshToken })).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("session", new { login = Email, password = Password })).StatusCode);
-        await LoginAsync(client, Email, NewPassword);
     }
 
     [Fact]
