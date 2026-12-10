@@ -25,6 +25,7 @@ public static class Registration
         services.AddScoped<WorkItems>();
         services.AddScoped<Access>();
         services.AddScoped<Calendar>();
+        services.AddScoped<EventCommands>();
         services.AddScoped<Lists>();
         services.AddScoped<Reminders>();
         services.AddScoped<Preferences>();
