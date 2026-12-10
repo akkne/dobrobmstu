@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { Language } from "../lectures/copy";
 import { BurmalstuLogo, MoonIcon, SunIcon } from "./icons";
 import { useTheme } from "./useTheme";
@@ -19,6 +20,8 @@ export function TopBar({
   languageLabel,
 }: TopBarProps) {
   const { theme, toggleTheme } = useTheme();
+  const isCallsPage = usePathname() === "/calls";
+  const BrandLink = isCallsPage ? "a" : Link;
   const brand = "Burmalstu";
   const themeLabel =
     language === "ru"
@@ -29,13 +32,13 @@ export function TopBar({
     <header className="glass-topbar sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-3 px-[clamp(14px,3vw,28px)] py-2">
       <div className="mx-auto flex w-full max-w-[1360px] items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3.5">
-          <Link
-            href="/calls"
+          <BrandLink
+            href={isCallsPage ? "/" : "/calls"}
             className="group inline-flex min-h-[40px] items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap no-underline"
           >
             <BurmalstuLogo className="h-[21px] w-[25px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{brand}</span>
-          </Link>
+          </BrandLink>
           <span className="border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted truncate">
             {section}
           </span>

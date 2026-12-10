@@ -33,6 +33,25 @@ const translations = [
 ];
 
 for (const copy of translations) {
+  test(`${copy.language}: the calls logo opens the portal home`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.goto("/calls");
+    await page.getByRole("button", { name: copy.language, exact: true }).click();
+    await expect(page.getByRole("heading", { name: copy.start, exact: true })).toBeVisible();
+
+    const home = new URL("/", baseURL);
+    const logo = page.getByRole("link", { name: "Burmalstu", exact: true });
+    await expect(logo).toHaveAttribute("href", "/");
+    const navigation = page.waitForRequest(
+      (request) => request.isNavigationRequest() && request.url() === home.href,
+    );
+    await logo.click();
+    await navigation;
+    await expect(page).toHaveURL(home.href);
+  });
+
   test(`${copy.language}: retry an offline invitation, wait for the lesson, then join`, async ({
     page,
     baseURL,
