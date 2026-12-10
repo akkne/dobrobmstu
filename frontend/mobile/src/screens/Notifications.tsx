@@ -4,11 +4,13 @@ import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import { z } from "zod";
 import { notice, noticePreferences, segment, type Notice } from "../api/contracts";
 import { dateShort } from "../dates";
+import { requestPushPermission } from "../push";
 import type { Route } from "../navigation";
 import { useAction, usePortal, useResource, useSettings, type Resource } from "../state";
-import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Toggle, useConfirm } from "../ui";
+import { ActionState, Button, Card, Data, Entry, ErrorState, Field, Label, Page, Toggle, useConfirm } from "../ui";
 
-function noticeRoute(type: string): Route {
+export function routeForNotice(entry: Notice): Route {
+  const { type } = entry;
   if (type === "deadline") return { name: "tasks" };
   if (type === "grades") return { name: "university" };
   if (["classStart", "scheduleChange", "event", "digest"].includes(type)) return { name: "calendar" };
@@ -20,7 +22,8 @@ export function useNoticeFeed() {
   const player = useAudioPlayer(require("../../assets/notice.wav"));
   const [pending, setPending] = useState<Notice[]>([]);
   const [state, setState] = useState<Omit<Resource<Notice[]>, "retry">>({ loading: true });
-  const seen = useRef<Set<string> | undefined>(undefined);
+  const seen = useRef(new Set<string>());
+  const initialized = useRef(false);
   const localReads = useRef(new Map<string, string>());
   const polling = useRef(false);
   const mounted = useRef(true);
@@ -32,9 +35,8 @@ export function useNoticeFeed() {
     try {
       const feed = await api.request("/notifications?limit=100", z.array(notice));
       if (!mounted.current) return;
-      const previous = seen.current;
-      const fresh = previous ? feed.filter((item) => !item.readAt && !previous.has(item.id)).reverse() : [];
-      seen.current ??= new Set();
+      const fresh = initialized.current ? feed.filter((item) => !item.readAt && !seen.current.has(item.id)).reverse() : [];
+      initialized.current = true;
       for (const item of feed) seen.current.add(item.id);
       if (fresh.length && AppState.currentState === "active") {
         setPending((queue) => [...queue, ...fresh]);
@@ -94,7 +96,14 @@ export function useNoticeFeed() {
       row.id === entry.id ? { ...row, readAt } : row) }));
   }
 
-  return { resource: { ...state, retry }, banner, dismiss, markRead };
+  function present(entry: Notice) {
+    if (AppState.currentState !== "active" || entry.readAt || seen.current.has(entry.id)) return;
+    seen.current.add(entry.id);
+    setPending((queue) => [...queue, entry]);
+    void retry();
+  }
+
+  return { resource: { ...state, retry }, banner, dismiss, markRead, present };
 }
 
 export type NoticeFeed = ReturnType<typeof useNoticeFeed>;
@@ -112,7 +121,7 @@ export function NoticeList({ feed }: { feed: NoticeFeed }) {
           right={item.readAt ? undefined : t("Новое", "New")}
           onPress={() => void act.run(async () => {
             await feed.markRead(item);
-            navigate(noticeRoute(item.type));
+            navigate(routeForNotice(item));
           })} />)}
       </Data>
       <Button label={t("Обновить ленту", "Refresh feed")} onPress={feed.resource.retry} />
@@ -131,7 +140,7 @@ export function NoticeBanner({ feed }: { feed: NoticeFeed }) {
     <Entry title={banner.text} detail={t("Новое уведомление", "New notification")} onPress={() => {
       void action.run(async () => {
         await feed.markRead(banner);
-        navigate(noticeRoute(banner.type));
+        navigate(routeForNotice(banner));
       });
     }} />
     <Button label={t("Скрыть", "Dismiss")} onPress={() => feed.dismiss(banner.id)} />
@@ -139,8 +148,9 @@ export function NoticeBanner({ feed }: { feed: NoticeFeed }) {
   </Card>;
 }
 
-export function NoticeSettings() {
-  const { t, api, lang, sounds, setSounds } = useSettings();
+export function NoticeSettings({ pushError }: { pushError: unknown }) {
+  const { t, api, lang, sounds, setSounds, pushEnabled, setPushEnabled } = useSettings();
+  const push = useAction();
   const settings = useResource(() => api.request("/notifications/preferences", noticePreferences), lang);
   const action = useAction();
   return <Page>
@@ -154,8 +164,16 @@ export function NoticeSettings() {
     </Card>
     <Card title={t("На этом устройстве", "On this device")}>
       <Toggle label={t("Звук баннеров", "Banner sound")} value={sounds} onChange={setSounds} />
-      <Label kind="muted">{t("Баннеры появляются, пока приложение открыто. Системная доставка push недоступна на этом стенде.",
-        "Banners appear while the app is open. System push delivery is unavailable on this environment.")}</Label>
+      <Toggle label={t("Системные push", "System push notifications")} value={pushEnabled} onChange={(on) => {
+        if (!on) { setPushEnabled(false); return; }
+        void push.run(async () => {
+          if (await requestPushPermission()) setPushEnabled(true);
+          else await Linking.openSettings();
+        });
+      }} />
+      <ActionState action={push} />
+      {pushError != null && <ErrorState error={pushError} />}
+      <Button label={t("Настройки устройства", "Device settings")} onPress={() => void push.run(() => Linking.openSettings())} />
     </Card>
     <Telegram />
   </Page>;

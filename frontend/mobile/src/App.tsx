@@ -14,11 +14,12 @@ import Svg, { Path } from "react-native-svg";
 import { ApiError, Gateway, type Language, type User } from "./api/client";
 import { academic } from "./api/contracts";
 import { allowed, titles, type Route } from "./navigation";
+import { resumePushUpdates, unlinkPush, usePush } from "./push";
 import { Groups, Profile, Settings } from "./screens/Account";
 import { Auth } from "./screens/Auth";
 import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type AssistantTurn } from "./screens/Communications";
 import { Exchange } from "./screens/Exchange";
-import { NoticeBanner, NoticeList, NoticeSettings, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
+import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
 import { Calendar, EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
 import { BookingForm, Calling, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
@@ -36,8 +37,8 @@ const dock = [
 ] as const;
 type Tab = (typeof dock)[number][0];
 
-const defaults = { lang: "ru", theme: "system", sounds: true } satisfies Pick<AppSettings, "lang" | "theme" | "sounds">;
-type Appearance = Pick<AppSettings, "lang" | "theme" | "sounds">;
+const defaults = { lang: "ru", theme: "system", sounds: true, pushEnabled: false } satisfies Pick<AppSettings, "lang" | "theme" | "sounds" | "pushEnabled">;
+type Appearance = Pick<AppSettings, "lang" | "theme" | "sounds" | "pushEnabled">;
 
 export function App() {
   const system = useColorScheme();
@@ -57,6 +58,7 @@ export function App() {
           lang: value.lang === "en" ? "en" : "ru",
           theme: value.theme === "light" || value.theme === "dark" ? value.theme : "system",
           sounds: value.sounds !== false,
+          pushEnabled: value.pushEnabled === true,
         };
         setAppearance(next);
         api.lang = next.lang;
@@ -73,7 +75,10 @@ export function App() {
   }, "session");
 
   useEffect(() => {
-    if (restore.data) setUser(restore.data);
+    if (restore.data) {
+      resumePushUpdates();
+      setUser(restore.data);
+    }
   }, [restore.data]);
 
   const setPrefs = (patch: Partial<Appearance>) => {
@@ -83,11 +88,12 @@ export function App() {
     if (!restore.loading && !restore.error) void AsyncStorage.setItem(appearanceKey, JSON.stringify(appearance)).catch(() => undefined);
   }, [appearance, restore.error, restore.loading]);
 
-  const { lang, theme, sounds } = appearance;
+  const { lang, theme, sounds, pushEnabled } = appearance;
   api.lang = lang;
   const t = useCallback((ru: string, en: string) => lang === "ru" ? ru : en, [lang]);
   const settings: AppSettings = {
-    lang, theme, sounds, api, t,
+    lang, theme, sounds, pushEnabled, api, t,
+    setPushEnabled: (pushEnabled) => setPrefs({ pushEnabled }),
     setLang: (lang: Language) => setPrefs({ lang }),
     setTheme: (theme) => setPrefs({ theme }),
     setSounds: (sounds) => setPrefs({ sounds }),
@@ -97,6 +103,7 @@ export function App() {
   const signOut = async (all = false) => {
     let failure: unknown;
     try {
+      await unlinkPush(api, all).catch((error: unknown) => { failure = error; });
       await api.logout(all);
     } catch (error) {
       failure = error;
@@ -128,6 +135,7 @@ export function App() {
                 </View>}
                 <Auth onLogin={(next) => {
                   setSessionMessage(undefined);
+                  resumePushUpdates();
                   setUser(next);
                 }} />
               </View>}
@@ -192,6 +200,10 @@ function Portal({ user, setUser, signOut }: {
     return () => sub.remove();
   }, [academicInfo.retry]);
 
+  const pushError = usePush(user.id, feed.present, (entry) => {
+    void feed.markRead(entry).catch(() => undefined);
+    navigate(routeForNotice(entry));
+  });
   const activeTab = route.name === "lesson" ? "study" : route.name === "chat" ? "messages" : route.name;
   return <PortalContext.Provider value={portal}>
     <View style={[styles.top, { backgroundColor: p.glass, borderBottomColor: p.edge }]}>
@@ -229,7 +241,7 @@ function Portal({ user, setUser, signOut }: {
         {academicInfo.error != null && <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <ErrorState error={academicInfo.error} retry={academicInfo.retry} />
         </View>}
-        {allowed(user.role, route) && <ScreenContent key={version} route={route} feed={feed} history={history}
+        {allowed(user.role, route) && <ScreenContent key={version} route={route} feed={feed} pushError={pushError} history={history}
           addReply={(turn) => setHistory((previous) => [...previous.slice(-19), turn])} />}
       </>}
     </View>
@@ -268,8 +280,8 @@ function IconButton({ icon: Icon, title, onPress, dot }: {
   </Pressable>;
 }
 
-function ScreenContent({ route, feed, history, addReply }: {
-  route: Route; feed: NoticeFeed; history: AssistantTurn[]; addReply: (turn: AssistantTurn) => void;
+function ScreenContent({ route, feed, pushError, history, addReply }: {
+  route: Route; feed: NoticeFeed; pushError: unknown; history: AssistantTurn[]; addReply: (turn: AssistantTurn) => void;
 }) {
   switch (route.name) {
     case "overview": return <Overview />;
@@ -287,7 +299,7 @@ function ScreenContent({ route, feed, history, addReply }: {
     case "chat": return <Chat id={route.id} title={route.title} />;
     case "ai": return <Assistant history={history} addReply={addReply} />;
     case "notifications": return <NoticeList feed={feed} />;
-    case "noticeSettings": return <NoticeSettings />;
+    case "noticeSettings": return <NoticeSettings pushError={pushError} />;
     case "university": return <University />;
     case "rooms": return <Rooms transfer={route.transfer} />;
     case "room": return <RoomDetail id={route.id} />;

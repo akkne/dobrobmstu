@@ -24,7 +24,15 @@ internal static class NotificationRoutes
             var now = time.GetUtcNow();
             return Results.Ok(await db.Notices.Where(n => n.RecipientId == user && n.Visible && n.DueAt <= now)
                 .OrderByDescending(n => n.DueAt).ThenByDescending(n => n.Id).Take(limit ?? 50)
-                .Select(n => new { n.Id, n.Type, n.Text, n.DueAt, n.CreatedAt, n.ReadAt }).ToListAsync(ct));
+                .Select(n => new { n.Id, n.Type, n.Text, n.DueAt, n.CreatedAt, n.ReadAt, n.Group, n.SourceRef }).ToListAsync(ct));
+        });
+        api.MapGet("/{id:guid}", async (HttpContext http, Guid id, NotificationDatabase db, TimeProvider time, CancellationToken ct) =>
+        {
+            var user = (Guid)http.Items["user"]!;
+            var now = time.GetUtcNow();
+            var notice = await db.Notices.Where(n => n.Id == id && n.RecipientId == user && n.Visible && n.DueAt <= now)
+                .Select(n => new { n.Id, n.Type, n.Text, n.DueAt, n.CreatedAt, n.ReadAt, n.Group, n.SourceRef }).SingleOrDefaultAsync(ct);
+            return notice == null ? Results.NotFound() : Results.Ok(notice);
         });
         api.MapPut("/{id:guid}/read", async (HttpContext http, Guid id, NotificationDatabase db, TimeProvider time, CancellationToken ct) =>
         {

@@ -85,6 +85,7 @@ export const retake = z.object({
 export const retakes = z.object({ slots: z.array(retake) });
 export const notice = z.object({
   id, type: text, text, dueAt: text, createdAt: text, readAt: text.nullable(),
+  group: text.nullish(), sourceRef: text.nullish(),
 });
 export type Notice = z.infer<typeof notice>;
 export const noticePreferences = z.object({

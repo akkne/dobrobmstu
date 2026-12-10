@@ -16,9 +16,17 @@ const config: ExpoConfig = {
       ...(localHttp ? { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true } } : {}),
     },
   },
-  android: { package: "ru.burmalstu.mobile" },
+  android: {
+    package: "ru.burmalstu.mobile",
+    ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
+  },
   plugins: [
     "expo-secure-store",
+    ["expo-notifications", {
+      sounds: ["./assets/notice.wav"],
+      defaultChannel: "portal-alerts",
+      enableRemoteNotifications: Boolean(process.env.EXPO_PUBLIC_EXPO_PROJECT_ID),
+    }],
     ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
     ["expo-camera", {
       cameraPermission: "Сканирование QR-кодов аудиторий / Scan classroom QR codes",

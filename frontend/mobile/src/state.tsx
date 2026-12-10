@@ -12,6 +12,8 @@ export type Settings = {
   t: (ru: string, en: string) => string;
   theme: Appearance;
   sounds: boolean;
+  pushEnabled: boolean;
+  setPushEnabled: (enabled: boolean) => void;
   setSounds: (enabled: boolean) => void;
   setTheme: (theme: Appearance) => void;
   setLang: (lang: Language) => void;
@@ -34,6 +36,10 @@ export const usePortal = () => useContext(PortalContext);
 export function errorText(error: unknown, t: Settings["t"]) {
   if (!(error instanceof ApiError)) return t("Действие не выполнено. Попробуйте ещё раз.", "The action failed. Try again.");
   const messages: Record<string, TextPair> = {
+    push_configuration: ["Укажите Expo Project ID для системных уведомлений.", "Set the Expo Project ID for system notifications."],
+    push_permission: ["Разрешите системные уведомления в настройках устройства.", "Allow system notifications in device settings."],
+    push_disabled: ["Системная доставка выключена на сервере.", "System delivery is disabled on the server."],
+    push_notice_unavailable: ["Уведомление недоступно. Обновите ленту.", "This notification is unavailable. Refresh the inbox."],
     api_configuration: ["Укажите адрес Gateway в EXPO_PUBLIC_API_URL.", "Set the Gateway address in EXPO_PUBLIC_API_URL."],
     network: ["Нет связи с порталом. Проверьте сеть и повторите.", "Can't reach the portal. Check your connection and retry."],
     invalid_credentials: ["Неверная почта или пароль.", "Incorrect email or password."],
