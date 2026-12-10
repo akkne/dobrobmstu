@@ -7,7 +7,7 @@ using MongoDB.Driver;
 namespace Messenger.Messaging;
 
 internal sealed class CommandWorker(
-    IOptions<MessengerOptions> options, IMessengerStore store, ILogger<CommandWorker> logger) : BackgroundService
+    IOptions<MessengerOptions> options, IMessengerStore store, ConversationSignals signals, ILogger<CommandWorker> logger) : BackgroundService
 {
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -42,7 +42,8 @@ internal sealed class CommandWorker(
                     }
                     else
                     {
-                        await store.ApplyAsync(command, stoppingToken);
+                        var members = await store.ApplyAsync(command, stoppingToken);
+                        await signals.PublishAsync(members, stoppingToken);
                     }
                     consumer.Commit(record);
                 }
