@@ -81,6 +81,8 @@ namespace Scheduling.Infrastructure.Migrations
 
                     b.HasIndex("RoomId", "StartsAt", "EndsAt");
 
+                    b.HasIndex("TeacherAccountId", "Status", "StartsAt", "Id");
+
                     b.ToTable("Lessons");
                 });
 

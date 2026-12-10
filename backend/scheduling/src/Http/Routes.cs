@@ -13,6 +13,14 @@ public static class Routes
             await db.Gates.AnyAsync(x => x.Id == "commands", ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
         var api = app.MapGroup("/api/v1");
         api.MapGet("/groups/{id}/schedule", ReadGroupAsync);
+        app.MapGet("/internal/v1/teaching/lessons", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+        {
+            var actor = await owners.IdentifyAsync(ct);
+            var (skip, limit) = Page(http);
+            return await reads.TeachingAsync(actor, Time(http, 31), skip, limit, ct);
+        });
+        app.MapGet("/internal/v1/teaching/lessons/{id}", async (string id, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+            await reads.TeachingLessonAsync(await owners.IdentifyAsync(ct), Ids.Check(id), ct));
         app.MapGet("/internal/v1/telegram/groups/{id}/schedule", ReadGroupAsync);
         app.MapGet("/internal/v1/telegram/schedule-groups/{id}/schedule", async (string id, HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
         {

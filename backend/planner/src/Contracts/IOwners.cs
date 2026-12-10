@@ -11,6 +11,9 @@ public interface IOwners
     Task<string[]> OfferingsAsync(CancellationToken ct);
     Task<string[]> GroupsAsync(CancellationToken ct);
     Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct);
+    Task<TeachingLesson[]> TeachingLessonsAsync(Period period, CancellationToken ct);
+    Task CheckTeachingLessonAsync(string lessonId, CancellationToken ct);
+    Task<Dictionary<string, string>> GroupNamesAsync(CancellationToken ct);
     Task<bool> CanReadLessonChangeAsync(string lesson, long revision, CancellationToken ct);
     Task CheckLinksAsync(JsonObject fields, CancellationToken ct);
 }

@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 
 const account = {
   id: "c46f4642-a834-459f-89bb-320635b786cf",
-  email: "teacher@example.test",
-  displayName: "Teacher",
-  role: "teacher",
+  email: "admin@example.test",
+  displayName: "Administrator",
+  role: "admin",
 };
 
 const ui = {

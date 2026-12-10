@@ -27,10 +27,11 @@ public static class Input
         return s;
     }
 
-    public static string Identifier(this JsonObject body, string key)
+    public static string Identifier(this JsonObject body, string key) => Identifier(body.Text(key, 128), key);
+
+    public static string Identifier(string s, string key)
     {
-        var s = body.Text(key, 128);
-        return Regex.IsMatch(s, @"\A[A-Za-z0-9_-]+\z", RegexOptions.CultureInvariant) ? s : throw PlannerError.Invalid(key);
+        return s.Length is > 0 and <= 128 && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? s : throw PlannerError.Invalid(key);
     }
 
     public static Guid Uuid(this JsonObject body, string key) =>

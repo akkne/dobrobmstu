@@ -31,6 +31,15 @@ public sealed class SchedulingTests
         Assert.Equal("Требуется действующая сессия.", (await api.CallAsync(HttpMethod.Get, schedule, "", 401, lang: "ru")).GetProperty("message").GetString());
         await api.CallAsync(HttpMethod.Put, path, "student", 403, Body(0, room));
         await api.CallAsync(HttpMethod.Put, path, "admin", 201, Body(0, room), key);
+        const string teaching = "/internal/v1/teaching/lessons";
+        var ownLessons = await api.CallAsync(HttpMethod.Get, teaching + Period, "teacher", 200);
+        var ownLesson = Assert.Single(ownLessons.GetProperty("items").EnumerateArray());
+        Assert.Equal(lesson, ownLesson.GetProperty("id").GetString());
+        Assert.Equal(group, ownLesson.GetProperty("groupIds")[0].GetString());
+        await api.CallAsync(HttpMethod.Get, teaching + "/" + lesson, "teacher", 200);
+        await api.CallAsync(HttpMethod.Get, teaching + "/" + lesson, "other-teacher", 404);
+        Assert.Empty((await api.CallAsync(HttpMethod.Get, teaching + Period, "other-teacher", 200)).GetProperty("items").EnumerateArray());
+        await api.CallAsync(HttpMethod.Get, teaching + Period, "student", 403);
         await api.CallAsync(HttpMethod.Put, path, "admin", 201, Body(0, room), key);
         await api.CallAsync(HttpMethod.Put, path, "admin", 409, Body(0, room + "-new"), key);
         await api.CallAsync(HttpMethod.Put, path, "admin", 409, Body(0, room));
@@ -57,6 +66,7 @@ public sealed class SchedulingTests
         Assert.Equal(room + "-new", moved.GetProperty("data").GetProperty("roomId").GetString());
         Assert.False(moved.GetProperty("data").TryGetProperty("previousRoomId", out _));
         await api.CallAsync(HttpMethod.Post, path + "/cancel", "admin", 200, new { revision = 2 });
+        await api.CallAsync(HttpMethod.Get, teaching + "/" + lesson, "teacher", 404);
         await api.CallAsync(HttpMethod.Get, context, "student", 404);
         Assert.Empty((await api.CallAsync(HttpMethod.Get, schedule, "student", 200)).GetProperty("items").EnumerateArray());
         await api.CallAsync(HttpMethod.Put, path, "admin", 200, Body(3, room));

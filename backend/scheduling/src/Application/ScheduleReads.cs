@@ -7,6 +7,22 @@ namespace Scheduling.Application;
 
 public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements placements, ScheduleCache cache)
 {
+    public async Task<object> TeachingAsync(Actor actor, Interval time, int skip, int limit, CancellationToken ct)
+    {
+        var rows = await Teaching(actor).Where(x => x.StartsAt < time.End && time.Start < x.EndsAt)
+            .OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Skip(skip).Take(limit + 1).ToListAsync(ct);
+        return new { items = rows.Take(limit).Select(TeachingLesson.From), nextCursor = rows.Count > limit ? (skip + limit).ToString() : null };
+    }
+
+    public async Task<TeachingLesson> TeachingLessonAsync(Actor actor, string id, CancellationToken ct) =>
+        TeachingLesson.From(await Teaching(actor).SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw Fault.Hidden());
+
+    private IQueryable<Lesson> Teaching(Actor actor)
+    {
+        actor.RequireTeacher();
+        return db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled" && x.TeacherAccountId == actor.Id);
+    }
+
     public async Task<SchedulePage> GroupAsync(Actor actor, string group, Interval time, int skip, int limit, CancellationToken ct)
     {
         var access = await owners.AccessAsync(group, ct);

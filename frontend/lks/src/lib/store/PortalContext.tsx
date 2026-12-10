@@ -236,7 +236,7 @@ export interface PortalStateValue {
   importTasksBatch: (incoming: PortalTask[]) => number;
   importEventsBatch: (incoming: CalendarEvent[]) => number;
   resetDemo: () => void;
-  signInLive: (email: string, password: string) => Promise<void>;
+  signInLive: (email: string, password: string) => Promise<SsoUser | undefined>;
   enterDemoMode: () => void;
   signOut: () => Promise<void>;
 }
@@ -618,7 +618,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const ssoUserId = ssoUser?.id ?? null;
+  const ssoUserId = ssoUser?.role === "teacher" ? null : ssoUser?.id ?? null;
 
   const workspaceSequence = useRef({ tasks: 0, notes: 0, events: 0, threads: 0, messages: 0 });
   const workspaceWrites = useRef({ tasks: 0, notes: 0, events: 0, threads: 0, messages: 0 });
@@ -1804,6 +1804,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       announce(
         tr(langRef.current, `Вы вошли как ${user.displayName}`, `Signed in as ${user.displayName}`),
       );
+      return user;
     },
     [beginNewSessionScope, clearUserSessionState, announce],
   );
@@ -1827,7 +1828,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     signingOutRef.current = true;
     const wasLive = authMode === "live";
     beginNewSessionScope();
-    clearUserSessionState(wasLive ? "live" : "demo");
     try {
       if (wasLive) {
         try {
@@ -1838,6 +1838,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       } else {
         clearStoredTokens();
       }
+      clearUserSessionState(wasLive ? "live" : "demo");
       announce(tr(langRef.current, "Вы вышли из аккаунта", "Signed out"));
     } finally {
       signingOutRef.current = false;

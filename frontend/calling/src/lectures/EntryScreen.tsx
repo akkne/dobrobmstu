@@ -40,8 +40,12 @@ import styles from "./entry.module.css";
 
 type View = Entry | { kind: "initial" };
 
-export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
-  const [language, setLanguage] = useState<Language>("ru");
+export function EntryScreen({ roomId, fromTeaching, initialLanguage }: {
+  roomId?: string;
+  fromTeaching?: boolean;
+  initialLanguage?: Language;
+}): ReactElement {
+  const [language, setLanguage] = useState<Language>(initialLanguage ?? "ru");
   const [view, setView] = useState<View>({ kind: "initial" });
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +83,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
     queueMicrotask(() => {
       if (!mounted) return;
       try {
-        if (localStorage.getItem("lecture-language") === "en")
+        if (!initialLanguage && localStorage.getItem("lecture-language") === "en")
           setLanguage("en");
       } catch {
         /* Use the default language when preferences are unavailable. */
@@ -111,7 +115,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       active.current = null;
       window.removeEventListener("hashchange", changed);
     };
-  }, [roomId]);
+  }, [roomId, initialLanguage]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -198,12 +202,15 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
               <RadioIcon className="h-6 w-6" />
             </div>
             <h1>{errorText(words, outcome)}</h1>
-            <Link
-              href="/calls"
-              className="btn-primary-pill no-underline"
-            >
-              {words.home}
-            </Link>
+            {fromTeaching && host ? (
+              <a href="/teacher" className="btn-primary-pill no-underline">
+                {language === "ru" ? "К расписанию преподавателя" : "Back to teaching schedule"}
+              </a>
+            ) : (
+              <Link href="/calls" className="btn-primary-pill no-underline">
+                {words.home}
+              </Link>
+            )}
           </section>
         </main>
       ) : roomId && user && (host || admitted) ? (
