@@ -38,6 +38,8 @@ LAYERS = (
 SECRET_NAMES = (
     "SSO_DB_PASSWORD",
     "NOTIFICATIONS_DB_PASSWORD",
+    "TELEGRAM_SERVICE_KEY",
+    "INTEGRATIONS_DB_PASSWORD",
     "AI_DB_PASSWORD",
     "ACADEMIC_DIRECTORY_DB_PASSWORD",
     "SCHEDULING_DB_PASSWORD",
@@ -71,9 +73,20 @@ LOCAL_HTTP = build_opener(ProxyHandler({}))
 
 
 def create_env() -> None:
+    integrations_key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
     values = {
         "COMPOSE_PROJECT_NAME": f"burmalstu-jury-{secrets.token_hex(6)}",
         "SSO_EMAIL_ENABLED": "false",
+        "TELEGRAM_ENABLED": "false",
+        "TELEGRAM_BOT_NAME": "",
+        "TELEGRAM_BOT_TOKEN": "",
+        "GOOGLE_CALENDAR_ENABLED": "false",
+        "GOOGLE_OAUTH_CLIENT_ID": "",
+        "GOOGLE_OAUTH_CLIENT_SECRET": "",
+        "APPLE_CALDAV_ENABLED": "false",
+        "INTEGRATIONS_PUBLIC_BASE_URL": "",
+        "INTEGRATIONS_MASTER_KEYS": "'" + json.dumps({"jury": integrations_key}) + "'",
+        "INTEGRATIONS_ACTIVE_MASTER_KEY_ID": "jury",
         "LLM_MODEL": "qwen3.5:4b",
         "LIBRARY_METADATA_DIR": "./backend/ai_context/catalog",
         "PORTAL_ACCOUNT_URL": LKS + "/auth",
@@ -123,6 +136,10 @@ def compose(*args: str, extra_env: dict[str, str] | None = None) -> None:
         str(ENV_FILE),
         "--parallel",
         "2",
+        "--profile",
+        "telegram",
+        "--profile",
+        "integrations",
     ]
     for layer in LAYERS:
         command.extend(("-f", str(COMPOSE_DIR / layer)))

@@ -298,6 +298,35 @@ jobs:
           test ! -e .env
           python3 -u infra/scripts/jury.py
           test "$(stat -c '%a' .env)" = 600
+      - name: Verify both external provider containers run with blank credentials
+        run: |
+          running=$(python3 infra/scripts/jury.py compose ps --status running --services)
+          grep -Fxq telegram-bot <<< "$running"
+          grep -Fxq integrations <<< "$running"
+          python3 - <<'PY'
+          import json
+          import runpy
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          jury = runpy.run_path("infra/scripts/jury.py")
+          config = dict(line.split("=", 1) for line in Path(".env").read_text().splitlines()[1:])
+          for key in ("TELEGRAM_BOT_NAME", "TELEGRAM_BOT_TOKEN", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"):
+              assert config[key] == ""
+          base = jury["GATEWAY"] + "/api/v1"
+          with urlopen(base + "/password/telegram", timeout=10) as response:
+              assert json.load(response)["url"] is None
+          session = jury["request_json"](base + "/session", {
+              "login": config["SSO_ADMIN_EMAIL"], "password": config["SSO_ADMIN_PASSWORD"],
+          })
+          request = Request(base + "/integrations/providers", headers={
+              "Authorization": "Bearer " + session["accessToken"],
+          })
+          with urlopen(request, timeout=10) as response:
+              providers = {item["providerKey"]: item["isEnabled"] for item in json.load(response)["items"]}
+          assert providers["google_calendar"] is False
+          assert providers["apple_icloud"] is False
+          PY
       - name: Verify conference and chat through Gateway
         run: |
           source .env
