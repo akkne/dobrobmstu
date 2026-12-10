@@ -8,7 +8,7 @@ import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -47,7 +47,7 @@ def until(verify, label, timeout=90):
             if verify():
                 return
             failure = "condition still false"
-        except (RuntimeError, URLError) as exc:
+        except (RuntimeError, OSError) as exc:
             failure = str(exc)
         if time.monotonic() >= deadline:
             raise RuntimeError(f"{label}: {failure}")
