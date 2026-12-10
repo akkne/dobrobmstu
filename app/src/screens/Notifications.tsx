@@ -12,7 +12,7 @@ import { ActionState, Button, Card, Data, Entry, ErrorState, Field, Label, Page,
 export function routeForNotice(entry: Notice): Route {
   const { type } = entry;
   if (type === "deadline") return { name: "tasks" };
-  if (type === "grades") return { name: "university" };
+  if (type === "grades") return { name: "grades" };
   if (["classStart", "scheduleChange", "event", "digest"].includes(type)) return { name: "calendar" };
   return { name: "notifications" };
 }

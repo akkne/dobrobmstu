@@ -80,7 +80,7 @@ export const news = z.union([
     id, titleRu: title, titleEn: title, bodyRu: body, bodyEn: body, publishedAt,
   })),
 ]);
-export const grade = z.object({ gradeId: id, subject: text, value: text, scale: text, assessedAt: text });
+export const grade = z.object({ gradeId: id, termId: text.optional(), assessmentKind: text.nullish(), subject: text, value: text, scale: text, assessedAt: text });
 export const team = z.object({
   id, nameRu: text, nameEn: text, projectRu: text, projectEn: text, skillRu: text, skillEn: text,
   interestRu: text, interestEn: text, fieldRu: text, fieldEn: text,

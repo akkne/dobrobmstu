@@ -3,9 +3,9 @@ import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { z } from "zod";
 import { event, groupPost, items, note, query, segment, type Note, type Task } from "../api/contracts";
-import { asPortalTask, createGroupAssignment, readWorkTasks, readWorkload, removeWorkTask, saveWorkTask, setWorkTaskDone, timeZone, type Workload } from "../api/workload";
+import { asPortalTask, createGroupAssignment, readWorkTasks, readWorkload, removeWorkTask, saveWorkTask, setWorkTaskDone, timeZone } from "../api/workload";
 import {
-  addDays, dateShort, deadlineRemainingMinutes, formatDuration, formatRemainingTime, today, validDate,
+  addDays, dateShort, deadlineRemainingMinutes, formatDuration, formatRemainingTime, today, validDate, weekLabel, weekStart,
 } from "../dates";
 import { readPreferences, savePreferences, type Preferences } from "../api/workload";
 import { useAction, usePortal, useResource, useSettings } from "../state";
@@ -17,19 +17,15 @@ export function Tasks() {
   const [done, setDone] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const resource = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask)), lang);
-  const summary = useResource(() => readWorkload(api, today()), `${lang}:${today()}`);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
   }, []);
   return <Page>
-    <Card title={t("Распределение нагрузки", "Workload")}>
-      <Data resource={summary}>{(snapshot) => <WorkloadSummary snapshot={snapshot} now={now} />}</Data>
-      <Row>
-        <Button primary label={t("Добавить задачу", "Add task")} onPress={() => navigate({ name: "task" })} />
-        <Button label={t("Планировщик", "Planner")} onPress={() => navigate({ name: "planner" })} />
-      </Row>
-    </Card>
+    <Row>
+      <Button primary label={t("Добавить задачу", "Add task")} onPress={() => navigate({ name: "task" })} />
+      <Button label={t("Добавить с ИИ", "Add with AI")} onPress={() => navigate({ name: "planner", compose: true })} />
+    </Row>
     <Card>
       <Row>
         <Button label={t("Предстоит", "Upcoming")} selected={!done} onPress={() => setDone(false)} />
@@ -46,77 +42,34 @@ export function Tasks() {
   </Page>;
 }
 
-function WorkloadSummary({ snapshot, now }: { snapshot: Workload; now: Date }) {
-  const { t, lang } = useSettings();
+export function WorkloadView() {
+  const { api, lang, t } = useSettings();
+  const { navigate } = usePortal();
+  const [week, setWeek] = useState(() => weekStart(today()));
+  const summary = useResource(() => readWorkload(api, week), `${lang}:${week}`);
   const p = usePalette();
-  const { totals } = snapshot;
-  const categories = [
-    { key: "homework", label: t("Домашняя работа", "Homework"), color: p.accent },
-    { key: "prep", label: t("Подготовка", "Preparation"), color: p.cta },
-    { key: "other", label: t("Другое", "Other"), color: p.warning },
-  ].map((item) => ({ ...item, value: snapshot.taskCategories.find((category) => category.category === item.key) }));
-  const maxChart = Math.max(1, ...snapshot.dailySeries.map((item) => Math.max(item.totalMin, item.capacityMinutes)));
-  const intensity: Record<Workload["totals"]["intensity"], [string, string]> = {
-    light: ["Низкая", "Light"], balanced: ["Сбалансированная", "Balanced"],
-    elevated: ["Повышенная", "Elevated"], high: ["Высокая", "High"],
-  };
-  return <View style={{ gap: 10 }}>
-    <View>
-      <Label kind="metric">{formatDuration(totals.weeklyTotalMinutes, lang)}</Label>
-      <Label kind="muted">{t("Общая нагрузка на неделю", "Total weekly workload")}</Label>
-    </View>
-    <Row style={{ justifyContent: "space-between" }}>
-      <Label kind="muted">{t("Занятия", "Classes")} · {formatDuration(totals.classMinutes, lang)}</Label>
-      <Label kind="muted">{t("Задачи", "Tasks")} · {formatDuration(totals.weeklyTaskMinutes, lang)}</Label>
-    </Row>
-    <Row style={{ justifyContent: "space-between" }}>
-      <Label kind="muted">{t("Осталось", "Remaining")} · {formatDuration(totals.openTaskMinutes, lang)}</Label>
-      <Label kind={totals.overdueTasks ? "danger" : "accent"}>{t("Интенсивность", "Intensity")} · {t(...intensity[totals.intensity])}</Label>
-    </Row>
-    <Label kind="muted">{t("Нагрузка по дням", "Daily workload")}</Label>
-    <View style={{ flexDirection: "row", gap: 7, alignItems: "flex-end", height: 100 }}>
-      {snapshot.dailySeries.map((item) => <View key={item.day} style={{ flex: 1, height: "100%", justifyContent: "flex-end", alignItems: "center", gap: 3 }}>
-        <Label kind="muted">{item.totalMin ? Math.round(item.totalMin / 60) : ""}</Label>
-        <View accessibilityLabel={`${item.day} · ${item.totalMin} min`} style={{ width: "100%", height: 68, borderRadius: 8, justifyContent: "flex-end", backgroundColor: p.inset }}>
-          <View style={{ height: Math.max(item.totalMin ? 6 : 0, item.totalMin / maxChart * 68), borderRadius: 8,
-            backgroundColor: item.intensity === "high" ? p.danger : item.intensity === "elevated" ? p.warning : p.cta }} />
-        </View>
-        <Label kind="muted">{dateShort(item.day, lang).split(" ")[0]}</Label>
-      </View>)}
-    </View>
-    <Label kind="muted">{t("Нагрузка по типам задач", "Workload by task type")}</Label>
-    <View accessibilityLabel={t("Распределение времени по типам задач", "Time distribution by task type")}
-      style={{ height: 12, borderRadius: 999, overflow: "hidden", flexDirection: "row", backgroundColor: p.inset }}>
-      {categories.filter((item) => (item.value?.pendingMinutes ?? 0) > 0).map((item) => <View key={item.key}
-        style={{ width: `${totals.openTaskMinutes ? (item.value?.pendingMinutes ?? 0) / totals.openTaskMinutes * 100 : 0}%`, backgroundColor: item.color }} />)}
-    </View>
-    {categories.map((item) => <View key={item.key} style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.color }} />
-      <Label kind="muted">{item.label}</Label><View style={{ flex: 1 }} />
-      <Label kind="muted">{formatDuration(item.value?.pendingMinutes ?? 0, lang)}</Label>
-    </View>)}
-    {snapshot.deadlineLoads.length > 0 && <>
-      <Label kind="muted">{t("Сроки сдачи", "Deadlines")}</Label>
-      {snapshot.deadlineLoads.map((item) => {
-        const remaining = deadlineRemainingMinutes(item.nearestDueAt, now) ?? item.remainingMinutes;
-        const urgent = item.urgency === "overdue" || item.urgency === "today";
-        return <View key={item.day} style={{ gap: 4 }}>
-          <Row style={{ justifyContent: "space-between" }}>
-            <Label>{dateShort(item.day, lang)} · {t(`задач: ${item.count}`, `tasks: ${item.count}`)}</Label>
-            <Label kind="muted">{formatDuration(item.minutes, lang)}</Label>
-          </Row>
-          <View style={{ height: 6, borderRadius: 999, overflow: "hidden", backgroundColor: p.inset }}>
-            <View style={{ width: `${Math.min(100, item.urgencyPct)}%`, height: "100%", backgroundColor: urgent ? p.danger : item.urgency === "soon" ? p.warning : p.cta }} />
-          </View>
-          <Row style={{ justifyContent: "space-between" }}>
-            <Label kind={urgent ? "danger" : item.urgency === "soon" ? "warning" : "muted"}>{formatRemainingTime(remaining, lang)}</Label>
-            <Label kind="muted">{t(`высокий приоритет: ${item.highPriorityCount}`, `high priority: ${item.highPriorityCount}`)}</Label>
-          </Row>
-        </View>;
-      })}
-    </>}
-    {!totals.openTaskMinutes && <Label kind="muted">{t("Нет открытых задач", "No open tasks")}</Label>}
-  </View>;
+  const priorityLabels = { low: t("Низкий", "Low"), normal: t("Средний", "Normal"), high: t("Высокий", "High") };
+  const labels = { homework: t("Домашняя работа", "Homework"), prep: t("Подготовка", "Preparation"), other: t("Другое", "Other") };
+  const mix: Record<string, string> = { classes: t("Занятия", "Classes"), tasks: t("Задачи", "Tasks"), personal: t("Личное", "Personal"),
+    lecture: t("Лекции", "Lectures"), practice: t("Практика", "Practice"), seminar: t("Семинары", "Seminars"), online: t("Онлайн", "Online"),
+    task: t("Задачи", "Tasks"), unknown: t("Другие занятия", "Other classes") };
+  const meter = (amount: number) => <View style={{ height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: p.inset }}>
+    <View style={{ width: `${Math.min(100, amount)}%`, height: "100%", backgroundColor: p.cta }} /></View>;
+  return <Page><Card title={weekLabel(week, lang)}>
+    <Row><Button label={t("Предыдущая неделя", "Previous week")} onPress={() => setWeek(addDays(week, -7))} />
+      <Button label={t("Следующая неделя", "Next week")} onPress={() => setWeek(addDays(week, 7))} /></Row>
+    <Row><Button primary label={t("Добавить задание", "Add assignment")} onPress={() => navigate({ name: "task" })} />
+      <Button label={t("Добавить с ИИ", "Add with AI")} onPress={() => navigate({ name: "planner", week, compose: true })} /></Row>
+  </Card><Data resource={summary}>{snapshot => <>
+    <Card title={t("Прогресс задач", "Task progress")}><Label kind="metric">{snapshot.totals.completedTasks} / {snapshot.totals.totalTasks}</Label>
+      {meter(snapshot.totals.completionPct)}</Card>
+    <Card title={t("По типам заданий", "By assignment type")}>{snapshot.taskCategories.map(entry => <View key={entry.category}>
+      <Entry title={labels[entry.category]} right={String(entry.count)} detail={formatDuration(entry.pendingMinutes, lang)} />{meter(entry.sharePct)}</View>)}</Card>
+    <Card title={t("Структура недели", "Weekly breakdown")}><Label kind="metric">{formatDuration(snapshot.totals.weeklyTotalMinutes, lang)}</Label>
+      {snapshot.activityMix.map(entry => <Entry key={entry.id} title={mix[entry.id] ?? t("Другое", "Other")} right={formatDuration(entry.minutes, lang)} />)}</Card>
+    <Card title={t("Приоритеты", "Priorities")}>{snapshot.priorities.map(entry => <Entry key={entry.priority} title={priorityLabels[entry.priority]}
+      detail={formatDuration(entry.pendingMinutes, lang)} right={String(entry.count)} />)}</Card>
+  </>}</Data></Page>;
 }
 
 export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boolean }) {
@@ -232,12 +185,12 @@ export function NoteForm({ record }: { record?: Note }) {
   </Card></Page>;
 }
 
-export function Planner() {
+export function Planner({ initialText = "", week, compose }: { initialText?: string; week?: string; compose?: boolean }) {
   const { api, t, lang } = useSettings();
   const action = useAction();
-  const [from, setFrom] = useState(today());
-  const [to, setTo] = useState(addDays(today(), 6));
-  const [wishes, setWishes] = useState("");
+  const [from, setFrom] = useState(week ?? today());
+  const [to, setTo] = useState(addDays(week ?? today(), 6));
+  const [wishes, setWishes] = useState(initialText);
   const [preview, setPreview] = useState<PlanPreview>();
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmId, setConfirmId] = useState("");
@@ -264,20 +217,21 @@ export function Planner() {
     [4, "Четверг", "Thursday"], [5, "Пятница", "Friday"], [6, "Суббота", "Saturday"], [7, "Воскресенье", "Sunday"],
   ] as const;
   return <Page>
-    <Card title={t("Удобное время для учёбы", "Preferred study time")}>
+    {!compose && <Card title={t("Удобное время для учёбы", "Preferred study time")}>
       <Data resource={prefs}>{(data) => <PlannerPreferences key={JSON.stringify(data)} value={data} weekdays={weekdays}
         busy={action.busy} save={(body) => void action.run(async () => {
           await savePreferences(api, body);
           prefs.retry();
         })} />}</Data>
-    </Card>
-    <Card title={t("Подобрать учебные блоки", "Find study blocks")}>
+    </Card>}
+    <Card title={compose ? t("Добавить задание с ИИ", "Add an assignment with AI") : t("Подобрать учебные блоки", "Find study blocks")}>
       <Field label={t("С даты", "From date")} value={from} onChangeText={setFrom} maxLength={10} />
       <Field label={t("По дату включительно", "Through date")} value={to} onChangeText={setTo} maxLength={10} />
-      <Field label={t("Пожелания к плану", "Planning preferences")} value={wishes} onChangeText={setWishes} multiline maxLength={2000}
+      <Field label={compose ? t("Опишите задание, срок и длительность", "Describe the assignment, deadline and duration") : t("Пожелания к плану", "Planning preferences")} value={wishes} onChangeText={setWishes} multiline maxLength={2000}
         placeholder={t("Например: до пятницы два часа на отчёт", "For example: two hours for the report by Friday")} />
       <Button primary label={wishes.trim() ? t("Спланировать с ИИ", "Plan with AI") : t("Подобрать время", "Find time")}
-        disabled={action.busy || !prefs.data} onPress={() => void action.run(async () => { if (prefs.data) await calculate(prefs.data); })} />
+        disabled={action.busy || !prefs.data || (compose && !wishes.trim())} onPress={() => void action.run(async () => { if (prefs.data) await calculate(prefs.data); })} />
+      {compose && <Data resource={prefs}>{() => null}</Data>}
       {!!message && <Label kind="warning">{message}</Label>}
     </Card>
     {preview && <Card title={t("Предложенные окна", "Suggested blocks")}>
@@ -297,7 +251,7 @@ export function Planner() {
               method: "POST", idempotencyKey: confirmId, body: { revision: preview.revision, itemIds: selected },
             });
             setPreview(undefined);
-            setMessage(t(`Сохранено блоков: ${result.blockIds.length}`, `Blocks saved: ${result.blockIds.length}`));
+            setMessage(t(`Задач создано: ${result.createdTaskIds?.length ?? 0} · блоков: ${result.blockIds.length}`, `Tasks created: ${result.createdTaskIds?.length ?? 0} · blocks: ${result.blockIds.length}`));
           })} />
         <Button label={t("Закрыть предложение", "Dismiss proposal")} disabled={action.busy} onPress={() => setPreview(undefined)} />
       </Row>

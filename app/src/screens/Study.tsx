@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BookOpen, ChartColumn, ClipboardList, GraduationCap, RotateCcw } from "lucide-react-native";
 import { View } from "react-native";
 import {
   event, query, retakes, segment, type Lesson,
@@ -58,34 +59,58 @@ export function EventForm({ initial, groupEvent }: { initial: string; groupEvent
 }
 
 export function Study() {
+  const { t } = useSettings();
+  const { navigate } = usePortal();
+  return <Page>
+    <Card icon={ClipboardList} title={t("Мои задания", "My assignments")}>
+      <Button primary label={t("Добавить задачу", "Add task")} onPress={() => navigate({ name: "task" })} />
+      <Entry title={t("Все задачи", "All tasks")} onPress={() => navigate({ name: "tasks" })} />
+      <Entry title={t("Распределение нагрузки", "Workload distribution")} onPress={() => navigate({ name: "workload" })} />
+    </Card>
+    <Card icon={GraduationCap} title={t("Учебные результаты", "Academic record")}>
+      <Button icon={ChartColumn} label={t("Успеваемость", "Academic progress")} onPress={() => navigate({ name: "grades" })} />
+      <Button icon={BookOpen} label={t("Учебный план", "Curriculum")} onPress={() => navigate({ name: "curriculum" })} />
+      <Button icon={RotateCcw} label={t("Пересдачи", "Retakes")} onPress={() => navigate({ name: "retakes" })} />
+    </Card>
+    <Entry title={t("Заметки", "Notes")} onPress={() => navigate({ name: "notes" })} />
+  </Page>;
+}
+
+export function Curriculum() {
   const { api, t, lang } = useSettings();
   const { group, navigate } = usePortal();
   const [day, setDay] = useState(today);
-  const [subjects, setSubjects] = useState(false);
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
   const start = weekStart(day);
   const lessons = useSchedule(api, group, start, addDays(start, 7));
+  const tasks = useResource(() => readWorkTasks(api).then(rows => rows.map(asPortalTask)), [lang, group].join(":"));
   return <Page>
-    <Row>
-      <Button label={t("Задачи", "Tasks")} onPress={() => navigate({ name: "tasks" })} />
-      <Button label={t("Заметки", "Notes")} onPress={() => navigate({ name: "notes" })} />
-      <Button label={t("Пересдачи", "Retakes")} onPress={() => navigate({ name: "retakes" })} />
-    </Row>
     <Card title={t("Расписание", "Schedule")}>
       <Row>
         <Button label={t("Предыдущая неделя", "Previous week")} onPress={() => setDay(addDays(day, -7))} />
         <Button label={t("Следующая неделя", "Next week")} onPress={() => setDay(addDays(day, 7))} />
       </Row>
       <Label kind="muted">{dateShort(start, lang)} – {dateShort(addDays(start, 6), lang)} · МСК / MSK</Label>
-      <Row>
-        <Button label={t("Занятия", "Classes")} selected={!subjects} onPress={() => setSubjects(false)} />
-        <Button label={t("По предметам", "By subject")} selected={subjects} onPress={() => setSubjects(true)} />
-      </Row>
-      {group ? <Data resource={lessons}>{(list) => subjects
-        ? [...new Set(list.map((item) => item.title))].map((title) => <View key={title} style={{ gap: 5 }}>
-          <Label kind="heading">{title}</Label>
-          {list.filter((item) => item.title === title).map((item) => <LessonRow key={item.id} lesson={item} />)}
-        </View>)
-        : list.map((item) => <LessonRow key={item.id} lesson={item} />)}</Data> : <PickGroup />}
+      <Field label={t("Предмет или преподаватель", "Course or instructor")} value={search} onChangeText={setSearch} />
+      {group ? <Data resource={lessons}>{list => {
+        const needle = search.trim().toLocaleLowerCase(lang);
+        const subjects = [...new Set(list.filter(item => [item.title, item.teacher, item.topic].some(text =>
+          text?.toLocaleLowerCase(lang).includes(needle))).map(item => item.title))];
+        return subjects.length ? subjects.map(subject => {
+          const entries = list.filter(item => item.title === subject);
+          const linked = tasks.data?.filter(item => item.subject === subject) ?? [];
+          return <View key={subject}>
+            <Entry title={subject} detail={[...new Set(entries.map(item => item.teacher).filter(Boolean))].join(", ")}
+              right={t(`Занятий: ${entries.length}`, `Classes: ${entries.length}`)} onPress={() => setExpanded(expanded === subject ? null : subject)} />
+            {expanded === subject && <>
+              {entries.map(item => <LessonRow lesson={item} key={item.id} />)}
+              {linked.map(task => <Entry key={task.id} title={task.title} detail={task.dueDate}
+                onPress={() => navigate({ name: "task", task })} />)}
+            </>}
+          </View>;
+        }) : <Label kind="muted">{t("Дисциплины не найдены", "No courses found")}</Label>;
+      }}</Data> : <PickGroup />}
     </Card>
   </Page>;
 }

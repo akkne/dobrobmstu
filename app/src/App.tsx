@@ -22,11 +22,12 @@ import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type Assist
 import { Exchange } from "./screens/Exchange";
 import { ClassroomReservation } from "./screens/ClassroomReservation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
-import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
+import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks, WorkloadView } from "./screens/Productivity";
 import { Calendar, EventEditor } from "./screens/Calendar";
 import { today } from "./dates";
+import { Grades } from "./screens/Grades";
 import { Overview } from "./screens/Overview";
-import { EventForm, LessonDetail, Retakes, Study } from "./screens/Study";
+import { Curriculum, EventForm, LessonDetail, Retakes, Study } from "./screens/Study";
 import { BookingForm, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
 import { PortalContext, SettingsContext, errorText, usePortal, useResource, useSettings, type Settings as AppSettings } from "./state";
 import { Button, Card, Data, Entry, ErrorState, Label, Page, PaletteContext, palettes, usePalette } from "./ui";
@@ -218,7 +219,7 @@ function Portal({ user, setUser, signOut }: {
     void feed.markRead(entry).catch(() => undefined);
     navigate(routeForNotice(entry));
   }, () => navigate({ name: "notifications" }));
-  const activeTab = route.name === "lesson" ? "study" : route.name === "chat" ? "messages" : route.name;
+  const activeTab = dock.some(([tab]) => tab === route.name) ? route.name : stack[0].name;
   return <PortalContext.Provider value={portal}>
     <View style={[styles.top, { backgroundColor: p.glass, borderBottomColor: p.edge }]}>
       {stack.length > 1 && <IconButton title={t("Назад", "Back")} onPress={back} icon={ArrowLeft} />}
@@ -304,12 +305,15 @@ function ScreenContent({ route, selectCalendar, feed, pushError, history, addRep
     case "portalPages": return <PortalPages />;
     case "calendar": return <Calendar day={route.day ?? today()} mode={route.mode ?? (route.day ? "day" : "week")} select={selectCalendar} />;
     case "study": return <Study />;
+    case "grades": return <Grades />;
+    case "workload": return <WorkloadView />;
+    case "curriculum": return <Curriculum />;
     case "lesson": return <LessonDetail lesson={route.lesson} />;
     case "event": return route.groupEvent ? <EventForm initial={route.day} groupEvent /> : <EventEditor day={route.day} id={route.id} prompt={route.prompt} />;
     case "retakes": return <Retakes />;
     case "tasks": return <Tasks />;
     case "task": return <TaskForm record={route.task} groupTask={route.groupTask} />;
-    case "planner": return <Planner />;
+    case "planner": return <Planner initialText={route.prompt} week={route.week} compose={route.compose} />;
     case "notes": return <Notes />;
     case "note": return <NoteForm record={route.note} />;
     case "messages": return <Messages />;

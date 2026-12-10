@@ -4,8 +4,9 @@ import type { User } from "./api/client";
 export type Route =
   | { name: "overview" | "study" | "ai" | "messages" | "university" |
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
-    "notes" | "tasks" | "planner" | "requests" | "retakes" | "lead" |
+    "notes" | "tasks" | "grades" | "curriculum" | "workload" | "requests" | "retakes" | "lead" |
     "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "portalPages" }
+  | { name: "planner"; prompt?: string; week?: string; compose?: boolean }
   | { name: "calendar"; day?: string; mode?: "day" | "week" | "month" | "year" }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
@@ -26,7 +27,8 @@ export const titles: Record<Screen, [string, string]> = {
   profile: ["Профиль", "Profile"], settings: ["Настройки", "Settings"],
   groups: ["Учебная группа", "Study group"], notifications: ["Уведомления", "Notifications"],
   noticeSettings: ["Настройки уведомлений", "Notification preferences"], search: ["Поиск", "Search"],
-  notes: ["Заметки", "Notes"], tasks: ["Задачи и нагрузка", "Tasks and workload"],
+  notes: ["Заметки", "Notes"], tasks: ["Задачи", "Tasks"], grades: ["Успеваемость", "Academic progress"],
+  curriculum: ["Учебный план", "Curriculum"], workload: ["Распределение нагрузки", "Workload distribution"],
   planner: ["Планировщик", "Planner"], rooms: ["Аудитории", "Rooms"],
   requests: ["Мои заявки", "My requests"], retakes: ["Пересдачи", "Retakes"],
   lead: ["Старосте", "Group representative"], teachers: ["Преподаватели", "Instructors"],
