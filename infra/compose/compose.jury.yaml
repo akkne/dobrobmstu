@@ -7,6 +7,8 @@ services:
   news-service:
     image: ${COMPOSE_PROJECT_NAME:?Set the jury project name}-news
   news-migrate:
+    build: !reset null
+    pull_policy: never
     image: ${COMPOSE_PROJECT_NAME:?Set the jury project name}-news
   news-minio:
     image: !reset null
