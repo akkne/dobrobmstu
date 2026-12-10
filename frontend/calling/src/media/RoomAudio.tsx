@@ -29,6 +29,8 @@ type Source = "mic" | "tab";
 const words = {
   ru: {
     title: "Звук",
+    microphone: "Микрофон",
+    tabLabel: "Звук вкладки",
     level: "Уровень звука",
     start: "Включить микрофон",
     listen: "Слушать лекцию",
@@ -47,6 +49,8 @@ const words = {
   },
   en: {
     title: "Audio",
+    microphone: "Microphone",
+    tabLabel: "Tab audio",
     level: "Audio level",
     start: "Enable microphone",
     listen: "Listen to lecture",
@@ -308,10 +312,23 @@ export function RoomAudio({
       <div className={s.audioActions}>
         {active ? (
           <>
+            <button
+              type="button"
+              className={s.dockBtn}
+              aria-label={t.stop}
+              title={t.stop}
+              aria-pressed={true}
+              onClick={stop}
+            >
+              <MicOffIcon className="h-4 w-4" />
+              <span>{role === "listener" ? t.title : source === "mic" ? t.microphone : t.tabLabel}</span>
+            </button>
             {role === "host" && (status === "on" || status === "permission") && (
               <button
                 type="button"
-                className={s.audioBtn}
+                className={s.dockBtn}
+                aria-label={source === "mic" ? t.tab : t.mic}
+                title={source === "mic" ? t.tab : t.mic}
                 onClick={() =>
                   void switchSource(source === "mic" ? "tab" : "mic")
                 }
@@ -321,13 +338,13 @@ export function RoomAudio({
                 ) : (
                   <MicIcon className="h-4 w-4" />
                 )}
-                <span>{source === "mic" ? t.tab : t.mic}</span>
+                <span>{source === "mic" ? t.tabLabel : t.microphone}</span>
               </button>
             )}
             {role === "listener" && status === "play" && (
               <button
                 type="button"
-                className={`${s.audioBtn} ${s.audioBtnPrimary}`}
+                className={s.dockBtn}
                 onClick={() =>
                   void el.current
                     ?.play()
@@ -339,20 +356,14 @@ export function RoomAudio({
                 <span>{t.resume}</span>
               </button>
             )}
-            <button
-              type="button"
-              className={`${s.audioBtn} ${s.audioBtnDanger}`}
-              onClick={stop}
-            >
-              <MicOffIcon className="h-4 w-4" />
-              <span>{t.stop}</span>
-            </button>
           </>
         ) : (
           <>
             <button
               type="button"
-              className={`${s.audioBtn} ${s.audioBtnPrimary}`}
+              className={s.dockBtn}
+              aria-label={role === "host" ? t.start : t.listen}
+              title={role === "host" ? t.start : t.listen}
               onClick={() => void start()}
             >
               {role === "host" ? (
@@ -360,16 +371,18 @@ export function RoomAudio({
               ) : (
                 <HeadphonesIcon className="h-4 w-4" />
               )}
-              <span>{role === "host" ? t.start : t.listen}</span>
+              <span>{role === "host" ? t.microphone : t.listen}</span>
             </button>
             {role === "host" && (
               <button
                 type="button"
-                className={s.audioBtn}
+                className={s.dockBtn}
+                aria-label={t.tab}
+                title={t.tab}
                 onClick={() => void start("tab")}
               >
                 <MonitorSpeakerIcon className="h-4 w-4" />
-                <span>{t.tab}</span>
+                <span>{t.tabLabel}</span>
               </button>
             )}
           </>
