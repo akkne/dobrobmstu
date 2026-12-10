@@ -29,7 +29,7 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
   const applied = activePlaced.length > 0 && matches;
 
   return (
-    <GlassPanel as="aside" aria-labelledby="burmalstu-plan-title" className="grid gap-3">
+    <GlassPanel as="aside" aria-labelledby="burmalstu-plan-title" className="flex flex-col gap-3 h-full">
       <div className="flex items-start gap-2.5">
         <Sparkles className="mt-0.5 h-[19px] w-[19px] shrink-0 text-accent" aria-hidden="true" />
         <div>
@@ -105,20 +105,23 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
         </p>
       )}
 
-      {plan.slots.length > 0 &&
-        (applied ? (
-          <GlassPill onClick={removePlan}>
-            <Check className="h-4 w-4" aria-hidden="true" />
-            {tr(lang, "Убрать из календаря", "Remove from calendar")}
-          </GlassPill>
-        ) : (
-          <PrimaryPill onClick={() => openDialog("preview-plan")}>
-            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            {activePlaced.length > 0
-              ? tr(lang, "Обновить окна", "Update time blocks")
-              : tr(lang, "Добавить в календарь", "Add to calendar")}
-          </PrimaryPill>
-        ))}
+      {plan.slots.length > 0 && (
+        <div className="mt-auto pt-1">
+          {applied ? (
+            <GlassPill onClick={removePlan}>
+              <Check className="h-4 w-4" aria-hidden="true" />
+              {tr(lang, "Убрать из календаря", "Remove from calendar")}
+            </GlassPill>
+          ) : (
+            <PrimaryPill onClick={() => openDialog("preview-plan")}>
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              {activePlaced.length > 0
+                ? tr(lang, "Обновить окна", "Update time blocks")
+                : tr(lang, "Добавить в календарь", "Add to calendar")}
+            </PrimaryPill>
+          )}
+        </div>
+      )}
     </GlassPanel>
   );
 }

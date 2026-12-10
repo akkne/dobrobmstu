@@ -285,12 +285,6 @@ export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
   },
 ];
 
-export const QUICK_PROMPTS: Array<[string, string]> = [
-  ["Когда следующая пара?", "When is my next class?"],
-  ["Где находится аудитория?", "Where is the classroom?"],
-  ["Что нужно сдать?", "What’s due next?"],
-];
-
 export const ROOM_CATALOG: RoomCatalogEntry[] = [
   {
     id: "637k",

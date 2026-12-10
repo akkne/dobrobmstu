@@ -177,12 +177,13 @@ test.describe("Burmalstu LKS Portal E2E", () => {
       await expect(page.getByRole("button", { name: "12 декабря", exact: true })).toContainText("Сб");
       await expect(page.getByRole("button", { name: "13 декабря", exact: true })).toContainText("Вс");
     }
+    await expect(page.getByText("Онлайн", { exact: true }).last()).toBeVisible();
 
     await page.goto("/lesson/informatics");
     await expect(page.getByRole("heading", { name: /Теоретическая информатика/ })).toBeVisible();
   });
 
-  test("task creation, completion toggle, and AI workload plan apply/remove", async ({ page }) => {
+  test("task creation, completion toggle, and workload plan apply/remove", async ({ page, isMobile }) => {
     await page.goto("/study");
 
     const tasks = page.getByRole("region", { name: "Задачи", exact: true });
@@ -230,7 +231,34 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.getByRole("link", { name: "Open planner" }).click();
     await expect(page).toHaveURL(/\/planner$/);
+    await expect(page.getByRole("region", { name: "Load type" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Weekly workload" })).toBeVisible();
+    const taskTypesEn = page.getByRole("region", { name: "Task distribution by type" });
+    await expect(taskTypesEn).toBeVisible();
+    await taskTypesEn.getByRole("button", { name: /Homework/ }).click();
+    await expect(taskTypesEn.getByRole("button", { name: /Homework/ })).toHaveAttribute("aria-pressed", "true");
+
     await switchLanguage(page, "ru");
+    await expect(page.getByRole("region", { name: "Тип нагрузки" })).toBeVisible();
+    const weeklyRu = page.getByRole("region", { name: "Недельная нагрузка" });
+    await weeklyRu.getByRole("button", { name: "Кривая ритма", exact: true }).click();
+    await expect(weeklyRu.getByRole("button", { name: "Кривая ритма", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await switchTheme(page, "dark");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await switchTheme(page, "light");
+
+    if (!isMobile) {
+      const weeklyBox = await weeklyRu.boundingBox();
+      const taskTypesBox = await page.getByRole("region", { name: "Распределение задач по типам" }).boundingBox();
+      const compBox = await page.getByRole("region", { name: "Структура нагрузки и приоритеты" }).boundingBox();
+      const subjBox = await page.getByRole("region", { name: "По дисциплинам и срокам" }).boundingBox();
+      expect(weeklyBox && taskTypesBox && Math.abs(weeklyBox.height - taskTypesBox.height) <= 2).toBe(true);
+      expect(compBox && subjBox && Math.abs(compBox.height - subjBox.height) <= 2).toBe(true);
+    }
+
     await page.getByRole("button", { name: /Добавить в календарь/ }).click();
     const preview = page.getByRole("dialog");
     await expect(preview).toBeVisible();
@@ -242,19 +270,21 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("button", { name: /Добавить в календарь/ })).toBeVisible();
   });
 
-  test("AI quick question, source navigation, and support sign-in", async ({ page }) => {
+  test("assistant and support require SSO in demo mode", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("burmalstu.offline.v1", JSON.stringify({
+        AI: [{ id: "legacy", question: "Старый демонстрационный вопрос", promptIndex: 1 }],
+      }));
+    });
     await page.goto("/ai");
 
-    await page.getByRole("button", { name: /Когда следующая пара/ }).click();
-    await page.locator("#burmalstu-ai-input").fill("Где ауд. 637к?");
-    await page.getByRole("button", { name: "Спросить" }).click();
-
-    await expect(page.getByText("Аудитория 637к").first()).toBeVisible();
-    const roomLink = page.getByRole("button", { name: /Карточка аудитории/ }).last();
-    await expect(roomLink).toBeVisible();
-    await roomLink.click();
-    await expect(page).toHaveURL(/\/room\/637k$/);
-    await expect(page.getByRole("heading", { name: /Аудитория 637к/ })).toBeVisible();
+    await expect(page.getByText("Войдите, чтобы задать вопрос помощнику.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Спросить помощника" })).toHaveCount(0);
+    await expect(page.getByText("Старый демонстрационный вопрос")).toHaveCount(0);
+    await switchLanguage(page, "en");
+    await expect(page.getByText("Sign in to ask the assistant a question.")).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Fai");
 
     await page.goto("/tickets");
     const signInLink = page.getByRole("link", { name: "Войти", exact: true });
@@ -330,8 +360,11 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("img", { name: "BURMALSTU:ROOM:637k" })).toBeVisible();
     await page.getByRole("button", { name: /Закрыть|Close/i }).first().click();
 
-    await page.goto("/profile");
-    await page.getByRole("button", { name: "Преподаватель", exact: true }).click();
+    await page.evaluate(() => {
+      const key = "burmalstu.offline.v1";
+      const current = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+      window.localStorage.setItem(key, JSON.stringify({ ...current, role: "teacher" }));
+    });
 
     await page.goto("/rooms");
     await page.getByRole("button", { name: "Найти", exact: true }).click();
@@ -341,9 +374,15 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await modal.getByLabel(/Цель встречи|Meeting purpose/).fill("Открытый семинар");
     await modal.getByRole("button", { name: /Отправить заявку/ }).click();
     await modal.getByRole("button", { name: /Закрыть|Close/i }).first().click();
+    await page.waitForFunction(() =>
+      window.localStorage.getItem("burmalstu.offline.v1")?.includes("Открытый семинар"),
+    );
 
-    await page.goto("/profile");
-    await page.getByRole("button", { name: "Администратор", exact: true }).click();
+    await page.evaluate(() => {
+      const key = "burmalstu.offline.v1";
+      const current = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+      window.localStorage.setItem(key, JSON.stringify({ ...current, role: "admin" }));
+    });
 
     await page.goto("/requests");
     await expect(page.getByText(/Открытый семинар/).first()).toBeVisible();
@@ -355,7 +394,7 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const mobileRoutes = ["/", "/university", "/calendar", "/study", "/ai", "/messages", "/rooms", "/auth"];
+    const mobileRoutes = ["/", "/university", "/calendar", "/study", "/planner", "/ai", "/messages", "/rooms", "/auth"];
     for (const route of mobileRoutes) {
       await page.goto(route);
       await expect(page.locator("h1").first()).toBeVisible();
@@ -412,5 +451,40 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.keyboard.press("Escape");
     await expect(enDialog).toBeHidden();
+  });
+
+  test("account menu omits Administration item even for admin role in RU and EN", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("burmalstu.offline.v1", JSON.stringify({ role: "admin" }));
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: /Профиль:|Profile:/i }).click();
+
+    const ruDialog = page.getByRole("dialog", { name: "Аккаунт" });
+    await expect(ruDialog).toBeVisible();
+    await expect(ruDialog.getByRole("button", { name: "Заявки на аудитории" })).toBeVisible();
+    await expect(ruDialog.getByRole("button", { name: "Администрирование" })).toHaveCount(0);
+
+    await ruDialog.getByRole("button", { name: "EN", exact: true }).click();
+    const enDialog = page.getByRole("dialog", { name: "Account" });
+    await expect(enDialog).toBeVisible();
+    await expect(enDialog.getByRole("button", { name: "Room requests" })).toBeVisible();
+    await expect(enDialog.getByRole("button", { name: "Administration" })).toHaveCount(0);
+  });
+
+  test("profile page omits demo role and bottom demo actions in RU and EN", async ({ page }) => {
+    await page.goto("/profile");
+    await expect(page.getByRole("heading", { name: "Личный кабинет", level: 1 })).toBeVisible();
+    await expect(page.getByText("Демороль", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Войти через SSO" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Зарегистрироваться" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Сбросить демоданные" })).toHaveCount(0);
+
+    await switchLanguage(page, "en");
+    await expect(page.getByRole("heading", { name: "My account", level: 1 })).toBeVisible();
+    await expect(page.getByText("Demo role", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign in with SSO" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reset demo data" })).toHaveCount(0);
   });
 });

@@ -75,7 +75,9 @@ export function OverviewCalendar() {
               ? tr(lang, "Отменено", "Cancelled")
               : item.status === "moved" ? tr(lang, "Перенесено", "Moved") : null;
             const meta = [kind, place, status].filter(Boolean).join(" · ");
-            const className = `cal-agenda-card kind-${item.kind} grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-ink transition-shadow hover:ring-1 hover:ring-[var(--kind-line)] cursor-pointer`;
+            const className = `cal-agenda-card kind-${item.kind} ${
+              item.room === null && action === "lesson" ? "is-online" : ""
+            } grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-ink transition-shadow hover:ring-1 hover:ring-[var(--kind-line)] cursor-pointer`;
             const content = (
               <>
                 <span className="tabular-num whitespace-nowrap text-[11px] font-semibold text-[var(--kind-ink)]">{time}</span>

@@ -17,7 +17,7 @@ export function Chip({
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap ${
         neutral
-          ? "bg-[var(--kind-practice-bg)] text-[var(--kind-practice-ink)]"
+          ? "border border-hairline bg-inset text-ink-secondary"
           : "bg-selected text-accent-text"
       } ${className}`}
     >

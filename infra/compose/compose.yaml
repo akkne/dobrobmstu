@@ -67,6 +67,7 @@ services:
     profiles: [telegram]
     restart: unless-stopped
     environment:
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-true}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_SERVICE_KEY: ${TELEGRAM_SERVICE_KEY:-}
       TELEGRAM_WEB_URL: ${TELEGRAM_WEB_URL:-https://localhost:8443}
@@ -124,6 +125,7 @@ services:
       SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       StudyGroupCatalog__BaseUrl: http://portal-service:8080
+      Telegram__IntegrationEnabled: ${TELEGRAM_ENABLED:-true}
       Telegram__BotName: ${TELEGRAM_BOT_NAME:-}
       Telegram__ServiceKey: ${TELEGRAM_SERVICE_KEY:-}
     networks: [sso-api, sso-data]
@@ -197,7 +199,7 @@ services:
       integrations-migrate:
         condition: service_completed_successfully
       integrations-topic:
-        condition: service_started
+        condition: service_completed_successfully
       sso:
         condition: service_started
   routing-db:

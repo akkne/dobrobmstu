@@ -4,11 +4,9 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronRight, Download, MapPin } from "lucide-react";
 import { ClassroomReservationForm } from "@/components/shared/ClassroomReservationForm";
-import { AssistantReplyCard } from "@/components/shared/AssistantReplyCard";
 import { QrCodeSvg } from "@/components/shared/QrCodeSvg";
 import { Chip, FileFormatBadge, WorkflowStatusChip } from "@/components/ui/Badges";
 import { AccentLinkButton, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { buildContextualAssistantAnswer } from "@/lib/domain/assistant";
 import { getRoom, isRoomAvailable } from "@/lib/domain/calendar";
 import {
   ALTERNATIVE_LESSONS,
@@ -31,14 +29,11 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
     lang,
     group,
     lessons,
-    pendingTasks,
     effectiveRole,
     bookings,
     bookingFilter,
     setBookingFilter,
     decideBooking,
-    campusQuestion,
-    setCampusQuestion,
     openDialog,
     closeDialog,
     announce,
@@ -518,48 +513,6 @@ export function UniversityWidgetContent({ widgetId }: { widgetId: string }) {
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </AccentLinkButton>
         </div>
-      </div>
-    );
-  }
-
-  if (widgetId === "campus-question") {
-    const response = campusQuestion
-      ? buildContextualAssistantAnswer({
-          question: campusQuestion,
-          lang,
-          group,
-          lessons,
-          pendingTasks,
-          campusOnly: true,
-        })
-      : null;
-
-    return (
-      <div className="grid gap-3">
-        <form
-          className="grid gap-2.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const input = new FormData(e.currentTarget).get("question");
-            const val = String(input ?? "").trim();
-            if (val) setCampusQuestion(val);
-          }}
-        >
-          <label className="grid gap-1 text-[13px] text-ink-secondary">
-            {tr(lang, "Вопрос об университете", "Campus question")}
-            <input
-              name="question"
-              defaultValue={campusQuestion}
-              maxLength={300}
-              required
-              className="glass-inset rounded-[9px] px-2.5 py-2"
-            />
-          </label>
-          <div>
-            <PrimaryPill type="submit">{tr(lang, "Спросить", "Ask")}</PrimaryPill>
-          </div>
-        </form>
-        {response && <AssistantReplyCard reply={response} />}
       </div>
     );
   }
