@@ -14,7 +14,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --web.enable-otlp-receiver
     volumes:
-      - ./infra/observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ${OBSERVABILITY_CONFIG_DIR:-./infra/observability}/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     networks: [telemetry, sso-api]
 
@@ -23,7 +23,7 @@ services:
     restart: unless-stopped
     command: [-config.file=/etc/loki/portal.yaml]
     volumes:
-      - ./infra/observability/loki.yaml:/etc/loki/portal.yaml:ro
+      - ${OBSERVABILITY_CONFIG_DIR:-./infra/observability}/loki.yaml:/etc/loki/portal.yaml:ro
       - loki-data:/loki
     networks: [telemetry]
 
@@ -37,9 +37,9 @@ services:
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-13001}:3000"
     volumes:
-      - ./infra/observability/grafana/datasources:/etc/grafana/provisioning/datasources:ro
-      - ./infra/observability/grafana/dashboards/provider.yaml:/etc/grafana/provisioning/dashboards/portal.yaml:ro
-      - ./infra/observability/grafana/dashboards/portal.json:/etc/grafana/portal/portal.json:ro
+      - ${OBSERVABILITY_CONFIG_DIR:-./infra/observability}/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ${OBSERVABILITY_CONFIG_DIR:-./infra/observability}/grafana/dashboards/provider.yaml:/etc/grafana/provisioning/dashboards/portal.yaml:ro
+      - ${OBSERVABILITY_CONFIG_DIR:-./infra/observability}/grafana/dashboards/portal.json:/etc/grafana/portal/portal.json:ro
       - grafana-data:/var/lib/grafana
     networks: [telemetry]
 
