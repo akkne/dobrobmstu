@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
 
 const linkPath = "**/api/v1/users/me/telegram-link";
 
@@ -25,7 +26,7 @@ for (const language of ["ru", "en"] as const) {
 
     await page.goto("/profile");
     if (language === "en") {
-      await page.getByRole("button", { name: "Переключить язык" }).click();
+      await switchLanguage(page, "en");
     }
     await page.getByRole("button", { name: button }).click();
     await expect(page.getByRole("alert").filter({ hasText: error })).toHaveText(error);

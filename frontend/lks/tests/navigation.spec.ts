@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
 
 test("campus navigation finds a room and advances an accessible route in RU and EN", async ({ page }) => {
   await page.goto("/navigation");
@@ -18,7 +19,7 @@ test("campus navigation finds a room and advances an accessible route in RU and 
   await page.getByRole("button", { name: "Следующий шаг" }).click();
   await expect(liveDirection.getByText("Поднимитесь на 2 этаж")).toBeVisible();
 
-  await page.getByRole("button", { name: "Переключить язык" }).click();
+  await switchLanguage(page, "en");
   await expect(page.getByRole("heading", { name: "Campus navigation" })).toBeVisible();
   await expect(page.getByLabel("To", { exact: true })).toHaveValue("ulc-212л");
   await expect(page.getByRole("switch", { name: /Step-free route/ })).toHaveAttribute("aria-checked", "true");

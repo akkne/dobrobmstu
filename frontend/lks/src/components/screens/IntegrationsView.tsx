@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays } from "lucide-react";
 import { PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
@@ -30,10 +29,10 @@ export function IntegrationsView() {
       backLabel={tr(lang, "Настройки", "Settings")}
     />
     {authMode === "live" && ssoUser ? <IntegrationWorkspace key={ssoUser.id} lang={lang} oauth={result} />
-      : <GlassPanel className="grid gap-3">
+      : <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid gap-3">
         <p className="text-sm text-ink-secondary">{tr(lang, "Войдите, чтобы подключить внешний календарь.", "Sign in to connect an external calendar.")}</p>
         <div><PrimaryPill onClick={() => openAuth()}>{tr(lang, "Войти", "Sign in")}</PrimaryPill></div>
-      </GlassPanel>}
+      </InteractiveCard>}
   </main>;
 }
 

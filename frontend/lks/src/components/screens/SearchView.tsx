@@ -3,7 +3,16 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, Calendar, Notebook, Search, Sparkles, User, Users } from "lucide-react";
+import {
+  Building2,
+  Calendar,
+  GraduationCap,
+  Newspaper,
+  Search,
+  Sparkles,
+  User,
+  Users,
+} from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
@@ -22,9 +31,7 @@ export function SearchView() {
     lang,
     groupOptions,
     lessons,
-    notes,
     selectGroup,
-    setSelectedNoteId,
     openDialog,
   } = usePortal();
 
@@ -77,18 +84,6 @@ export function SearchView() {
     [lessons, needle],
   );
 
-  const matchedNotes = useMemo(
-    () =>
-      notes.filter(
-        (n) =>
-          !needle ||
-          n.title.toLowerCase().includes(needle) ||
-          n.subtitle.toLowerCase().includes(needle) ||
-          n.text.toLowerCase().includes(needle),
-      ),
-    [notes, needle],
-  );
-
   const matchedWidgets = useMemo(
     () =>
       UNIVERSITY_WIDGETS.filter(
@@ -100,14 +95,23 @@ export function SearchView() {
     [needle],
   );
 
+  const quickLinks = useMemo(
+    () =>
+      [
+        { href: "/grades", label: tr(lang, "Успеваемость", "Academic progress"), kind: "grades" as const },
+        { href: "/news", label: tr(lang, "Новости кампуса", "Campus news"), kind: "news" as const },
+      ].filter((item) => !needle || item.label.toLowerCase().includes(needle)),
+    [lang, needle],
+  );
+
   return (
     <div className="grid gap-5">
       <PageHeader
         title={tr(lang, "Поиск по порталу", "Search portal")}
         subtitle={tr(
           lang,
-          "Группы, аудитории, преподаватели, пары, заметки и сервисы кампуса",
-          "Groups, classrooms, faculty, classes, notes and campus services",
+          "Группы, аудитории, преподаватели, пары и сервисы кампуса",
+          "Groups, classrooms, faculty, classes and campus services",
         )}
       />
 
@@ -208,9 +212,26 @@ export function SearchView() {
         <InteractiveCard accent="amber" tilt={false} className="grid gap-2.5">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
             <User className="h-4 w-4 text-accent" aria-hidden="true" />
-            <span>{tr(lang, "Преподаватели и заметки", "Faculty & notes")}</span>
+            <span>{tr(lang, "Преподаватели и сервисы", "Faculty & services")}</span>
           </h2>
           <div className="grid divide-y divide-hairline">
+            {quickLinks.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text"
+              >
+                <span className="flex items-center gap-1.5 text-[14px] text-ink truncate">
+                  {item.kind === "grades" ? (
+                    <GraduationCap className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Newspaper className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </span>
+                <Chip>{tr(lang, "Раздел", "Section")}</Chip>
+              </Link>
+            ))}
             {matchedFaculty.map(([name, lessonId]) => (
               <button
                 key={name}
@@ -222,28 +243,17 @@ export function SearchView() {
                 <Chip>{tr(lang, "Профиль", "Profile")}</Chip>
               </button>
             ))}
-            {matchedNotes.map((note) => (
-              <button
-                key={note.id}
-                type="button"
-                onClick={() => {
-                  setSelectedNoteId(note.id);
-                  router.push("/notes");
-                }}
-                className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5 text-[14px] text-ink truncate">
-                  <Notebook className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
-                  <span className="truncate">{note.title}</span>
-                </span>
-                <Chip neutral>{tr(lang, "Заметка", "Note")}</Chip>
-              </button>
-            ))}
             {matchedWidgets.slice(0, 3).map((w) => (
               <button
                 key={w.id}
                 type="button"
-                onClick={() => openDialog("university-widget", w.id)}
+                onClick={() => {
+                  if (w.id === "campus-map") {
+                    router.push("/navigation");
+                  } else {
+                    openDialog("university-widget", w.id);
+                  }
+                }}
                 className="flex items-center justify-between gap-2 py-2 text-left hover:text-accent-text cursor-pointer"
               >
                 <span className="flex items-center gap-1.5 text-[14px] text-ink truncate">

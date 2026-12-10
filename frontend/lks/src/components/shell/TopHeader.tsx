@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, Menu, Moon, Search, Sun, Users } from "lucide-react";
+import { ChevronDown, LogOut, Moon, Search, Sun, Users } from "lucide-react";
 import { openAuthAfterSignOut, teacherHome } from "@/lib/auth-navigation";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
@@ -83,27 +83,31 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
           </button>
         )}
 
-        <RoundButton
-          onClick={toggleLang}
-          aria-label={tr(lang, "Переключить язык интерфейса", "Switch interface language")}
-          aria-pressed={lang === "en"}
-          className="bg-glass-strong border border-glass-border text-[12px] font-semibold"
-        >
-          {lang.toUpperCase()}
-        </RoundButton>
+        {(isAuth || teacher) && (
+          <>
+            <RoundButton
+              onClick={toggleLang}
+              aria-label={tr(lang, "Переключить язык интерфейса", "Switch interface language")}
+              aria-pressed={lang === "en"}
+              className="bg-glass-strong border border-glass-border text-[12px] font-semibold"
+            >
+              {lang.toUpperCase()}
+            </RoundButton>
 
-        <RoundButton
-          ghost
-          onClick={toggleTheme}
-          aria-label={tr(lang, "Переключить тему оформления", "Toggle color theme")}
-          aria-pressed={theme === "dark"}
-        >
-          {theme === "dark" ? (
-            <Sun className="h-[17px] w-[17px]" aria-hidden="true" />
-          ) : (
-            <Moon className="h-[17px] w-[17px]" aria-hidden="true" />
-          )}
-        </RoundButton>
+            <RoundButton
+              ghost
+              onClick={toggleTheme}
+              aria-label={tr(lang, "Переключить тему оформления", "Toggle color theme")}
+              aria-pressed={theme === "dark"}
+            >
+              {theme === "dark" ? (
+                <Sun className="h-[17px] w-[17px]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-[17px] w-[17px]" aria-hidden="true" />
+              )}
+            </RoundButton>
+          </>
+        )}
 
         {teacher && (
           <RoundButton
@@ -137,14 +141,6 @@ export function TopHeader({ searchView, teacher = false }: { searchView?: string
                 ⌘K
               </kbd>
             </button>
-
-            <RoundButton
-              ghost
-              onClick={() => openDialog("more")}
-              aria-label={tr(lang, "Другие разделы", "More sections")}
-            >
-              <Menu className="h-[17px] w-[17px]" aria-hidden="true" />
-            </RoundButton>
 
             <button
               type="button"

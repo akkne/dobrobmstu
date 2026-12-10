@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { CalendarPlus, Megaphone, Plus, Trash2, Users } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
@@ -49,7 +49,7 @@ export function LeadView() {
       />
 
       {effectiveRole !== "lead" ? (
-        <GlassPanel className="grid gap-3 max-w-[620px]">
+        <InteractiveCard rim dotGrid tilt={false} accent="amber" className="grid gap-3 max-w-[620px]">
           <div className="flex items-center gap-2 text-ink font-semibold text-[16px]">
             <Users className="h-5 w-5 text-accent" aria-hidden="true" />
             <span>
@@ -70,10 +70,10 @@ export function LeadView() {
               </PrimaryPill>
             </div>
           )}
-        </GlassPanel>
+        </InteractiveCard>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          <GlassPanel className="grid gap-3">
+          <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid gap-3">
             <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
               <Megaphone className="h-4 w-4 text-accent" aria-hidden="true" />
               <span>{tr(lang, "Объявление для группы", "Group announcement")}</span>
@@ -111,9 +111,9 @@ export function LeadView() {
                 />
               )}
             </div>
-          </GlassPanel>
+          </InteractiveCard>
 
-          <GlassPanel className="grid gap-3">
+          <InteractiveCard rim dotGrid tilt={false} accent="amber" className="grid gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[17px] font-semibold text-ink">
                 {tr(lang, "Дедлайны группы", "Group deadlines")}
@@ -140,9 +140,9 @@ export function LeadView() {
                 />
               )}
             </div>
-          </GlassPanel>
+          </InteractiveCard>
 
-          <GlassPanel className="grid gap-3">
+          <InteractiveCard rim dotGrid tilt={false} accent="emerald" className="grid gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[17px] font-semibold text-ink">
                 {tr(lang, "События группы", "Group events")}
@@ -179,7 +179,7 @@ export function LeadView() {
                 />
               )}
             </div>
-          </GlassPanel>
+          </InteractiveCard>
         </div>
       )}
     </div>

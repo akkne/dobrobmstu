@@ -26,13 +26,18 @@ export function GlassModal({
 }: GlassModalProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const focusTimer = setTimeout(() => {
       const container = panelRef.current;
-      if (!container) return;
+      if (!container || container.contains(document.activeElement)) return;
       const firstInput = container.querySelector<HTMLElement>(
         "input:not([type=hidden]), select, textarea",
       );
@@ -43,7 +48,7 @@ export function GlassModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       } else if (e.key === "Tab" && panelRef.current) {
         const focusables = Array.from(
           panelRef.current.querySelectorAll<HTMLElement>(
@@ -68,7 +73,7 @@ export function GlassModal({
       window.removeEventListener("keydown", onKey);
       previousFocusRef.current?.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
@@ -97,7 +102,7 @@ export function GlassModal({
             exit={{ opacity: 0, y: popover ? -6 : 10, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 440, damping: 32 }}
             className={`glass-strong w-full rounded-[24px] p-[clamp(16px,2.2vw,22px)] grid gap-3.5 ${
-              popover ? "max-w-[278px]" : wide ? "max-w-[540px]" : "max-w-[440px]"
+              popover ? "max-w-[316px]" : wide ? "max-w-[540px]" : "max-w-[440px]"
             }`}
           >
             <div className="flex items-center justify-between gap-2">

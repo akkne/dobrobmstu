@@ -26,7 +26,9 @@ export function AssistantReplyCard({
 
   const handleOfflineAction = () => {
     if (!reply) return;
-    if (reply.widgetId) {
+    if (reply.widgetId === "campus-map") {
+      router.push("/navigation");
+    } else if (reply.widgetId) {
       openDialog("university-widget", reply.widgetId);
     } else if (reply.roomId) {
       router.push(`/room/${encodeURIComponent(reply.roomId)}`);

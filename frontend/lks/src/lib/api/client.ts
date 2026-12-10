@@ -32,12 +32,14 @@ export function readStoredTokens(): StoredTokens {
     if (
       parsed &&
       typeof parsed === "object" &&
-      "refresh" in parsed &&
-      typeof parsed.refresh === "string"
+      (("refresh" in parsed && typeof parsed.refresh === "string" && parsed.refresh.length > 0) ||
+        ("access" in parsed && typeof parsed.access === "string" && parsed.access.length > 0))
     ) {
       const access =
         "access" in parsed && typeof parsed.access === "string" ? parsed.access : null;
-      return { access, refresh: parsed.refresh };
+      const refresh =
+        "refresh" in parsed && typeof parsed.refresh === "string" ? parsed.refresh : null;
+      return { access, refresh };
     }
   } catch {
     // ignore storage failures
@@ -51,7 +53,7 @@ export function saveStoredTokens(tokens: StoredTokens): void {
   try {
     window.sessionStorage.removeItem("lecture-sso");
     window.sessionStorage.removeItem("potok.sso.v1");
-    if (tokens.refresh) {
+    if (tokens.refresh || tokens.access) {
       window.sessionStorage.setItem(SSO_STORAGE_KEY, JSON.stringify(tokens));
     } else {
       window.sessionStorage.removeItem(SSO_STORAGE_KEY);

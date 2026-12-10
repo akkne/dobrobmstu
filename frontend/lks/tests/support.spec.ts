@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
 
 const account = {
   id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
@@ -70,7 +71,7 @@ test("requests AI guidance, translates the decision UI, and applies both decisio
   await page.getByRole("button", { name: "Предпросмотр черновика", exact: true }).click();
   await page.getByRole("button", { name: "Получить ответ AI" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Сервис обращений временно недоступен" })).toBeVisible();
-  await page.getByRole("button", { name: "Переключить язык" }).click();
+  await switchLanguage(page, "en");
   await expect(page.getByRole("alert").filter({ hasText: "Support is temporarily unavailable" })).toBeVisible();
   await page.getByRole("button", { name: "Get an AI reply" }).click();
   await expect(page.getByText("AI is preparing a reply…")).toBeVisible();
@@ -79,7 +80,7 @@ test("requests AI guidance, translates the decision UI, and applies both decisio
   await expect(page.getByRole("heading", { name: "AI reply" })).toBeVisible();
   await expect(page.getByText("Facilities will inspect the projector.")).toBeVisible();
   await expect(page.getByText(/Source · Classroom equipment/)).toBeVisible();
-  await page.getByRole("button", { name: "Switch interface language" }).click();
+  await switchLanguage(page, "ru");
   await expect(page.getByRole("heading", { name: "Ответ от AI" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Отозвать обращение" })).toBeVisible();
   await page.getByRole("button", { name: "Оставить обращение" }).click();
@@ -87,7 +88,7 @@ test("requests AI guidance, translates the decision UI, and applies both decisio
 
   await page.reload();
   await expect(page.getByText("Зарегистрировано", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Переключить язык" }).click();
+  await switchLanguage(page, "en");
   await page.getByLabel("University service").selectOption("facilities");
   await page.getByLabel("Building / room").fill("Room 425");
   await page.getByLabel("Issue description").fill("Second projector issue");

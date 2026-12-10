@@ -37,6 +37,7 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
     if (
       pathname === "/study" ||
       pathname === "/curriculum" ||
+      pathname === "/grades" ||
       (pathname === "/schedule" && searchView !== "calendar") ||
       pathname.startsWith("/lesson")
     ) {
@@ -44,8 +45,10 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
     }
     if (pathname === "/ai") return id === "ai";
     if (pathname === "/messages") return id === "messages";
-    if (pathname === "/university") return id === "university";
-    // /notes, /planner, /lead, /profile, /settings, /rooms, /requests, /tickets, /admin: unselected per DESIGN.md
+    if (pathname === "/university" || pathname === "/news" || pathname === "/navigation") {
+      return id === "university";
+    }
+    // /planner, /lead, /profile, /settings, /rooms, /requests, /tickets, /admin: unselected per DESIGN.md
     return false;
   };
 

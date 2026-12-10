@@ -1,11 +1,9 @@
 import type {
   ContactThread,
   Lesson,
-  PortalNote,
   PortalTask,
   RetakeSlotEntry,
   RoomCatalogEntry,
-  TeamCatalogEntry,
   UniversityWidgetMeta,
 } from "@/lib/schemas/portal";
 
@@ -260,32 +258,6 @@ export function createInitialContacts(): ContactThread[] {
   ];
 }
 
-export function createInitialNotes(): PortalNote[] {
-  return [
-    {
-      id: "calculus",
-      title: "Математический анализ",
-      subtitle: "Пределы и непрерывность",
-      text: "Повторить свойства пределов\nРазобрать примеры с лекции\nРешить задачи 3–5",
-      date: TODAY,
-    },
-    {
-      id: "english",
-      title: "Семинар по английскому",
-      subtitle: "Обсудить тему презентации",
-      text: "Подготовить два варианта темы и примеры для обсуждения.",
-      date: DEMO_DAYS[1],
-    },
-    {
-      id: "project",
-      title: "Идеи для проекта",
-      subtitle: "Варианты тем и распределение задач",
-      text: "Сверить идеи на встрече группы. Записать, кто за что отвечает.",
-      date: DEMO_DAYS[0],
-    },
-  ];
-}
-
 export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
   {
     id: "campus-map",
@@ -310,12 +282,6 @@ export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
     icon: "qr-code",
     title: ["QR-коды", "QR codes"],
     description: ["Навигация по кампусу", "Campus navigation"],
-  },
-  {
-    id: "teams",
-    icon: "users",
-    title: ["Поиск команды", "Find a team"],
-    description: ["Навыки, интересы и направления", "Skills, interests and fields of study"],
   },
 ];
 
@@ -368,33 +334,6 @@ export const RETAKE_SLOTS: RetakeSlotEntry[] = [
     start: "16:00",
     end: "17:00",
     room: "637k",
-  },
-];
-
-export const TEAM_CATALOG: TeamCatalogEntry[] = [
-  {
-    id: "team-1",
-    title: ["Мария Соколова", "Maria Sokolova"],
-    skill: ["Дизайн интерфейсов", "UI design"],
-    interest: ["Кампус и карты", "Campus and maps"],
-    field: ["Информатика", "Computer science"],
-    project: ["Гид по кампусу", "Campus guide"],
-  },
-  {
-    id: "team-2",
-    title: ["Илья Смирнов", "Ilya Smirnov"],
-    skill: ["Python и базы данных", "Python and databases"],
-    interest: ["Боты и автоматизация", "Bots and automation"],
-    field: ["Прикладная математика", "Applied mathematics"],
-    project: ["Учебный бот", "Study bot"],
-  },
-  {
-    id: "team-3",
-    title: ["Анна Миронова", "Anna Mironova"],
-    skill: ["Аналитика данных", "Data analysis"],
-    interest: ["Хакатоны и исследования", "Hackathons and research"],
-    field: ["Информатика", "Computer science"],
-    project: ["Анализ расписания", "Schedule analysis"],
   },
 ];
 
