@@ -76,6 +76,7 @@ test("signed-in navigation searches the published revision and follows the acces
   });
 
   await page.goto("/navigation");
+  await page.getByRole("button", { name: "Построение маршрута" }).click();
   await page.getByRole("searchbox", { name: "Корпус или аудитория" }).fill("212л");
   await page.getByRole("button", { name: "T1 · Аудитория 212л" }).click();
   await page.getByRole("button", { name: "Проложить сюда" }).click();
