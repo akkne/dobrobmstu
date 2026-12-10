@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"burmalstu/calling-service/src/rtc"
@@ -14,6 +15,7 @@ type Config struct {
 	Connection, SSO, Portal, Chat, ServiceKey, ListenAddr string
 	Media                                                 rtc.Config
 	SigningKey                                            []byte
+	CameraPort                                            string
 }
 
 func LoadConfig(get func(string) string) (Config, error) {
@@ -92,6 +94,14 @@ func LoadConfig(get func(string) string) (Config, error) {
 	c.Media.TurnSecret = get("Media__TurnSecret")
 	if len(c.Media.TurnSecret) < 16 {
 		return Config{}, errors.New("invalid Media__TurnSecret")
+	}
+	c.CameraPort = get("LIVE_CAMERA_PORT")
+	if c.CameraPort != "" {
+		port, err := strconv.ParseUint(c.CameraPort, 10, 16)
+		if err != nil || port == 0 || !strings.HasPrefix(c.Portal, "https://") {
+			return Config{}, errors.New("invalid LIVE_CAMERA_PORT")
+		}
+		c.CameraPort = strconv.FormatUint(port, 10)
 	}
 	return c, nil
 }

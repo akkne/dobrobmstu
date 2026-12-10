@@ -574,3 +574,142 @@ test("lecturer shares a lesson link before starting and a waiting student joins 
       });
   }
 });
+
+test("camera video travels over QUIC and stops for a removed listener", async ({
+  page: teacherPage,
+  browser,
+  request,
+  baseURL,
+}) => {
+  const adminEmail = process.env.LIVE_TEST_ADMIN_EMAIL;
+  const adminPassword = process.env.LIVE_TEST_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword)
+    throw new Error("Set LIVE_TEST_ADMIN_EMAIL and LIVE_TEST_ADMIN_PASSWORD.");
+  const admin = await loginApi(request, { email: adminEmail, password: adminPassword });
+  const accounts: Account[] = [];
+  const listener = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
+  const studentPage = await listener.newPage();
+  let roomPath = "";
+  let owner = "";
+  try {
+    const teacher = await createAccount(request, admin, "teacher");
+    accounts.push(teacher);
+    const student = await createAccount(request, admin, "student");
+    accounts.push(student);
+    owner = await loginApi(request, teacher);
+    const signedIn = await listener.request.post(api + "/session", {
+      data: { login: student.email, password: student.password },
+    });
+    expect(signedIn.status()).toBe(200);
+    const studentToken = (await signedIn.json()).accessToken;
+    const hostHeaders = { Authorization: "Bearer " + owner };
+    await teacherPage.context().grantPermissions(["camera"]);
+    const title = "Камера " + randomUUID();
+    await teacherPage.goto("/calls");
+    await loginUi(teacherPage, teacher);
+    await teacherPage.getByLabel("Название лекции").fill(title);
+    await teacherPage.getByRole("button", { name: "Начать лекцию" }).click();
+    await expect(teacherPage.getByRole("button", { name: "Включить камеру" })).toBeVisible();
+    const rooms = await request.get(api + "/live-rooms", { headers: hostHeaders });
+    expect(rooms.status()).toBe(200);
+    const created = (await rooms.json()).items.find((room: { title: string }) => room.title === title);
+    expect(created).toBeDefined();
+    roomPath = api + "/live-rooms/" + created.id;
+    const invitation = await request.get(roomPath + "/invitation", { headers: hostHeaders });
+    expect(invitation.status()).toBe(200);
+    expect((await request.post(roomPath + "/camera/ticket", {
+      headers: { Authorization: "Bearer " + studentToken },
+    })).status()).toBe(404);
+
+    await studentPage.goto((await invitation.json()).url);
+    await studentPage.getByRole("button", { name: "Присоединиться", exact: true }).click();
+    await expect(studentPage.getByText("Ожидаем видео ведущего")).toBeVisible();
+    await expect(studentPage.getByRole("button", { name: "Включить камеру" })).toHaveCount(0);
+
+    // Deny the first permission request, then exercise the real fake camera.
+    await teacherPage.evaluate(() => {
+      const media = navigator.mediaDevices;
+      const capture = media.getUserMedia.bind(media);
+      media.getUserMedia = () => {
+        media.getUserMedia = capture;
+        return Promise.reject(new DOMException("Test permission denial", "NotAllowedError"));
+      };
+    });
+    const on = teacherPage.getByRole("button", { name: "Включить камеру" });
+    await on.click();
+    await expect(teacherPage.getByRole("region", { name: "Видео" }).getByRole("alert"))
+      .toContainText("Не удалось открыть камеру");
+    await teacherPage.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(teacherPage.getByRole("region", { name: "Video" }).getByRole("alert"))
+      .toContainText("Could not open the camera");
+
+    const issued = teacherPage.waitForResponse(
+      (response) => response.url().endsWith(roomPath + "/camera/ticket"),
+    );
+    const renewed = teacherPage.waitForResponse(
+      (response) => response.url().includes(roomPath + "/camera/") && response.url().endsWith("/lease"),
+    );
+    await teacherPage.getByRole("button", { name: "Turn on camera" }).click();
+    const ticket = await (await issued).json();
+    const local = teacherPage.getByLabel("Camera preview");
+    await expect(local).toBeVisible();
+    const trackState = () => local.evaluate((element) => {
+      const stream = (element as HTMLVideoElement).srcObject;
+      return stream instanceof MediaStream
+        ? stream.getTracks().map((track) => track.kind + ":" + track.readyState)
+        : [];
+    });
+    expect(await trackState()).toEqual(["video:live"]);
+    const canvas = studentPage.getByRole("img", { name: "Видео ведущего" });
+    await expect(canvas).toBeVisible();
+    const pixelSignature = () => studentPage.locator("canvas[role=img]").evaluate((element) => {
+      if (!(element instanceof HTMLCanvasElement)) return "";
+      const buffer = element.getContext("2d")?.getImageData(0, 0, element.width, element.height).data;
+      return buffer?.filter((_, index) => index % 257 === 0).join(",") ?? "";
+    });
+    const first = await pixelSignature();
+    expect(first).toMatch(/[1-9]/);
+    await expect.poll(pixelSignature).not.toBe(first);
+    const replayed = await teacherPage.evaluate(async ({ url, certificateHash }) => {
+      const replay = new WebTransport(url, {
+        serverCertificateHashes: [{ algorithm: "sha-256", value: Uint8Array.from(atob(certificateHash), (digit) => digit.charCodeAt(0)) }],
+      });
+      void replay.closed.catch(() => {});
+      try {
+        await replay.ready;
+        return true;
+      } catch {
+        return false;
+      } finally {
+        replay.close();
+      }
+    }, ticket);
+    expect(replayed).toBe(false);
+    expect((await renewed).status()).toBe(204);
+
+    await studentPage.getByRole("button", { name: "EN", exact: true }).click();
+    const picture = studentPage.getByRole("img", { name: "Presenter video" });
+    await expect(picture).toBeVisible();
+    await teacherPage.getByRole("button", { name: "Turn off camera" }).click();
+    await expect(picture).toBeHidden();
+    await expect(studentPage.getByText("Waiting for presenter video")).toBeVisible();
+    await expect.poll(trackState).toEqual([]);
+
+    await teacherPage.getByRole("button", { name: "RU", exact: true }).click();
+    await on.click();
+    await expect(teacherPage.getByLabel("Предпросмотр камеры")).toBeVisible();
+    await expect(picture).toBeVisible();
+    const kicked = await request.delete(roomPath + "/participants/" + student.id, { headers: hostHeaders });
+    expect([202, 204]).toContain(kicked.status());
+    await expect(picture).toBeHidden();
+    await expect(teacherPage.getByLabel("Предпросмотр камеры")).toBeVisible();
+  } finally {
+    await listener.close();
+    if (roomPath && owner)
+      await request.put(roomPath + "/end", { headers: { Authorization: "Bearer " + owner } });
+    for (const account of accounts)
+      await request.delete(api + "/admin/users/" + account.id, {
+        headers: { Authorization: "Bearer " + admin },
+      });
+  }
+});

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { randomUUID } from "expo-crypto";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { ApiError, type Gateway } from "./api/client";
 import { notice, segment, type Notice } from "./api/contracts";
 import { useSettings } from "./state";
 
-const projectId = process.env.EXPO_PUBLIC_EXPO_PROJECT_ID;
+const projectId = process.env.EXPO_PUBLIC_EXPO_PROJECT_ID ?? Constants.expoConfig?.extra?.eas?.projectId;
 const installationKey = "burmalstu.mobile.installation";
 const permissionSchema = z.object({ granted: z.boolean() });
 const diagnosticPayload = z.object({ localDiagnostic: z.literal(true), recipientId: z.string().uuid(), sampleId: z.string().uuid() });

@@ -1,7 +1,10 @@
-import type { ExpoConfig } from "expo/config";
+import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const localHttp = process.env.EXPO_PUBLIC_API_URL?.startsWith("http://") && process.env.NODE_ENV !== "production";
-const config: ExpoConfig = {
+export default ({ config }: ConfigContext): ExpoConfig => {
+  const projectId = process.env.EXPO_PUBLIC_EXPO_PROJECT_ID ?? config.extra?.eas?.projectId;
+  return {
+  ...config,
   name: "burmalstu",
   slug: "burmalstu",
   version: "0.1.0",
@@ -25,7 +28,7 @@ const config: ExpoConfig = {
     ["expo-notifications", {
       sounds: ["./assets/notice.wav"],
       defaultChannel: "portal-alerts",
-      enableRemoteNotifications: Boolean(process.env.EXPO_PUBLIC_EXPO_PROJECT_ID),
+      enableRemoteNotifications: Boolean(projectId),
     }],
     ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
     ["expo-camera", {
@@ -35,5 +38,9 @@ const config: ExpoConfig = {
     }],
     ["expo-build-properties", { android: { usesCleartextTraffic: Boolean(localHttp) } }],
   ],
+  extra: {
+    ...config.extra,
+    ...(projectId ? { eas: { ...config.extra?.eas, projectId } } : {}),
+  },
+  };
 };
-export default config;

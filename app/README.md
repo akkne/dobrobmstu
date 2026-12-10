@@ -20,6 +20,48 @@ npm ci
 cp .env.example .env
 ```
 
+## Сборка для другого устройства без этого Mac
+
+Для Android и iOS используйте EAS Build. Он собирает приложение в облаке; на компьютере для сборки не нужны Xcode или Android Studio. Сначала разверните API Gateway на сервере, доступном устройствам по доверенному HTTPS, и задайте адрес сервера в EAS. Адрес `127.0.0.1` из примера предназначен только для локальной разработки.
+
+1. Создайте Expo аккаунт и проект, затем установите EAS CLI и войдите в него:
+
+   ```sh
+   npm install --global eas-cli
+   eas login
+   cd app
+   eas init
+   ```
+
+   `eas init` запишет ID проекта в `app.json`; он используется также для системных push. Не заменяйте этот ID случайной строкой.
+
+2. В Expo dashboard проекта добавьте переменные в окружение `preview`:
+
+   - `EXPO_PUBLIC_API_URL` — публичный HTTPS адрес API Gateway без `/api/v1`;
+   - `EXPO_PUBLIC_CALLING_URL` — HTTPS адрес клиента онлайн-занятий, если он развёрнут (включая `/calls` при общем домене).
+
+   `EXPO_PUBLIC_*` встраиваются в приложение и не должны содержать секреты. Серверные пароли и `NOTIFICATIONS_EXPO_ACCESS_TOKEN` задавайте только на сервере, никогда в мобильной сборке или Git.
+
+3. Соберите APK для Android:
+
+   ```sh
+   eas build --platform android --profile preview
+   ```
+
+   EAS вернёт ссылку на APK. Откройте её на Android-устройстве и разрешите установку этого APK. Для публикации в Google Play используйте `--profile production`, который создаёт Android App Bundle.
+
+4. Для установки на физический iPhone нужен аккаунт Apple Developer Program и регистрация UDID тестового устройства в provisioning profile. Затем запустите:
+
+   ```sh
+   eas build --platform ios --profile preview
+   ```
+
+   При первой сборке EAS проведёт настройку сертификата и профиля Apple. Установите полученную сборку по ссылке на зарегистрированный iPhone. Для iOS Simulator используйте профиль `ios-simulator` из EAS или создайте его отдельно.
+
+После привязки Expo проекта и настройки окружения эти команды можно выполнить на любом компьютере или в CI. Настройки сборки лежат в [eas.json](eas.json), динамическая конфигурация сохраняет ID проекта из `app.json`.
+
+Для push также настройте APNs credentials в Expo project и Firebase Cloud Messaging credentials для Android, включите отправку на развёрнутом Notifications сервере и установите серверный `NOTIFICATIONS_EXPO_ACCESS_TOKEN`. Push в Expo Go не заменяет проверку установленной сборки. Инструкции: [EAS internal distribution](https://docs.expo.dev/tutorial/eas/internal-distribution-builds/) и [настройка Expo push](https://docs.expo.dev/push-notifications/push-notifications-setup/).
+
 ## Адрес Gateway
 
 Локальный стенд для этой задачи использует порт `8001`. Проверьте с компьютера, что Gateway отвечает. Порядок запуска существующих сервисов описан в [документации инфраструктуры](../infra/README.md).
