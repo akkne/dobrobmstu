@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { z } from "zod";
 import { PortalApiError, clearStoredTokens, readStoredTokens } from "@/lib/api/client";
 import {
@@ -231,6 +232,7 @@ export interface PortalStateValue {
 const PortalContext = createContext<PortalStateValue | null>(null);
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [hydrated, setHydrated] = useState(false);
   const [authChecking, setAuthChecking] = useState(false);
   const [authMode, setAuthMode] = useState<"demo" | "live">("demo");
@@ -519,7 +521,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       setScheduleState({ status: "loading", groupId: targetGroup, rangeKey });
       try {
         const fetched = await fetchGroupSchedule(
-          targetGroup,
+          groupOptions.find((option) => option.id === targetGroup)?.name ?? targetGroup,
           fromIso,
           toIso,
           currentLang,
@@ -570,7 +572,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [],
+    [groupOptions],
   );
 
   const ssoUserId = ssoUser?.role === "teacher" ? null : ssoUser?.id ?? null;
@@ -604,7 +606,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [announce, lang]);
 
   useEffect(() => {
-    if (authMode !== "live" || !ssoUserId) return;
+    if (authMode !== "live" || !ssoUserId || pathname === "/planner") return;
     let active = true;
     const refresh = () => {
       void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);
@@ -614,7 +616,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     refresh();
     window.addEventListener("focus", refresh);
     return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [authMode, group, runWorkspace, ssoUserId]);
+  }, [authMode, group, pathname, runWorkspace, ssoUserId]);
 
 
   const liveThreadSelected = contacts.some((item) => item.id === selectedContactId);

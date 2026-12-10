@@ -105,6 +105,7 @@ class TaskDraft(Contract):
     estimatedMinutes: int | None = Field(ge=1, le=10080)
     priority: Literal["low", "normal", "high"]
     due: Due | None
+    category: Literal["homework", "prep", "other"]
 
 
 class DailyLimit(Contract):

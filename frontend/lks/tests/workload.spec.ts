@@ -1,0 +1,102 @@
+import { expect, test } from "@playwright/test";
+import { switchLanguage } from "./helpers";
+
+test("live workload uses Planner tasks and refreshes after AI confirmation in RU and EN", async ({ page }) => {
+  const account = { id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718", email: "student@example.test", displayName: "Student", role: "student" };
+  const id = "4e4e53e6-ad2a-4836-b1be-daff78d785ff";
+  const itemId = "ed36bed6-9926-464a-9205-c4292f51881a";
+  const proposalId = "4145ee4c-a8ea-43ee-8e5e-41cda091860a";
+  let task: { title: string; status: string; revision: number; category: string; priority: string; estimatedMinutes: number } | null = null;
+  let confirmed = false;
+  let fail = true;
+  await page.addInitScript(() => {
+    sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
+  });
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
+  await page.route("**/api/v1/groups", route => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/planner/preferences", route => route.fulfill({ json: {
+    timeZone: "Europe/Samara", weeklyWindows: [], preferredBlockMinutes: 45, minBlockMinutes: 15,
+    breakMinutes: 10, maxStudyMinutesPerDay: 180, revision: 0,
+  } }));
+  await page.route("**/api/v1/planner/assignments?*", route => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route("**/api/v1/planner/tasks?*", route => route.fulfill({ json: {
+    items: task ? [{ id, ...task }] : [], nextCursor: null,
+  } }));
+  await page.route("**/api/v1/planner/tasks", route => {
+    expect(route.request().method()).toBe("POST");
+    const input = route.request().postDataJSON();
+    expect(input).toMatchObject({ title: "Теория графов", category: "homework", estimatedMinutes: 60 });
+    task = { ...input, status: "todo", revision: 1 };
+    return route.fulfill({ status: 201, json: { id, ...task } });
+  });
+  await page.route(`**/api/v1/planner/tasks/${id}`, route => {
+    const { status, revision } = route.request().postDataJSON();
+    expect({ status, revision }).toEqual({ status: "done", revision: 1 });
+    task = { ...task!, status, revision: 2 };
+    return route.fulfill({ json: { id, ...task } });
+  });
+  await page.route("**/api/v1/planner/workload*", route => {
+    if (fail) return route.fulfill({ status: 503, json: { code: "owner_unavailable", message: "Источник данных недоступен." } });
+    const minutes = confirmed ? 45 : 0;
+    const complete = task?.status === "done" ? 1 : 0;
+    const day = {
+      lectureMin: 0, seminarMin: 0, practiceMin: 0, onlineMin: 0, unknownMin: 0, taskMin: 0,
+      personalMin: 0, scheduledTaskMinutes: 0, forecastTaskMinutes: 0, capacityMinutes: 0,
+      classesCount: 0, tasksCount: 0, totalMin: 0, intensity: "light",
+    };
+    return route.fulfill({ json: {
+      asOf: "2026-12-10T00:00:00Z", weekStartDay: "2026-12-07", weekEndExclusive: "2026-12-14",
+      timeZone: "Europe/Samara",
+      totals: {
+        weeklyTotalMinutes: minutes, classMinutes: 0, weeklyTaskMinutes: minutes, openTaskMinutes: 0,
+        personalMinutes: 0, dailyAverageMinutes: minutes, dailyCapacityMinutes: 0, maxStudyMinutesPerDay: 180,
+        intensity: "light", intensityScore: 0, peakDay: null, completedTasks: complete, totalTasks: Number(Boolean(task)),
+        completionPct: complete * 100, openTasksWithoutEstimate: 0, openTasksWithoutDue: 0, overdueTasks: 0,
+      },
+      dailySeries: Array.from({ length: 7 }, (_, i) => ({ ...day, day: `2026-12-${String(7 + i).padStart(2, "0")}` })),
+      taskCategories: [], priorities: [], activityMix: [], subjectLoads: [], offerings: [], deadlineLoads: [],
+    } });
+  });
+  await page.route("**/api/v1/assistant/planner/proposals", route => {
+    expect(route.request().postDataJSON()).toEqual({
+      from: "2026-12-09T20:00:00.000Z", to: "2026-12-12T20:00:00.000Z", text: "Two hours for the report by Friday.",
+    });
+    return route.fulfill({ json: {
+      status: "draft", proposal: {
+        id: proposalId, revision: 1, expiresAt: "2026-12-10T12:30:00Z",
+        items: [{ itemId, title: "Report", startsAt: "2026-12-10T12:00:00Z", endsAt: "2026-12-10T12:45:00Z" }],
+        limits: { timeZone: "Europe/Samara", maxStudyMinutesPerDay: 180, breakMinutes: 10 },
+        unscheduled: [], constraints: { additionalBusyIntervals: [] },
+      },
+    } });
+  });
+  await page.route(`**/api/v1/planner/proposals/${proposalId}/confirm`, route => {
+    expect(route.request().postDataJSON()).toEqual({ revision: 1, itemIds: [itemId] });
+    expect(route.request().headers()["idempotency-key"]).toBeTruthy();
+    confirmed = true;
+    return route.fulfill({ json: { blockIds: [itemId], createdTaskIds: [] } });
+  });
+
+  await page.goto("/planner");
+  await expect(page.getByRole("alert").getByText("Источник данных недоступен.")).toBeVisible();
+  fail = false;
+  await page.getByRole("button", { name: "Повторить", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить задачу", exact: true }).click();
+  await page.getByLabel("Название", { exact: true }).fill("Теория графов");
+  await page.getByLabel("Категория", { exact: true }).selectOption("homework");
+  await page.getByLabel("Оценка в минутах").fill("60");
+  await page.getByRole("button", { name: "Сохранить задачу", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Теория графов", exact: true })).toBeVisible();
+
+  await switchLanguage(page, "en");
+  await page.getByRole("button", { name: "Теория графов", exact: true }).click();
+  await expect(page.getByText("Completed 1 of 1")).toBeVisible();
+  await page.getByLabel("From date").fill("2026-12-10");
+  await page.getByLabel("Through date").fill("2026-12-12");
+  await page.getByLabel("Planning preferences").fill("Two hours for the report by Friday.");
+  await page.getByRole("button", { name: "Plan with AI", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Suggested blocks" }).getByText("Report")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm selected blocks" }).click();
+  await expect(page.getByText("Blocks saved: 1")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Weekly total" })).toContainText("45m");
+});

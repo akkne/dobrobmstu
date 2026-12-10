@@ -5,6 +5,8 @@
 | Таблица | Данные и ограничения |
 | --- | --- |
 | Lessons | Текстовый PK Id, необязательные SeriesId и RecurrenceAt с уникальным составным индексом, OfferingId, TeacherAccountId, GroupIds и SubgroupIds (text[]), Title, RoomId и Room, StartsAt и EndsAt (timestamptz), Status, Revision. GIN-индекс групп, индекс интервалов помещения и индекс календаря преподавателя (TeacherAccountId, Status, StartsAt, Id) |
+| CatalogScheduleEntries | Нормализованные записи локальной выгрузки: исходный ID события, группа, ID группы источника, дисциплина, время, часовой пояс, правило повторения, аудитория, описание, ФИО преподавателей и их стабильные ID. Индексы по группе, времени и GIN по преподавателям |
+| CatalogScheduleSnapshots | Неизменённые JSONB-файлы групп и преподавателей с временем импорта; записи заменяются атомарно вместе с каталогом |
 | Rooms | PK Id, Label, Capacity и Equipment (text[]). Локальная копия карточки зарегистрированной аудитории |
 | Requests | UUID PK Id, AuthorId, Kind, LessonId и LessonRevision для переноса, интервал и RoomId, Status и Revision, Reason, DecidedBy, CreatedAt и DecidedAt. Индексы по (Status, CreatedAt, Id) и DecidedAt обслуживают очередь и отчёт. Подтверждённая самостоятельная заявка является бронью с тем же ID |
 | Receipts | PK (Actor, Key), Fingerprint SHA-256 метода, пути и типизированного тела, статус и JSON результата или машинный код зафиксированного конфликта |
@@ -18,5 +20,7 @@
 В Redis до 256 ключей `scheduling:group:page:00` … `FF`, до 64 КиБ на значение и TTL 45 секунд. Прочитанный после проверки Directory номер ревизии выдачи, группа, текущие подгруппы, видимость admin, интервал и страница определяют полный SHA-256 внутри значения. При коллизии слота запрос идёт в PostgreSQL. Новая ревизия после записи делает старые выборки недоступными. По умолчанию используется DB 0, префикс следует выделить экземпляру Scheduling. Контекст ИИ читается из PostgreSQL.
 
 [Поведение HTTP и Kafka](api-schema.md) · [Метрики](metrics.md)
+
+Миграция `LessonWorkloadClassification` добавляет nullable текстовые поля `LessonKind` и `DeliveryMode` таблицы `Lessons`. Старые экземпляры получают NULL. В сводке Planner их время учитывается в сегменте занятий без типа, пока не поступит явный тип или формат онлайн.
 
 Миграция `AdminRequestQueue` восстанавливает время подачи из первого сохранённого события заявки. Для карточек без такого события значение остаётся null.

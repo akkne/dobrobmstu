@@ -12,6 +12,8 @@ public sealed class LessonCommands(SchedulingDb db, IOwners owners, Placements p
         Ids.Check(id);
         if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 240 || input.TeacherAccountId == Guid.Empty ||
             (input.SeriesId == null) != (input.RecurrenceAt == null)) throw Fault.Invalid();
+        if (input.LessonKind is not (null or "lecture" or "seminar" or "practice") ||
+            input.DeliveryMode is not (null or "onsite" or "online")) throw Fault.Invalid();
         var groups = Ids.Set(input.GroupIds, true);
         var subgroups = Ids.Set(input.SubgroupIds, false);
         var time = Interval.Create(Interval.Parse(input.StartsAt), Interval.Parse(input.EndsAt));
@@ -40,6 +42,8 @@ public sealed class LessonCommands(SchedulingDb db, IOwners owners, Placements p
         lesson.SeriesId = input.SeriesId;
         lesson.RecurrenceAt = recurrence;
         lesson.OfferingId = input.OfferingId == null ? null : Ids.Check(input.OfferingId);
+        lesson.LessonKind = input.LessonKind ?? lesson.LessonKind;
+        lesson.DeliveryMode = input.DeliveryMode ?? lesson.DeliveryMode;
         lesson.StartsAt = time.Start;
         lesson.EndsAt = time.End;
         lesson.RoomId = room?.Id;

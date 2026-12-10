@@ -25,9 +25,43 @@ namespace Scheduling.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Scheduling.Domain.CatalogScheduleEntry", b =>
+                {
+                    b.Property<string>("Id").HasColumnType("text");
+                    b.Property<string>("Description").HasColumnType("text");
+                    b.Property<DateTimeOffset>("EndsAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("GroupName").IsRequired().HasColumnType("text");
+                    b.Property<string>("GroupUrlId").HasColumnType("text");
+                    b.Property<string>("Location").HasColumnType("text");
+                    b.Property<string>("Recurrence").HasColumnType("text");
+                    b.Property<DateTimeOffset>("StartsAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("SourceId").IsRequired().HasColumnType("text");
+                    b.Property<string>("TimeZoneId").IsRequired().HasColumnType("text");
+                    b.PrimitiveCollection<string[]>("TeacherIds").IsRequired().HasColumnType("text[]");
+                    b.PrimitiveCollection<string[]>("Teachers").IsRequired().HasColumnType("text[]");
+                    b.Property<string>("Title").IsRequired().HasColumnType("text");
+                    b.HasKey("Id");
+                    b.HasIndex("GroupName", "StartsAt");
+                    b.HasIndex("GroupUrlId");
+                    b.HasIndex("TeacherIds").HasMethod("gin");
+                    b.ToTable("CatalogScheduleEntries");
+                });
+
+            modelBuilder.Entity("Scheduling.Domain.CatalogScheduleSnapshot", b =>
+                {
+                    b.Property<string>("Id").HasColumnType("text");
+                    b.Property<DateTimeOffset>("ImportedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("Payload").IsRequired().HasColumnType("jsonb");
+                    b.HasKey("Id");
+                    b.ToTable("CatalogScheduleSnapshots");
+                });
+
             modelBuilder.Entity("Scheduling.Domain.Lesson", b =>
                 {
                     b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DeliveryMode")
                         .HasColumnType("text");
 
                     b.Property<DateTimeOffset>("EndsAt")
@@ -36,6 +70,9 @@ namespace Scheduling.Infrastructure.Migrations
                     b.PrimitiveCollection<string[]>("GroupIds")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<string>("LessonKind")
+                        .HasColumnType("text");
 
                     b.Property<string>("OfferingId")
                         .HasColumnType("text");

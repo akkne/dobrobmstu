@@ -6,6 +6,8 @@ public sealed class Lesson
     public string? SeriesId { get; set; }
     public DateTimeOffset? RecurrenceAt { get; set; }
     public string? OfferingId { get; set; }
+    public string? LessonKind { get; set; }
+    public string? DeliveryMode { get; set; }
     public Guid? TeacherAccountId { get; set; }
     public required string Title { get; set; }
     public required string[] GroupIds { get; set; }

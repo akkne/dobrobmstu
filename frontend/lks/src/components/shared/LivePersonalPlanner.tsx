@@ -4,19 +4,22 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { addNaturalEvent, confirmPersonalPlan, generatePersonalPlan, readPersonalTask, type PersonalTask, type PlanPreview } from "@/lib/api/planner";
-import { eventDate, localDate, localInstant, newCommandKey, planningError } from "@/lib/domain/personal-calendar";
+import { addNaturalEvent, confirmPersonalPlan, generateManualPlan, generatePersonalPlan, readPersonalTask, type PersonalTask, type PlanPreview } from "@/lib/api/planner";
+import { dateInZone, eventDate, localDate, newCommandKey, planningError, planningMidnight } from "@/lib/domain/personal-calendar";
 import { tr } from "@/lib/i18n/dictionaries";
 import { addDays } from "@/lib/i18n/format";
 import type { Language } from "@/lib/schemas/portal";
 
 const field = "glass-inset rounded-[9px] px-2.5 py-2";
 
-export function LivePersonalPlanner({ lang }: { lang: Language }) {
+export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Language; timeZone?: string; onChange: () => void }) {
   const [text, setText] = useState("");
   const [eventText, setEventText] = useState("");
-  const [from, setFrom] = useState(() => localDate(new Date()));
-  const [to, setTo] = useState(() => addDays(localDate(new Date()), 6));
+  const [chosenFrom, setFrom] = useState<string>();
+  const [chosenTo, setTo] = useState<string>();
+  const today = timeZone ? dateInZone(new Date(), timeZone) : "";
+  const from = chosenFrom ?? today;
+  const to = chosenTo ?? (today ? addDays(today, 6) : "");
   const [proposal, setProposal] = useState<PlanPreview | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [eventMessage, setEventMessage] = useState("");
@@ -56,6 +59,7 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
       }
       setEventMessage(tr(lang, `Событие сохранено: ${result.event.title}`, `Event saved: ${result.event.title}`));
       setEventDay(eventDate(result.event));
+      onChange();
     } catch (error) {
       if (!request.signal.aborted) setEventMessage(planningError(error, fallback));
     } finally {
@@ -65,7 +69,7 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
   }
 
   async function propose() {
-    if (pending.current) return;
+    if (pending.current || !timeZone) return;
     resetProposal();
     setPlanMessage("");
     if (!from || !to || from > to) {
@@ -76,7 +80,11 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
     pending.current = request;
     setBusy("plan");
     try {
-      const result = await generatePersonalPlan(localInstant(from), localInstant(addDays(to, 1)), text, lang, request.signal);
+      const start = planningMidnight(from, timeZone);
+      const end = planningMidnight(addDays(to, 1), timeZone);
+      const result = text.trim()
+        ? await generatePersonalPlan(start, end, text, lang, request.signal)
+        : { status: "draft" as const, proposal: await generateManualPlan(start, end, lang, request.signal) };
       if (request.signal.aborted) return;
       if (result.status === "needsClarification") {
         setPlanMessage(result.fields.map(({ message }) => message).join(" "));
@@ -106,6 +114,7 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
       resetProposal();
       if (first) setPlanDay(localDate(first.startsAt));
       setPlanMessage(tr(lang, `Сохранено блоков: ${result.blockIds.length}`, `Blocks saved: ${result.blockIds.length}`));
+      onChange();
       const tasks = await Promise.allSettled((result.createdTaskIds ?? []).map(id => readPersonalTask(id, lang, request.signal)));
       if (!request.signal.aborted) setSavedTasks(tasks.flatMap(task => task.status === "fulfilled" ? [task.value] : []));
     } catch (error) {
@@ -116,14 +125,14 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
     }
   }
 
-  const time = (value: string) => new Date(value).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" });
+  const time = (value: string) => new Date(value).toLocaleString(lang, { timeZone, dateStyle: "short", timeStyle: "short" });
 
   return (
     <div className="grid gap-4 lg:grid-cols-2 items-stretch">
       <GlassPanel className="flex flex-col gap-3 h-full">
-        <h2 className="text-lg font-semibold">{tr(lang, "Спланировать с ИИ", "Plan with AI")}</h2>
+        <h2 className="text-lg font-semibold">{tr(lang, "Подобрать учебные блоки", "Find study blocks")}</h2>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void propose(); }}>
-          <fieldset disabled={busy !== null} className="grid gap-3">
+          <fieldset disabled={busy !== null || !timeZone} className="grid gap-3">
             <div className="grid sm:grid-cols-2 gap-2">
               <label className="grid gap-1">{tr(lang, "С даты", "From date")}
                 <input required type="date" value={from} className={field} onChange={e => { setFrom(e.target.value); resetProposal(); }} />
@@ -138,7 +147,8 @@ export function LivePersonalPlanner({ lang }: { lang: Language }) {
                 onChange={e => { setText(e.target.value); resetProposal(); }} />
             </label>
             <PrimaryPill type="submit">
-              {busy === "plan" ? tr(lang, "Подбираю время…", "Finding time…") : proposal ? tr(lang, "Пересчитать", "Recalculate") : tr(lang, "Спланировать с ИИ", "Plan with AI")}
+              {busy === "plan" ? tr(lang, "Подбираю время…", "Finding time…") : proposal ? tr(lang, "Пересчитать", "Recalculate")
+                : text.trim() ? tr(lang, "Спланировать с ИИ", "Plan with AI") : tr(lang, "Подобрать время", "Find time")}
             </PrimaryPill>
           </fieldset>
         </form>

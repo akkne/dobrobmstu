@@ -27,6 +27,40 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
     }
 
     [Fact]
+    public async Task Workload_UsesConfirmedMinutesAndForecast_OnlyForCurrentUser()
+    {
+        var task = await SendAsync(HttpMethod.Post, Api + "/tasks", Owners.Stranger, new
+        {
+            title = "Private workload task",
+            category = "homework",
+            estimatedMinutes = 90,
+            priority = "high",
+            due = new { kind = "date", date = "2050-06-02", timeZone = "Europe/Samara" }
+        }, HttpStatusCode.Created);
+        await SendAsync(HttpMethod.Put, Api + "/preferences", Owners.Stranger, new { timeZone = "Europe/Samara" });
+        await SendAsync(HttpMethod.Post, Api + "/study-blocks", Owners.Stranger, new
+        {
+            target = new { kind = "personalTask", id = task.Uuid("id") },
+            startsAt = "2050-05-31T23:45:00+04:00",
+            endsAt = "2050-06-01T00:15:00+04:00"
+        }, HttpStatusCode.Created);
+        const string url = Api + "/workload?date=2050-06-01";
+        var summary = await SendAsync(HttpMethod.Get, url, Owners.Stranger);
+        Assert.Equal("Europe/Samara", summary.Text("timeZone"));
+        Assert.Equal(90, (int?)summary["totals"]!["weeklyTaskMinutes"]);
+        Assert.Equal(60, (int?)summary["totals"]!["openTaskMinutes"]);
+        Assert.DoesNotContain("Private workload task", summary.ToJsonString());
+        var days = summary.Array("dailySeries", 7).OfType<JsonObject>().ToDictionary(day => day.Text("day"));
+        Assert.Equal(15, (int?)days["2050-05-31"]["scheduledTaskMinutes"]);
+        Assert.Equal(15, (int?)days["2050-06-01"]["scheduledTaskMinutes"]);
+        Assert.Equal(60, (int?)days["2050-06-02"]["forecastTaskMinutes"]);
+        var outsider = await SendAsync(HttpMethod.Get, url, Guid.NewGuid());
+        Assert.Equal(0, (int?)outsider["totals"]!["totalTasks"]);
+        await SendAsync(HttpMethod.Get, url, null, expected: HttpStatusCode.Unauthorized);
+        await SendAsync(HttpMethod.Get, Api + "/workload?date=2050-02-31", Owners.Stranger, expected: HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task TeachingCalendar_PublishesMaterialsOnlyForCurrentTeacherAndVisibleClass()
     {
         var id = Guid.NewGuid().ToString();

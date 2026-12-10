@@ -16,7 +16,7 @@
 | [Scheduling](../backend/scheduling/docs/api-schema.md) | Расписание группы, загрузка занятия, проверка помещений, заявки и решения. Публичные пути под /groups/{groupId}/schedule, /admin/scheduling, /rooms и /requests | Загрузка производственной выгрузки |
 | [Очередь Scheduling](../backend/scheduling/docs/api-schema.md#очередь-администратора) | Очередь броней и переносов, проверка занятости и сводка под `/admin/scheduling` | Роль admin |
 | [Routing](../backend/routing/docs/api-schema.md) | `/routing/campuses` для каталога, карт, поиска помещений и расчёта пути через Gateway и SSO | — |
-| [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания и календарь под /planner и /me/calendar | Интеграции внешних календарей |
+| [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания, недельная сводка `/planner/workload` и календарь `/me/calendar` | Интеграции внешних календарей |
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
 | [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
 | [Состояние портала](../backend/api_gateway/docs/api-schema.md#состояние-портала) | Трафик, готовность и агрегаты активности под `/admin/operations`. Навигационные события под `/portal-activity` | Gateway и SSO |

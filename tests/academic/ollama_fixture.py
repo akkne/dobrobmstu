@@ -33,8 +33,8 @@ class Handler(BaseHTTPRequestHandler):
             if schema == "PlanDraft":
                 plan = {
                     "newTasks": [
-                        {"title": "CI draft selected", "estimatedMinutes": 120, "priority": "normal", "due": None},
-                        {"title": "CI draft unselected", "estimatedMinutes": 60, "priority": "low", "due": None},
+                        {"title": "CI draft selected", "estimatedMinutes": 120, "priority": "normal", "due": None, "category": "prep"},
+                        {"title": "CI draft unselected", "estimatedMinutes": 60, "priority": "low", "due": None, "category": "other"},
                     ],
                     "existingTitles": [],
                     "additionalBusyIntervals": [{"kind": "range", "date": {"kind": "days", "offset": 1},
