@@ -37,6 +37,7 @@ from portal_service.http.contracts import (
     BookingCancelInput,
     BookingDecisionInput,
     BookingRequestInput,
+    DirectConversationInput,
     EventCreateInput,
     GroupPostCreateInput,
     GroupSelectionInput,
@@ -715,10 +716,48 @@ def create_app(
                     "lastPreviewEn": c.last_preview_en,
                     "lastTimeRu": c.last_time_ru,
                     "lastTimeEn": c.last_time_en,
+                    "peer": c.peer,
                 }
                 for c in convs
             ],
             "nextCursor": None,
+        }
+
+    @app.post("/api/v1/messenger/conversations/direct")
+    def open_direct_conversation(
+        body: DirectConversationInput, caller: CallerDep
+    ) -> dict[str, object]:
+        peer_payload: dict[str, object] = {
+            "id": body.peerId.strip(),
+            "fullName": body.fullName.strip(),
+            "role": body.role,
+            "groupId": body.groupId,
+            "groupName": body.groupName,
+            "leadGroupId": body.leadGroupId,
+            "studyMode": body.studyMode,
+            "faculty": body.faculty,
+            "department": body.department,
+            "officeRoom": body.officeRoom,
+            "disciplines": list(body.disciplines),
+            "contactEmail": body.contactEmail,
+            "avatar": body.avatar,
+            "scheduleTeacherId": body.scheduleTeacherId,
+        }
+        conv = store.open_direct_conversation(
+            user_id=caller.id, peer=peer_payload, now_iso=clk.now().isoformat()
+        )
+        return {
+            "id": conv.id,
+            "titleRu": conv.title_ru,
+            "titleEn": conv.title_en,
+            "initialsRu": conv.initials_ru,
+            "initialsEn": conv.initials_en,
+            "unread": conv.unread,
+            "lastPreviewRu": conv.last_preview_ru,
+            "lastPreviewEn": conv.last_preview_en,
+            "lastTimeRu": conv.last_time_ru,
+            "lastTimeEn": conv.last_time_en,
+            "peer": conv.peer,
         }
 
     @app.get("/api/v1/messenger/conversations/{conversation_id}/messages")
@@ -757,8 +796,13 @@ def create_app(
                 attachment = base64.b64decode(body.attachmentBase64, validate=True)
             except (binascii.Error, ValueError) as error:
                 raise ValidationError("Повреждённое вложение.", "Invalid attachment.") from error
-            if (not name or name in (".", "..") or any(c in name for c in "/\\") or
-                    not name.isprintable() or len(attachment) > 256 * 1024):
+            if (
+                not name
+                or name in (".", "..")
+                or any(c in name for c in "/\\")
+                or not name.isprintable()
+                or len(attachment) > 256 * 1024
+            ):
                 raise ValidationError("Некорректное вложение.", "Invalid attachment.")
         if not body.text.strip() and attachment is None:
             raise ValidationError("Добавьте текст или файл.", "Enter text or attach a file.")
@@ -790,7 +834,9 @@ def create_app(
         }
 
     @app.get("/api/v1/messenger/conversations/{conversation_id}/messages/{message_id}/attachment")
-    def message_attachment(conversation_id: str, message_id: str, caller: CallerDep) -> dict[str, str]:
+    def message_attachment(
+        conversation_id: str, message_id: str, caller: CallerDep
+    ) -> dict[str, str]:
         name, content = store.get_message_attachment(caller.id, conversation_id, message_id)
         return {"name": name, "base64": base64.b64encode(content).decode("ascii")}
 
