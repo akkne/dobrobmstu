@@ -52,7 +52,12 @@ public static class Routes
                 return Results.NoContent();
             });
 
-        planner.MapPost("/events", async (HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => Created(await calendar.EventAsync(User(h), null, body, ct), "events"));
+        planner.MapPost("/events", async (HttpContext h, JsonObject body, EventCommands commands, CancellationToken ct) =>
+            Created(await commands.ManualAsync(User(h), Key(h), body, ct), "events"));
+        authenticated.MapGet("/internal/v1/planner/events/replay", (HttpContext h, EventCommands commands, CancellationToken ct) =>
+            commands.NaturalReplayAsync(User(h), Key(h), h.Request.Headers["X-Request-Hash"].ToString(), ct));
+        authenticated.MapPost("/internal/v1/planner/events", (HttpContext h, JsonObject body, EventCommands commands, CancellationToken ct) =>
+            commands.NaturalAsync(User(h), Key(h), body, ct));
         planner.MapPatch("/events/{id:guid}", (Guid id, HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => calendar.EventAsync(User(h), id, body, ct));
         planner.MapPost("/study-blocks", async (HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => Created(await calendar.BlockAsync(User(h), null, body, ct), "study-blocks"));
         planner.MapPatch("/study-blocks/{id:guid}", (Guid id, HttpContext h, JsonObject body, Calendar calendar, CancellationToken ct) => calendar.BlockAsync(User(h), id, body, ct));
@@ -83,6 +88,14 @@ public static class Routes
             if (entityType == Types.Assignment) data["title"] = entry.Fields["title"]?.DeepClone();
             return new { entityType, entityId, entityVersion = entry.Revision, data };
         });
+    }
+
+    private static string Key(HttpContext http)
+    {
+        var values = http.Request.Headers["Idempotency-Key"];
+        if (values.Count > 1 || values.Count == 1 && string.IsNullOrEmpty(values[0]))
+            throw PlannerError.Invalid("Idempotency-Key");
+        return values.ToString();
     }
 
     private static IResult Created(JsonObject record, string path) => Results.Created($"/api/v1/planner/{path}/{record["id"]}", record);

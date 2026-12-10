@@ -156,6 +156,8 @@ export interface PortalStateValue {
   plan: ReturnType<typeof computeStudyPlan>;
   plannerPrefs: PlannerPrefs;
   events: CalendarEvent[];
+  personalCalendarRevision: number;
+  refreshPersonalCalendar: () => void;
   bookings: BookingRecord[];
   retakes: RetakeRecord[];
   groupPosts: GroupPost[];
@@ -277,6 +279,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     end: "20:00",
     weekends: true,
   });
+  const [personalCalendarRevision, setPersonalCalendarRevision] = useState(0);
+  const refreshPersonalCalendar = useCallback(() => setPersonalCalendarRevision(version => version + 1), []);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [retakes, setRetakes] = useState<RetakeRecord[]>([]);
@@ -1673,6 +1677,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     plan,
     plannerPrefs,
     events,
+    personalCalendarRevision,
+    refreshPersonalCalendar,
     bookings,
     retakes,
     groupPosts,

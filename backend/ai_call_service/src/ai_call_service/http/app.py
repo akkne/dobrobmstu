@@ -31,6 +31,10 @@ from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
 from ai_call_service.infrastructure.sso import SSO_COOKIE, SsoSessions
 from ai_call_service.infrastructure.telegram_planner import TelegramPlanner
+from ai_call_service.planning.contracts import EventRequest, ProposalRequest
+from ai_call_service.planning.nlp import PlanningNlp
+from ai_call_service.planning.planner_http import PlannerHttp
+from ai_call_service.planning.service import Planning
 
 logger = logging.getLogger("ai_call_service")
 
@@ -49,6 +53,7 @@ def build_app(
     clock: Callable[[], datetime],
     lifespan: Lifespan[FastAPI] | None = None,
     planner_client: httpx.AsyncClient | None = None,
+    planning_nlp: PlanningNlp | None = None,
 ) -> FastAPI:
     slots = RequestSlots(
         settings.max_concurrent_requests, settings.max_queued_requests, settings.queue_timeout_ms
@@ -140,6 +145,32 @@ def build_app(
                 user, body.groupId, body.question, lang, now
             )
             return output(answer)
+
+    async def planning(request: Request) -> Planning:
+        authorization = request.headers.get("Authorization")
+        cookie = request.cookies.get(SSO_COOKIE)
+        await sessions.authenticate(authorization, cookie)
+        if planner_client is None or planning_nlp is None:
+            raise ServiceError("planner_unavailable")
+        transport = PlannerHttp(
+            planner_client, settings.planner_url, authorization, cookie, language(request)
+        )
+        return Planning(planning_nlp, transport, clock())
+
+    @app.post("/api/v1/assistant/planner/events")
+    async def create_event(body: EventRequest, request: Request) -> dict[str, object]:
+        service = await planning(request)
+        async with slots.acquire():
+            keys = request.headers.getlist("Idempotency-Key")
+            if len(keys) != 1:
+                raise ServiceError("invalid_input", 400)
+            return await service.event(body.text, keys[0])
+
+    @app.post("/api/v1/assistant/planner/proposals")
+    async def create_proposal(body: ProposalRequest, request: Request) -> dict[str, object]:
+        service = await planning(request)
+        async with slots.acquire():
+            return await service.proposal(body)
 
     @app.post("/internal/v1/telegram/questions", response_model=AnswerOutput)
     async def ask_telegram(body: QuestionInput, request: Request) -> AnswerOutput:
@@ -242,12 +273,14 @@ def create_app() -> FastAPI:
             if engine is not None:
                 await engine.dispose()
 
+    ollama = OllamaPlanner(model_client, settings)
     return build_app(
         settings,
         SsoSessions(sso_client, settings.sso_url),
         projections,
-        OllamaPlanner(model_client, settings),
+        ollama,
         lambda: datetime.now(UTC),
         lifespan,
         planner_client,
+        PlanningNlp(ollama),
     )

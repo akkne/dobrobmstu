@@ -35,7 +35,8 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
         var targetIds = personal.Where(e => e.Kind == Types.Block).Select(e => e.TargetId).ToArray();
         visible.UnionWith(await store.Active(Types.Task).Where(t => t.OwnerId == user && targetIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct));
         var blocks = personal.Where(e => e.Kind == Types.Block && visible.Contains(e.TargetId!.Value)).ToList();
-        return new(lessons.Values.ToList(), personal.Where(e => e.Kind == Types.Event).ToList(), blocks, assignments, scheduling, directory);
+        var occupiedBlocks = personal.Where(e => e.Kind == Types.Block).Select(CalendarData.Interval).ToList();
+        return new(lessons.Values.ToList(), personal.Where(e => e.Kind == Types.Event).ToList(), blocks, assignments, scheduling, directory, occupiedBlocks);
     }
 
     public async Task<object> ReadAsync(Guid user, Period period, CancellationToken ct)
@@ -44,8 +45,16 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
         var items = new List<JsonObject>();
         foreach (var lesson in data.Lessons)
             items.Add(Input.Json(new { kind = "lesson", sourceId = lesson["id"], title = lesson["title"], startsAt = lesson["startsAt"], endsAt = lesson["endsAt"], room = lesson["room"], actions = Array.Empty<string>() }));
+        var targetIds = data.Blocks.Select(b => b.TargetId).ToArray();
+        var tasksForBlocks = await store.Active(Types.Task).Where(t => t.OwnerId == user && targetIds.Contains(t.Id)).ToListAsync(ct);
+        var titles = tasksForBlocks.Concat(data.Assignments).ToDictionary(t => t.Id, t => t.Fields.Text("title"));
         foreach (var entry in data.Events.Concat(data.Blocks))
-            items.Add(Input.Json(new { kind = entry.Kind, sourceId = entry.Id, startsAt = entry.StartsAt, endsAt = entry.EndsAt, title = entry.Fields["title"], target = entry.Fields["target"], actions = new[] { "edit", "delete" } }));
+        {
+            var fields = entry.Fields;
+            var title = entry.TargetId.HasValue ? titles.GetValueOrDefault(entry.TargetId.Value) : (string?)fields["title"];
+            items.Add(Input.Json(new { kind = entry.Kind, sourceId = entry.Id, startsAt = entry.StartsAt, endsAt = entry.EndsAt,
+                title, target = fields["target"], interval = fields["interval"], actions = new[] { "edit", "delete" } }));
+        }
         foreach (var block in items.Where(i => i.Text("kind") == Types.Block))
         {
             var slot = new Period(block.Instant("startsAt"), block.Instant("endsAt"));
@@ -96,7 +105,8 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners)
         var target = await access.TargetAsync(fields.Object("target"), user, ct);
         var period = Input.Range(fields.Instant("startsAt"), fields.Instant("endsAt"), 1);
         var calendar = await LoadAsync(user, period, false, ct);
-        calendar.Blocks.RemoveAll(b => b.Id == entry.Id);
+        if (id.HasValue)
+            calendar.OccupiedBlocks.Remove(CalendarData.Interval(entry));
         EnsureFree(period, calendar.Busy(), null);
         return SaveBlock(entry, fields, target.Id, period);
     }

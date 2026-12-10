@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
 import { PlanPanel } from "@/components/shared/PlanPanel";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -11,6 +12,17 @@ import { TODAY } from "@/lib/domain/demo-data";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function PlannerView() {
+  const { authMode, ssoUser, lang } = usePortal();
+  if (authMode === "live" && ssoUser) {
+    return <div className="grid gap-5">
+      <PageHeader title={tr(lang, "Распределение нагрузки", "Workload planning")} backHref="/study" backLabel={tr(lang, "Учёба", "Study")} />
+      <LivePersonalPlanner key={ssoUser.id} lang={lang} />
+    </div>;
+  }
+  return <DemoPlannerView />;
+}
+
+function DemoPlannerView() {
   const { lang, plannerPrefs, savePlannerPrefs } = usePortal();
   const [start, setStart] = useState(plannerPrefs.start);
   const [end, setEnd] = useState(plannerPrefs.end);

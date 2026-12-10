@@ -43,6 +43,30 @@ namespace PersonalPlanner.Infrastructure.Migrations
                     b.ToTable("Confirmations");
                 });
 
+            modelBuilder.Entity("PersonalPlanner.EventReceipt", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Operation")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("OwnerId", "Operation", "Key");
+
+                    b.ToTable("EventReceipts");
+                });
+
             modelBuilder.Entity("PersonalPlanner.OutboxMessage", b =>
                 {
                     b.Property<long>("Sequence")
