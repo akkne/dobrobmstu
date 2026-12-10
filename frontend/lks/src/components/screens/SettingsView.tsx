@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, Download, KeyRound, Palette, Plug, Upload } from "lucide-react";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { NotificationPreferencesCard } from "./NotificationPreferencesCard";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -129,6 +130,8 @@ export function SettingsView() {
             />
           </div>
         </InteractiveCard>
+
+        {ssoUser && <NotificationPreferencesCard key={ssoUser.id} lang={lang} />}
 
         <InteractiveCard rim dotGrid tilt={false} accent="teal" className="overview-reveal grid gap-3">
           <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-ink">
