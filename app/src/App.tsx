@@ -29,7 +29,7 @@ import { Button, Card, Data, Entry, ErrorState, Label, Page, PaletteContext, pal
 
 const appearanceKey = "burmalstu.mobile.appearance";
 const dock = [
-  ["overview", House, "Обзор", "Overview"],
+  ["overview", House, ...titles.overview],
   ["calendar", CalendarDays, "Календарь", "Calendar"],
   ["study", GraduationCap, "Учёба", "Study"],
   ["ai", Sparkles, "ИИ", "AI"],
@@ -219,7 +219,7 @@ function Portal({ user, setUser, signOut }: {
     <View style={[styles.top, { backgroundColor: p.glass, borderBottomColor: p.edge }]}>
       {stack.length > 1 && <IconButton title={t("Назад", "Back")} onPress={back} icon={ArrowLeft} />}
       <Pressable onPress={() => switchTab("overview")} accessibilityRole="button"
-        accessibilityLabel={t("burmalstu, обзор", "burmalstu, overview")} style={styles.brand}>
+        accessibilityLabel={`burmalstu, ${t(...titles.overview)}`} style={styles.brand}>
         <Svg width={25} height={21} viewBox="0 0 24 20" accessible={false}>
           {[5.2, 10.2, 15.2].map((y) => <Path key={y} d={`M2 ${y}c2.2-2 4.8-2 7 0s4.8 2 7 0 4.5-2 6-.6`}
             stroke={p.cta} strokeWidth={2.2} strokeLinecap="round" fill="none" />)}
