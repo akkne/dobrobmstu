@@ -1,3 +1,5 @@
+using AiContext.Library;
+
 namespace AiContext.Events;
 
 public static class Streams
@@ -6,7 +8,8 @@ public static class Streams
     {
         ["academic-directory.events.v1"] = "academic_directory",
         ["scheduling.events.v1"] = "scheduling",
-        ["planner.events.v1"] = "planner"
+        ["planner.events.v1"] = "planner",
+        [LibraryRecordRules.Topic] = LibraryCatalog.Source
     };
 
     public static bool Identifier(string? value) => value is { Length: > 0 and <= 128 }

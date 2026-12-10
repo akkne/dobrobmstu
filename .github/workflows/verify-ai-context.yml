@@ -3,6 +3,10 @@ name: Verify AI Context
 on:
   workflow_dispatch:
     inputs:
+      library:
+        description: Run LIB-001 Kafka and assistant acceptance
+        type: boolean
+        default: false
       personal_planning:
         description: Include personal planning acceptance tests
         type: boolean
@@ -12,7 +16,11 @@ permissions:
   contents: read
 
 jobs:
+  library:
+    if: inputs.library
+    uses: ./.github/workflows/verify-library.yml
   assistant:
+    if: '!inputs.library'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -105,4 +113,5 @@ jobs:
         if: failure()
         run: docker compose --project-directory . ps --all
   portal:
+    if: '!inputs.library'
     uses: ./.github/workflows/lks.yml

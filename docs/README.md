@@ -24,6 +24,8 @@
 
 [Навигация по кампусу в LKS](../frontend/lks/docs/campus-navigation.md) — источники, статус планов корпусов и построение маршрута.
 
+[Library Service](../backend/library_service/docs/README.md) — поставка карточек НТБ, каталог и [метрики импорта и доставки](../backend/library_service/docs/metrics.md).
+
 | Документ | Когда обновлять |
 | --- | --- |
 | [План бэкенда](backend-plan.md) | Границы 15 сервисов, текущий и целевой стек, владельцы данных и этапы |
