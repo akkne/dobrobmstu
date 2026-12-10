@@ -4,8 +4,9 @@ import { View } from "react-native";
 import {
   event, query, retakes, segment, type Lesson,
 } from "../api/contracts";
+import { campusDateTime } from "../api/calendar";
 import { asPortalTask, readWorkTasks } from "../api/workload";
-import { addDays, dateShort, today, validInterval, weekStart } from "../dates";
+import { addDays, dateShort, validInterval, weekStart } from "../dates";
 import { loadSchedule, useSchedule } from "../schedule";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm } from "../ui";
@@ -16,12 +17,12 @@ export function LessonRow({ lesson }: { lesson: Lesson }) {
   const status = lesson.status === "cancelled" ? t("Отменено", "Cancelled")
     : lesson.status === "moved" ? t("Перенесено", "Moved") : null;
   return <Entry title={lesson.title} detail={[
-    dateShort(lesson.startsAt.slice(0, 10), lang), times(lesson), lesson.room, status,
+    dateShort(campusDateTime(lesson.startsAt).day, lang), times(lesson), lesson.room, status,
   ].filter(Boolean).join(" · ")} onPress={() => navigate({ name: "lesson", lesson })} />;
 }
 
 export function times(lesson: Lesson) {
-  return `${lesson.startsAt.slice(11, 16)}–${lesson.endsAt.slice(11, 16)}`;
+  return `${campusDateTime(lesson.startsAt).time}–${campusDateTime(lesson.endsAt).time}`;
 }
 
 export function PickGroup() {
@@ -72,10 +73,10 @@ export function Study() {
   </Page>;
 }
 
-export function Curriculum() {
+export function Curriculum({ day, setDay }: { day: string; setDay: (day: string) => void }) {
   const { api, t, lang } = useSettings();
   const { group, navigate } = usePortal();
-  const [day, setDay] = useState(today);
+  const [filter, setFilter] = useState<"all" | "practice" | "deadlines">("all");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const start = weekStart(day);
@@ -89,10 +90,14 @@ export function Curriculum() {
       </Row>
       <Label kind="muted">{dateShort(start, lang)} – {dateShort(addDays(start, 6), lang)} · МСК / MSK</Label>
       <Field label={t("Предмет или преподаватель", "Course or instructor")} value={search} onChangeText={setSearch} />
+      <Row>{([["all", "Все", "All"], ["practice", "С практикой", "With practice"], ["deadlines", "Со сроками", "With deadlines"]] as const)
+        .map(([id, ru, en]) => <Button key={id} label={t(ru, en)} selected={filter === id} onPress={() => setFilter(id)} />)}</Row>
       {group ? <Data resource={lessons}>{list => {
         const needle = search.trim().toLocaleLowerCase(lang);
         const subjects = [...new Set(list.filter(item => [item.title, item.teacher, item.topic].some(text =>
-          text?.toLocaleLowerCase(lang).includes(needle))).map(item => item.title))];
+          text?.toLocaleLowerCase(lang).includes(needle))).map(item => item.title))].filter(subject => filter === "all" || (filter === "practice"
+          ? list.some(item => item.title === subject && item.kind !== "lecture")
+          : tasks.data?.some(item => item.subject === subject && !item.done && item.dueDate)));
         return subjects.length ? subjects.map(subject => {
           const entries = list.filter(item => item.title === subject);
           const linked = tasks.data?.filter(item => item.subject === subject) ?? [];
@@ -120,7 +125,7 @@ export function LessonDetail({ lesson }: { lesson: Lesson }) {
   return <Page>
     <Label kind="title">{lesson.title}</Label>
     <Card>
-      <Entry title={t("Дата и время", "Date and time")} detail={`${dateShort(lesson.startsAt.slice(0, 10), lang)} · ${times(lesson)}`} />
+      <Entry title={t("Дата и время", "Date and time")} detail={`${dateShort(campusDateTime(lesson.startsAt).day, lang)} · ${times(lesson)}`} />
       <Entry title={t("Вид занятия", "Class type")} detail={t(kindLabels[lesson.kind][0], kindLabels[lesson.kind][1])} />
       <Entry title={t("Группа", "Group")} detail={lesson.groupId} />
       {!!lesson.teacher && <Entry title={t("Преподаватель", "Instructor")} detail={lesson.teacher} />}

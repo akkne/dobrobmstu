@@ -5,15 +5,16 @@ import type { User } from "./api/client";
 export type Route =
   | { name: "overview" | "study" | "ai" | "messages" | "university" |
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
-    "notes" | "tasks" | "grades" | "curriculum" | "workload" | "requests" | "retakes" | "lead" |
+    "notes" | "tasks" | "grades" | "requests" | "retakes" | "lead" |
     "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "portalPages" }
+  | { name: "workload" | "curriculum"; week?: string }
   | { name: "planner"; prompt?: string; week?: string; compose?: boolean }
   | { name: "calendar"; day?: string; mode?: "day" | "week" | "month" | "year" }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
   | { name: "rooms"; transfer?: Lesson }
   | { name: "chat"; id: string; title: string; legacy?: boolean; peer?: Recipient }
-  | { name: "task"; task?: Task; groupTask?: boolean }
+  | { name: "task"; task?: Task; day?: string; groupTask?: boolean }
   | { name: "note"; note?: Note }
   | { name: "event"; day: string; id?: string; prompt?: string; groupEvent?: boolean }
   | { name: "booking"; room: Room; day: string; start: string; end: string; lessonId?: string }

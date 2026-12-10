@@ -24,7 +24,7 @@ import { ClassroomReservation } from "./screens/ClassroomReservation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks, WorkloadView } from "./screens/Productivity";
 import { Calendar, EventEditor } from "./screens/Calendar";
-import { today } from "./dates";
+import { today, weekStart } from "./dates";
 import { Grades } from "./screens/Grades";
 import { Overview } from "./screens/Overview";
 import { Curriculum, EventForm, LessonDetail, Retakes, Study } from "./screens/Study";
@@ -279,7 +279,7 @@ function Portal({ user, setUser, signOut }: {
         {academicInfo.error != null && <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <ErrorState error={academicInfo.error} retry={academicInfo.retry} />
         </View>}
-        {allowed(user.role, route) && <ScreenContent key={version} selectCalendar={(day, mode) => setStack(s => [...s.slice(0, -1), { name: "calendar", day, mode }])} route={route} feed={feed} pushError={pushError} history={history}
+        {allowed(user.role, route) && <ScreenContent key={version} replaceRoute={next => setStack(s => [...s.slice(0, -1), next])} route={route} feed={feed} pushError={pushError} history={history}
           addReply={(turn) => setHistory((previous) => [...previous.slice(-19), turn])} />}
       </>}
     </View>
@@ -318,23 +318,23 @@ function IconButton({ icon: Icon, title, onPress, dot }: {
   </Pressable>;
 }
 
-function ScreenContent({ route, selectCalendar, feed, pushError, history, addReply }: {
-  selectCalendar: (day: string, mode: "day" | "week" | "month" | "year") => void;
+function ScreenContent({ route, replaceRoute, feed, pushError, history, addReply }: {
+  replaceRoute: (next: Route) => void;
   route: Route; feed: NoticeFeed; pushError: unknown; history: AssistantTurn[]; addReply: (turn: AssistantTurn) => void;
 }) {
   switch (route.name) {
     case "overview": return <Overview feed={feed} />;
     case "portalPages": return <PortalPages />;
-    case "calendar": return <Calendar day={route.day ?? today()} mode={route.mode ?? (route.day ? "day" : "week")} select={selectCalendar} />;
+    case "calendar": return <Calendar day={route.day ?? today()} mode={route.mode ?? (route.day ? "day" : "week")} select={(day, mode) => replaceRoute({ name: "calendar", day, mode })} />;
     case "study": return <Study />;
     case "grades": return <Grades />;
-    case "workload": return <WorkloadView />;
-    case "curriculum": return <Curriculum />;
+    case "workload": return <WorkloadView week={route.week ?? weekStart(today())} setWeek={week => replaceRoute({ name: "workload", week })} />;
+    case "curriculum": return <Curriculum day={route.week ?? today()} setDay={week => replaceRoute({ name: "curriculum", week })} />;
     case "lesson": return <LessonDetail lesson={route.lesson} />;
     case "event": return route.groupEvent ? <EventForm initial={route.day} groupEvent /> : <EventEditor day={route.day} id={route.id} prompt={route.prompt} />;
     case "retakes": return <Retakes />;
     case "tasks": return <Tasks />;
-    case "task": return <TaskForm record={route.task} groupTask={route.groupTask} />;
+    case "task": return <TaskForm day={route.day} record={route.task} groupTask={route.groupTask} />;
     case "planner": return <Planner initialText={route.prompt} week={route.week} compose={route.compose} />;
     case "notes": return <Notes />;
     case "note": return <NoteForm record={route.note} />;

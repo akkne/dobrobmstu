@@ -42,10 +42,9 @@ export function Tasks() {
   </Page>;
 }
 
-export function WorkloadView() {
+export function WorkloadView({ week, setWeek }: { week: string; setWeek: (week: string) => void }) {
   const { api, lang, t } = useSettings();
   const { navigate } = usePortal();
-  const [week, setWeek] = useState(() => weekStart(today()));
   const summary = useResource(() => readWorkload(api, week), `${lang}:${week}`);
   const p = usePalette();
   const priorityLabels = { low: t("Низкий", "Low"), normal: t("Средний", "Normal"), high: t("Высокий", "High") };
@@ -58,7 +57,7 @@ export function WorkloadView() {
   return <Page><Card title={weekLabel(week, lang)}>
     <Row><Button label={t("Предыдущая неделя", "Previous week")} onPress={() => setWeek(addDays(week, -7))} />
       <Button label={t("Следующая неделя", "Next week")} onPress={() => setWeek(addDays(week, 7))} /></Row>
-    <Row><Button primary label={t("Добавить задание", "Add assignment")} onPress={() => navigate({ name: "task" })} />
+    <Row><Button primary label={t("Добавить задание", "Add assignment")} onPress={() => navigate({ name: "task", day: week === weekStart(today()) ? today() : week })} />
       <Button label={t("Добавить с ИИ", "Add with AI")} onPress={() => navigate({ name: "planner", week, compose: true })} /></Row>
   </Card><Data resource={summary}>{snapshot => <>
     <Card title={t("Прогресс задач", "Task progress")}><Label kind="metric">{snapshot.totals.completedTasks} / {snapshot.totals.totalTasks}</Label>
@@ -72,14 +71,14 @@ export function WorkloadView() {
   </>}</Data></Page>;
 }
 
-export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boolean }) {
+export function TaskForm({ record, groupTask, day }: { record?: Task; groupTask?: boolean; day?: string }) {
   const { api, t, lang } = useSettings();
   const { user, back } = usePortal();
   const action = useAction();
   const confirm = useConfirm();
   const [title, setTitle] = useState(record?.title ?? "");
   const [description, setDescription] = useState(record?.description ?? "");
-  const [dueDate, setDue] = useState(record ? record.dueDate?.slice(0, 10) ?? "" : today());
+  const [dueDate, setDue] = useState(record ? record.dueDate?.slice(0, 10) ?? "" : day ?? today());
   const [minutes, setMinutes] = useState(record ? String(record.minutes || "") : "30");
   const [subject, setSubject] = useState(record?.subject ?? "");
   const [priority, setPriority] = useState<Task["priority"]>(record?.priority ?? "normal");
