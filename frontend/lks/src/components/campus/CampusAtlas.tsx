@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buildings, floorNumbers, gukPlans, roomNumbers } from "@/lib/campus/atlas";
-import { makeFloor } from "@/lib/campus/floor-model";
+import type { FloorModel } from "@/lib/campus/floor-model";
 import { OrbitMap } from "./OrbitMap";
 import { tr } from "@/lib/i18n/dictionaries";
 import type { Language } from "@/lib/schemas/portal";
@@ -19,10 +19,25 @@ export function CampusAtlas({ lang }: { lang: Language }) {
   const [selection, setSelection] = useState<Selection>({ code: "", floor: "", number: "", focus: 0 });
   const [query, setQuery] = useState("");
   const building = buildings.find((b) => b.code === selection.code);
-  const model = useMemo(
-    () => (building ? makeFloor(building, selection.floor) : undefined),
-    [building, selection.floor],
-  );
+  const [floorResult, setFloorResult] = useState<{ key: string; model?: FloorModel; error?: boolean }>();
+  const [retry, setRetry] = useState(0);
+  const floor = selection.floor;
+  const key = building ? building.code + "/" + floor : "";
+  const model = floorResult?.key === key ? floorResult.model : undefined;
+  useEffect(() => {
+    if (!building) return;
+    let active = true;
+    import("@/lib/campus/floor-model")
+      .then(({ makeFloor }) => {
+        if (active) setFloorResult({ key, model: makeFloor(building, floor) });
+      })
+      .catch(() => {
+        if (active) setFloorResult({ key, error: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [building, floor, key, retry]);
   const plan = building?.code === "A1" ? gukPlans[selection.floor] : undefined;
   const choose = (code: string, floor?: string, number = "") => {
     const next = buildings.find((b) => b.code === code);
@@ -50,7 +65,7 @@ export function CampusAtlas({ lang }: { lang: Language }) {
   return (
     <section className="grid min-w-0 gap-4">
       <PageHeader title={tr(lang, "Навигация по кампусу", "Campus navigation")} />
-      <GlassPanel className="grid min-w-0 gap-4">
+      <GlassPanel interactive={false} className="grid min-w-0 gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">
             {tr(lang, "Корпус", "Building")}
@@ -101,6 +116,17 @@ export function CampusAtlas({ lang }: { lang: Language }) {
           <h2 className="text-xl font-semibold">
             {building.code} · {building[lang]}
           </h2>
+        )}
+        {building && !model && (
+          <div role="status">
+            {floorResult?.key === key && floorResult.error ? (
+              <button className="btn-glass-pill" onClick={() => setRetry((n) => n + 1)}>
+                {tr(lang, "Повторить загрузку плана", "Retry loading floor plan")}
+              </button>
+            ) : (
+              tr(lang, "Загружаем этаж…", "Loading floor…")
+            )}
+          </div>
         )}
         <OrbitMap
           lang={lang}
