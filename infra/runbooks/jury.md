@@ -4,7 +4,13 @@
 
 ## Стенд со снимком
 
-Из корня клона выполните `python3 jury.py`. Для первого скачивания установите GitHub CLI и войдите через `gh auth login` с аккаунтом, которому организатор предоставил чтение `akkne/burmalstu-jury-data`. Скрипт проверяет SHA-256 закреплённого архива и файлов, затем сохраняет снимок в `jury-data/`. При наличии локального комплекта повторная авторизация GitHub не требуется. Альтернативный вариант — скачать архив из релиза через браузер, распаковать и запустить скрипт из него. [Архив с кодом и данными](https://github.com/akkne/burmalstu-jury-data/releases/tag/jury-2026-12-10)
+Для подготовки всех образов без запуска контейнеров выполните из корня репозитория:
+
+```bash
+python3 infra/runbooks/scripts/jury.py build
+```
+
+Из корня клона выполните `python3 infra/runbooks/scripts/jury.py`. Для первого скачивания установите GitHub CLI и войдите через `gh auth login` с аккаунтом, которому организатор предоставил чтение `akkne/burmalstu-jury-data`. Скрипт проверяет SHA-256 закреплённого архива и файлов, затем сохраняет снимок в `jury-data/`. При наличии локального комплекта повторная авторизация GitHub не требуется. Альтернативный вариант — скачать архив из релиза через браузер и скопировать каталог `jury-data/` в текущий клон. [Архив с кодом и данными](https://github.com/akkne/burmalstu-jury-data/releases/tag/jury-2026-12-10)
 
 Понадобятся также свободный TCP-порт 13001 для Grafana и порты приложений, перечисленные ниже. Приложения используют учётные записи, пароли, связи преподавателей и студентов из снимка. Войти можно по адресу [https://localhost:8443/auth](https://localhost:8443/auth).
 
@@ -19,7 +25,7 @@
 Запустите демостенд из корня репозитория.
 
 ```bash
-python3 infra/scripts/jury.py
+python3 infra/runbooks/scripts/jury.py demo
 ```
 
 Скрипт создаёт локальный `.env` с отдельными случайными секретами и запускает Compose. Он скачивает Qwen3.5-4B в кванте Q4_K_M по тегу `qwen3.5:4b-q4_K_M`, применяет миграции, проверяет HTTP-готовность и создаёт аккаунты администратора, преподавателя и студента. Данные и пароли сохраняются при повторном запуске. Если у вас уже есть собственный `.env`, запустите демостенд в свежей копии репозитория. [Паспорт модели и команды проверки](../../README.md#локальная-модель-ии)
@@ -43,7 +49,7 @@ python3 infra/scripts/jury.py
 Для HTTPS Caddy выпускает сертификат локального центра сертификации. Для звонков импортируйте его в доверенные сертификаты системы или браузера на машине жюри. Файл можно извлечь следующей командой. [Инструкция по онлайн-лекциям](../../docs/live-lectures/RUN.md)
 
 ```bash
-python3 infra/scripts/jury.py compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./jury-ca.crt
+python3 infra/runbooks/scripts/jury.py demo compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./jury-ca.crt
 ```
 
 1. Войдите в личный кабинет под тестовым преподавателем и откройте звонки. Начните лекцию и скопируйте приглашение.
@@ -60,9 +66,9 @@ python3 infra/scripts/jury.py compose cp live-edge:/data/caddy/pki/authorities/l
 ## Состояние, логи и остановка
 
 ```bash
-python3 infra/scripts/jury.py compose ps -a
-python3 infra/scripts/jury.py compose logs --tail 100 api-gateway sso lks live-edge ai-call-service
-python3 infra/scripts/jury.py compose stop
+python3 infra/runbooks/scripts/jury.py demo compose ps -a
+python3 infra/runbooks/scripts/jury.py demo compose logs --tail 100 api-gateway sso lks live-edge ai-call-service
+python3 infra/runbooks/scripts/jury.py demo compose stop
 ```
 
 Для возобновления выполните команду запуска снова. Миграции и инициализаторы Kafka, MongoDB и MinIO должны завершиться с кодом 0. Если запуск прервался на загрузке, сборке или проверке готовности, исправьте причину из вывода и повторите ту же команду с сохранённым `.env`.
@@ -70,7 +76,7 @@ python3 infra/scripts/jury.py compose stop
 Для полного сброса именно демостенда выполните следующие команды. Они удалят контейнеры, данные и загруженную модель этого Compose-проекта. При следующем запуске будут созданы новые пароли и данные.
 
 ```bash
-python3 infra/scripts/jury.py compose down --volumes
+python3 infra/runbooks/scripts/jury.py demo compose down --volumes
 rm .env
 ```
 

@@ -32,9 +32,15 @@ git clone https://github.com/akkne/dobrobmstu.git
 cd dobrobmstu
 ```
 
-Для проверки из чистой копии выполните `python3 infra/scripts/jury.py`. Скрипт создаст тестовые аккаунты и расписание сам. Доступ к закрытому релизу в этом режиме не нужен.
+Для подготовки всех образов без запуска контейнеров выполните из корня репозитория:
 
-Для запуска со снимком выполните `python3 jury.py`. При первом запуске GitHub CLI скачает закреплённый комплект данных. Понадобится `gh auth login` под аккаунтом с доступом на чтение к `akkne/burmalstu-jury-data`. Если уже есть распакованный комплект, выполните ту же команду из его корня. [Полный комплект для жюри](https://github.com/akkne/burmalstu-jury-data/releases/tag/jury-2026-12-10)
+```bash
+python3 infra/runbooks/scripts/jury.py build
+```
+
+Для проверки из чистой копии выполните `python3 infra/runbooks/scripts/jury.py demo`. Скрипт создаст тестовые аккаунты и расписание сам. Доступ к закрытому релизу в этом режиме не нужен.
+
+Для запуска со снимком выполните `python3 infra/runbooks/scripts/jury.py`. При первом запуске GitHub CLI скачает закреплённый комплект данных. Понадобится `gh auth login` под аккаунтом с доступом на чтение к `akkne/burmalstu-jury-data`. Если уже есть распакованный комплект, скопируйте из него каталог `jury-data/` в текущий клон и выполните команду запуска. [Полный комплект для жюри](https://github.com/akkne/burmalstu-jury-data/releases/tag/jury-2026-12-10)
 
 В режиме со снимком скрипт восстанавливает базы, расписание и библиотеку, затем поднимает те же приложения с учётными записями снимка. Повторный запуск сохраняет работу жюри. Для подключения Telegram положите токен своего бота в локальный `jury-data/telegram.token` одной строкой. Порт Grafana — 13001. Оба режима по умолчанию используют `qwen3.5:4b-q4_K_M`. [Инструкция для жюри](infra/runbooks/jury.md)
 
@@ -58,7 +64,7 @@ cd dobrobmstu
 ### 2. Запустите стенд
 
 ```bash
-python3 infra/scripts/jury.py
+python3 infra/runbooks/scripts/jury.py demo
 ```
 
 Скрипт создаёт демонстрационное расписание, скачивает **Qwen3.5-4B в кванте Q4_K_M** по точному тегу `qwen3.5:4b-q4_K_M`, запускает сервисы Docker Compose, применяет миграции и создаёт три тестовые учётные записи. Первый запуск включает сборку образов и прогрев модели на CPU. Дождитесь сообщения «Демостенд готов».
@@ -84,19 +90,19 @@ python3 infra/scripts/jury.py
 Для HTTPS стенд использует локальный центр сертификации Caddy. Извлеките его сертификат и добавьте в доверенные сертификаты системы или браузера на машине демонстрации.
 
 ```bash
-python3 infra/scripts/jury.py compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./jury-ca.crt
+python3 infra/runbooks/scripts/jury.py demo compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./jury-ca.crt
 ```
 
 ### Состояние, логи и остановка
 
 ```bash
-python3 infra/scripts/jury.py compose ps -a
-python3 infra/scripts/jury.py compose logs --tail 100 api-gateway sso lks live-edge ai-call-service
-python3 infra/scripts/jury.py compose exec -T ollama ollama list
-python3 infra/scripts/jury.py compose stop
+python3 infra/runbooks/scripts/jury.py demo compose ps -a
+python3 infra/runbooks/scripts/jury.py demo compose logs --tail 100 api-gateway sso lks live-edge ai-call-service
+python3 infra/runbooks/scripts/jury.py demo compose exec -T ollama ollama list
+python3 infra/runbooks/scripts/jury.py demo compose stop
 ```
 
-Используйте первые две команды, если стенд остановился при запуске. `ollama list` показывает фактически установленную модель и её идентификатор. `compose stop` сохраняет данные и настройки. Чтобы снова поднять стенд, повторите `python3 infra/scripts/jury.py`. Порядок полного сброса с удалением томов описан отдельно. [Инструкция для жюри](infra/runbooks/jury.md)
+Используйте первые две команды, если стенд остановился при запуске. `ollama list` показывает фактически установленную модель и её идентификатор. `compose stop` сохраняет данные и настройки. Чтобы снова поднять стенд, повторите `python3 infra/runbooks/scripts/jury.py demo`. Порядок полного сброса с удалением томов описан отдельно. [Инструкция для жюри](infra/runbooks/jury.md)
 
 ## Локальная модель ИИ
 
@@ -145,15 +151,15 @@ python3 infra/scripts/jury.py compose stop
 | Удержание модели | `30m` в Ollama по умолчанию. При повторном запросе в этом интервале рантайм может использовать уже загруженные в память веса. |
 | Проверка при запуске | AI Call запрашивает метаданные `/api/show`, проверяет `completion` и `tools` и суммарный предел в 8 млрд параметров с учётом проектора. Прогрев отправляет короткие запросы на русском и английском и проверяет структурированный ответ. |
 
-Код AI Call, Python-зависимости и Dockerfile находятся в `backend/ai_call_service/`. Сервис AI Context и его сборка находятся в `backend/ai_context/`. Расписание читает `backend/scheduling/`, локальный тестовый набор создаёт `infra/scripts/jury.py`. Образ Ollama и веса приходят из публичных реестров при первом запуске. Репозиторий содержит команды, конфигурацию Compose и синтетический сценарий, чтобы собрать тот же комплект с чистой копии. [AI Call Service](backend/ai_call_service/docs/README.md) · [Compose для ИИ](infra/compose/compose.ai.yaml) · [Оверлей AI Context](infra/compose/compose.ai-context.yaml) · [Оверлей жюри](infra/compose/compose.jury.yaml)
+Код AI Call, Python-зависимости и Dockerfile находятся в `backend/ai_call_service/`. Сервис AI Context и его сборка находятся в `backend/ai_context/`. Расписание читает `backend/scheduling/`, локальный тестовый набор создаёт `infra/runbooks/scripts/jury.py demo`. Образ Ollama и веса приходят из публичных реестров при первом запуске. Репозиторий содержит команды, конфигурацию Compose и синтетический сценарий, чтобы собрать тот же комплект с чистой копии. [AI Call Service](backend/ai_call_service/docs/README.md) · [Compose для ИИ](infra/compose/compose.ai.yaml) · [Оверлей AI Context](infra/compose/compose.ai-context.yaml) · [Оверлей жюри](infra/compose/compose.jury.yaml)
 
 ### Как проверить модель и ответ
 
 Выполните из корня запущенной демоверсии. Третья команда должна вернуть `{"status":"ready"}`. Последняя входит под сгенерированным студентом, назначает ему демогруппу, сравнивает ответ и источник с созданной парой и отдельно проверяет отказ без сессии.
 
 ```bash
-python3 infra/scripts/jury.py compose exec -T ollama ollama list
-python3 infra/scripts/jury.py compose exec -T ollama ollama show qwen3.5:4b-q4_K_M
+python3 infra/runbooks/scripts/jury.py demo compose exec -T ollama ollama list
+python3 infra/runbooks/scripts/jury.py demo compose exec -T ollama ollama show qwen3.5:4b-q4_K_M
 curl -fsS http://127.0.0.1:8000/health/assistant/ready
 python3 tests/jury_assistant.py
 ```
