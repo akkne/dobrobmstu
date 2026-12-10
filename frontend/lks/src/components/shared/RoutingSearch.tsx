@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { useEffect, useState } from "react";
+import { DoorOpen, Search } from "lucide-react";
 import { findRoutingPlaces, routingError, type RoutingOverview, type RoutingPlace } from "@/lib/api/routing";
 import { useRoutingQuery } from "@/lib/api/useRoutingQuery";
 import { tr } from "@/lib/i18n/dictionaries";
@@ -9,84 +9,189 @@ import type { Language } from "@/lib/schemas/portal";
 
 interface Props {
   campus: RoutingOverview;
-  buildingId: string;
   lang: Language;
-  onBuilding: (id: string) => void;
   onPlace: (place: RoutingPlace) => void;
   onRefresh: () => void;
 }
 
-export function RoutingSearch({ campus, buildingId, lang, onBuilding, onPlace, onRefresh }: Props) {
+export function RoutingSearch({ campus, lang, onPlace, onRefresh }: Props) {
   const [query, setQuery] = useState("");
-  const [pages, setPages] = useState<{ scope: string; cursors: string[] }>();
+  const [term, setTerm] = useState("");
+  const [buildingId, setBuilding] = useState("");
+  const [floorId, setFloor] = useState("");
+  const [pages, setPages] = useState<string[]>([]);
   const normalized = query.trim().normalize().toUpperCase();
-  const scope = normalized ? undefined : buildingId || undefined;
-  const searchKey = normalized || scope || "";
-  const cursors = pages?.scope === searchKey ? pages.cursors : [];
-  const cursor = cursors.at(-1);
-  const setCursors = (next: string[]) => setPages({ scope: searchKey, cursors: next });
-  const places = useRoutingQuery(JSON.stringify([campus.revisionId, normalized, cursor, scope]), (signal) =>
-    findRoutingPlaces(campus, { query: normalized, cursor, buildingId: scope }, signal));
-  const buildings = campus.buildings.filter((building) =>
-    `${building.code} ${building.name.ru} ${building.name.en}`.normalize().toUpperCase().includes(normalized));
-
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(normalized), 200);
+    return () => clearTimeout(timer);
+  }, [normalized]);
+  const building = campus.buildings.find((b) => b.id === buildingId);
+  const scopeReady = normalized === term && Boolean(term || buildingId);
+  const cursor = pages.at(-1);
+  const places = useRoutingQuery(
+    scopeReady ? JSON.stringify([campus.revisionId, term, buildingId, floorId, cursor]) : null,
+    (signal) => findRoutingPlaces(campus, { query: term, buildingId, floorId, cursor }, signal),
+  );
   const chooseBuilding = (id: string) => {
-    setCursors([]);
+    setBuilding(id);
+    setFloor("");
     setQuery("");
-    onBuilding(id);
+    setTerm("");
+    setPages([]);
   };
+  const matches =
+    normalized && !buildingId
+      ? campus.buildings.filter((b) =>
+          [b.code, b.name.ru, b.name.en].some((s) => s.toUpperCase().includes(normalized)),
+        )
+      : [];
+  const entrance = building?.mainEntrance;
+  const quickEntrance =
+    entrance && !normalized && (!floorId || entrance.floorId === floorId) && !cursor ? entrance : undefined;
+  const field =
+    "glass-inset min-h-11 w-full min-w-0 rounded-xl px-3 text-sm focus-visible:outline-2 focus-visible:outline-focus";
   return (
-    <GlassPanel as="aside" className="grid min-w-0 content-start gap-4">
-      <label htmlFor="routing-search" className="text-sm font-semibold">{tr(lang, "Корпус или аудитория", "Building or room")}</label>
-      <input id="routing-search" type="search" value={query} maxLength={180}
-        className="glass-inset min-h-11 w-full rounded-xl px-3 text-sm focus-visible:outline-2 focus-visible:outline-focus"
-        onChange={(event) => { setCursors([]); setQuery(event.target.value); }} />
-      <label htmlFor="routing-building" className="text-sm font-semibold">{tr(lang, "Корпус", "Building")}</label>
-      <select id="routing-building" value={buildingId}
-        className="glass-inset min-h-11 w-full rounded-xl px-3 text-sm focus-visible:outline-2 focus-visible:outline-focus"
-        onChange={(event) => chooseBuilding(event.target.value)}>
-        <option value="">{tr(lang, "Все корпуса", "All buildings")}</option>
-        {campus.buildings.map((building) => <option key={building.id} value={building.id}>{building.code} · {building.name[lang]}</option>)}
-      </select>
-      {normalized && buildings.length > 0 && (
-        <ul className="grid gap-1">
-          {buildings.map((building) => (
-            <li key={building.id} className="min-w-0"><button className="btn-glass-pill w-full min-w-0 max-w-full justify-start text-left" type="button" onClick={() => chooseBuilding(building.id)}>
-              <span className="truncate">{building.code} · {building.name[lang]}</span>
-            </button></li>
+    <section className="grid gap-3 rounded-2xl border border-hairline bg-inset p-3">
+      <label className="grid gap-1 text-sm font-semibold">
+        {tr(lang, "Корпус или аудитория", "Building or room")}
+        <span className="relative">
+          <Search
+            aria-hidden="true"
+            size={16}
+            className="pointer-events-none absolute left-3 top-3.5 text-ink-muted"
+          />
+          <input
+            type="search"
+            value={query}
+            maxLength={180}
+            placeholder={tr(lang, "Например, 212л", "For example, 212л")}
+            className={field + " pl-9"}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPages([]);
+            }}
+          />
+        </span>
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="grid gap-1 text-xs font-semibold">
+          {tr(lang, "Корпус", "Building")}
+          <select className={field} value={buildingId} onChange={(e) => chooseBuilding(e.target.value)}>
+            <option value="">{tr(lang, "Все корпуса", "All buildings")}</option>
+            {campus.buildings.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.code} · {b.name[lang]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">
+          {tr(lang, "Этаж", "Floor")}
+          <select
+            className={field}
+            value={floorId}
+            disabled={!building?.floors.length}
+            onChange={(e) => {
+              setFloor(e.target.value);
+              setPages([]);
+            }}
+          >
+            <option value="">{tr(lang, "Все этажи", "All floors")}</option>
+            {building?.floors.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label[lang]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {matches.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {matches.map((b) => (
+            <button type="button" className="btn-glass-pill" key={b.id} onClick={() => chooseBuilding(b.id)}>
+              {b.code} · {b.name[lang]}
+            </button>
           ))}
-        </ul>
-      )}
-      {places.status === "loading" && <p role="status" className="text-sm text-ink-muted">{tr(lang, "Загружаем помещения…", "Loading rooms…")}</p>}
-      {places.status === "error" && (
-        <div role="alert" className="grid gap-2 text-sm">
-          <p>{routingError(places.error, lang)}</p>
-          <button type="button" className="btn-glass-pill" onClick={onRefresh}>{tr(lang, "Обновить", "Reload")}</button>
         </div>
       )}
-      {places.status === "ready" && (
+      {quickEntrance && (
+        <button
+          className="btn-glass-pill justify-self-start"
+          type="button"
+          onClick={() => onPlace(quickEntrance)}
+        >
+          <DoorOpen aria-hidden="true" size={16} />
+          {quickEntrance.name[lang]}
+        </button>
+      )}
+      {scopeReady && places.status === "loading" && (
+        <p role="status" className="text-sm text-ink-muted">
+          {tr(lang, "Ищем помещения…", "Finding rooms…")}
+        </p>
+      )}
+      {scopeReady && places.status === "error" && (
+        <div role="alert" className="text-sm">
+          {routingError(places.error, lang)}{" "}
+          <button type="button" className="btn-glass-pill" onClick={onRefresh}>
+            {tr(lang, "Обновить", "Reload")}
+          </button>
+        </div>
+      )}
+      {scopeReady && places.status === "ready" && (
         <>
-          {places.value.items.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Помещения не найдены.", "No rooms found.")}</p>}
+          {!places.value.items.length && !quickEntrance && !matches.length && (
+            <p role="status" className="text-sm">
+              {tr(lang, "Помещения не найдены.", "No rooms found.")}
+            </p>
+          )}
           <ul className="grid max-h-60 gap-1 overflow-y-auto">
-            {places.value.items.map((place) => {
-              const building = campus.buildings.find((item) => item.id === place.buildingId);
-              return <li key={place.id} className="min-w-0"><button type="button" className="btn-glass-pill w-full min-w-0 max-w-full justify-start text-left"
-                onClick={() => onPlace(place)}><span className="truncate">{building?.code} · {place.name[lang]}</span></button></li>;
-            })}
+            {places.value.items
+              .filter((p) => p.id !== quickEntrance?.id)
+              .map((place) => {
+                const b = campus.buildings.find((item) => item.id === place.buildingId);
+                return (
+                  <li key={place.id}>
+                    <button
+                      className="grid w-full gap-0.5 rounded-lg px-3 py-2 text-left hover:bg-selected focus-visible:outline-focus"
+                      type="button"
+                      onClick={() => onPlace(place)}
+                    >
+                      <span className="text-sm font-semibold">
+                        {b?.code} · {place.name[lang]}
+                      </span>
+                      <span className="text-xs text-ink-muted">
+                        {b?.floors.find((f) => f.id === place.floorId)?.label[lang]}
+                        {!place.canRoute && tr(lang, " · Только на карте", " · Map only")}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
           </ul>
-          {(cursors.length > 0 || places.value.nextCursor) && (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-glass-pill" disabled={!cursors.length} onClick={() => setCursors(cursors.slice(0, -1))}>
+          {(pages.length > 0 || places.value.nextCursor) && (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-glass-pill"
+                disabled={!pages.length}
+                onClick={() => setPages((p) => p.slice(0, -1))}
+              >
                 {tr(lang, "Назад", "Previous")}
               </button>
-              <button type="button" className="btn-glass-pill" disabled={!places.value.nextCursor}
-                onClick={() => { if (places.value.nextCursor) setCursors([...cursors, places.value.nextCursor]); }}>
+              <button
+                type="button"
+                className="btn-glass-pill"
+                disabled={!places.value.nextCursor}
+                onClick={() => {
+                  if (places.value.nextCursor) setPages([...pages, places.value.nextCursor]);
+                }}
+              >
                 {tr(lang, "Далее", "Next")}
               </button>
             </div>
           )}
         </>
       )}
-    </GlassPanel>
+    </section>
   );
 }
