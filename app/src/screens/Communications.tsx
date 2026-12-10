@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, Linking, type ScrollView, View } from "react-native";
+import { Linking, type ScrollView, View } from "react-native";
 import { Paperclip, Plus, Send, Sparkles } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
-import { createConversation, markDirectRead, type Recipient, postMessage, readConversations, readHistory, searchRecipients } from "../api/messenger";
+import { createConversation, markDirectRead, type Recipient, postMessage, readConversations, readHistory, readNewMessages, searchRecipients } from "../api/messenger";
 import { ApiError } from "../api/client";
 import { asPortalTask, readWorkTasks } from "../api/workload";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm, usePalette } from "../ui";
 import { resolveLesson, LessonRow } from "./Study";
 import { addDays, today, weekStart } from "../dates";
+import { useMessengerUpdates } from "../useMessengerUpdates";
 import { useSchedule } from "../schedule";
 
 export function Messages() {
@@ -25,10 +26,7 @@ export function Messages() {
   const [phrase, setPhrase] = useState("");
   const action = useAction();
   const resource = useResource(() => readConversations(api, user.id), `${user.id}:${lang}`);
-  useEffect(() => {
-    const timer = setInterval(() => { if (AppState.currentState === "active") resource.retry(); }, 12000);
-    return () => clearInterval(timer);
-  }, [resource.retry]);
+  useMessengerUpdates(api, user.id, resource.data?.canStartConversation === true, resource.retry);
   const recipients = useResource(() => searchRecipients(api, phrase), `${lang}:${phrase}`, starting && phrase.length >= 2);
   const records = resource.data?.threads.filter((item) => [t(item.titleRu, item.titleEn), t(item.lastPreviewRu ?? "", item.lastPreviewEn ?? "")]
     .some((value) => value.toLowerCase().includes(filter.trim().toLowerCase())));
@@ -74,7 +72,10 @@ export function Chat({ id, title, legacy, peer }: { id: string; title: string; l
   const [file, setFile] = useState<{ attachmentName: string; attachmentBase64: string }>();
   const draft = useRef<{ id: string; body: string } | null>(null);
   const [earlier, setEarlier] = useState<Awaited<ReturnType<typeof readHistory>>>([]);
-  const result = useResource(() => readHistory(api, id, legacy ?? false), `${id}:${lang}`);
+  const lastSeq = useRef(0);
+  const result = useResource(() => !legacy && lastSeq.current > 0
+    ? readNewMessages(api, id, lastSeq.current)
+    : readHistory(api, id, legacy ?? false), `${user.id}:${id}:${lang}`);
   const messages = [...new Map([...earlier, ...(result.data ?? [])].map(item => [item.id, item])).values()]
     .sort((a, b) => legacy ? a.sentAt.localeCompare(b.sentAt) : (a.seq ?? 0) - (b.seq ?? 0));
   const earliest = messages[0]?.seq;
@@ -82,17 +83,17 @@ export function Chat({ id, title, legacy, peer }: { id: string; title: string; l
     if (!result.data?.length || legacy) return;
     const tail = result.data;
     const seq = tail[tail.length - 1].seq;
-    if (seq) void markDirectRead(user.id, id, seq).catch(() => undefined);
+    if (seq) {
+      lastSeq.current = Math.max(lastSeq.current, seq);
+      void markDirectRead(user.id, id, seq).catch(() => undefined);
+    }
     setEarlier(old => [...new Map([...old, ...tail].map(item => [item.id, item])).values()]);
   }, [id, legacy, result.data, user.id]);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollOnLayout = useRef(true);
   const retry = result.retry;
   const action = useAction();
-  useEffect(() => {
-    const tick = setInterval(() => { if (AppState.currentState === "active") retry(); }, 12000);
-    return () => clearInterval(tick);
-  }, [retry]);
+  useMessengerUpdates(api, user.id, !legacy, retry);
   const pick = () => action.run(async () => {
     const picked = await getDocumentAsync({ copyToCacheDirectory: true });
     if (picked.canceled) return;
@@ -131,9 +132,10 @@ export function Chat({ id, title, legacy, peer }: { id: string; title: string; l
     }
   });
   return <View style={{ flex: 1 }}>
-    <Page scrollRef={scroll} onContentSizeChange={() => {
-      if (scrollOnLayout.current && result.data?.length) {
-        scrollOnLayout.current = false;
+    <Page scrollRef={scroll} onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+      scrollOnLayout.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+    }} onContentSizeChange={() => {
+      if (scrollOnLayout.current && messages.length) {
         scroll.current?.scrollToEnd({ animated: false });
       }
     }}>

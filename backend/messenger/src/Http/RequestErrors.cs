@@ -19,7 +19,7 @@ internal sealed class RequestErrors(RequestDelegate next, ILogger<RequestErrors>
             {
                 SessionFailure session => session.StatusCode,
                 HttpRequestException or JsonException or OperationCanceledException or TimeoutException
-                    or MongoException or KafkaException => 503,
+                    or MongoException or KafkaException or StackExchange.Redis.RedisException => 503,
                 _ => 500
             };
             if (status >= 500)

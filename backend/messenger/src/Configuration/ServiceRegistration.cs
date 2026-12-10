@@ -49,6 +49,7 @@ internal static class ServiceRegistration
         {
             BootstrapServers = sp.GetRequiredService<IOptions<MessengerOptions>>().Value.BootstrapServers
         }).Build());
+        services.AddSingleton<ConversationSignals>();
         services.AddHostedService<CommandWorker>();
     }
 }

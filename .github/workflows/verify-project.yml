@@ -39,7 +39,11 @@ jobs:
           dotnet build backend/messenger/Messenger.slnx --no-restore
           dotnet test backend/messenger/Messenger.slnx --no-build
       - name: Verify Messenger through the gateway
-        run: python3 tests/messenger_flow.py http://localhost:8000 --service "http://$(docker compose --project-directory . port messenger 8080)"
+        run: |
+          python3 tests/messenger_flow.py http://localhost:8000 --service "http://$(docker compose --project-directory . port messenger 8080)"
+          python3 -m venv "$RUNNER_TEMP/messenger-ws"
+          "$RUNNER_TEMP/messenger-ws/bin/python" -m pip install websockets==17.4
+          "$RUNNER_TEMP/messenger-ws/bin/python" tests/messenger_websocket.py http://localhost:8000
       - name: Show container state on failure
         if: failure()
         run: docker compose --project-directory . ps --all

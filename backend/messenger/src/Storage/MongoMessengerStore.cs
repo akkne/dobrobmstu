@@ -31,7 +31,7 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
             new CreateIndexOptions { Unique = true, Sparse = true }), cancellationToken: cancellationToken);
     }
 
-    public async Task ApplyAsync(MessengerCommand command, CancellationToken cancellationToken)
+    public async Task<string[]> ApplyAsync(MessengerCommand command, CancellationToken cancellationToken)
     {
         if (!CommandRules.IsValidEnvelope(command))
         {
@@ -42,17 +42,16 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
         {
             try
             {
-                await session.WithTransactionAsync(async (transaction, token) =>
+                return await session.WithTransactionAsync<string[]>(async (transaction, token) =>
                 {
                     if (await _receipts.Find(transaction, r => r.Id == command.CommandId).AnyAsync(token))
                     {
-                        return false;
+                        return [];
                     }
-                    var receipt = await ProcessAsync(transaction, command, token);
+                    var (receipt, members) = await ProcessAsync(transaction, command, token);
                     await _receipts.InsertOneAsync(transaction, receipt, cancellationToken: token);
-                    return true;
+                    return members;
                 }, Transaction, cancellationToken);
-                return;
             }
             catch (MongoWriteException ex) when (attempt < 4 && ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
             {
@@ -61,12 +60,12 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
         }
     }
 
-    private async Task<CommandReceipt> ProcessAsync(
+    private async Task<(CommandReceipt Receipt, string[] NotifyMembers)> ProcessAsync(
         IClientSessionHandle session, MessengerCommand command, CancellationToken cancellationToken)
     {
         if (!CommandRules.IsValid(command))
         {
-            return new(command.CommandId, command.ActorId, null, null, "rejected", null, "invalid_command");
+            return (new(command.CommandId, command.ActorId, null, null, "rejected", null, "invalid_command"), []);
         }
 
         var operation = CommandRules.OperationKey(command);
@@ -75,8 +74,8 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
         if (original is not null)
         {
             return original.Fingerprint == fingerprint
-                ? original with { Id = command.CommandId, OperationKey = null }
-                : new(command.CommandId, command.ActorId, null, fingerprint, "rejected", null, "idempotency_conflict");
+                ? (original with { Id = command.CommandId, OperationKey = null }, [])
+                : (new(command.CommandId, command.ActorId, null, fingerprint, "rejected", null, "idempotency_conflict"), []);
         }
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -84,7 +83,7 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
         {
             var conversation = new ConversationDocument(command.ConversationId!, command.MemberIds!, command.ActorId, now, 0);
             await _conversations.InsertOneAsync(session, conversation, cancellationToken: cancellationToken);
-            return new(command.CommandId, command.ActorId, operation, fingerprint, "applied", conversation.Id, null);
+            return (new(command.CommandId, command.ActorId, operation, fingerprint, "applied", conversation.Id, null), conversation.MemberIds);
         }
 
         var updated = await _conversations.FindOneAndUpdateAsync<ConversationDocument>(session,
@@ -94,13 +93,13 @@ public sealed class MongoMessengerStore(IMongoDatabase database, IConnectionMult
             cancellationToken);
         if (updated is null)
         {
-            return new(command.CommandId, command.ActorId, operation, fingerprint, "rejected", null, "conversation_not_found");
+            return (new(command.CommandId, command.ActorId, operation, fingerprint, "rejected", null, "conversation_not_found"), []);
         }
 
         var message = new MessageDocument(command.CommandId, updated.Id, updated.LastSeq,
             command.ActorId, command.ClientMessageId!, command.Text!, now);
         await _messages.InsertOneAsync(session, message, cancellationToken: cancellationToken);
-        return new(command.CommandId, command.ActorId, operation, fingerprint, "applied", message.Id, null);
+        return (new(command.CommandId, command.ActorId, operation, fingerprint, "applied", message.Id, null), updated.MemberIds);
     }
 
     public async Task<IReadOnlyList<ConversationView>> ListAsync(string actorId, CancellationToken cancellationToken)
