@@ -11,9 +11,9 @@ import (
 )
 
 type Config struct {
-	Connection, SSO, Portal, Chat, ServiceKey, ListenAddr string
-	Media                                                 rtc.Config
-	SigningKey                                            []byte
+	Connection, SSO, Portal, Chat, Scheduling, ServiceKey, ListenAddr string
+	Media                                                             rtc.Config
+	SigningKey                                                        []byte
 }
 
 func LoadConfig(get func(string) string) (Config, error) {
@@ -22,9 +22,12 @@ func LoadConfig(get func(string) string) (Config, error) {
 		name string
 		dest *string
 	}{
-		{"LIVE_SSO_ORIGIN", &c.SSO}, {"LIVE_PORTAL_ORIGIN", &c.Portal}, {"CHAT_SERVICE_ORIGIN", &c.Chat},
+		{"LIVE_SCHEDULING_ORIGIN", &c.Scheduling}, {"LIVE_SSO_ORIGIN", &c.SSO}, {"LIVE_PORTAL_ORIGIN", &c.Portal}, {"CHAT_SERVICE_ORIGIN", &c.Chat},
 	} {
 		raw := get(spec.name)
+		if raw == "" && spec.name == "LIVE_SCHEDULING_ORIGIN" {
+			raw = "http://scheduling:8080"
+		}
 		u, err := url.Parse(raw)
 		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || (u.EscapedPath() != "" && u.EscapedPath() != "/") || u.ForceQuery || u.RawQuery != "" || strings.Contains(raw, "#") {
 			return Config{}, errors.New("invalid " + spec.name)

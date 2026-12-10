@@ -29,6 +29,8 @@ public static class Routes
             await owners.IdentifyAsync(ct);
             return await reads.GroupScheduleAsync(group, Time(http, 92), ct);
         });
+        app.MapGet("/internal/v1/conferences/lessons/{id}", async (string id, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+            await reads.ConferenceLessonAsync(await owners.IdentifyAsync(ct), id, ct));
         app.MapGet("/internal/v1/teaching/lessons", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
         {
             var actor = await owners.IdentifyAsync(ct);

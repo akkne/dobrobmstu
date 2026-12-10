@@ -25,7 +25,9 @@ const event = {
 test.use({ timezoneId: "UTC" });
 
 test("opens the selected calendar entry and displays its details in RU and EN", async ({ page }) => {
+  await page.route("**/api/v1/**", route => route.fulfill({ status: 404, json: { code: "not_found", message: "Not found" } }));
   await stubWorkspaceSession(page);
+  await page.route("**/api/v1/study-groups", route => route.fulfill({ json: { groups: [{ id: "group-for-layout", name: "Учебная группа" }] } }));
   await page.route("**/api/v1/academic/me/group", route => route.fulfill({ json: { selectedGroupId: "group-for-layout" } }));
   await page.route("**/api/v1/schedule-catalog/groups/schedule?*", route => route.fulfill({ json: { items: [lesson] } }));
   await page.route("**/api/v1/schedule-catalog/teachers", route => route.fulfill({ json: { items: [
@@ -45,6 +47,14 @@ test("opens the selected calendar entry and displays its details in RU and EN", 
         startsAt: `${day}T09:30:00Z`, endsAt: `${day}T10:00:00Z`, conflict: true },
     ],
   } }));
+  const roomId = "e880e5c7-7d05-839c-8fee-bbac23d631aa";
+  let started = false;
+  await page.route("**/api/v1/live-rooms/lesson-invitation?*", route => {
+    expect(new URL(route.request().url()).searchParams.get("lessonId")).toBe(lesson.id);
+    return started ? route.fulfill({ json: { roomId, token: "class-invite" } })
+      : route.fulfill({ status: 409, json: { code: "room_not_started", message: "Not started" } });
+  });
+  await page.route("**/live/join/**", route => route.fulfill({ contentType: "text/html", body: "<title>Conference</title>" }));
   let eventReads = 0;
   await page.route(`**/api/v1/planner/events/${event.id}`, route => ++eventReads === 1
     ? route.fulfill({ status: 503, json: { code: "owner_unavailable", message: "Planner unavailable" } })
@@ -71,6 +81,8 @@ test("opens the selected calendar entry and displays its details in RU and EN", 
   await expect(lessonButton).toContainText(lesson.teacher);
   await lessonButton.press("Enter");
   const lessonCard = page.getByRole("dialog", { name: lesson.title, exact: true });
+  await lessonCard.getByRole("button", { name: "Подключиться к конференции" }).click();
+  await expect(lessonCard.getByRole("alert")).toHaveText("Преподаватель ещё не начал конференцию.");
   await expect(lessonCard.getByText("Подготовить отчёт")).toBeVisible();
   await expect(lessonCard.getByRole("link", { name: lesson.teacher })).toBeVisible();
   await expect(lessonCard.getByText(lesson.room, { exact: true })).toBeVisible();
@@ -97,6 +109,7 @@ test("opens the selected calendar entry and displays its details in RU and EN", 
   ] as const) {
     await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
     const card = page.getByRole("dialog", { name: title, exact: true });
+    await expect(card.getByRole("button", { name: "Join conference" })).toHaveCount(0);
     await expect(card.getByText(fact, { exact: false })).toBeVisible();
     await expect(card.getByText("Пересдача по химии")).toHaveCount(0);
     await card.getByRole("button", { name: "Close", exact: true }).click();
@@ -105,5 +118,11 @@ test("opens the selected calendar entry and displays its details in RU and EN", 
 
   await page.goto(`/calendar?teacher=anna&date=${day}`);
   await page.getByRole("button", { name: /^Физика/ }).click();
-  await expect(page.getByRole("dialog", { name: lesson.title }).getByText("Class topic")).toBeVisible();
+  const card = page.getByRole("dialog", { name: lesson.title });
+  await expect(card.getByText("Class topic")).toBeVisible();
+  await card.getByRole("button", { name: "Join conference" }).click();
+  await expect(card.getByRole("alert")).toHaveText("The instructor has not started the conference yet.");
+  started = true;
+  await card.getByRole("button", { name: "Join conference" }).click();
+  await expect(page).toHaveURL(`/live/join/${roomId}?lang=en#invite=class-invite`);
 });

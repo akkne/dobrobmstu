@@ -55,3 +55,12 @@ export async function createLessonConference(lesson: TeachingLesson, lang: Langu
   if (room.state !== "live") throw new PortalApiError(409, "room_closed", "Conference is closed");
   return `/live/join/${room.id}?${new URLSearchParams({ from: "teacher", lang })}`;
 }
+
+const LessonInvitation = z.object({ roomId: z.string().uuid(), token: z.string().min(1) });
+
+export async function lessonInvitationPath(lessonId: string, lang: Language, signal: AbortSignal): Promise<string> {
+  const { roomId, token } = await apiJson(
+    `/api/v1/live-rooms/lesson-invitation?${new URLSearchParams({ lessonId })}`, LessonInvitation, { lang, signal },
+  );
+  return `/live/join/${roomId}?lang=${lang}#${new URLSearchParams({ invite: token })}`;
+}

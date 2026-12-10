@@ -20,6 +20,7 @@ var messages = map[string][2]string{
 	"not_found":             {"Объект не найден.", "Resource not found."},
 	"invalid_invitation":    {"Приглашение недействительно.", "Invalid invitation."},
 	"participant_removed":   {"Участник отключён.", "Participant removed."},
+	"lesson_unavailable":    {"Для этого занятия конференция недоступна.", "A conference is unavailable for this class."},
 	"room_not_started":      {"Преподаватель ещё не начал эфир.", "The lecturer has not started the session yet."},
 	"room_closed":           {"Эфир завершён.", "Room closed."},
 	"room_full":             {"Все места заняты.", "Room is full."},

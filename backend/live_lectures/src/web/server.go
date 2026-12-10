@@ -35,19 +35,21 @@ type MediaRoutes interface {
 
 type profileKey struct{}
 type handler struct {
-	mux      *http.ServeMux
-	store    RoomService
-	identity identity
-	key      [32]byte
-	limits   limiter
+	mux        *http.ServeMux
+	store      RoomService
+	identity   identity
+	key        [32]byte
+	scheduling string
+	limits     limiter
 }
 
 func NewHandler(c Config, store RoomService, media MediaRoutes, now func() time.Time) http.Handler {
 	h := &handler{
 		mux: http.NewServeMux(), store: store,
-		identity: identity{origin: c.SSO, portal: c.Portal, client: isolatedClient(5 * time.Second)},
-		key:      sha256.Sum256([]byte(c.ServiceKey)),
-		limits:   limiter{users: make(map[string]bucket), now: now},
+		scheduling: c.Scheduling,
+		identity:   identity{origin: c.SSO, portal: c.Portal, client: isolatedClient(5 * time.Second)},
+		key:        sha256.Sum256([]byte(c.ServiceKey)),
+		limits:     limiter{users: make(map[string]bucket), now: now},
 	}
 	h.mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		if store.Ready() {
@@ -59,6 +61,7 @@ func NewHandler(c Config, store RoomService, media MediaRoutes, now func() time.
 	const roomPath = prefix + "/{roomId}"
 	for pattern, op := range map[string]rooms.Operation{
 		"GET " + prefix:                                       rooms.ListRooms,
+		"GET " + prefix + "/lesson-invitation":                rooms.GetLessonInvitation,
 		"GET " + prefix + "/overview":                         rooms.Overview,
 		"GET " + roomPath:                                     rooms.GetRoom,
 		"PUT " + roomPath:                                     rooms.StartRoom,
@@ -104,7 +107,7 @@ func (h *handler) require(r *http.Request, roomID string) (contracts.Access, err
 
 func scoped(path, scope string) bool { return path == scope || strings.HasPrefix(path, scope+"/") }
 func validIDs(path string) bool {
-	if path == prefix+"/overview" {
+	if path == prefix+"/overview" || path == prefix+"/lesson-invitation" {
 		return true
 	}
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(path, prefix), "/"), "/")
@@ -228,6 +231,12 @@ func (h *handler) command(w http.ResponseWriter, r *http.Request, op rooms.Opera
 	cmd := rooms.Command{Operation: op, RoomID: strings.ToLower(r.PathValue("roomId")), TargetID: strings.ToLower(r.PathValue("targetId")), Profile: r.Context().Value(profileKey{}).(contracts.Profile), AdmissionToken: strings.Join(r.Header.Values(admissionHeader), ",")}
 	var err error
 	switch op {
+	case rooms.GetLessonInvitation:
+		if cmd.Profile.Role != "student" {
+			err = &contracts.Error{Status: 403, Code: "forbidden"}
+		} else {
+			cmd.RoomID, cmd.LessonHost, err = h.lessonRoom(r)
+		}
 	case rooms.StartRoom, rooms.PrepareRoom:
 		var body struct {
 			Title string `json:"title"`

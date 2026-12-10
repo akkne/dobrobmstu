@@ -81,7 +81,8 @@ func (o operation) admit() (Result, error) {
 	duplicate := !fresh && m.id == o.c.TargetID && m.hash != nil && matches(*m.hash, hash)
 	general := r.until.After(o.now) && matches(secret, o.s.invite(r.id, "", r.version, r.until))
 	personal := m.personal != nil && m.personal.After(o.now) && matches(secret, o.s.invite(r.id, p.ID, m.version, *m.personal))
-	if !duplicate && !general && !personal {
+	lesson := matches(secret, o.lessonToken(r, o.now)) || matches(secret, o.lessonToken(r, o.now.Add(-5*time.Minute)))
+	if !duplicate && !general && !personal && !lesson {
 		return Result{}, fail(404, "invalid_invitation")
 	}
 	if err = r.live(o.now); err != nil {

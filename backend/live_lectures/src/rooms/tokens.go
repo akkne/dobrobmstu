@@ -26,3 +26,7 @@ func digest(token string) string {
 	d := sha256.Sum256([]byte(token))
 	return strings.ToUpper(hex.EncodeToString(d[:]))
 }
+
+func (o operation) lessonToken(r room, at time.Time) string {
+	return o.s.sign(fmt.Sprintf("lesson/%s/%s/%d/%d", r.id, o.c.Profile.ID, r.version, at.Truncate(5*time.Minute).Unix()))
+}
