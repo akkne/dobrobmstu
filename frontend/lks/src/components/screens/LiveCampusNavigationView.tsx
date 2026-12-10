@@ -153,16 +153,17 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
         {building && !building.hasRoutes && <p className="text-sm text-ink-muted">
           {tr(lang, "Проверенные маршруты для этого корпуса пока не опубликованы.", "Verified routes for this building have not been published yet.")}
         </p>}
-        {building && building.floors.length > 0 && (
-          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold min-w-0">
-            {tr(lang, "План", "Map")}
-            <select value={floorId} className="glass-inset min-h-11 max-w-full min-w-0 rounded-xl px-3 focus-visible:outline-2 focus-visible:outline-focus"
-              onChange={(event) => { setPlace(undefined); setFloorId(event.target.value); }}>
-              <option value="">{tr(lang, "Обзор кампуса", "Campus overview")}</option>
-              {building.floors.map((item) => <option key={item.id} value={item.id}>{item.label[lang]}</option>)}
-            </select>
-          </label>
-        )}
+        <div className="flex min-w-0 items-start gap-2">
+          {building && building.floors.length > 0 && (
+            <nav aria-label={tr(lang, "Этажи", "Floors")} className="grid max-h-80 shrink-0 gap-1 overflow-y-auto">
+              {[{ id:"", code:"⌂", label:{ru:"Обзор кампуса",en:"Campus overview"} }, ...building.floors].map(item => (
+                <button key={item.id} type="button" className="btn-glass-pill aria-pressed:bg-selected"
+                  aria-label={item.label[lang]} title={item.label[lang]} aria-pressed={floorId===item.id}
+                  onClick={()=>{setPlace(undefined);setFloorId(item.id);}}>{item.code}</button>
+              ))}
+            </nav>
+          )}
+          <div className="min-w-0 flex-1">
         {!mapId && <p role="status" className="text-sm text-ink-muted">{tr(lang, "План пока не опубликован.", "This map has not been published yet.")}</p>}
         {mapId && map.status === "loading" && <p role="status" className="text-sm text-ink-muted">{tr(lang, "Загружаем план…", "Loading the map…")}</p>}
         {mapId && map.status === "error" && <RoutingAlert error={map.error} lang={lang} onRefresh={onRefresh} />}
@@ -180,6 +181,8 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
             path={directions.status === "ready" ? directions.path : undefined}
             segmentIndex={directions.status === "ready" ? directions.path.steps[directions.step].segmentIndex : null} />
         )}
+          </div>
+        </div>
         {place && (
           <div className="grid gap-2 rounded-xl border border-hairline p-3 text-sm">
             <h3 className="font-semibold">{place.name[lang]}</h3>

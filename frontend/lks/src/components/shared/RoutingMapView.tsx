@@ -1,6 +1,7 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
+import { Minus, Plus, RotateCcw, RotateCw, Scan } from "lucide-react";
 import type { RoutingMap, RoutingPath, RoutingPlace } from "@/lib/api/routing";
 import { tr } from "@/lib/i18n/dictionaries";
 import type { Language } from "@/lib/schemas/portal";
@@ -28,6 +29,19 @@ function drawing(feature: Feature, radius: number) {
 }
 
 export function RoutingMapView({ map, path, segmentIndex, buildingId, placeId, lang, onBuilding, onPlace }: Props) {
+  const [pose, setPose] = useState({ zoom: 1, angle: 0 });
+  const selectedPlace = placeId ? map.features.find(feature => feature.place?.id === placeId) : undefined;
+  const center = selectedPlace?.labelPoint ?? (selectedPlace?.geometry.type === "point"
+    ? { x: selectedPlace.geometry.coordinates[0], y: selectedPlace.geometry.coordinates[1] } : undefined);
+  const x = map.width / 2, y = map.height / 2;
+  const scale = pose.zoom * (center ? 2 : 1);
+  const controls = [
+    [Minus, "Отдалить", "Zoom out", () => setPose(p => ({ ...p, zoom: Math.max(.3,p.zoom/1.5) }))],
+    [Plus, "Приблизить", "Zoom in", () => setPose(p => ({ ...p, zoom: Math.min(8,p.zoom*1.5) }))],
+    [RotateCcw, "Повернуть влево", "Rotate left", () => setPose(p => ({ ...p, angle: p.angle-30 }))],
+    [RotateCw, "Повернуть вправо", "Rotate right", () => setPose(p => ({ ...p, angle: p.angle+30 }))],
+    [Scan, "Исходный вид", "Reset view", () => setPose({ zoom: 1, angle: 0 })],
+  ] as const;
   const radius = Math.max(map.width, map.height) / 55;
   const layer = (feature: Feature) => {
     const place = feature.place;
@@ -47,6 +61,9 @@ export function RoutingMapView({ map, path, segmentIndex, buildingId, placeId, l
         viewBox={`0 0 ${map.width} ${map.height}`}
         className="block h-auto max-h-[630px] min-h-48 w-full p-3"
       >
+        <g className="motion-safe:transition-transform motion-safe:duration-500" style={{
+          transform: `translate(${x}px,${y}px) rotate(${pose.angle}deg) scale(${scale}) translate(${-(center?.x ?? x)}px,${-(center?.y ?? y)}px)`
+        }}>
         {map.features.map((feature) => {
           const choose = layer(feature);
           const selected = feature.buildingId !== null && feature.buildingId === buildingId ||
@@ -67,8 +84,8 @@ export function RoutingMapView({ map, path, segmentIndex, buildingId, placeId, l
               aria-hidden={choose ? undefined : true}
               onClick={choose}
               onKeyDown={choose ? onKeyDown : undefined}
-              fill={selected ? "var(--surface-selected)" : "var(--surface-glass-strong)"}
-              stroke={selected ? "var(--accent-primary)" : "var(--border-glass-outer)"}
+              fill={choose ? (selected ? "#5f9fed" : "#b3d3fc") : "#d4d7db"}
+              stroke={choose ? "#427bc1" : "#a8acb4"}
               strokeWidth={radius / 7}
               className={choose ? "cursor-pointer focus-visible:stroke-focus" : undefined}
             >
@@ -91,7 +108,12 @@ export function RoutingMapView({ map, path, segmentIndex, buildingId, placeId, l
               vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           );
         })}
+        </g>
       </svg>
+      <div className="flex flex-wrap justify-end gap-1 p-2" role="group" aria-label={tr(lang,"Управление камерой","Camera controls")}>
+        {controls.map(([Icon,ru,en,action]) => <button key={en} type="button" className="btn-glass-pill" onClick={action}
+          aria-label={tr(lang,ru,en)} title={tr(lang,ru,en)}><Icon size={16}/></button>)}
+      </div>
     </div>
   );
 }

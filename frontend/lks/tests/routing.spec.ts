@@ -90,7 +90,7 @@ test("signed-in navigation searches the published revision and follows the acces
   await expect(page.getByRole("group", { name: "Floor plan" }).locator("polyline")).toHaveAttribute("points", "10,30 30,30");
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(page.getByText("Take the lift to Floor 2")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Map", exact: true })).toHaveValue(secondFloor);
+  await expect(page.getByRole("navigation", { name: "Floors" }).getByRole("button", { name: "Floor 2" })).toHaveAttribute("aria-pressed", "true");
   await switchLanguage(page, "ru");
   await expect(page.getByText("На лифте → Этаж 2")).toBeVisible();
   expect(submissions).toBe(2);
