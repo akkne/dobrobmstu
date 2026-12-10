@@ -332,8 +332,11 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByRole("img", { name: "BURMALSTU:ROOM:637k" })).toBeVisible();
     await page.getByRole("button", { name: /Закрыть|Close/i }).first().click();
 
-    await page.goto("/profile");
-    await page.getByRole("button", { name: "Преподаватель", exact: true }).click();
+    await page.evaluate(() => {
+      const key = "burmalstu.offline.v1";
+      const current = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+      window.localStorage.setItem(key, JSON.stringify({ ...current, role: "teacher" }));
+    });
 
     await page.goto("/rooms");
     await page.getByRole("button", { name: "Найти", exact: true }).click();
@@ -343,9 +346,15 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await modal.getByLabel(/Цель встречи|Meeting purpose/).fill("Открытый семинар");
     await modal.getByRole("button", { name: /Отправить заявку/ }).click();
     await modal.getByRole("button", { name: /Закрыть|Close/i }).first().click();
+    await page.waitForFunction(() =>
+      window.localStorage.getItem("burmalstu.offline.v1")?.includes("Открытый семинар"),
+    );
 
-    await page.goto("/profile");
-    await page.getByRole("button", { name: "Администратор", exact: true }).click();
+    await page.evaluate(() => {
+      const key = "burmalstu.offline.v1";
+      const current = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+      window.localStorage.setItem(key, JSON.stringify({ ...current, role: "admin" }));
+    });
 
     await page.goto("/requests");
     await expect(page.getByText(/Открытый семинар/).first()).toBeVisible();
@@ -414,5 +423,21 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.keyboard.press("Escape");
     await expect(enDialog).toBeHidden();
+  });
+
+  test("profile page omits demo role and bottom demo actions in RU and EN", async ({ page }) => {
+    await page.goto("/profile");
+    await expect(page.getByRole("heading", { name: "Личный кабинет", level: 1 })).toBeVisible();
+    await expect(page.getByText("Демороль", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Войти через SSO" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Зарегистрироваться" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Сбросить демоданные" })).toHaveCount(0);
+
+    await switchLanguage(page, "en");
+    await expect(page.getByRole("heading", { name: "My account", level: 1 })).toBeVisible();
+    await expect(page.getByText("Demo role", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign in with SSO" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reset demo data" })).toHaveCount(0);
   });
 });
