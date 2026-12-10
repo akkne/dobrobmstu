@@ -47,6 +47,8 @@ curl --fail-with-body -sS -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-T
 curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$base/internal/v1/context/personalTask/$id"
 ```
 
+В сводке `taskGroups` добавляет взаимно исключающую группу `noSubject` для задач без доступной дисциплины. Прежнее поле `taskCategories` сохраняет группировку по сохранённой категории.
+
 ## Календарь преподавателя
 
 `GET /api/v1/planner/teaching/calendar?from=…&to=…` принимает период до 31 дня с явным смещением времени. Для действующей сессии преподавателя ответ `{items}` содержит `id, title, startsAt, endsAt, room, groups, materials, conferenceId`. Пары `{id,name}` в groups содержат название группы или её ID, если название недоступно. Materials содержит `topic, description, homework, revision`. До первой записи тексты равны null и ревизия равна 0. ConferenceId — стабильный UUID комнаты для преподавателя и экземпляра занятия.
@@ -59,6 +61,8 @@ curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$base/internal/v1/c
 
 Элементы `personalEvent` и `studyBlock` содержат `revision`. Для снятия учебного блока передайте его `sourceId` и `revision` в `DELETE /api/v1/planner/study-blocks/{id}?revision=…`. Следующая сводка освобождает подтверждённое время. Для открытой задачи с будущим сроком пересчитывается прогноз.
 
+В календаре `taskSubject` содержит доступное название курса или null для учебного блока и срока. Запрос `GET /api/v1/me/calendar?from=…&to=…&includeUndated=true` дополнительно возвращает в `undatedTasks` открытые задачи и видимые общие задания без срока с полями `id`, `title`, `taskSubject`. Этот список пуст, когда параметр не передан.
+
 ## Контекст Telegram
 
 `GET /internal/v1/telegram/groups` возвращает `{userId, groups}` с ID групп из учебного профиля действующей привязки. Для каждой группы `GET /internal/v1/telegram/groups/{group}/schedule?from=…&to=…` возвращает `{items}` с `id, title, startsAt, endsAt, room` на интервал до 31 дня. Для обоих запросов Planner проверяет полномочия через SSO `/internal/v1/telegram/profile`. Scheduling дополнительно проверяет доступ к группе и подгруппам через Academic Directory.
@@ -68,10 +72,10 @@ curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$base/internal/v1/c
 
 Создание личного события через `POST /api/v1/planner/events` принимает необязательный `Idempotency-Key` из 1–128 символов ASCII `A–Z a–z 0–9 . _ -`. Повтор с тем же телом возвращает исходное событие, изменение тела даёт `409 idempotency_conflict`. Порядок свойств JSON при сравнении не учитывается. Внутренние `GET /internal/v1/planner/events/replay` и `POST /internal/v1/planner/events` доступны AI Call с действующей пользовательской сессией и тем же заголовком. Для чтения передайте `X-Request-Hash`, для записи — тело `{requestHash,event}`. Ответ — `{status:"missing"}` на чтение без квитанции или `{status:"created",event}`. Подтверждение черновиков, ручные и текстовые события имеют отдельные области ключей.
 
+## Пожелания и подтверждение плана
+
 Предложение дополнительно принимает до 10 `newTasks` с title, estimatedMinutes, priority, due и необязательной category, до 10 `existingTitles` и до 12 элементов в каждом списке `additionalBusyIntervals`, `allowedWindows`, `dailyLimits`. Интервалы содержат startsAt и endsAt. Дневной лимит содержит date (null для всех дней) и minutes. Временные окна пересекаются с постоянными, а дневной предел берётся по более строгому из применимых ограничений. Существующие задачи и задания сопоставляются по нормализованному названию в области доступа пользователя. Если совпадение неоднозначно или новое название уже существует, возвращается `{status:"needsClarification"}` без записи черновика.
 
+В `newTasks` допустимо передать `subjectHint` длиной до 240 символов. Planner превращает единственное совпадение с доступным курсом в `offeringId` черновика и повторно проверяет ссылку в момент записи.
+
 Черновик возвращает `draftTasks`, `constraints` и заголовки элементов. Цель `draftTask` использует одноразовый ID предложения. При подтверждении выбранного набора Planner создаёт одну постоянную задачу для всех выбранных блоков одной временной задачи. Не выбранные задачи остаются в черновике. Ответ подтверждения добавляет `createdTaskIds`, включая при идемпотентном повторе. Срок действия истекает с кодом `proposal_expired`, совпавшее название новой задачи при подтверждении — `draft_task_conflict`. Календарь у личных событий возвращает исходный `interval`, у блоков возвращает заголовок доступной задачи.
-
-В сводке `taskGroups` добавляет взаимно исключающую группу `noSubject` для задач без доступной дисциплины. Прежнее поле `taskCategories` сохраняет группировку по сохранённой категории. В `newTasks` допустимо передать `subjectHint` длиной до 240 символов. Planner превращает единственное совпадение с доступным курсом в `offeringId` черновика и повторно проверяет ссылку в момент записи.
-
-В календаре `taskSubject` содержит доступное название курса или null для учебного блока и срока. Запрос `GET /api/v1/me/calendar?from=…&to=…&includeUndated=true` дополнительно возвращает в `undatedTasks` открытые задачи и видимые общие задания без срока с полями `id`, `title`, `taskSubject`. Этот список пуст, когда параметр не передан.
