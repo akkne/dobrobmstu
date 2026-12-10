@@ -10,11 +10,10 @@ import QRCode from "react-native-qrcode-svg";
 import { ApiError } from "../api/client";
 import { loadRoutingCampuses, loadRoutingPlaces } from "../api/routing";
 import {
-  booking, grade, items, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
+  booking, grade, items, lesson, news, query, room, roomDetail, search, segment, teacher, team, type Lesson,
 } from "../api/contracts";
 import { dateShort, portalTime, today, validDate, validInterval, weekStart, addDays } from "../dates";
 import { titles, type Route } from "../navigation";
-import { useSchedule } from "../schedule";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { ActionState, Button, Card, Data, Entry, Field, Label, Page, Row, useConfirm, usePalette } from "../ui";
 import { LessonRow } from "./Study";
@@ -342,32 +341,41 @@ export function Teachers() {
   const { navigate } = usePortal();
   const [input, setInput] = useState("");
   const [filter, setFilter] = useState("");
-  const resource = useResource(() => api.request("/schedule-catalog/teachers", items(teacher))
-    .then(r => r.items.filter(item => [item.displayName, ...item.disciplines].some(text => text.toLocaleLowerCase(lang).includes(filter.toLocaleLowerCase(lang))))), `${filter}:${lang}`);
+  const [limit, setLimit] = useState(40);
+  const resource = useResource(() => api.request("/schedule-catalog/teachers", items(teacher)).then(r => r.items), lang);
+  const matches = resource.data?.filter(item => [item.displayName, ...item.disciplines].some(text =>
+    text.toLocaleLowerCase(lang).includes(filter.toLocaleLowerCase(lang))));
+  const search = () => { setFilter(input.trim()); setLimit(40); };
   return <Page><Card>
     <Field label={t("Имя или предмет", "Name or subject")} value={input} onChangeText={setInput}
-      returnKeyType="search" onSubmitEditing={() => setFilter(input.trim())} />
-    <Button label={t("Найти", "Search")} onPress={() => setFilter(input.trim())} />
-    <Data resource={resource}>{(list) => list.map((item) => <Entry key={item.id} title={item.displayName}
+      returnKeyType="search" onSubmitEditing={search} />
+    <Button label={t("Найти", "Search")} onPress={search} />
+    <Data resource={{ ...resource, data: matches?.slice(0, limit) }}>{(list) => list.map((item) => <Entry key={item.id} title={item.displayName}
       detail={[item.department, item.disciplines.join(", ")].filter(Boolean).join(" · ")}
       onPress={() => navigate({ name: "teacher", teacher: item })} />)}</Data>
+    {matches && matches.length > limit && <Button label={t("Показать ещё", "Show more")} onPress={() => setLimit(limit + 40)} />}
   </Card></Page>;
 }
 
 export function TeacherDetail({ info }: { info: Extract<Route, { name: "teacher" }>["teacher"] }) {
-  const { api, t } = useSettings();
-  const { group, navigate } = usePortal();
-  const day = weekStart(today());
-  const resource = useSchedule(api, group, day, addDays(day, 14));
+  const { api, t, lang } = useSettings();
+  const { navigate } = usePortal();
+  const [day, selectDay] = useState(() => weekStart(today()));
+  const resource = useResource(() => api.request(query(`/schedule-catalog/teachers/${segment(info.id)}/schedule`, {
+    from: portalTime(day), to: portalTime(addDays(day, 7)),
+  }), items(lesson)).then(r => r.items), [info.id, lang, day].join(":"));
   return <Page><Card title={info.displayName}>
     {!!info.department && <Label>{info.department}</Label>}
     <Label>{info.disciplines.join(", ")}</Label>
     {!!info.officeRoomId && <Entry title={t("Кабинет", "Office")} detail={info.officeRoomId}
       onPress={() => navigate({ name: "room", id: info.officeRoomId! })} />}
   </Card>
-    {group && <Card title={t("Занятия вашей группы", "Classes for your group")}><Data resource={{ ...resource,
-      data: resource.data?.filter((item) => item.teacher === info.displayName) }}>
-      {(list) => list.map((item) => <LessonRow key={item.id} lesson={item} />)}</Data></Card>}
+    <Card title={t("Расписание преподавателя", "Instructor timetable")}>
+      <Label>{dateShort(day, lang)} – {dateShort(addDays(day, 6), lang)}</Label>
+      <Row><Button label={t("Предыдущая неделя", "Previous week")} onPress={() => selectDay(addDays(day, -7))} />
+        <Button label={t("Следующая неделя", "Next week")} onPress={() => selectDay(addDays(day, 7))} /></Row>
+      <Data resource={resource}>
+      {(list) => list.map((item) => <LessonRow key={item.id} lesson={item} />)}</Data></Card>
   </Page>;
 }
 

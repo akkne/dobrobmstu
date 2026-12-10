@@ -59,7 +59,7 @@ export function WorkloadView({ week, setWeek }: { week: string; setWeek: (week: 
   const p = usePalette();
   const priorityLabels = { low: t("Низкий", "Low"), normal: t("Средний", "Normal"), high: t("Высокий", "High") };
   const labels = { homework: t("Домашняя работа", "Homework"), prep: t("Подготовка", "Preparation"), other: t("Другое", "Other") };
-  const mix: Record<string, string> = { classes: t("Занятия", "Classes"), tasks: t("Задачи", "Tasks"), personal: t("Личное", "Personal"),
+  const mix: Record<string, string> = { ...labels, classes: t("Занятия", "Classes"), tasks: t("Задачи", "Tasks"), personal: t("Личное", "Personal"),
     lecture: t("Лекции", "Lectures"), practice: t("Практика", "Practice"), seminar: t("Семинары", "Seminars"), online: t("Онлайн", "Online"),
     task: t("Задачи", "Tasks"), unknown: t("Другие занятия", "Other classes") };
   const meter = (amount: number) => <View style={{ height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: p.inset }}>

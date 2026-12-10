@@ -19,7 +19,7 @@ export type Route =
   | { name: "event"; day: string; id?: string; prompt?: string; groupEvent?: boolean }
   | { name: "booking"; room: Room; day: string; start: string; end: string; lessonId?: string }
   | { name: "tickets"; draft?: { service: string; location: string; description: string } }
-  | { name: "teacher"; teacher: { displayName: string; disciplines: string[]; department?: string; officeRoomId?: string | null } };
+  | { name: "teacher"; teacher: { id: string; displayName: string; disciplines: string[]; department?: string; officeRoomId?: string | null } };
 
 export type Screen = Route["name"];
 export const titles: Record<Screen, [string, string]> = {
