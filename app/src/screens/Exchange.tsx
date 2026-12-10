@@ -3,7 +3,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { ApiError } from "../api/client";
-import { block, event, items, query, retakes, segment, task } from "../api/contracts";
+import { asPortalTask, readWorkTasks, saveWorkTask, setWorkTaskDone, timeZone } from "../api/workload";
+import { block, event, items, query, retakes } from "../api/contracts";
 import { ASSIGNMENT_DOCX_BASE64, buildStudentGuidePdf } from "../bundledDocuments";
 import { addDays, clock, today, weekStart } from "../dates";
 import { asEvent, calendarFile, parseCalendarIcsImport, parseTaskFile, taskFile } from "../exchange";
@@ -80,26 +81,27 @@ export function Exchange({ documents = false }: { documents?: boolean }) {
         const records = parseImport(() => parseTaskFile(content));
         confirm(t(`Импортировать задачи (${records.length})?`, `Import tasks (${records.length})?`), () =>
           void action.run(async () => {
-            const existing = await api.request("/planner/tasks", items(task));
+            const existing = await readWorkTasks(api);
             const fingerprint = (title: string, date: string | null | undefined, subject: string | null | undefined) =>
               JSON.stringify([title, date?.slice(0, 10) || "", subject ?? ""]);
-            const known = new Map(existing.items.map((item) => [fingerprint(item.title, item.dueDate, item.subject), item]));
+            const known = new Map(existing.map((item) => [fingerprint(item.title,
+              item.due?.kind === "date" ? item.due.date : item.due?.at, item.subjectLabel), item]));
             let count = 0;
             for (const item of records) {
               const key = fingerprint(item.title, item.date, item.subject);
               let state = known.get(key);
               if (!state) {
-                state = await api.request("/planner/tasks", task, { method: "POST", body: {
-                  title: item.title, description: item.description, dueDate: item.date || null, minutes: item.minutes,
-                  priority: item.priority, category: item.group, subject: item.subject,
-                } });
+                state = { ...await saveWorkTask(api, {
+                  title: item.title, description: item.description, category: item.group, subjectLabel: item.subject ?? null,
+                  due: item.date ? { kind: "date", date: item.date, timeZone: timeZone() } : null,
+                  estimatedMinutes: item.minutes, priority: item.priority, offeringId: null,
+                }, null), kind: "personalTask" };
                 known.set(key, state);
                 setResult(t(`Добавлено задач: ${++count}`, `Tasks added: ${count}`));
               }
-              if (item.done && !state.done) {
-                state = await api.request(`/planner/tasks/${segment(state.id)}`, task, {
-                  method: "PATCH", body: { done: true, revision: state.revision },
-                });
+              if (item.done && state.status !== "done") {
+                await setWorkTaskDone(api, state, true);
+                state = { ...state, status: "done" };
                 known.set(key, state);
               }
             }
@@ -136,9 +138,9 @@ export function Exchange({ documents = false }: { documents?: boolean }) {
         {(["json", "csv", "md"] as const).map((format) => <Button key={format}
           label={`${t("Задачи", "Tasks")} · ${format.toUpperCase()}`} disabled={action.busy}
           onPress={() => void action.run(async () => {
-            const records = await api.request("/planner/tasks", items(task));
+            const records = (await readWorkTasks(api)).map(asPortalTask);
             const mime = format === "json" ? "application/json" : format === "csv" ? "text/csv" : "text/markdown";
-            await share(`burmalstu-tasks.${format}`, mime, taskFile(records.items, format));
+            await share(`burmalstu-tasks.${format}`, mime, taskFile(records, format));
           })} />)}
       </Row>
     </Card>

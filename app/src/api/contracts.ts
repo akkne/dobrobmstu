@@ -29,6 +29,7 @@ export const task = z.object({
   id, title: text, description: text, dueDate: text.nullish(), minutes: z.number(),
   priority: z.enum(["low", "normal", "high"]), category: z.enum(["homework", "prep", "other"]),
   subject: text.nullish(), ownerGroup: id.nullish(), done: z.boolean(), revision: z.number(),
+  kind: z.enum(["personalTask", "groupAssignment"]).optional(),
   reminderEnabled: z.boolean().optional(), reminderOffsetMinutes: z.number().nullish(),
 });
 export type Task = z.infer<typeof task>;
