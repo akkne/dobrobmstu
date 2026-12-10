@@ -243,6 +243,7 @@ async def test_proposal_resolves_open_busy_range_and_keeps_owner_ids_out_of_mode
                         "title": "Отчёт",
                         "estimatedMinutes": 120,
                         "priority": "normal",
+                        "category": "homework",
                         "due": {
                             "date": {"kind": "weekday", "weekday": 5, "nextWeek": False},
                             "time": None,
@@ -283,6 +284,7 @@ async def test_proposal_resolves_open_busy_range_and_keeps_owner_ids_out_of_mode
                 "title": "Отчёт",
                 "estimatedMinutes": 120,
                 "priority": "normal",
+                "category": "homework",
                 "due": {"kind": "date", "date": "2026-12-11", "timeZone": "Europe/Moscow"},
             }
         ]

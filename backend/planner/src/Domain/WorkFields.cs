@@ -4,6 +4,13 @@ namespace PersonalPlanner;
 
 public static class WorkFields
 {
+    public static void ValidateClassification(JsonObject fields)
+    {
+        fields["category"] ??= "other";
+        fields.Choice("category", "homework", "prep", "other");
+        if (fields["subjectLabel"] is not null) fields.Text("subjectLabel", 240);
+    }
+
     public static void Validate(JsonObject fields)
     {
         fields.Text("title");

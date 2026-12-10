@@ -27,12 +27,18 @@ namespace Scheduling.Infrastructure.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("DeliveryMode")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.PrimitiveCollection<string[]>("GroupIds")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<string>("LessonKind")
+                        .HasColumnType("text");
 
                     b.Property<string>("OfferingId")
                         .HasColumnType("text");

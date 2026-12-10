@@ -15,7 +15,7 @@
 | [Academic Directory](../backend/academic_directory/docs/api-schema.md) | Учебный профиль, группы, помещения, преподаватели, ведомость и импорт CSV. Методы под /academic, /admin/academic, /groups, /directory, /offerings, /teachers | Расширение интеграций CRM |
 | [Scheduling](../backend/scheduling/docs/api-schema.md) | Расписание группы, загрузка занятия, проверка помещений, заявки и решения. Публичные пути под /groups/{groupId}/schedule, /admin/scheduling, /rooms и /requests | Загрузка производственной выгрузки |
 | [Routing](../backend/routing/docs/api-schema.md) | `/routing/campuses` для каталога, карт, поиска помещений и расчёта пути через Gateway и SSO | — |
-| [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания и календарь под /planner и /me/calendar | Интеграции внешних календарей |
+| [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания, недельная сводка `/planner/workload` и календарь `/me/calendar` | Интеграции внешних календарей |
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
 | [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
 | [Support Service](../backend/support_service/docs/api-schema.md) | Заявки без входа под `/support/access-requests` и очередь под `/support/staff/tickets`. С AI-оверлеем также доступны история, черновики и решения под `/support/tickets` | — |

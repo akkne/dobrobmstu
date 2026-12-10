@@ -31,7 +31,8 @@ EVENT_PROMPT = (
 PLAN_PROMPT = (
     "Extract workload wishes, never schedule work. newTasks are genuinely new tasks with no IDs. "
     "existingTitles are explicit references to existing tasks or assignments. Use normal priority "
-    "unless stated otherwise. Never guess effort or deadline. Extract dated busy intervals, allowed "
+    "unless stated otherwise. Use homework for assigned work, prep for study or exam preparation, "
+    "and other when unclear. Never guess effort or deadline. Extract dated busy intervals, allowed "
     "windows and daily caps. For an explicit 'after' or 'before' use the matching kind and a "
     "null open boundary; for explicit whole day use allDay and both null. "
     "A null daily limit date applies to all days. For wording that cannot "

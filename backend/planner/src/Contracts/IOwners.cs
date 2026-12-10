@@ -9,6 +9,7 @@ public interface IOwners
     Task<GroupAccess> AccessAsync(string group, CancellationToken ct);
     Task<OfferingAccess> OfferingAccessAsync(string offeringId, CancellationToken ct);
     Task<string[]> OfferingsAsync(CancellationToken ct);
+    Task<IReadOnlyDictionary<string, string>> OfferingNamesAsync(CancellationToken ct);
     Task<string[]> GroupsAsync(CancellationToken ct);
     Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct);
     Task<TeachingLesson[]> TeachingLessonsAsync(Period period, CancellationToken ct);

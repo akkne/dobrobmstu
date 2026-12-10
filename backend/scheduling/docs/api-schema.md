@@ -4,10 +4,10 @@
 
 | Метод и путь | Доступ и вход | Успех |
 | --- | --- | --- |
-| GET /groups/{id}/schedule | Действующий доступ Directory, from, to, до 92 суток | 200 `{items,nextCursor}`, элементы содержат id, title, startsAt, endsAt, room (название либо null), roomId, status, revision. Сначала ближайшие по времени начала |
+| GET /groups/{id}/schedule | Действующий доступ Directory, from, to, до 92 суток | 200 `{items,nextCursor}`, элементы содержат id, title, startsAt, endsAt, room (название либо null), roomId, status, revision, offeringId, lessonKind, deliveryMode. Три последних поля допускают null. Сначала ближайшие по времени начала |
 | GET /rooms | teacher или admin, from, to, capacity (минимум), equipment (коды через запятую или повтор параметра) | 200 `{items,nextCursor}`, свободные зарегистрированные помещения с id, label, capacity, equipment |
 | PUT /admin/scheduling/rooms/{id} | admin. Перечитать карточку из Directory | 200, актуальная копия карточки для поиска |
-| PUT /admin/scheduling/lessons/{id} | admin. title, groupIds, startsAt, endsAt, revision (0 при создании), необязательные subgroupIds, roomId, teacherAccountId (UUID SSO), offeringId, seriesId вместе с recurrenceAt | 201 при создании, 200 при обновлении. Полная замена экземпляра, проверка аудитории и всех групп. Перенос сохраняет id. Повторный импорт тех же данных с текущей ревизией сохраняет версию |
+| PUT /admin/scheduling/lessons/{id} | admin. title, groupIds, startsAt, endsAt, revision (0 при создании), необязательные subgroupIds, roomId, teacherAccountId (UUID SSO), offeringId, seriesId вместе с recurrenceAt | 201 при создании, 200 при обновлении. Проверка аудитории и всех групп. Необязательные `lessonKind` (`lecture`, `seminar`, `practice`) и `deliveryMode` (`onsite`, `online`) записываются при передаче значения. Пропущенные поля сохраняют прежние значения. Перенос сохраняет id. Повторный импорт тех же данных с текущей ревизией сохраняет версию |
 | POST /admin/scheduling/lessons/{id}/cancel | admin, revision | 200, cancelled. Аудитория освобождается. Восстановление — PUT с текущей ревизией |
 | POST /requests | teacher, kind=booking или transfer, roomId, startsAt, endsAt. Для transfer обязателен lessonId, назначение teacherAccountId и действующий доступ к занятию | 201, полная заявка со статусом pending и revision=1 |
 | GET /requests/{id} | Автор или admin | 200, id, kind, authorId, lessonId, roomId, startsAt, endsAt, status, revision, reason, decidedBy, decidedAt |

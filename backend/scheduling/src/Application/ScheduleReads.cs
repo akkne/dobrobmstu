@@ -103,10 +103,23 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
         var lesson = await db.Lessons.AsNoTracking().SingleOrDefaultAsync(x => x.Id == entityId && x.Status == "scheduled", ct);
         if (lesson == null || !await placements.VisibleAsync(lesson, actor, ct)) throw Fault.Hidden();
         if (!await db.Lessons.AnyAsync(x => x.Id == entityId && x.Revision == lesson.Revision, ct)) throw Fault.Down();
-        return new { entityType, entityId, entityVersion = lesson.Revision, data = new
+        return new
         {
-            lesson.Id, lesson.Title, lesson.StartsAt, lesson.EndsAt, lesson.Room, lesson.RoomId,
-            lesson.Status, lesson.Revision, lesson.TeacherAccountId
-        } };
+            entityType,
+            entityId,
+            entityVersion = lesson.Revision,
+            data = new
+            {
+                lesson.Id,
+                lesson.Title,
+                lesson.StartsAt,
+                lesson.EndsAt,
+                lesson.Room,
+                lesson.RoomId,
+                lesson.Status,
+                lesson.Revision,
+                lesson.TeacherAccountId
+            }
+        };
     }
 }

@@ -71,7 +71,29 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
     }
 
     public Task<string[]> GroupsAsync(CancellationToken ct) => DirectoryIdsAsync(Telegram ? "/internal/v1/telegram/groups" : "/api/v1/groups", "id", ct);
-    public Task<string[]> OfferingsAsync(CancellationToken ct) => DirectoryIdsAsync("/api/v1/academic/me/offerings", "offeringId", ct);
+    private Task<List<JsonObject>>? _offerings;
+
+    public async Task<string[]> OfferingsAsync(CancellationToken ct) =>
+        (await OfferingsCoreAsync(ct)).Select(item => item.Identifier("offeringId")).Distinct().ToArray();
+
+    public async Task<IReadOnlyDictionary<string, string>> OfferingNamesAsync(CancellationToken ct)
+    {
+        var names = new Dictionary<string, string>();
+        foreach (var item in await OfferingsCoreAsync(ct))
+            if (item["name"] is not null) names[item.Identifier("offeringId")] = item.Text("name", 500);
+        return names;
+    }
+
+    private async Task<List<JsonObject>> OfferingsCoreAsync(CancellationToken ct)
+    {
+        try
+        {
+            var items = await (_offerings ??= ReadPagesAsync("Directory", "/api/v1/academic/me/offerings", ct));
+            foreach (var item in items) item.Identifier("offeringId");
+            return items;
+        }
+        catch (PlannerError e) when (e.Status is 400 or 404) { throw PlannerError.Unavailable(); }
+    }
 
     private async Task<string[]> DirectoryIdsAsync(string path, string field, CancellationToken ct)
     {
@@ -111,10 +133,20 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         var records = await ReadPagesAsync("Scheduling", SchedulePath($"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule", period), ct);
         try
         {
-            return records.Select(item =>
+            return records.Where(item => (string?)item["status"] != "cancelled").Select(item =>
             {
                 var slot = Input.Range(item.Instant("startsAt"), item.Instant("endsAt"));
-                return Input.Json(new { id = item.Identifier("id"), title = item.Text("title", 240), startsAt = slot.Start, endsAt = slot.End, room = item["room"] });
+                return Input.Json(new
+                {
+                    id = item.Identifier("id"),
+                    title = item.Text("title", 240),
+                    startsAt = slot.Start,
+                    endsAt = slot.End,
+                    room = item["room"],
+                    offeringId = item["offeringId"],
+                    lessonKind = item["lessonKind"],
+                    deliveryMode = item["deliveryMode"]
+                });
             }).ToArray();
         }
         catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }

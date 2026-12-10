@@ -21,7 +21,7 @@
 | Личное время, удобные часы, выходные и лимиты | `personalEvent`, `planningPreferences` | Использовать интервалы событий и `busy`, `timeZone`, `weeklyWindows`, `maxStudyMinutesPerDay` и `breakMinutes`. Выходные выражаются окнами на субботу и воскресенье. |
 | Предложенные интервалы, остаток работы, сохранённый план | `planProposal`, `studyBlock` | Существующие расчёт, подтверждение и удаление блоков. В сводке участвуют сохранённые блоки. |
 
-Для полной разбивки занятий Scheduling потребуется передавать `offeringId`, тип занятия и формат проведения. Сейчас контракт даёт аудиторию, а тип и формат требуют расширения данных импорта и редактирования. В стеке недельного графика явно онлайн-занятие относится к `online`, остальные — к `lecture`, `seminar`, `practice` или `unknown`. Сегменты взаимоисключающие. Пустая аудитория означает, что место не указано. [Модель занятия](../../scheduling/src/Domain/Lesson.cs) · [Ответ Scheduling](../../scheduling/src/Application/LessonView.cs) · [API Directory](../../academic_directory/docs/api-schema.md) · [Схема Planner](database-schema.md)
+Scheduling передаёт `offeringId`, `lessonKind` и `deliveryMode`. Для новой записи эти поля задаются через административный API. Для ранее импортированных занятий тип и формат могут отсутствовать. В стеке недельного графика явно онлайн-занятие относится к `online`, остальные — к `lecture`, `seminar`, `practice` или `unknown`. Сегменты взаимоисключающие. Пустая аудитория означает, что место не указано. [Модель занятия](../../scheduling/src/Domain/Lesson.cs) · [Ответ Scheduling](../../scheduling/src/Application/LessonView.cs) · [API Directory](../../academic_directory/docs/api-schema.md) · [Схема Planner](database-schema.md)
 
 ## Правила расчёта
 
@@ -34,7 +34,25 @@
 
 ## HTTP и размещение кода
 
-Предлагаемый `GET /api/v1/planner/workload?date=YYYY-MM-DD` принимает действующую сессию. При отсутствии `date` открывается текущая неделя пользователя. Ответ содержит `asOf`, `timeZone`, `weekStartDay`, `weekEndExclusive`, `totals`, `dailySeries`, `taskCategories`, `priorities`, `activityMix`, `subjectLoads` и `deadlineLoads`. Числа передаются в минутах и процентах, категории и уровни срочности — кодами. В `totals` входят `weeklyTotalMinutes`, `classMinutes`, `personalMinutes`, `weeklyTaskMinutes`, `openTaskMinutes`, `openTasksWithoutEstimate`, `openTasksWithoutDue`, `overdueTasks`, `completedTasks`, `totalTasks`, `completionPct`, `dailyAverageMinutes`, `intensity`, `intensityScore` и `peakDay`. У дня есть `date`, `classMinutesByKind`, `personalMinutes`, `scheduledTaskMinutes`, `forecastTaskMinutes`, `capacityMinutes`, `classCount`, `taskCount`, `totalMinutes` и `intensity`. У дедлайна есть `date`, `nearestDueAt`, `remainingMinutes`, `urgency`, `urgencyPct`, `knownWorkMinutes`, `taskCount` и `highPriorityCount`. Сводка выдаёт числа, категории и доступные названия дисциплин.
+Реализован `GET /api/v1/planner/workload?date=YYYY-MM-DD`. При отсутствии `date` открывается текущая неделя пользователя. Ответ содержит `asOf` (момент UTC), `timeZone`, `weekStartDay`, `weekEndExclusive` и разделы ниже.
+
+| Раздел | Поля |
+| --- | --- |
+| `totals` | `weeklyTotalMinutes`, `classMinutes`, `personalMinutes`, `weeklyTaskMinutes`, `openTaskMinutes`, `openTasksWithoutEstimate`, `openTasksWithoutDue`, `overdueTasks`, `completedTasks`, `totalTasks`, `completionPct`, `dailyAverageMinutes`, `dailyCapacityMinutes`, `maxStudyMinutesPerDay`, `intensity`, `intensityScore`, `peakDay` (запись дня или null) |
+| `dailySeries` | Семь записей с `day`, `lectureMin`, `seminarMin`, `practiceMin`, `onlineMin`, `unknownMin`, `personalMin`, `scheduledTaskMinutes`, `forecastTaskMinutes`, `taskMin`, `capacityMinutes`, `classesCount`, `tasksCount`, `totalMin`, `intensity` |
+| `taskCategories` | `category`, `count`, `pendingCount`, `doneCount`, `pendingMinutes`, `totalMinutes`, `sharePct` |
+| `priorities` | `priority`, `count`, `pendingMinutes`, `sharePct` |
+| `activityMix` | `id`, `minutes`, `count`, `sharePct` |
+| `subjectLoads`, `offerings` | Разбивка с `offeringId`, `subject`, `classMinutes`, `taskMinutes`, `totalMinutes`, `taskCount`, `sharePct` и список доступных курсов `{id,title}`. Пустой `offeringId` обозначает записи без проверяемой дисциплины |
+| `deadlineLoads` | `day`, `nearestDueAt`, `remainingMinutes`, `urgency`, `urgencyPct`, `minutes`, `count`, `highPriorityCount` |
+
+Например, для открытой задачи с оценкой 90 минут и подтверждёнными 30 минутами до срока поля `scheduledTaskMinutes` и `forecastTaskMinutes` распределяются по фактическому дню блока и дню срока. За неделю эта задача даёт 90 минут, а открытый остаток составляет 60 минут. При наступлении срока прогноз снимается, дедлайн помечается просроченным, подтверждённое время сохраняется в календарном итоге. Сводка выдаёт числа, категории и доступные названия дисциплин.
+
+```bash
+curl --fail-with-body -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8000/api/v1/planner/workload?date=2026-12-10" |
+  jq '{timeZone, weekStartDay, totals, dailySeries}'
+```
 
 | Операция вкладки | API |
 | --- | --- |
