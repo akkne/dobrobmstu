@@ -236,17 +236,10 @@ export class AtlasCamera {
         el.append(mark, this.lang === "ru" ? "Бауманская" : "Baumanskaya");
       } else {
         const name = city ? buildings.find((b) => b.code === id)?.[this.lang] : undefined;
-        const anonymous = id.startsWith("@");
-        const roomName = anonymous
-          ? this.view.code === "G"
-            ? ["Сектор", "Sector"]
-            : ["Помещение", "Space"]
-          : ["Кабинет", "Room"];
-        const text = anonymous ? id.slice(1) : id;
-        el.textContent = text;
+        el.textContent = id;
         el.setAttribute(
           "aria-label",
-          city ? `${id} · ${name}` : `${roomName[this.lang === "ru" ? 0 : 1]} ${text}`,
+          city ? `${id} · ${name}` : `${this.lang === "ru" ? "Кабинет" : "Room"} ${id}`,
         );
         el.setAttribute("type", "button");
         el.onclick = () => this.choose(id);

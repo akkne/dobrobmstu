@@ -48,11 +48,11 @@ test("camera controls, floor shortcuts and illustrative rooms work with reduced 
   const floors = page.getByRole("navigation", { name: "Floors" });
   await floors.getByRole("button", { name: "Floor 3" }).click();
   await floors.getByRole("button", { name: "Floor 5" }).click();
-  const room = page.getByRole("button", { name: "Space 2", exact: true });
+  const room = page.getByRole("button", { name: "Room 502", exact: true });
   await expect(room).toHaveAttribute("style", /left:/);
   const before = await room.getAttribute("style");
   await room.press("Enter");
   await expect(room).toHaveAttribute("aria-pressed", "true");
   await expect(room).not.toHaveAttribute("style", before!);
-  await expect(page.getByRole("status").filter({ hasText: "Space 2" })).toContainText("Floor 5");
+  await expect(page.getByRole("status").filter({ hasText: "Room 502" })).toContainText("Floor 5");
 });

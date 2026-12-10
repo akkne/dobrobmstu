@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { MultiPolygon } from "polygon-clipping";
+import type { Polygon } from "polygon-clipping";
 import district from "./district.json";
 import { type FloorModel, type RoomModel } from "./floor-model";
 
@@ -106,20 +106,50 @@ export function cityModel(allowed?: readonly string[]): Model {
   return { group, labels };
 }
 
-function walls(polygons: MultiPolygon, h: number, base: number): T.BufferGeometry[] {
+function walls(room: RoomModel, h: number, base: number): T.BufferGeometry[] {
   const result: T.BufferGeometry[] = [];
-  for (const polygon of polygons)
-    for (const ring of polygon)
-      for (let i = 1; i < ring.length; i++) {
-        const [x, z] = ring[i - 1],
-          [u, v] = ring[i];
+  for (const polygon of room.geometry)
+    for (const [ring, vertices] of polygon.entries()) {
+      for (let edge = 1; edge < vertices.length; edge++) {
+        const [x, z] = vertices[edge - 1],
+          [u, v] = vertices[edge];
         const length = Math.hypot(u - x, v - z);
         if (length < 0.04) continue;
-        const g = box(0, h / 2, 0, length, h, 0.13);
-        g.rotateY(-Math.atan2(v - z, u - x)).translate((x + u) / 2, base, (z + v) / 2);
-        result.push(g);
+        const segment = (start: number, end: number) => {
+          if (end - start < 0.02) return;
+          const t = (start + end) / (2 * length);
+          const g = box(0, h / 2, 0, end - start, h, 0.17);
+          g.rotateY(-Math.atan2(v - z, u - x)).translate(x + (u - x) * t, base, z + (v - z) * t);
+          result.push(g);
+        };
+        if (room.door?.ring === ring && room.door.edge === edge) {
+          const at = length * room.door.at;
+          segment(0, at - 0.68);
+          segment(at + 0.68, length);
+        } else segment(0, length);
       }
+    }
   return result;
+}
+
+function pitchMarkings(pitch: Polygon, base: number) {
+  const [a, b, c, d] = pitch[0];
+  const geometry: T.BufferGeometry[] = [];
+  const stripe = (x: number, z: number, u: number, v: number) => {
+    const g = box(0, 0.01, 0, Math.hypot(u - x, v - z), 0.02, 0.32);
+    geometry.push(g.rotateY(-Math.atan2(v - z, u - x)).translate((x + u) / 2, base, (z + v) / 2));
+  };
+  for (let i = 1; i < pitch[0].length; i++) stripe(...pitch[0][i - 1], ...pitch[0][i]);
+  stripe((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (c[0] + d[0]) / 2, (c[1] + d[1]) / 2);
+  const cx = (a[0] + c[0]) / 2,
+    cz = (a[1] + c[1]) / 2,
+    r = Math.hypot(b[0] - c[0], b[1] - c[1]) * 0.16;
+  for (let i = 0; i < 32; i++) {
+    const t = (i * Math.PI) / 16,
+      u = ((i + 1) * Math.PI) / 16;
+    stripe(cx + r * Math.cos(t), cz + r * Math.sin(t), cx + r * Math.cos(u), cz + r * Math.sin(u));
+  }
+  return mesh(geometry, "#f0f2f4");
 }
 
 function insideRoom(room: RoomModel, x: number, z: number) {
@@ -135,9 +165,21 @@ function insideRoom(room: RoomModel, x: number, z: number) {
   });
 }
 
-function furniture(room: RoomModel, base: number) {
+function furniture(room: RoomModel, base: number, kind: FloorModel["furnishing"]) {
   const desks: T.BufferGeometry[] = [];
   const [cx, cz] = room.center;
+  if (kind !== "classroom") {
+    for (const offset of [-1.65, 1.65]) {
+      const x = cx + offset;
+      if (![-0.58, 0.58].every((s) => [-1.2, 1.2].every((t) => insideRoom(room, x + s, cz + t)))) continue;
+      if (kind === "bedroom") {
+        desks.push(box(x, base + 0.32, cz, 1.05, 0.5, 2.1), box(x, base + 0.62, cz - 0.68, 0.75, 0.15, 0.4));
+      } else {
+        desks.push(box(x, base + 0.5, cz, 0.55, 0.18, 2.3), box(x, base + 0.24, cz, 0.36, 0.38, 1.6));
+      }
+    }
+    return desks;
+  }
   for (const dx of [-2.4, 0, 2.4])
     for (const dz of [-1.6, 1.1]) {
       const x = cx + dx,
@@ -160,17 +202,20 @@ export function interiorModel(floor: FloorModel): Model {
   group.add(
     mesh(
       floor.shell.map((p) => solid(p, 1, base - 1)),
-      "#c3c8d0",
+      "#c5c6c6",
     ),
   );
+  if (floor.pitch) {
+    group.add(mesh([solid(floor.pitch, 0.1, base)], "#9caea8"), pitchMarkings(floor.pitch, base + 0.12));
+  }
   const fittings: T.BufferGeometry[] = [];
   for (const room of floor.rooms) {
-    if (room.number) fittings.push(...furniture(room, base + 0.26));
-    const wallHeight = Math.min(1.7, room.span * 0.09);
+    fittings.push(...furniture(room, base + 0.26, floor.furnishing));
+    const wallHeight = Math.min(1.55, Math.max(0.85, room.span * 0.1));
     const surfaces = room.geometry.map((p) => solid(p, 0.26, base + 0.02));
-    const slab = mesh(surfaces, "#a1c8ff", room.id);
+    const slab = mesh(surfaces, "#adcefb", room.id);
     group.add(slab);
-    const sides = walls(room.geometry, wallHeight, base + 0.26);
+    const sides = walls(room, wallHeight, base + 0.26);
     if (sides.length) group.add(mesh(sides, "#4f91e2", room.id));
     labels.push({
       id: room.id,
