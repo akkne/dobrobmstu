@@ -2,7 +2,7 @@ name: AI Context acceptance
 
 on:
   push:
-    branches: [feat/ai-context-integration]
+    branches: [feat/ai-context-integration, feat/ai-personal-planning]
   workflow_dispatch:
 
 permissions:
@@ -69,6 +69,9 @@ jobs:
         run: |
           python tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)" --assistant
           python tests/academic/kafka_replay.py
+      - name: Verify personal planning through the gateway
+        if: github.ref_name == 'feat/ai-personal-planning'
+        run: PYTHONPATH=tests python tests/academic/ai_personal_planning.py
       - name: Show isolated container state
         if: failure()
         run: docker compose ps --all

@@ -18,6 +18,34 @@ class Handler(BaseHTTPRequestHandler):
             assert body["options"]["num_ctx"] == 8192
             assert "tools" not in body
             question = messages[-1]["content"]
+            schema = body["format"]["title"]
+            if schema == "EventDraft":
+                event = {
+                    "title": "CI Gym", "description": None, "locationText": None, "busy": True,
+                    "kind": "timed", "date": {"kind": "days", "offset": 1}, "start": "18:00:00",
+                    "end": "19:30:00" if "19:30" in question else None, "durationMinutes": None,
+                    "timeZone": None, "dateEvidence": "Tomorrow", "startEvidence": "18:00",
+                    "endEvidence": "19:30" if "19:30" in question else None, "allDayEvidence": None,
+                }
+                self.reply({"done": True, "done_reason": "stop", "prompt_eval_count": 200,
+                            "message": {"content": json.dumps(event)}})
+                return
+            if schema == "PlanDraft":
+                plan = {
+                    "newTasks": [
+                        {"title": "CI draft selected", "estimatedMinutes": 120, "priority": "normal", "due": None},
+                        {"title": "CI draft unselected", "estimatedMinutes": 60, "priority": "low", "due": None},
+                    ],
+                    "existingTitles": [],
+                    "additionalBusyIntervals": [{"kind": "range", "date": {"kind": "days", "offset": 1},
+                                                "start": "09:00:00", "end": "11:00:00"}],
+                    "allowedWindows": [],
+                    "dailyLimits": [{"date": None, "minutes": 90}],
+                    "clarifications": [],
+                }
+                self.reply({"done": True, "done_reason": "stop", "prompt_eval_count": 200,
+                            "message": {"content": json.dumps(plan)}})
+                return
             operation, day = "unsupported", None
             if question.startswith("Schedule on "):
                 operation, day = "schedule_on_date", question.removeprefix("Schedule on ")
@@ -34,6 +62,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
             return
+        self.reply(response)
+
+    def reply(self, response):
         raw = json.dumps(response).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
