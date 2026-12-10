@@ -26,6 +26,7 @@ test("signed-in navigation searches the published revision and follows the acces
   } }));
   let submissions = 0;
   let searches=0, maps=0;
+  const filters:string[]=[];
   await page.route("**/api/v1/routing/campuses**", (route) => {
     const url = new URL(route.request().url());
     const prefix = "/api/v1/routing/campuses";
@@ -43,7 +44,7 @@ test("signed-in navigation searches the published revision and follows the acces
       }] } });
     }
     if (path.endsWith("/places")) {
-      searches++;
+      searches++; filters.push(url.searchParams.toString());
       expect(url.searchParams.get("revisionId")).toBe(revisionId);
       return route.fulfill({ json: {
         revisionId, items: url.searchParams.get("q") === "212Л" ? [room] : [], nextCursor: null,
@@ -82,6 +83,10 @@ test("signed-in navigation searches the published revision and follows the acces
   await page.getByRole("button", { name: "Построение маршрута" }).click();
   await expect(page.getByRole("searchbox", { name: "Корпус или аудитория" })).toBeVisible();
   expect(searches).toBe(0);
+  await page.getByRole("combobox",{name:"Корпус",exact:true}).selectOption(buildingId);
+  await page.getByRole("combobox",{name:"Этаж",exact:true}).selectOption(secondFloor);
+  await expect.poll(()=>filters.some(q=>q.includes("floorId="+secondFloor) && q.includes("buildingId="+buildingId))).toBe(true);
+
   await page.getByRole("searchbox", { name: "Корпус или аудитория" }).fill("212л");
   await page.getByRole("button", { name: "T1 · Аудитория 212л" }).click();
   await expect(page.getByRole("button",{name:/Откуда.*Главный вход/})).toBeVisible();
