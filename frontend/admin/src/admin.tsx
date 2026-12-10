@@ -239,6 +239,18 @@ function NewsEditor({ initial, locale, text, Preview, close, announce }: {
     }
   }
 
+  async function retrySession() {
+    setBusy(true);
+    try {
+      const profile = await api<{ role: string }>("/api/v1/users/me", locale);
+      setError(profile.role === "admin" ? null : new ApiError(403, "forbidden", ""));
+    } catch (error) {
+      setError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function chooseServer(keepText: boolean) {
     if (!latest) return;
     setArticle(latest);
@@ -275,7 +287,10 @@ function NewsEditor({ initial, locale, text, Preview, close, announce }: {
     </div>
     {!!error && <div className="notice error" role="alert">
       <p>{problem(error, text)}{error instanceof ApiError && error.requestId ? " (" + error.requestId + ")" : ""}</p>
-      {expired && <a href="/login?next=admin" target="_blank" rel="noreferrer">{text.signIn}</a>}
+      {expired && <div className="actions">
+        <a href="/login?next=admin" target="_blank" rel="noreferrer">{text.signIn}</a>
+        <button type="button" disabled={busy} onClick={() => void retrySession()}>{text.retry}</button>
+      </div>}
       {conflict && !latest && <button type="button" disabled={busy} onClick={() => void loadLatest()}>{text.loadLatest}</button>}
     </div>}
     {latest && <div className="notice" role="region" aria-label={text.serverCopy}>
