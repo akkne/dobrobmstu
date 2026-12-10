@@ -15,6 +15,7 @@
 | Messenger | .NET 10, Kafka, отдельная MongoDB 8 в режиме replica set и Redis для истории. [Запуск](../backend/messenger/docs/README.md) |
 | Telegram и доставка | Telegram на Python, Notifications на .NET с Kafka и PostgreSQL. Привязкой Telegram владеет SSO. Доступны лента и Telegram Bot API. Мобильный push запланирован |
 | Каталог НТБ | Library Service использует .NET 10, PostgreSQL 17 и Kafka outbox. Поисковая проекция хранится в AI Context |
+| Навигация по кампусам (проект) | Routing на .NET 10 с EF Core и PostgreSQL 17. Векторная геометрия хранится в `jsonb`. [Схема БД](../backend/routing/docs/database-schema.md) |
 | Помощник (действующий) | Python 3.12/FastAPI, собственные проекции PostgreSQL 17, локальный Ollama, лимит до 8 млрд параметров включительно |
 | Помощник (цель) | AI Call на Python, Ollama с локальной моделью до 8 млрд параметров включительно, API контекста. Конкретный артефакт выбирается перед интеграцией |
 | Проверки | Unit и integration на уровне микросервиса, e2e через портал. Правила инструментов по языкам приведены в стиле кода |
