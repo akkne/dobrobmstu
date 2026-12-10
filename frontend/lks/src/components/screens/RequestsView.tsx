@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Building2, RefreshCw, XCircle } from "lucide-react";
 import { Chip, WorkflowStatusChip } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { getRoom } from "@/lib/domain/calendar";
@@ -53,7 +53,7 @@ export function RequestsView() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4 items-start">
-        <GlassPanel className="grid gap-3">
+        <InteractiveCard rim dotGrid tilt={false} accent="blue" className="grid gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-ink">
               {tr(lang, "Заявки на аудитории", "Classroom requests")}
@@ -122,9 +122,9 @@ export function RequestsView() {
               ))
             )}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
 
-        <GlassPanel className="grid gap-3">
+        <InteractiveCard rim dotGrid tilt={false} accent="amber" className="grid gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-ink">
               {tr(lang, "Заявки на пересдачу", "Retake requests")}
@@ -169,7 +169,7 @@ export function RequestsView() {
               })
             )}
           </div>
-        </GlassPanel>
+        </InteractiveCard>
       </div>
     </div>
   );
