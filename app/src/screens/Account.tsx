@@ -4,7 +4,7 @@ import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
 import { z } from "zod";
 import { ApiError, userSchema } from "../api/client";
-import { groupList, query } from "../api/contracts";
+import { GroupPicker } from "./GroupPicker";
 import { titles } from "../navigation";
 import { useAction, usePortal, useResource, useSettings } from "../state";
 import { StudentProfileCard } from "./StudentProfile";
@@ -55,29 +55,20 @@ export function Profile() {
 }
 
 export function Groups() {
-  const { api, lang, t } = useSettings();
+  const { api } = useSettings();
   const { group: selected, chooseGroup, back } = usePortal();
-  const [input, setInput] = useState("");
-  const [filter, setFilter] = useState("");
   const action = useAction();
-  const resource = useResource(() => api.request(query("/groups", { q: filter || undefined, limit: 100 }), groupList)
-    .then((r) => r.items), `${lang}:${filter}`);
   return <Page><Card>
-    <Field label={t("Номер группы", "Group name")} value={input} onChangeText={setInput}
-      returnKeyType="search" onSubmitEditing={() => setFilter(input.trim())} maxLength={128} />
-    <Button label={t("Найти", "Search")} onPress={() => {
-      if (filter === input.trim()) resource.retry();
-      else setFilter(input.trim());
-    }} />
-    <ActionState action={action} />
-    <Data resource={resource}>{(list) => list.map((item) => <Entry key={item.id} title={item.name} detail={item.faculty}
-      right={item.id === selected ? t("Выбрана", "Selected") : undefined}
-      onPress={() => void action.run(async () => {
-        if (item.id !== selected) {
-          await chooseGroup(item.id);
+    <GroupPicker restricted value={selected ?? ""} disabled={action.busy} onChange={(id) => {
+      if (!id) return;
+      void action.run(async () => {
+        if (id !== selected) {
+          await chooseGroup(id);
         }
         back();
-      })} />)}</Data>
+      });
+    }} />
+    <ActionState action={action} />
   </Card></Page>;
 }
 

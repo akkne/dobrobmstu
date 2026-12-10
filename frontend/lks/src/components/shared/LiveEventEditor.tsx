@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DangerPill, PrimaryPill } from "@/components/ui/Buttons";
+import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { readPersonalEvent, removePersonalEvent, writePersonalEvent, type PersonalEvent } from "@/lib/api/planner";
 import { eventDate, localDate, localInstant, localTime, newCommandKey, planningError } from "@/lib/domain/personal-calendar";
 import { tr } from "@/lib/i18n/dictionaries";
@@ -20,9 +20,12 @@ export function LiveEventEditor({ id, onClose }: { id?: string; onClose: () => v
   const [busyTime, setBusyTime] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const active = useRef<AbortController | null>(null);
   const receipt = useRef({ signature: "", key: "" });
   const fallback = tr(lang, "Не удалось сохранить событие.", "The event could not be saved.");
+  const loadFallback = tr(lang, "Не удалось загрузить событие.", "The event could not be loaded.");
 
   useEffect(() => {
     const request = new AbortController();
@@ -42,11 +45,11 @@ export function LiveEventEditor({ id, onClose }: { id?: string; onClose: () => v
           setEndDate(addDays(event.interval.endDateExclusive, -1));
         }
       }).catch(reason => {
-        if (!request.signal.aborted) setError(planningError(reason, fallback));
+        if (!request.signal.aborted) setLoadError(planningError(reason, loadFallback));
       });
     }
     return () => { request.abort(); active.current?.abort(); };
-  }, [id, lang, fallback]);
+  }, [id, lang, loadAttempt, loadFallback]);
 
   async function save(remove = false) {
     if (active.current || id && !current) return;
@@ -77,10 +80,29 @@ export function LiveEventEditor({ id, onClose }: { id?: string; onClose: () => v
     }
   }
 
-  if (id && !current) return <p role="status">{error || tr(lang, "Загрузка события…", "Loading event…")}</p>;
+  if (id && !current) return loadError ? (
+    <div className="grid justify-items-start gap-2">
+      <p role="alert">{loadError}</p>
+      <GlassPill onClick={() => { setLoadError(""); setLoadAttempt(attempt => attempt + 1); }}>
+        {tr(lang, "Повторить", "Retry")}
+      </GlassPill>
+    </div>
+  ) : <p role="status">{tr(lang, "Загрузка события…", "Loading event…")}</p>;
   const input = "glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2";
   return (
     <form className="grid gap-3" onSubmit={e => { e.preventDefault(); void save(); }}>
+      {(current?.description || current?.locationText) && (
+        <dl className="glass-inset grid gap-2 rounded-xl p-3 text-sm">
+          {current.description && <div>
+            <dt className="font-semibold text-ink-muted">{tr(lang, "Описание", "Description")}</dt>
+            <dd className="whitespace-pre-wrap wrap-anywhere">{current.description}</dd>
+          </div>}
+          {current.locationText && <div>
+            <dt className="font-semibold text-ink-muted">{tr(lang, "Место", "Location")}</dt>
+            <dd className="wrap-anywhere">{current.locationText}</dd>
+          </div>}
+        </dl>
+      )}
       <fieldset disabled={pending} className="grid min-w-0 gap-2">
         <label className="grid min-w-0 gap-1">{tr(lang, "Название", "Title")}
           <input className={input} required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} />

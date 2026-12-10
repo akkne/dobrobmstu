@@ -1,12 +1,31 @@
 import { expect, test } from "@playwright/test";
 import { stubWorkspaceSession, switchLanguage } from "./helpers";
 
-test("university campus map opens the navigation service", async ({ page }) => {
+test("university gives the campus map a full row above booking and faculty", async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await stubWorkspaceSession(page);
   await page.goto("/university");
-  await page.getByRole("button", { name: /Карта кампуса: Корпуса и ориентиры/ }).click();
+  const map = page.getByRole("button", { name: /Карта кампуса: Корпуса и ориентиры/ });
+  const booking = page.getByRole("button", { name: /Бронирование аудиторий/ });
+  const faculty = page.getByRole("button", { name: /Преподаватели: Преподаватели и их занятия/ });
+  await expect(map).toBeVisible();
+  const mapBox = (await map.boundingBox())!;
+  const bookingBox = (await booking.boundingBox())!;
+  const facultyBox = (await faculty.boundingBox())!;
+  expect(mapBox.y + mapBox.height).toBeLessThan(bookingBox.y);
+  expect(mapBox.x).toBeCloseTo(bookingBox.x, 0);
+  if (isMobile) {
+    expect(mapBox.width).toBeCloseTo(bookingBox.width, 0);
+    expect(bookingBox.y + bookingBox.height).toBeLessThan(facultyBox.y);
+  } else {
+    expect(mapBox.x + mapBox.width).toBeCloseTo(facultyBox.x + facultyBox.width, 0);
+    expect(bookingBox.y).toBeCloseTo(facultyBox.y, 0);
+    expect(bookingBox.width).toBeCloseTo(facultyBox.width, 0);
+  }
+  await switchLanguage(page, "en");
+  await page.getByRole("button", { name: /Campus map: Buildings and landmarks/ }).click();
   await expect(page).toHaveURL(/\/navigation$/);
-  await expect(page.getByRole("heading", { name: "Навигация по кампусу" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Campus navigation" })).toBeVisible();
 });
 
 test("buildings open the 3D floor and preserve the room number across languages", async ({ page }) => {

@@ -59,6 +59,10 @@ class ScheduleCatalog(Protocol):
         """List available study groups filtered by query."""
         ...
 
+    def study_groups(self) -> list[dict[str, str | None]]:
+        """Return the complete server catalog for student onboarding."""
+        ...
+
     def resolve_group(self, name: str) -> GroupInfo | None:
         """Resolve a typed name to an unambiguous canonical group."""
         ...
