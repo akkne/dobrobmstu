@@ -136,6 +136,9 @@
 | [Камера и объёмные планы атласа](0146-campus-orbit-camera.md) | 2026-12-10 |
 | [Границы вопросов помощника](0147-assistant-prompt-boundary.md) | 2026-12-10 |
 | [Передача запроса из помощника в планировщик](0148-assistant-personal-planning-routing.md) | 2026-12-10 |
+| [Выбор учебной группы по серверному справочнику](0149-server-study-group-selection.md) | 2026-12-10 |
+| [Расположение виджетов университета](0150-university-widget-layout.md) | 2026-12-10 |
+| [Карточки записей календаря](0151-calendar-entry-details.md) | 2026-12-10 |
 | [Мониторинг портала через OpenTelemetry, Prometheus и Loki](0152-portal-observability.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

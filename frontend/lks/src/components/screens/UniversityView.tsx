@@ -8,7 +8,6 @@ import {
   Building2,
   CalendarPlus,
   ChevronRight,
-  Compass,
   GraduationCap,
   Map as MapIcon,
   MapPin,
@@ -33,10 +32,8 @@ import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 
 const WIDGET_ACCENTS: Record<string, CardAccent> = {
-  "campus-map": "blue",
   booking: "teal",
   faculty: "violet",
-  "qr-codes": "amber",
 };
 
 function WidgetIcon({ icon, large = false }: { icon: string; large?: boolean }) {
@@ -63,10 +60,7 @@ export function UniversityView() {
     signal => fetchCampusNews(lang, signal));
   const news = newsState.status === "ready" ? newsState.value.items.slice(0, 3) : [];
   const campusMapWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "campus-map");
-  const bookingWidget = UNIVERSITY_WIDGETS.find((w) => w.id === "booking");
-  const secondaryWidgets = UNIVERSITY_WIDGETS.filter(
-    (w) => w.id !== "campus-map" && w.id !== "booking",
-  );
+  const secondaryWidgets = UNIVERSITY_WIDGETS.filter((w) => w.id !== "campus-map");
 
   return (
     <div className="grid gap-5">
@@ -95,119 +89,54 @@ export function UniversityView() {
         }
       />
 
-      <div className="overview-reveal grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {campusMapWidget && (
-          <InteractiveCard
-            as="button"
-            rim
-            dotGrid
-            accent="blue"
-            padded={false}
-            onClick={() => router.push("/navigation")}
-            aria-label={tr(
-              lang,
-              `${campusMapWidget.title[0]}: ${campusMapWidget.description[0]}`,
-              `${campusMapWidget.title[1]}: ${campusMapWidget.description[1]}`,
-            )}
-            className="group lg:col-span-7 h-full w-full p-[clamp(18px,2.2vw,26px)] flex flex-col justify-between gap-5 bg-linear-to-br from-glass-strong to-accent-soft/35"
-          >
-            <div className="flex items-start justify-between gap-3 w-full">
-              <div className="flex items-center gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 transition-transform duration-300 group-hover:scale-105">
-                  <WidgetIcon icon={campusMapWidget.icon} large />
-                </span>
-                <Chip>
-                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{tr(lang, "Навигация", "Navigation")}</span>
-                </Chip>
-              </div>
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-inset text-ink-muted transition-all duration-200 group-hover:bg-accent-cta group-hover:text-accent-cta-ink group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+      {campusMapWidget && (
+        <InteractiveCard
+          as="button"
+          rim
+          dotGrid
+          accent="blue"
+          tilt={false}
+          padded={false}
+          onClick={() => router.push("/navigation")}
+          aria-label={tr(
+            lang,
+            `${campusMapWidget.title[0]}: ${campusMapWidget.description[0]}`,
+            `${campusMapWidget.title[1]}: ${campusMapWidget.description[1]}`,
+          )}
+          className="group overview-reveal grid w-full grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3.5 gap-y-4 bg-linear-to-br from-glass-strong to-accent-soft/55 p-[clamp(18px,2.4vw,30px)] sm:min-h-36 lg:gap-x-6"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 sm:size-16">
+            <WidgetIcon icon={campusMapWidget.icon} large />
+          </span>
+          <span className="grid gap-0.5">
+            <span className="text-[clamp(20px,2.5vw,28px)] font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
+              {word(lang, campusMapWidget.title)}
+            </span>
+            <span className="text-sm leading-relaxed text-ink-muted">
+              {word(lang, campusMapWidget.description)}
+            </span>
+          </span>
+          <span className="col-start-3 row-start-1 grid size-9 lg:col-start-4 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text transition-colors group-hover:bg-accent-cta group-hover:text-accent-cta-ink sm:size-10">
+            <ArrowUpRight className="size-[18px]" aria-hidden="true" />
+          </span>
+
+          <span className="col-span-full row-start-2 flex flex-wrap gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:justify-end">
+            {[
+              tr(lang, "Главный корпус", "Main building"),
+              tr(lang, "Учебный корпус", "Academic building"),
+              tr(lang, "Главный вход", "Main entrance"),
+            ].map((landmark) => (
+              <span
+                key={landmark}
+                className="glass-inset inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-ink-secondary"
+              >
+                <MapPin className="size-3 text-accent" aria-hidden="true" />
+                {landmark}
               </span>
-            </div>
-
-            <div className="grid gap-1.5">
-              <h2 className="text-[20px] font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
-                {word(lang, campusMapWidget.title)}
-              </h2>
-              <p className="text-[14px] leading-relaxed text-ink-muted">
-                {word(lang, campusMapWidget.description)}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {[
-                tr(lang, "Главный корпус", "Main building"),
-                tr(lang, "Учебный корпус", "Academic building"),
-                tr(lang, "Главный вход", "Main entrance"),
-              ].map((landmark) => (
-                <span
-                  key={landmark}
-                  className="glass-inset inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink-secondary"
-                >
-                  <MapPin className="h-3 w-3 text-accent" aria-hidden="true" />
-                  <span>{landmark}</span>
-                </span>
-              ))}
-            </div>
-          </InteractiveCard>
-        )}
-
-        {bookingWidget && (
-          <InteractiveCard
-            as="button"
-            rim
-            dotGrid
-            accent="teal"
-            padded={false}
-            onClick={() => openDialog("university-widget", bookingWidget.id)}
-            aria-label={tr(
-              lang,
-              `${bookingWidget.title[0]}: ${bookingWidget.description[0]}`,
-              `${bookingWidget.title[1]}: ${bookingWidget.description[1]}`,
-            )}
-            className="group lg:col-span-5 h-full w-full p-[clamp(18px,2.2vw,26px)] flex flex-col justify-between gap-5 bg-linear-to-br from-glass-strong to-[var(--tint-teal)]/40"
-          >
-            <div className="flex items-start justify-between gap-3 w-full">
-              <div className="flex items-center gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 transition-transform duration-300 group-hover:scale-105">
-                  <WidgetIcon icon={bookingWidget.icon} large />
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tint-teal)] px-3 py-1 text-[12px] font-semibold text-[var(--tint-teal-ink)]">
-                  {tr(lang, "Аудитории", "Rooms")}
-                </span>
-              </div>
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-inset text-ink-muted transition-all duration-200 group-hover:bg-accent-cta group-hover:text-accent-cta-ink group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </div>
-
-            <div className="grid gap-1.5">
-              <h2 className="text-[20px] font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
-                {word(lang, bookingWidget.title)}
-              </h2>
-              <p className="text-[14px] leading-relaxed text-ink-muted">
-                {word(lang, bookingWidget.description)}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {[
-                tr(lang, "Проектор", "Projector"),
-                tr(lang, "Компьютеры", "Computers"),
-                tr(lang, "Свободные слоты", "Available slots"),
-              ].map((tag) => (
-                <span
-                  key={tag}
-                  className="glass-inset rounded-full px-3 py-1 text-[12px] font-medium text-ink-secondary"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </InteractiveCard>
-        )}
-      </div>
+            ))}
+          </span>
+        </InteractiveCard>
+      )}
 
       <div className="overview-reveal grid grid-cols-1 sm:grid-cols-2 gap-4">
         {secondaryWidgets.map((widget) => {
@@ -226,24 +155,22 @@ export function UniversityView() {
                 `${widget.title[0]}: ${widget.description[0]}`,
                 `${widget.title[1]}: ${widget.description[1]}`,
               )}
-              className="group h-full w-full p-[clamp(16px,2vw,22px)] flex flex-col justify-between gap-4"
+              className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-[clamp(16px,2vw,22px)]"
             >
-              <div className="flex items-start justify-between gap-2 w-full">
-                <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 transition-transform duration-300 group-hover:scale-105">
-                  <WidgetIcon icon={widget.icon} />
-                </span>
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-inset text-ink-muted transition-all duration-200 group-hover:bg-accent-cta group-hover:text-accent-cta-ink group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </div>
-              <div className="grid gap-1.5">
-                <h2 className="text-[16px] font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
+              <span className="grid size-11 place-items-center rounded-[14px] bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25">
+                <WidgetIcon icon={widget.icon} />
+              </span>
+              <span className="grid gap-1">
+                <span className="font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
                   {word(lang, widget.title)}
-                </h2>
-                <p className="text-[13px] leading-snug text-ink-muted">
+                </span>
+                <span className="text-[13px] leading-snug text-ink-muted">
                   {word(lang, widget.description)}
-                </p>
-              </div>
+                </span>
+              </span>
+              <span className="grid size-8 place-items-center rounded-full bg-inset text-ink-muted transition-colors group-hover:bg-accent-cta group-hover:text-accent-cta-ink">
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </span>
             </InteractiveCard>
           );
         })}

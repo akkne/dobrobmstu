@@ -1,12 +1,12 @@
 "use client";
 
+import { GroupPicker } from "@/components/shared/GroupPicker";
 import { LiveEventEditor } from "@/components/shared/LiveEventEditor";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
   CalendarDays,
-  Check,
   ChevronRight,
   Download,
   FileText,
@@ -91,7 +91,6 @@ export function GlobalModals() {
   } = portal;
 
   const [portalQuery, setPortalQuery] = useState("");
-  const [groupQuery, setGroupQuery] = useState("");
   const [formError, setFormError] = useState("");
 
   if (!dialog) return null;
@@ -107,7 +106,6 @@ export function GlobalModals() {
   const resetAndClose = () => {
     setFormError("");
     setPortalQuery("");
-    setGroupQuery("");
     closeDialog();
   };
 
@@ -292,48 +290,10 @@ export function GlobalModals() {
 
     case "group": {
       title = tr(lang, "Группа", "Group");
-      const needle = groupQuery.trim().toLowerCase();
-      const filteredGroups = groupOptions
-        .filter(
-          (g) =>
-            g.name.toLowerCase().includes(needle) || g.id.toLowerCase().includes(needle),
-        )
-        .slice(0, 60);
-      body = (
-        <div className="grid gap-3">
-          {groupOptions.length > 5 && (
-            <label className="glass-inset flex items-center gap-2 rounded-[14px] px-3 py-2">
-              <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                value={groupQuery}
-                onChange={(e) => setGroupQuery(e.target.value)}
-                placeholder={tr(lang, "Поиск группы", "Search group")}
-                aria-label={tr(lang, "Поиск группы", "Search group")}
-                className="w-full bg-transparent outline-none"
-              />
-            </label>
-          )}
-          <div className="grid max-h-[320px] divide-y divide-hairline overflow-y-auto">
-            {filteredGroups.map((grp) => (
-              <button
-                key={grp.id}
-                type="button"
-                aria-pressed={grp.id === group}
-                onClick={() => {
-                  void selectGroup(grp.id);
-                  resetAndClose();
-                }}
-                className="flex items-center gap-2.5 py-2.5 px-2 text-left hover:bg-inset rounded-[10px] cursor-pointer"
-              >
-                <Users className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-                <span className="flex-1 font-medium text-ink">{grp.name}</span>
-                {grp.id === group && <Check className="h-4 w-4 text-accent" aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-        </div>
-      );
+      body = <div className="grid gap-3">
+        <GroupPicker lang={lang} groups={groupOptions} value={group} groupLabel={title}
+          onChange={(id) => { if (id) { void selectGroup(id); resetAndClose(); } }} />
+      </div>;
       break;
     }
 
@@ -805,6 +765,9 @@ export function GlobalModals() {
       body = ev ? (
         <div className="grid gap-3">
           <p className="text-[13px] text-ink-muted">{formatTimeRange(ev, lang)}</p>
+          {ev.group && <p className="text-sm text-ink">
+            {tr(lang, "Группа", "Group")} · {selectedGroupName || ev.group}
+          </p>}
           {(!ev.group || effectiveRole === "lead") && (
             <div>
               <DangerPill
@@ -1027,16 +990,21 @@ export function GlobalModals() {
     }
 
     case "retakes": {
-      title = tr(lang, "Пересдачи", "Retakes");
+      const selectedSlot = modalId ? retakeSlots.find(slot => slot.id === modalId) : undefined;
+      title = selectedSlot?.title ?? tr(lang, "Пересдачи", "Retakes");
       const canReview = effectiveRole === "admin" || effectiveRole === "teacher";
+      const slots = modalId ? selectedSlot ? [selectedSlot] : [] : retakeSlots;
       body = (
         <div className="grid divide-y divide-hairline">
-          {retakeSlots.map((slot) => {
+          {modalId && !selectedSlot && <p role="status">
+            {tr(lang, "Эта пересдача недоступна.", "This retake is unavailable.")}
+          </p>}
+          {slots.map((slot) => {
             const req = retakes.find((r) => r.slot === slot.id && r.group === group);
             return (
               <div key={slot.id} className="grid gap-2 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-semibold text-ink">{slot.title}</h3>
+                  {!selectedSlot && <h3 className="font-semibold text-ink">{slot.title}</h3>}
                   {req && <WorkflowStatusChip status={req.status} lang={lang} />}
                 </div>
                 <p className="text-[13px] text-ink-muted">

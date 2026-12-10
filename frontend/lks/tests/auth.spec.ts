@@ -3,6 +3,17 @@ import { switchLanguage } from "./helpers";
 
 test.use({ timezoneId: "UTC" });
 
+const studyGroups = [
+  { id: "ИУ5-12/4", name: "ИУ5-12/4", faculty: "ИУ", department: "ИУ5" },
+  { id: "ИУ5-12/5", name: "ИУ5-12/5", faculty: "ИУ", department: "ИУ5" },
+  { id: "ИУ7-31Б", name: "ИУ7-31Б", faculty: "ИУ", department: "ИУ7" },
+  { id: "СМ4-21Б", name: "СМ4-21Б", faculty: "СМ", department: "СМ4" },
+];
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/study-groups", (route) => route.fulfill({ json: { groups: studyGroups } }));
+});
+
 const account = {
   id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
   email: "student@example.test",
@@ -61,7 +72,7 @@ test("registration resumes after email verification and returns to the portal pa
 
   await page.route("**/api/v1/users", (route) => {
     const payload = route.request().postDataJSON();
-    if (payload.studentProfile.group === "Несуществующая группа") {
+    if (payload.studentProfile.group === "СМ4-21Б") {
       return route.fulfill({ status: 400, json: { code: "study_group_not_found", message: "Invalid group" } });
     }
     expect(payload).toEqual({
@@ -70,7 +81,7 @@ test("registration resumes after email verification and returns to the portal pa
       role: "student",
       studentProfile: {
         fullName: "Иванов Иван Иванович",
-        group: "иу5 – 12/4",
+        group: "ИУ5-12/4",
         studentIdNumber: "00042",
         studyMode: "fullTime",
       },
@@ -101,7 +112,11 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByRole("radio", { name: "Студент", exact: true }).check();
   expect(registered).toBe(false);
   await page.getByLabel("ФИО").fill("Иванов Иван Иванович");
-  await page.getByLabel("Учебная группа").fill("Несуществующая группа");
+  await expect(page.getByRole("combobox", { name: "Кафедра" })).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: "Учебная группа" })).toBeDisabled();
+  await page.getByLabel("Факультет").selectOption("СМ");
+  await page.getByLabel("Кафедра").selectOption("СМ4");
+  await page.getByLabel("Учебная группа").selectOption("СМ4-21Б");
   await page.getByLabel("Номер студенческого билета").fill("00042");
   await page.getByRole("radio", { name: "Очная", exact: true }).check();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
@@ -113,11 +128,15 @@ test("registration resumes after email verification and returns to the portal pa
   await expect(page.getByText("Study group not found. Check the group name.")).toBeVisible();
   await expect(page.getByLabel("Student ID number")).toHaveValue("00042");
   await expect(page.getByRole("radio", { name: "Full-time", exact: true })).toBeChecked();
-  await page.getByLabel("Study group", { exact: true }).fill("иу5 – 12/4");
+  await page.getByLabel("Faculty").selectOption("ИУ");
+  await expect(page.getByRole("combobox", { name: "Study group", exact: true })).toBeDisabled();
+  await page.getByLabel("Department").selectOption("ИУ5");
+  await expect(page.getByRole("combobox", { name: "Study group", exact: true }).getByRole("option", { name: "СМ4-21Б" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Study group", exact: true }).selectOption("ИУ5-12/4");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByLabel("Email")).toHaveValue(account.email);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByLabel("Study group", { exact: true })).toHaveValue("иу5 – 12/4");
+  await expect(page.getByRole("combobox", { name: "Study group", exact: true })).toHaveValue("ИУ5-12/4");
   await switchLanguage.click();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
@@ -129,6 +148,25 @@ test("registration resumes after email verification and returns to the portal pa
   await page.getByRole("button", { name: "Подтвердить и войти" }).click();
   await expect(page).toHaveURL(baseURL + destination);
   await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
+});
+
+test("registration retries an unavailable catalog and handles an empty export", async ({ page }) => {
+  let available = false;
+  await page.route("**/api/v1/study-groups", (route) => available
+    ? route.fulfill({ json: { groups: [] } })
+    : route.fulfill({ status: 503, json: { code: "study_group_catalog_unavailable" } }));
+  await page.goto("/auth?mode=register");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Пароль").fill("my-test-password");
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await page.getByRole("radio", { name: "Студент", exact: true }).check();
+  await expect(page.getByText("Справочник групп недоступен.")).toBeVisible();
+  await page.getByRole("button", { name: /Переключить язык/ }).click();
+  await expect(page.getByText("The study group catalog is unavailable.")).toBeVisible();
+  available = true;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("No groups available")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Study group" })).toBeDisabled();
 });
 
 test("teacher registration asks for the name and submits without student details", async ({ page }) => {
@@ -176,11 +214,11 @@ test("study details can be edited in the account and remain saved after reloadin
   await page.route("**/api/v1/users/me/student-profile", (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: { studentProfile: profile } });
     const data = route.request().postDataJSON();
-    if (data.group === "unknown") {
+    if (data.group === "ИУ5-12/4") {
       return route.fulfill({ status: 400, json: { code: "study_group_not_found", message: "Invalid group" } });
     }
     expect(data).toEqual({
-      fullName: "Петрова Анна Сергеевна", group: "иу5 − 12/5", studentIdNumber: "0043-А", studyMode: "partTime",
+      fullName: "Петрова Анна Сергеевна", group: "ИУ5-12/5", studentIdNumber: "0043-А", studyMode: "partTime",
     });
     profile = {
       fullName: data.fullName, groupId: "ИУ5-12/5", groupName: "ИУ5-12/5",
@@ -194,7 +232,7 @@ test("study details can be edited in the account and remain saved after reloadin
   await expect(section.getByText("00042")).toBeVisible();
   await section.getByRole("button", { name: "Изменить учебные данные" }).click();
   await section.getByLabel("ФИО").fill("Петрова Анна Сергеевна");
-  await section.getByLabel("Учебная группа").fill("unknown");
+  await expect(section.getByLabel("Учебная группа")).toHaveValue("ИУ5-12/4");
   await section.getByLabel("Номер студенческого билета").fill("0043-А");
   await section.getByRole("radio", { name: "Очно-заочная", exact: true }).check();
   await section.getByRole("button", { name: "Сохранить", exact: true }).click();
@@ -202,7 +240,7 @@ test("study details can be edited in the account and remain saved after reloadin
 
   await switchLanguage(page, "en");
   await expect(section.getByRole("alert")).toHaveText("Study group not found. Check the group name.");
-  await section.getByLabel("Study group").fill("иу5 − 12/5");
+  await section.getByLabel("Study group").selectOption("ИУ5-12/5");
   await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(section.getByRole("status")).toHaveText("Study details saved.");
   await expect(section.getByText("ИУ5-12/5")).toBeVisible();
@@ -331,10 +369,12 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await expect(calendarContent.getByText(account.displayName, { exact: true })).toHaveCount(0);
   await expect(calendarContent.getByRole("button", { name: "Выйти", exact: true })).toHaveCount(0);
   gate.resolve();
-  const early = page.getByRole("link", { name: /Линейная алгебра/ }).first();
-  const late = page.getByRole("link", { name: /Базы данных/ }).first();
+  const early = page.getByRole("button", { name: /Линейная алгебра/ }).first();
+  const late = page.getByRole("button", { name: /Базы данных/ }).first();
   await expect(early).toBeVisible();
   expect((await early.boundingBox())!.y).toBeLessThan((await late.boundingBox())!.y);
+  await page.getByLabel("Факультет").selectOption("ИУ");
+  await page.getByLabel("Кафедра").selectOption("ИУ7");
   await page.getByLabel("Группа").selectOption("group-b");
   await expect(early).toBeVisible();
 
@@ -495,7 +535,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/calendar");
-  await expect(page.getByRole("link", { name: /Лекция Алисы/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Лекция Алисы/ }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "AI" }).click();
   await expect(page).toHaveURL(/\/ai$/);
@@ -528,7 +568,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
 
   await expect(page).toHaveURL(baseURL + "/calendar");
   await expect(page.getByLabel("Группа")).toHaveValue("group-b");
-  await expect(page.getByRole("link", { name: /Семинар Боба/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Семинар Боба/ }).first()).toBeVisible();
   await expect(page.getByText("Лекция Алисы")).toHaveCount(0);
 
   await page.getByRole("link", { name: "AI" }).click();
@@ -568,8 +608,9 @@ test("supports keyboard navigation on sign-in and schedule controls", async ({ p
   await expect(page).toHaveURL(baseURL + "/calendar");
 
   const groupSelect = page.getByLabel("Группа");
+  await page.getByLabel("Факультет").selectOption("ИУ");
+  await page.getByLabel("Кафедра").selectOption("ИУ7");
   await expect(groupSelect).toBeEnabled();
-  await expect(groupSelect).toHaveValue("group-a");
   await groupSelect.focus();
   await expect(groupSelect).toBeFocused();
   await page.keyboard.press("ArrowDown");

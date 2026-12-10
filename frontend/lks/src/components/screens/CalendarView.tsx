@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupPicker } from "@/components/shared/GroupPicker";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -129,7 +130,7 @@ export function CalendarView() {
     } else if (item.action === "event-details") {
       openDialog("event-details", item.id);
     } else if (item.action === "retakes") {
-      openDialog("retakes");
+      openDialog("retakes", item.id);
     }
   };
 
@@ -280,37 +281,8 @@ export function CalendarView() {
         >
           <div className="mb-3 grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-end gap-3 border-b border-hairline pb-3 px-0.5">
             {(!live || calendarMode === "group") && (
-            <div className="grid min-w-0 gap-1">
-              <label
-                htmlFor="schedule-group-select"
-                className="text-[12px] font-medium text-ink-secondary"
-              >
-                {tr(lang, "Группа", "Group")}
-              </label>
-              <select
-                id="schedule-group-select"
-                value={group}
-                disabled={groupsState.status === "loading" || groupOptions.length === 0}
-                onChange={(e) => {
-                  void selectGroup(e.target.value);
-                }}
-                className="glass-inset min-h-[38px] w-full min-w-0 md:min-w-[180px] rounded-[12px] px-3 py-1.5 text-[14px] text-ink"
-              >
-                {groupOptions.length === 0 ? (
-                  <option value="">
-                    {groupsState.status === "loading"
-                      ? tr(lang, "Загрузка групп…", "Loading groups…")
-                      : tr(lang, "Нет доступных групп", "No groups available")}
-                  </option>
-                ) : (
-                  groupOptions.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+              <GroupPicker lang={lang} groups={groupOptions} value={group} onChange={(id) => { if (id) void selectGroup(id); }}
+                groupLabel={tr(lang, "Группа", "Group")} disabled={groupsState.status === "loading"} />
             )}
 
             <div className="grid min-w-0 gap-1">
