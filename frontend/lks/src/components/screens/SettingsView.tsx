@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { Download, KeyRound, Plug, RotateCcw, Upload } from "lucide-react";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -241,8 +242,11 @@ export function SettingsView() {
             </GlassPill>
             <GlassPill onClick={() => openDialog("integrations")}>
               <Plug className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Все интеграции", "All integrations")}</span>
+              <span>{tr(lang, "Другие форматы", "More formats")}</span>
             </GlassPill>
+            <Link href="/settings/integrations" className="btn-glass-pill">
+              {tr(lang, "Интеграции календарей", "Calendar integrations")}
+            </Link>
           </div>
 
           <div className="border-t border-hairline pt-3">

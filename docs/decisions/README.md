@@ -64,5 +64,6 @@
 | [Контроллер лекций и чат на Go](../live-lectures/0058-lecture-services-go.md) | 2026-12-10 |
 | [Квитанции команд Messenger](0059-messenger-command-receipts.md) | 2026-12-10 |
 | [Общий экран входа и регистрации](0060-unified-auth.md) | 2026-12-10 |
+| [Локальная проекция календаря интеграций](0061-integration-personal-calendar-projection.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -1,7 +1,7 @@
 const portalPages = new Set([
   "/", "/admin", "/ai", "/calendar", "/lead", "/messages", "/notes",
   "/planner", "/profile", "/requests", "/rooms", "/schedule", "/search",
-  "/settings", "/study", "/tickets", "/university",
+  "/settings", "/settings/integrations", "/study", "/tickets", "/university",
 ]);
 const detailPage = /^\/(?:lesson|room)\/[^/]+$/;
 const callInvitation = /^\/live\/join\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
