@@ -63,8 +63,9 @@ class BotApi(BaseHTTPRequestHandler):
                     )
                     return
                 sent.append(data)
-            elif method == "incoming":
-                updates.append({"update_id": len(updates) + 1, "message": data})
+            elif method in {"incoming", "incoming-callback"}:
+                kind = "message" if method == "incoming" else "callback_query"
+                updates.append({"update_id": len(updates) + 1, kind: data})
             self.reply({"ok": True, "result": result})
 
 

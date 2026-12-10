@@ -82,6 +82,25 @@ def run():
             },
         )
         until(lambda: me("GET", link)["linked"])
+        request(
+            fixture,
+            "POST",
+            "/incoming-callback",
+            200,
+            {
+                "message": {"chat": {"type": "private", "id": chat}},
+                "from": {"id": chat, "language_code": "en"},
+                "id": "test-help",
+                "data": "help:en",
+            },
+        )
+        until(
+            lambda: any(
+                "Manage notification types and reminder times" in sent["text"]
+                for sent in request(fixture, "GET", "/sent", 200)[0]
+                if sent["chat_id"] == chat
+            )
+        )
         assert not request(api, "GET", link, 200, headers=second)[0]["linked"]
         baseline = me("GET", prefs)
         baseline["types"]["grades"]["enabled"] = False
