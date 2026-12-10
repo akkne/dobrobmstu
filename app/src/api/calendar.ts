@@ -11,10 +11,11 @@ export const personalEvent = z.object({
   id: z.string(), title: z.string(), revision: z.number().int(), interval, busy: z.boolean(),
   locationText: z.string().nullish(), description: z.string().nullish(),
 });
+export const publishedMaterials = z.object({ topic: z.string().nullable(), description: z.string().nullable(), homework: z.string().nullable() });
 const entry = z.object({
   kind: z.enum(["lesson", "personalEvent", "deadline", "studyBlock"]), sourceId: z.string(), revision: z.number().int().optional(),
   title: z.string().nullish(), startsAt: z.string().datetime({ offset: true }), endsAt: z.string().datetime({ offset: true }),
-  interval: interval.nullish(), room: z.string().nullish(), conflict: z.boolean().optional(), taskSubject: z.string().nullish(),
+  materials: publishedMaterials.optional(), interval: interval.nullish(), room: z.string().nullish(), conflict: z.boolean().optional(), taskSubject: z.string().nullish(),
 });
 export type AgendaItem = z.infer<typeof entry>;
 const calendar = z.object({
