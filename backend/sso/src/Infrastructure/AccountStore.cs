@@ -17,16 +17,20 @@ public sealed class AccountStore(IdentityDatabase db) : IAccounts
             .OrderBy(a => a.Id).Take(limit).ToListAsync(ct);
 
     public Task<List<DirectoryEntry>> FindDirectoryEntriesAsync(Guid callerId, IReadOnlyList<string> terms,
-        Guid[] ids, int limit, CancellationToken ct)
+        Guid[] ids, Role? role, int limit, CancellationToken ct)
     {
         var accounts = db.Accounts.AsNoTracking().Where(a => !a.Disabled && a.Id != callerId);
         if (ids.Length != 0) accounts = accounts.Where(a => ids.Contains(a.Id));
+        if (role is not null) accounts = accounts.Where(a => a.Role == role);
         var entries = accounts.Select(a => new
         {
             a.Id,
             FullName = a.Role == Role.Student || a.Role == Role.Lead ? a.StudentFullName ?? a.DisplayName : a.DisplayName,
             a.Role,
-            GroupName = a.Role == Role.Student ? a.StudentGroupName : a.Role == Role.Lead ? a.StudentGroupName ?? a.LeadGroupId : null
+            GroupName = a.Role == Role.Student ? a.StudentGroupName : a.Role == Role.Lead ? a.StudentGroupName ?? a.LeadGroupId : null,
+            GroupId = a.Role == Role.Student || a.Role == Role.Lead ? a.StudentGroupId : null,
+            LeadGroupId = a.Role == Role.Lead ? a.LeadGroupId : null,
+            StudyMode = a.Role == Role.Student || a.Role == Role.Lead ? a.StudyMode : null
         });
         foreach (var term in terms)
         {
@@ -35,7 +39,7 @@ public sealed class AccountStore(IdentityDatabase db) : IAccounts
             entries = entries.Where(a => EF.Functions.ILike(a.FullName, pattern, "\\"));
         }
         return entries.OrderBy(a => a.FullName).ThenBy(a => a.Id).Take(limit)
-            .Select(a => new DirectoryEntry(a.Id, a.FullName, a.Role, a.GroupName)).ToListAsync(ct);
+            .Select(a => new DirectoryEntry(a.Id, a.FullName, a.Role, a.GroupName, a.GroupId, a.LeadGroupId, a.StudyMode)).ToListAsync(ct);
     }
 
     public Task<Session?> FindSessionAsync(string hash, bool refresh, CancellationToken ct) =>

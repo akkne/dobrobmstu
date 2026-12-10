@@ -234,6 +234,11 @@ class SqlitePortalRepository:
         db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(_SCHEMA_SQL)
+            cols = {
+                str(r["name"]) for r in conn.execute("PRAGMA table_info(conversations)").fetchall()
+            }
+            if "peer_json" not in cols:
+                conn.execute("ALTER TABLE conversations ADD COLUMN peer_json TEXT")
             conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
@@ -419,7 +424,19 @@ class SqlitePortalRepository:
                 """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
                    unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (f"{user_id}:{cid}", user_id, tru, ten, iru, ien, unread, pru, pen, time_ru, time_en),
+                (
+                    f"{user_id}:{cid}",
+                    user_id,
+                    tru,
+                    ten,
+                    iru,
+                    ien,
+                    unread,
+                    pru,
+                    pen,
+                    time_ru,
+                    time_en,
+                ),
             )
         seed_msgs = [
             (
@@ -468,7 +485,18 @@ class SqlitePortalRepository:
                 """INSERT INTO messages (id, conversation_id, user_id, seq, client_message_id,
                    author_user_id, author_name, text, sent_at, own)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (str(uuid.uuid4()), f"{user_id}:{cid}", user_id, seq, cmid, aid, aname, txt, sat, own),
+                (
+                    str(uuid.uuid4()),
+                    f"{user_id}:{cid}",
+                    user_id,
+                    seq,
+                    cmid,
+                    aid,
+                    aname,
+                    txt,
+                    sat,
+                    own,
+                ),
             )
 
     def get_selected_group(self, user_id: str) -> str:
@@ -1389,21 +1417,83 @@ class SqlitePortalRepository:
             rows = conn.execute(
                 "SELECT * FROM conversations WHERE user_id = ? ORDER BY rowid ASC", (user_id,)
             ).fetchall()
-            return [
-                ConversationRecord(
-                    id=str(r["id"]),
-                    title_ru=str(r["title_ru"]),
-                    title_en=str(r["title_en"]),
-                    initials_ru=str(r["initials_ru"]),
-                    initials_en=str(r["initials_en"]),
-                    unread=bool(r["unread"]),
-                    last_preview_ru=str(r["last_preview_ru"]),
-                    last_preview_en=str(r["last_preview_en"]),
-                    last_time_ru=str(r["last_time_ru"]),
-                    last_time_en=str(r["last_time_en"]),
+            return [self._row_to_conversation(r) for r in rows]
+
+    @staticmethod
+    def _row_to_conversation(row: sqlite3.Row) -> ConversationRecord:
+        peer_raw = row["peer_json"]
+        peer: dict[str, object] | None = None
+        if isinstance(peer_raw, str) and peer_raw:
+            parsed = json.loads(peer_raw)
+            if isinstance(parsed, dict):
+                peer = parsed
+        return ConversationRecord(
+            id=str(row["id"]),
+            title_ru=str(row["title_ru"]),
+            title_en=str(row["title_en"]),
+            initials_ru=str(row["initials_ru"]),
+            initials_en=str(row["initials_en"]),
+            unread=bool(row["unread"]),
+            last_preview_ru=str(row["last_preview_ru"]),
+            last_preview_en=str(row["last_preview_en"]),
+            last_time_ru=str(row["last_time_ru"]),
+            last_time_en=str(row["last_time_en"]),
+            peer=peer,
+        )
+
+    def open_direct_conversation(
+        self, *, user_id: str, peer: dict[str, object], now_iso: str
+    ) -> ConversationRecord:
+        peer_id = str(peer["id"]).strip()
+        full_name = str(peer["fullName"]).strip()
+        words = [part for part in full_name.split() if part]
+        initials = "".join(word[0].upper() for word in words[:2]) or full_name[:2].upper()
+        conv_id = f"{user_id}:dm:{peer_id}"
+        peer_json = json.dumps(peer, ensure_ascii=False)
+        short_time = now_iso[11:16] if len(now_iso) >= 16 else "12:00"
+        with self._tx(immediate=True) as conn:
+            self._ensure_user_seeds(conn, user_id)
+            existing = conn.execute(
+                "SELECT * FROM conversations WHERE user_id = ? AND id = ?",
+                (user_id, conv_id),
+            ).fetchone()
+            if existing is not None:
+                conn.execute(
+                    """UPDATE conversations
+                       SET title_ru = ?, title_en = ?, initials_ru = ?, initials_en = ?, peer_json = ?
+                       WHERE user_id = ? AND id = ?""",
+                    (full_name, full_name, initials, initials, peer_json, user_id, conv_id),
                 )
-                for r in rows
-            ]
+                refreshed = conn.execute(
+                    "SELECT * FROM conversations WHERE user_id = ? AND id = ?",
+                    (user_id, conv_id),
+                ).fetchone()
+                assert refreshed is not None
+                return self._row_to_conversation(refreshed)
+            conn.execute(
+                """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
+                   unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en, peer_json)
+                   VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)""",
+                (
+                    conv_id,
+                    user_id,
+                    full_name,
+                    full_name,
+                    initials,
+                    initials,
+                    "Новый диалог",
+                    "New conversation",
+                    short_time,
+                    short_time,
+                    peer_json,
+                ),
+            )
+            created = conn.execute(
+                "SELECT * FROM conversations WHERE user_id = ? AND id = ?",
+                (user_id, conv_id),
+            ).fetchone()
+            assert created is not None
+            return self._row_to_conversation(created)
 
     def list_messages(self, user_id: str, conversation_id: str) -> list[MessageRecord]:
         with self._tx(immediate=True) as conn:
@@ -1460,11 +1550,15 @@ class SqlitePortalRepository:
             ).fetchone()
             if existing is not None:
                 saved_file = conn.execute(
-                    "SELECT content FROM message_attachments WHERE message_id = ?", (existing["id"],)
+                    "SELECT content FROM message_attachments WHERE message_id = ?",
+                    (existing["id"],),
                 ).fetchone()
                 saved_content = bytes(saved_file["content"]) if saved_file else None
-                if (str(existing["text"]) != text or existing["attachment_name"] != attachment_name
-                        or saved_content != attachment):
+                if (
+                    str(existing["text"]) != text
+                    or existing["attachment_name"] != attachment_name
+                    or saved_content != attachment
+                ):
                     raise ConflictError(
                         "message_conflict",
                         "Идентификатор сообщения использован с другим содержимым.",
@@ -1511,7 +1605,8 @@ class SqlitePortalRepository:
             )
             if attachment is not None:
                 conn.execute(
-                    "INSERT INTO message_attachments (message_id, content) VALUES (?, ?)", (mid, attachment)
+                    "INSERT INTO message_attachments (message_id, content) VALUES (?, ?)",
+                    (mid, attachment),
                 )
             short_time = sent_at[11:16] if len(sent_at) >= 16 else "12:00"
             preview = text or (attachment_name or "")

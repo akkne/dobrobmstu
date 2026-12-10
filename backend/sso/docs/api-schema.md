@@ -9,8 +9,9 @@
 | POST /session/refresh | Публичный. `refreshToken` | 200, новая пара. Предыдущие access и refresh сразу теряют силу. Повтор даёт 401 |
 | DELETE /session | Владелец сессии | 204, выход на текущем устройстве |
 | DELETE /sessions | Вошедший пользователь | 204, выход со всех устройств |
-| GET /users/directory | Действующая сессия. `query` от 2 до 100 символов либо до 100 повторов параметра `id` с UUID | 200, `{items}` с полями `id, fullName, role, groupName` |
+| GET /users/directory | Действующая сессия. `query` от 2 до 100 символов или пустой запрос для списка. Фильтры `role` и `limit` (1–50), либо до 100 повторов `id` с UUID отдельно от фильтров | 200, `{items}` с полями `id, fullName, role, groupName, groupId, leadGroupId, studyMode`. Вызывающий и заблокированные аккаунты исключены |
 | GET /users/me | Вошедший пользователь | 200, собственный профиль. Другие сервисы могут проверить access-токен этим вызовом |
+| GET /users/directory/{id} | Вошедший пользователь. UUID активного пользователя | 200, карточка пользователя или 404 |
 | PATCH /users/me | Владелец. `displayName` | 200, обновлённый профиль |
 | GET /users/me/details | Владелец. `contactEmail` и `avatar`, оба могут быть null |
 | PATCH /users/me/details | Владелец. Одно или оба поля. Пустая строка удаляет значение. Аватар — PNG, JPEG или WebP в data URL до 350 000 символов |

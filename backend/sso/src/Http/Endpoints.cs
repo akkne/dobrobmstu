@@ -44,9 +44,25 @@ public static class Endpoints
 
         var member = api.MapGroup("");
         member.AddEndpointFilter<AuthenticationFilter>();
-        member.MapGet(ApiRoutes.Users + "/directory", async (string? query, [FromQuery] Guid[] id, Caller caller,
+        member.MapGet(ApiRoutes.UsersDirectory, async (string? query, [FromQuery] Guid[] id, string? role,
+            int? limit, Caller caller, IAccountService service, CancellationToken ct) =>
+        {
+            Role? parsedRole = null;
+            if (role is not null)
+            {
+                if (!Enum.TryParse<Role>(role.Trim(), ignoreCase: true, out var parsed) ||
+                    parsed is not (Role.Student or Role.Lead or Role.Teacher or Role.Admin))
+                    throw new AccountError(Failure.InvalidInput);
+                parsedRole = parsed;
+            }
+            return new { items = await service.FindDirectoryEntriesAsync(caller.Account.Id, query, id, parsedRole, limit, ct) };
+        });
+        member.MapGet(ApiRoutes.UsersDirectory + ApiRoutes.ById, async (Guid id, Caller caller,
             IAccountService service, CancellationToken ct) =>
-            new { items = await service.FindDirectoryEntriesAsync(caller.Account.Id, query, id, ct) });
+        {
+            var items = await service.FindDirectoryEntriesAsync(caller.Account.Id, null, [id], null, null, ct);
+            return items.Count == 0 ? Results.NotFound() : Results.Ok(items[0]);
+        });
         member.MapGet(ApiRoutes.MyProfile, (Caller caller) => Profile.From(caller.Account));
         member.MapPatch(ApiRoutes.MyProfile, (NameInput input, Caller caller, IAccountService service) => service.Rename(caller.Account, input.DisplayName));
         member.MapGet(ApiRoutes.MyStudentProfile, (Caller caller) =>

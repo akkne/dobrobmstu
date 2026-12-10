@@ -49,7 +49,9 @@ public sealed class DirectoryTests
         Assert.Equal("Иванов Иван Иванович", result.GetProperty("fullName").GetString());
         Assert.Equal("student", result.GetProperty("role").GetString());
         Assert.Equal("ИУ5-12/4", result.GetProperty("groupName").GetString());
-        Assert.Equal(4, result.EnumerateObject().Count());
+        Assert.Equal("fullTime", result.GetProperty("studyMode").GetString());
+        Assert.False(result.TryGetProperty("email", out _));
+        Assert.False(result.TryGetProperty("studentIdNumber", out _));
 
         var byId = await client.GetFromJsonAsync<JsonElement>($"{path}?id={studentId}");
         Assert.Equal(result.GetRawText(), Assert.Single(byId.GetProperty("items").EnumerateArray()).GetRawText());

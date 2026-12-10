@@ -9,7 +9,13 @@ import { usePortal } from "@/lib/store/PortalContext";
 
 type ScheduleLoad = { key: string; lessons: Lesson[]; error: boolean };
 
-export function LiveTeacherAgenda({ teacherId, day, week }: { teacherId: string; day: string; week: boolean }) {
+export function LiveTeacherAgenda({ teacherId, day, week, today, onSelectDay }: {
+  teacherId: string;
+  day: string;
+  week: boolean;
+  today?: string;
+  onSelectDay?: (day: string) => void;
+}) {
   const { lang } = usePortal();
   const first = week ? weekStart(day) : day;
   const days = Array.from({ length: week ? 7 : 1 }, (_, index) => addDays(first, index));
@@ -37,8 +43,23 @@ export function LiveTeacherAgenda({ teacherId, day, week }: { teacherId: string;
   return <div className="mt-3 grid gap-3">
     {days.map(date => {
       const lessons = load.lessons.filter(item => item.day === date);
-      return <section key={date} aria-label={dateLabel(date, lang)} className="grid gap-2 border-t border-hairline pt-2">
-        <h3 className="font-semibold">{dateLabel(date, lang)}</h3>
+      const isSelected = week && date === day;
+      const isToday = Boolean(today && date === today);
+      return <section key={date} aria-label={dateLabel(date, lang)} className={`grid gap-2 border-t border-hairline pt-2.5 ${isSelected ? "rounded-2xl bg-selected/35 p-3 ring-1 ring-accent/25 border-t-transparent" : ""}`}>
+        <div className="flex items-center justify-between gap-2">
+          {week && onSelectDay ? (
+            <button type="button" onClick={() => onSelectDay(date)} className="font-semibold text-left text-ink hover:text-accent-text transition-colors cursor-pointer">
+              {dateLabel(date, lang)}
+            </button>
+          ) : (
+            <h3 className="font-semibold">{dateLabel(date, lang)}</h3>
+          )}
+          {isToday && (
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
+              {tr(lang, "Сегодня", "Today")}
+            </span>
+          )}
+        </div>
         {lessons.length === 0 && <p className="text-sm text-ink-muted">{tr(lang, "Занятий нет", "No classes")}</p>}
         {lessons.map(item => <article key={item.id} className="cal-agenda-card kind-lecture rounded-xl px-3 py-2 grid gap-1">
           <strong>{item.title}</strong>

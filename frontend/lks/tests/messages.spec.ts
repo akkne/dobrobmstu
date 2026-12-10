@@ -15,6 +15,7 @@ const student = {
 const threadId = "b89fb572-284e-44af-9499-2b7cc8e7c883";
 
 test("a teacher can find a student by full name and open a confirmed conversation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   let created = false;
   let submissions = 0;
   let receiptReads = 0;
@@ -22,6 +23,7 @@ test("a teacher can find a student by full name and open a confirmed conversatio
   await page.addInitScript(() => {
     sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
   });
+  await page.route("**/api/v1/teachers", route => route.fulfill({ status: 503 }));
   await page.route("**/api/v1/users/me", route => route.fulfill({ json: caller }));
   await page.route("**/api/v1/users/directory?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
@@ -63,21 +65,18 @@ test("a teacher can find a student by full name and open a confirmed conversatio
 
   await page.goto("/teacher");
   await page.getByRole("link", { name: "Мессенджер" }).click();
-  await page.getByRole("button", { name: "Новый диалог" }).click();
-  let dialog = page.getByRole("dialog", { name: "Новый диалог" });
-  await dialog.getByLabel("Поиск по ФИО").fill("ошибка");
-  await expect(dialog.getByRole("alert")).toHaveText("Сервис данных временно недоступен.");
-  await dialog.getByLabel("Поиск по ФИО").fill("Иванов Иван");
-  await expect(dialog.getByRole("button", { name: /Иванов Иван Иванович.*Студент.*ИУ5-12\/4/ })).toBeVisible();
-  await dialog.getByRole("button", { name: "Закрыть" }).click();
+  await page.getByRole("button", { name: "Найти человека" }).click();
+  await page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" }).fill("ошибка");
+  await expect(page.getByRole("alert").filter({ hasText: "Сервис данных временно недоступен" })).toBeVisible();
 
   await page.getByRole("button", { name: /Переключить язык интерфейса/ }).click();
-  await page.getByRole("button", { name: "New conversation" }).click();
-  dialog = page.getByRole("dialog", { name: "New conversation" });
-  await dialog.getByLabel("Search by full name").fill("Иванов Иван");
-  await dialog.getByRole("button", { name: /Иванов Иван Иванович.*Student.*ИУ5-12\/4/ }).click();
-  await expect(page.getByRole("heading", { name: student.fullName })).toBeVisible();
-  expect(receiptReads).toBe(2);
+  await page.getByRole("searchbox", { name: "Search users by full name" }).fill("Иванов Иван");
+  await page.getByRole("button", { name: /Иванов Иван Иванович.*Student/ }).click();
+  const profile = page.getByRole("article", { name: student.fullName });
+  await expect(profile.getByText(student.groupName, { exact: true })).toBeVisible();
+  await profile.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByRole("heading", { name: student.fullName, level: 2 })).toBeVisible();
+  await expect.poll(() => receiptReads).toBe(2);
 
   const composer = page.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Здравствуйте!");
@@ -86,10 +85,8 @@ test("a teacher can find a student by full name and open a confirmed conversatio
   await expect(composer).toHaveValue("");
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: student.fullName })).toBeVisible();
-  await page.getByRole("button", { name: "New conversation" }).click();
-  await dialog.getByLabel("Search by full name").fill("Иванов Иван");
-  await dialog.getByRole("button", { name: /Иванов Иван Иванович.*Student/ }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: student.fullName, level: 2 })).toBeVisible();
+  const composerAfterReload = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(composerAfterReload).toBeVisible();
   expect(submissions).toBe(1);
 });

@@ -244,6 +244,7 @@ class ConversationRecord:
     last_preview_en: str
     last_time_ru: str
     last_time_en: str
+    peer: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)

@@ -143,7 +143,7 @@ test.describe("LKS Responsive Layout Verification", () => {
     await expect(backBtn).toBeVisible();
     await backBtn.click();
 
-    const chatSearch = page.getByRole("searchbox", { name: /Поиск по чатам|Search chats/ });
+    const chatSearch = page.getByRole("searchbox", { name: /Поиск по чатам и людям|Search chats and people/ });
     await expect(chatSearch).toBeVisible();
     await expect(input).toBeHidden();
 

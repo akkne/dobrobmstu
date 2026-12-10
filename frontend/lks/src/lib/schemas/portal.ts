@@ -133,12 +133,39 @@ export const ChatMessageSchema = z.object({
   id: z.string().optional(),
   text: LocalizedTextSchema,
   time: z.string(),
+  sentAt: z.string().optional(),
   own: z.boolean().optional(),
   preview: z.string().optional(),
   file: AttachmentSchema.optional(),
   attachmentName: z.string().optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
+
+export const PersonRoleSchema = z.enum(["student", "lead", "teacher", "admin", "service"]);
+export type PersonRole = z.infer<typeof PersonRoleSchema>;
+
+export const StudyModeSchema = z.enum(["fullTime", "partTime", "correspondence"]);
+export type StudyMode = z.infer<typeof StudyModeSchema>;
+
+export const DirectoryPersonSchema = z.object({
+  id: z.string().min(1),
+  fullName: z.string().min(1),
+  displayName: z.string().optional(),
+  role: PersonRoleSchema,
+  groupId: z.string().nullish(),
+  groupName: z.string().nullish(),
+  leadGroupId: z.string().nullish(),
+  studyMode: StudyModeSchema.nullish(),
+  faculty: z.string().nullish(),
+  department: z.string().nullish(),
+  officeRoom: z.string().nullish(),
+  disciplines: z.array(z.string()).optional(),
+  contactEmail: z.string().nullish(),
+  avatar: z.string().nullish(),
+  scheduleTeacherId: z.string().nullish(),
+  bio: LocalizedTextSchema.optional(),
+});
+export type DirectoryPerson = z.infer<typeof DirectoryPersonSchema>;
 
 export const ContactThreadSchema = z.object({
   id: z.string(),
@@ -148,6 +175,7 @@ export const ContactThreadSchema = z.object({
   time: LocalizedTextSchema,
   memberIds: z.array(z.string()).optional(),
   unread: z.boolean(),
+  peer: DirectoryPersonSchema.nullish(),
   messages: z.array(ChatMessageSchema),
 });
 export type ContactThread = z.infer<typeof ContactThreadSchema>;
@@ -277,7 +305,12 @@ export const OfflineStorageSchema = z.object({
     .array(
       z.object({
         id: z.string(),
+        name: LocalizedTextSchema.optional(),
+        initials: LocalizedTextSchema.optional(),
+        preview: LocalizedTextSchema.optional(),
+        time: LocalizedTextSchema.optional(),
         unread: z.boolean(),
+        peer: DirectoryPersonSchema.nullish(),
         messages: z.array(ChatMessageSchema),
       }),
     )

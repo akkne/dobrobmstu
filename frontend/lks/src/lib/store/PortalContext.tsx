@@ -17,8 +17,9 @@ import {
 } from "@/lib/api/portal";
 import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import {
-  conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads, type Recipient,
+  conversationThread, createConversation, markThreadRead, openDirectConversation, postMessage, readHistory, readThreads,
 } from "@/lib/api/messages";
+import { personInitials } from "@/lib/api/people";
 import {
   markTask,
   readEvents,
@@ -42,7 +43,7 @@ import {
 import { isRoomAvailable } from "@/lib/domain/calendar";
 import { computeStudyPlan, type PlanSlot } from "@/lib/domain/planner";
 import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
-import { addDays, weekStart } from "@/lib/i18n/format";
+import { addDays, addYears, weekStart } from "@/lib/i18n/format";
 import {
   OfflineStorageSchema,
   type AssistantHistoryEntry,
@@ -51,6 +52,7 @@ import {
   type CalendarEvent,
   type ContactThread,
   type DemoRole,
+  type DirectoryPerson,
   type GroupOption,
   type GroupPost,
   type GroupsState,
@@ -205,8 +207,8 @@ export interface PortalStateValue {
   deleteEvent: (eventId: string) => void;
   // Messages
   setSelectedContactId: (contactId: string) => void;
-  startConversation: (recipient: Recipient) => Promise<string | null>;
   sendMessage: (contactId: string, text: string, attachment?: Attachment) => Promise<boolean>;
+  startDirectChat: (person: DirectoryPerson) => Promise<string | null>;
   // AI
   askCustomQuestion: (question: string) => Promise<void>;
   // University & Workflows
@@ -388,12 +390,26 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       if (s.group) setGroup(s.group);
       if (s.tasks) setTasks(s.tasks);
       if (s.conversations) {
-        setContacts((prev) =>
-          prev.map((c) => {
-            const match = s.conversations?.find((item) => item.id === c.id);
+        const savedConversations = s.conversations;
+        setContacts((prev) => {
+          const updated = prev.map((c) => {
+            const match = savedConversations.find((item) => item.id === c.id);
             return match ? { ...c, unread: match.unread, messages: match.messages } : c;
-          }),
-        );
+          });
+          const extras: ContactThread[] = savedConversations
+            .filter((item) => !prev.some((c) => c.id === item.id) && item.name)
+            .map((item) => ({
+              id: item.id,
+              name: item.name ?? ["Диалог", "Conversation"],
+              initials: item.initials ?? ["Д", "C"],
+              preview: item.preview ?? ["Новый диалог", "New conversation"],
+              time: item.time ?? ["Сейчас", "Now"],
+              unread: item.unread,
+              peer: item.peer ?? null,
+              messages: item.messages,
+            }));
+          return [...extras, ...updated];
+        });
       }
       if (s.contact) setSelectedContactId(s.contact);
       if (s.placed) setPlacedRaw(s.placed);
@@ -468,7 +484,16 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         contact: selectedContactId,
         placed: placedRaw,
         tasks,
-        conversations: contacts.map(({ id, unread, messages }) => ({ id, unread, messages })),
+        conversations: contacts.map(({ id, name, initials, preview, time, unread, peer, messages }) => ({
+          id,
+          name,
+          initials,
+          preview,
+          time,
+          unread,
+          peer: peer ?? null,
+          messages,
+        })),
         role,
         profileInfo,
         plannerPrefs,
@@ -902,7 +927,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     (offset: number) => {
       const target =
         view === "year"
-          ? `${Number(day.slice(0, 4)) + offset}${day.slice(4)}`
+          ? addYears(day, offset)
           : view === "month"
             ? (() => {
                 const d = new Date(`${day}T12:00:00Z`);
@@ -1122,24 +1147,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authMode, canStartConversation, runWorkspace]);
 
-  const startConversation = useCallback(async (recipient: Recipient): Promise<string | null> => {
-    if (authMode !== "live" || !canStartConversation || !messengerActor) return null;
-    const existing = contacts.find((thread) => thread.memberIds?.length === 2 && thread.memberIds.includes(recipient.id));
-    if (existing) {
-      setSelectedContactId(existing.id);
-      return existing.id;
-    }
-
-    let started: string | null = null;
-    await runWorkspace("threads", (options) => createConversation(recipient.id, options), (threadId) => {
-      const thread = conversationThread(threadId, [messengerActor, recipient.id], [recipient.fullName]);
-      setContacts((items) => items.some((item) => item.id === threadId) ? items : [thread, ...items]);
-      setSelectedContactId(threadId);
-      started = threadId;
-    });
-    return started;
-  }, [authMode, canStartConversation, contacts, messengerActor, runWorkspace]);
-
   const sendMessage = useCallback(
     async (contactId: string, text: string, attachment?: Attachment) => {
       if (authMode === "live") {
@@ -1170,12 +1177,15 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...c,
                 unread: false,
+                preview: [preview, preview],
+                time: [time, time],
                 messages: [
                   ...c.messages,
                   {
                     id: `msg-${Date.now()}`,
                     text,
                     time,
+                    sentAt: new Date().toISOString(),
                     own: true,
                     preview,
                     file: attachment,
@@ -1189,6 +1199,72 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       return true;
     },
     [authMode, runWorkspace, lang, announce],
+  );
+
+  const startDirectChat = useCallback(
+    async (person: DirectoryPerson): Promise<string | null> => {
+      if (authMode === "live") {
+        if (!messengerActor || person.id.startsWith("catalog:")) return null;
+        if (canStartConversation) {
+          const existing = contacts.find((thread) =>
+            thread.memberIds?.length === 2 && thread.memberIds.includes(person.id));
+          if (existing) {
+            setSelectedContactId(existing.id);
+            return existing.id;
+          }
+          let started: string | null = null;
+          await runWorkspace("threads", (options) => createConversation(person.id, options), (threadId) => {
+            const thread = conversationThread(threadId, [messengerActor, person.id], [person]);
+            setContacts((items) => items.some((item) => item.id === threadId) ? items : [thread, ...items]);
+            setSelectedContactId(threadId);
+            started = threadId;
+          });
+          return started;
+        }
+        let createdId: string | null = null;
+        const ok = await runWorkspace(
+          "threads",
+          (options) => openDirectConversation(person, options),
+          (thread) => {
+            createdId = thread.id;
+            setContacts((prev) => {
+              const existing = prev.find((c) => c.id === thread.id);
+              if (existing) {
+                return prev.map((c) =>
+                  c.id === thread.id ? { ...thread, messages: existing.messages } : c,
+                );
+              }
+              return [thread, ...prev];
+            });
+            setSelectedContactId(thread.id);
+          },
+        );
+        return ok ? createdId : null;
+      }
+
+      const existing = contacts.find((c) => c.peer?.id === person.id || c.id === person.id);
+      if (existing) {
+        setSelectedContactId(existing.id);
+        return existing.id;
+      }
+
+      const id = `dm-${person.id}`;
+      const initials = personInitials(person.fullName);
+      const newThread: ContactThread = {
+        id,
+        name: [person.fullName, person.fullName],
+        initials: [initials, initials],
+        preview: ["Новый диалог", "New conversation"],
+        time: ["Сейчас", "Now"],
+        unread: false,
+        peer: person,
+        messages: [],
+      };
+      setContacts((prev) => [newThread, ...prev]);
+      setSelectedContactId(id);
+      return id;
+    },
+    [authMode, canStartConversation, messengerActor, runWorkspace, contacts],
   );
 
   const askCustomQuestion = useCallback(
@@ -1768,8 +1844,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     addEvent,
     deleteEvent,
     setSelectedContactId: selectContact,
-    startConversation,
     sendMessage,
+    startDirectChat,
     askCustomQuestion,
     setBookingFilter,
     submitBookingRequest,
