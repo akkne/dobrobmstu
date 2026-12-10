@@ -1,8 +1,8 @@
-# Ollama / qwen3.5:4b
+# Ollama / qwen3.5:4b-q4_K_M
 
-Статус: планируется (первый кандидат; реальный артефакт на RTX 3060 пока не проверен). Дата сверки документации: 2026-12-09. Задача — RU/EN классификация вопроса в типизированную операцию чтения, текстовый JSON без файлов. Локальный провайдер Ollama, точный ID `qwen3.5:4b`, сменяемый через конфигурацию. Тег подвижный: версию Ollama, digest из `ollama list` и SHA256 файлов фиксирует оператор при установке. Пока digest целевого артефакта неизвестен, статус не повышается до активной.
+Модель по умолчанию для демостенда — Qwen3.5-4B, GGUF, Q4_K_M. Точный тег `qwen3.5:4b-q4_K_M`. Задача — классификация вопроса на русском или английском в типизированную операцию, текстовый JSON без файлов. При сверке реестра оба тега `4b` и `4b-q4_K_M` указывали на манифест `sha256:d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04`. Тег подвижный. Фактический идентификатор загрузки показывает `ollama list`, а квантование — `ollama show`. [Паспорт модели и проверка демостенда](../../README.md#локальная-модель-ии)
 
-Официальные источники: [модель и лицензия](https://ollama.com/library/qwen3.5:4b), [chat](https://docs.ollama.com/api/chat), [show](https://docs.ollama.com/api-reference/show-model-details), [JSON Schema](https://docs.ollama.com/capabilities/structured-outputs), [Docker/GPU](https://docs.ollama.com/docker), [changelog](https://github.com/ollama/ollama/releases). Лицензия на странице модели — Apache 2.0; проверять лицензию конкретных скачанных артефактов. Название 4b и опубликованные округлённые размеры не заменяют точные runtime-метаданные.
+Официальные источники включают [модель и лицензию Apache 2.0](https://ollama.com/library/qwen3.5:4b-q4_K_M), [chat](https://docs.ollama.com/api/chat), [show](https://docs.ollama.com/api-reference/show-model-details), [JSON Schema](https://docs.ollama.com/capabilities/structured-outputs), [Docker/GPU](https://docs.ollama.com/docker) и [журнал выпусков](https://github.com/ollama/ollama/releases). Проверяйте лицензию конкретных скачанных артефактов. Точные значения числа параметров берутся из метаданных модели и проектора.
 
 [Адаптер](../../backend/ai_call_service/src/ai_call_service/infrastructure/ollama.py) · [Основной контракт](../../backend/ai_call_service/src/ai_call_service/infrastructure/ollama.api.md).
 
