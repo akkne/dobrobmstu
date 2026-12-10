@@ -47,7 +47,7 @@ class SsoSessions:
                 raise ServiceError("unauthorized", 401)
             response.raise_for_status()
             profile = Profile.model_validate(response.json())
-            if profile.disabled or profile.role not in {"student", "teacher", "admin"}:
+            if profile.disabled or profile.role not in {"student", "teacher", "lead", "admin"}:
                 raise ServiceError("unauthorized", 401)
             return UUID(profile.id)
         except (httpx.HTTPError, ValidationError, ValueError):

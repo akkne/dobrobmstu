@@ -82,7 +82,7 @@ func (s identity) read(r *http.Request) (p contracts.Profile, err error) {
 		return p, unavailable
 	}
 	id, ok := uuid(user.ID)
-	if !ok || strings.TrimSpace(user.DisplayName) == "" || (user.Role != "teacher" && user.Role != "student" && user.Role != "admin") {
+	if !ok || strings.TrimSpace(user.DisplayName) == "" || (user.Role != "teacher" && user.Role != "student" && user.Role != "lead" && user.Role != "admin") {
 		return p, unavailable
 	}
 	if user.Disabled {

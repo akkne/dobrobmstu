@@ -7,6 +7,7 @@ import { PrimaryPill, RoundButton } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
+import { readAttachment } from "@/lib/api/messages";
 import { TODAY } from "@/lib/domain/demo-data";
 import { decodeBase64Bytes, downloadBlob } from "@/lib/domain/exchange";
 import { tr, word } from "@/lib/i18n/dictionaries";
@@ -30,6 +31,7 @@ export function MessagesView() {
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [fileError, setFileError] = useState("");
+  const [sending, setSending] = useState(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -69,16 +71,19 @@ export function MessagesView() {
     reader.readAsDataURL(file);
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeContact) return;
+    if (!activeContact || sending) return;
     const text = draft.trim();
     if (!text && !attachment) return;
-    sendMessage(activeContact.id, text, attachment ?? undefined);
-    setDraft("");
-    setAttachment(null);
-    setFileError("");
-    if (fileRef.current) fileRef.current.value = "";
+    setSending(true);
+    try {
+      if (!await sendMessage(activeContact.id, text, attachment ?? undefined)) return;
+      setDraft("");
+      setAttachment(null);
+      setFileError("");
+      if (fileRef.current) fileRef.current.value = "";
+    } finally { setSending(false); }
   };
 
   const unreadTotal = contacts.filter((c) => c.unread).length;
@@ -219,23 +224,20 @@ export function MessagesView() {
                     }`}
                   >
                     {body && <p className="wrap-anywhere whitespace-pre-line">{body}</p>}
-                    {msg.file && (
+                    {(msg.file || (msg.id && msg.attachmentName)) && (
                       <button
                         type="button"
                         onClick={() => {
-                          downloadBlob(
-                            msg.file!.name,
-                            decodeBase64Bytes(msg.file!.base64),
-                            "application/octet-stream",
-                          );
-                          announce(
-                            tr(lang, `Файл ${msg.file!.name} загружен`, `Downloaded ${msg.file!.name}`),
-                          );
+                          const file = msg.file ? Promise.resolve(msg.file) : readAttachment(activeContact.id, msg.id!, { lang });
+                          void file.then(({ name, base64 }) => {
+                            downloadBlob(name, decodeBase64Bytes(base64), "application/octet-stream");
+                            announce(tr(lang, `Файл ${name} загружен`, `Downloaded ${name}`));
+                          }).catch(() => announce(tr(lang, "Вложение недоступно.", "Attachment unavailable.")));
                         }}
                         className="glass-inset inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-hover cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="truncate max-w-[180px]">{msg.file.name}</span>
+                        <span className="truncate max-w-[180px]">{msg.file?.name ?? msg.attachmentName}</span>
                       </button>
                     )}
                     <span className="justify-self-end text-[11px] text-ink-muted tabular-nums">
@@ -293,7 +295,7 @@ export function MessagesView() {
                   placeholder={tr(lang, "Написать сообщение...", "Write a message...")}
                   className="glass-inset min-w-0 flex-1 rounded-full px-4 py-2 text-[14px] text-ink"
                 />
-                <PrimaryPill type="submit" disabled={!draft.trim() && !attachment}>
+                <PrimaryPill type="submit" disabled={sending || (!draft.trim() && !attachment)}>
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">{tr(lang, "Отправить", "Send")}</span>
                 </PrimaryPill>
