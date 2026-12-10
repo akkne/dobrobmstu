@@ -2,8 +2,8 @@ import { z } from "zod";
 import { apiJson, apiVoid } from "@/lib/api/client";
 import {
   ApiLessonSchema,
-  AssistantActionSchema,
-  AssistantSourceSchema,
+  AssistantReplySchema,
+  type AssistantReply,
   BookingStatusSchema,
   GroupOptionSchema,
   type GroupOption,
@@ -18,12 +18,6 @@ const GroupsListSchema = z.union([
 
 const ScheduleListSchema = z.object({
   items: z.array(ApiLessonSchema),
-});
-
-const AssistantReplySchema = z.object({
-  text: z.string(),
-  sources: z.array(AssistantSourceSchema),
-  action: AssistantActionSchema.nullable().optional(),
 });
 
 const RoomApiSchema = z.object({
@@ -158,7 +152,7 @@ export async function askLiveAssistant(
   groupId: string | null,
   lang: Language,
   signal?: AbortSignal,
-) {
+): Promise<AssistantReply> {
   return apiJson("/api/v1/assistant/questions", AssistantReplySchema, {
     method: "POST",
     body: groupId ? { question, groupId } : { question },

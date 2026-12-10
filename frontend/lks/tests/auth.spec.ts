@@ -313,6 +313,40 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await expect(early).toBeVisible();
 });
 
+test("assistant quick and typed questions use the gateway and localize service errors", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem(
+    "burmalstu.sso.v1", JSON.stringify({ access: "test-access" }),
+  ));
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
+  await page.route("**/api/v1/groups", route => route.fulfill({ json: [] }));
+  const answer = createDeferred();
+  await page.route("**/api/v1/assistant/questions", async (route) => {
+    if (route.request().headers()["accept-language"] === "ru") {
+      expect(route.request().postDataJSON()).toEqual({ question: "Когда у меня ближайшая пара?" });
+      await answer.promise;
+      return route.fulfill({ json: { text: "Ответ из API", sources: [], action: null } });
+    }
+    expect(route.request().postDataJSON()).toEqual({ question: "Who teaches my next class?" });
+    return route.fulfill({ status: 503, json: { code: "model_unavailable", message: "Model down" } });
+  });
+
+  await page.goto("/ai");
+  const quickQuestion = page.getByRole("button", { name: "Когда у меня ближайшая пара?" });
+  await quickQuestion.click();
+  await expect(quickQuestion).toBeDisabled();
+  await expect(page.getByText("Помощник готовит ответ...")).toBeVisible();
+  answer.resolve();
+  await expect(page.getByText("Ответ из API")).toBeVisible();
+
+  await switchLanguage(page, "en");
+  await page.getByRole("textbox", { name: "Ask the assistant" }).fill("Who teaches my next class?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const error = page.getByRole("alert").filter({ hasText: "The model is temporarily unavailable." });
+  await expect(error).toBeVisible();
+  await switchLanguage(page, "ru");
+  await expect(page.getByText("Модель временно недоступна.")).toBeVisible();
+});
+
 test("sign-out and account switch isolate schedule and AI history and discard late responses", async ({ page, baseURL }) => {
   let activeAccount: "A" | "B" = "A";
   let logoutCalled = false;
