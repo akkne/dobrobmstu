@@ -161,6 +161,20 @@ def compose_environment() -> dict[str, str]:
     }
 
 
+def require_docker_engine() -> None:
+    try:
+        subprocess.run(
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            check=True,
+            timeout=15,
+            stdout=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(
+            "Docker Engine недоступен. Проверьте docker context show и docker info."
+        ) from error
+
+
 def compose_command(env_file: Path, layers: tuple[str, ...]) -> list[str]:
     command = [
         "docker",
@@ -261,6 +275,7 @@ def ensure_account(
 
 
 def start(env: dict[str, str]) -> None:
+    require_docker_engine()
     prepare_schedule(env)
     compose("config", "--quiet")
     print(f"Запускаем Ollama и проверяем наличие модели {env['LLM_MODEL']}.")

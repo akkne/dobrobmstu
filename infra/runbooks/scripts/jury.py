@@ -329,10 +329,16 @@ def main() -> None:
     if options.args:
         parser.error("Дополнительные аргументы поддерживает только команда demo.")
 
+    # Verify the bundled data before contacting Docker or changing restore state.
+    manifest = load_snapshot() if options.action == "start" else None
+    demo.require_docker_engine()
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
     with (RUNTIME / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if options.action == "build":
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("Уже выполняется другая команда стенда жюри.") from error
+        if manifest is None:
             stack = snapshot_stack({})
             stack.compose("build")
             services = stack.config["services"]
@@ -344,7 +350,6 @@ def main() -> None:
             if external:
                 stack.compose("pull", *external)
             return
-        m = load_snapshot()
         for name in ("schedule", "library"):
             unpack_catalog(name)
         stack = snapshot_stack(telegram_environment())
@@ -397,7 +402,7 @@ def main() -> None:
                 )
         else:
             mark("restoring", [])
-            stack.restore(m)
+            stack.restore(manifest)
             volumes = subprocess.check_output(
                 [
                     "docker",
