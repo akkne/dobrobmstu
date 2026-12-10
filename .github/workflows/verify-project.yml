@@ -92,6 +92,13 @@ jobs:
             dotnet build "$solution" --no-restore
             dotnet test "$solution" --no-build
           done
+      - name: Verify Library Service
+        run: |
+          solution=backend/library_service/LibraryService.slnx
+          dotnet restore "$solution"
+          dotnet format "$solution" --no-restore --verify-no-changes
+          dotnet build "$solution" --no-restore
+          dotnet test "$solution" --no-build
       - name: Verify Support Service with PostgreSQL
         run: |
           export SUPPORT_TEST_DATABASE="$CI_PG"
