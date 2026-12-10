@@ -9,6 +9,7 @@ test("university gives the campus map a full row above booking and faculty", asy
   const booking = page.getByRole("button", { name: /Бронирование аудиторий/ });
   const faculty = page.getByRole("button", { name: /Преподаватели: Преподаватели и их занятия/ });
   await expect(map).toBeVisible();
+  await expect(map).toHaveText("Карта кампусаКорпуса и ориентиры");
   const mapBox = (await map.boundingBox())!;
   const bookingBox = (await booking.boundingBox())!;
   const facultyBox = (await faculty.boundingBox())!;
@@ -22,8 +23,14 @@ test("university gives the campus map a full row above booking and faculty", asy
     expect(bookingBox.y).toBeCloseTo(facultyBox.y, 0);
     expect(bookingBox.width).toBeCloseTo(facultyBox.width, 0);
   }
+  await map.click();
+  await expect(page).toHaveURL(/\/navigation$/);
+  await expect(page.getByRole("heading", { name: "Навигация по кампусу" })).toBeVisible();
+  await page.goBack();
   await switchLanguage(page, "en");
-  await page.getByRole("button", { name: /Campus map: Buildings and landmarks/ }).click();
+  const englishMap = page.getByRole("button", { name: /Campus map: Buildings and landmarks/ });
+  await expect(englishMap).toHaveText("Campus mapBuildings and landmarks");
+  await englishMap.click();
   await expect(page).toHaveURL(/\/navigation$/);
   await expect(page.getByRole("heading", { name: "Campus navigation" })).toBeVisible();
 });

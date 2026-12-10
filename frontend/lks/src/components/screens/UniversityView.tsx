@@ -10,7 +10,6 @@ import {
   ChevronRight,
   GraduationCap,
   Map as MapIcon,
-  MapPin,
   Newspaper,
   QrCode,
   Search,
@@ -103,7 +102,7 @@ export function UniversityView() {
             `${campusMapWidget.title[0]}: ${campusMapWidget.description[0]}`,
             `${campusMapWidget.title[1]}: ${campusMapWidget.description[1]}`,
           )}
-          className="group overview-reveal grid w-full grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3.5 gap-y-4 bg-linear-to-br from-glass-strong to-accent-soft/55 p-[clamp(18px,2.4vw,30px)] sm:min-h-36 lg:gap-x-6"
+          className="group overview-reveal grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 bg-linear-to-br from-glass-strong to-accent-soft/55 p-[clamp(18px,2.4vw,30px)] sm:min-h-36 lg:gap-x-6"
         >
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 sm:size-16">
             <WidgetIcon icon={campusMapWidget.icon} large />
@@ -116,24 +115,8 @@ export function UniversityView() {
               {word(lang, campusMapWidget.description)}
             </span>
           </span>
-          <span className="col-start-3 row-start-1 grid size-9 lg:col-start-4 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text transition-colors group-hover:bg-accent-cta group-hover:text-accent-cta-ink sm:size-10">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text transition-colors group-hover:bg-accent-cta group-hover:text-accent-cta-ink sm:size-10">
             <ArrowUpRight className="size-[18px]" aria-hidden="true" />
-          </span>
-
-          <span className="col-span-full row-start-2 flex flex-wrap gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:justify-end">
-            {[
-              tr(lang, "Главный корпус", "Main building"),
-              tr(lang, "Учебный корпус", "Academic building"),
-              tr(lang, "Главный вход", "Main entrance"),
-            ].map((landmark) => (
-              <span
-                key={landmark}
-                className="glass-inset inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-ink-secondary"
-              >
-                <MapPin className="size-3 text-accent" aria-hidden="true" />
-                {landmark}
-              </span>
-            ))}
           </span>
         </InteractiveCard>
       )}
