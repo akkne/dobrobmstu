@@ -20,7 +20,13 @@ internal static class NewsOverview
                 Current = g.Count(x => x.PublishedAt >= from && x.PublishedAt < now),
                 Previous = g.Count(x => x.PublishedAt >= previousFrom && x.PublishedAt < from)
             }).SingleOrDefaultAsync(ct);
-        return Results.Ok(new { updatedAt = now, drafts = overview?.Drafts ?? 0, published = overview?.Published ?? 0,
-            current = overview?.Current ?? 0, previous = overview?.Previous ?? 0 });
+        return Results.Ok(new
+        {
+            updatedAt = now,
+            drafts = overview?.Drafts ?? 0,
+            published = overview?.Published ?? 0,
+            current = overview?.Current ?? 0,
+            previous = overview?.Previous ?? 0
+        });
     }
 }
