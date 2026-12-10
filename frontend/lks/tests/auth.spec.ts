@@ -149,7 +149,7 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
     window.sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access", refresh: "test-refresh" }));
   });
   await page.route("**/api/v1/users/me", route => route.fulfill({ json: account }));
-  await page.route("**/api/v1/groups", route => route.fulfill({ json: [
+  await page.route((url) => url.pathname === "/api/v1/groups", (route) => route.fulfill({ json: [
     { id: "group-a", name: "ИУ5-12/4" }, { id: "group-b", name: "ИУ7-31Б" },
   ] }));
   await page.route("**/api/v1/academic/me/group", route => route.fulfill({ json: { selectedGroupId: "group-b" } }));
