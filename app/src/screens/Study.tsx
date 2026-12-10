@@ -5,8 +5,8 @@ import {
 } from "../api/contracts";
 import { asPortalTask, readWorkTasks } from "../api/workload";
 import {
-  addDays, dateShort, deadlineRemainingMinutes, formatDuration,
-  formatRemainingTime,
+  addDays, dateShort,
+
   today, validInterval, weekStart,
 } from "../dates";
 import { loadSchedule, useSchedule } from "../schedule";
@@ -31,46 +31,6 @@ export function PickGroup() {
   const { navigate } = usePortal();
   const { t } = useSettings();
   return <Button label={t("Выбрать учебную группу", "Select a study group")} onPress={() => navigate({ name: "groups" })} />;
-}
-
-export function Overview() {
-  const { api, t } = useSettings();
-  const { group, user, navigate } = usePortal();
-  const day = today();
-  const lessons = useSchedule(api, group, day, addDays(day, 7));
-  const tasks = useResource(() => readWorkTasks(api).then((list) => list.map(asPortalTask).filter((item) => !item.done)), api.lang);
-  return <Page>
-    <View style={{ gap: 5 }}>
-      <Label kind="title">{user.displayName}</Label>
-      <Label kind="muted">{[group, dateShort(day, api.lang)].filter(Boolean).join(" · ")}</Label>
-    </View>
-    <Card title={t("Ближайшие занятия", "Upcoming classes")}>
-      {group ? <Data resource={lessons} empty={t("На ближайшую неделю занятий нет", "No classes in the next week")}>
-        {(list) => list.slice(0, 4).map((item) => <LessonRow key={item.id} lesson={item} />)}
-      </Data> : <PickGroup />}
-      <Button label={t("Открыть календарь", "Open calendar")} onPress={() => navigate({ name: "calendar" })} />
-    </Card>
-    <Card title={t("Учебный план", "Study plan")}>
-      <Data resource={tasks}>{(list) => <>
-        <Label kind="metric">{formatDuration(list.reduce((total, item) => total + item.minutes, 0), api.lang)}</Label>
-        {list.slice(0, 3).map((item) => <Entry key={item.id} title={item.title}
-          detail={item.dueDate ? `${dateShort(item.dueDate.slice(0, 10), api.lang)} · ${formatRemainingTime(deadlineRemainingMinutes(item.dueDate, new Date()) ?? 0, api.lang)}` : undefined}
-          onPress={() => navigate({ name: "task", task: item })} />)}
-      </>}</Data>
-      <Row>
-        <Button label={t("Задачи", "Tasks")} onPress={() => navigate({ name: "tasks" })} />
-        <Button label={t("Планировщик", "Planner")} onPress={() => navigate({ name: "planner" })} />
-        <Button label={t("Заметки", "Notes")} onPress={() => navigate({ name: "notes" })} />
-      </Row>
-    </Card>
-    <Card title={t("Входящие", "Inbox")}>
-      <Entry title={t("Уведомления", "Notifications")} onPress={() => navigate({ name: "notifications" })} />
-      <Entry title={t("Мессенджер", "Messages")} onPress={() => navigate({ name: "messages" })} />
-      <Entry title={t("Обращения", "Support tickets")} onPress={() => navigate({ name: "tickets" })} />
-      {user.role === "teacher" && <Entry title={t("Мои заявки", "My requests")} onPress={() => navigate({ name: "requests" })} />}
-      {user.role === "lead" && <Entry title={t("Старосте", "Group representative")} onPress={() => navigate({ name: "lead" })} />}
-    </Card>
-  </Page>;
 }
 
 export function EventForm({ initial, groupEvent }: { initial: string; groupEvent?: boolean }) {

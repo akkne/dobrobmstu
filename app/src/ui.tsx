@@ -38,10 +38,15 @@ export function Page({ children, scrollRef, onContentSizeChange }: {
     onContentSizeChange={onContentSizeChange} contentContainerStyle={styles.page}>{children}</ScrollView>;
 }
 
-export function Card({ children, title }: { children: ReactNode; title?: string }) {
+export function Card({ children, title, icon: Icon }: { children: ReactNode; title?: string; icon?: LucideIcon }) {
   const p = usePalette();
   return <View style={[styles.card, { backgroundColor: p.glass, borderColor: p.edge }]}>
-    {title && <Label kind="heading">{title}</Label>}
+    {title && <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {Icon && <View style={{ borderRadius: 12, padding: 8, backgroundColor: p.selected }}>
+        <Icon size={18} color={p.accent} accessible={false} />
+      </View>}
+      <View style={{ flex: 1 }}><Label kind="heading">{title}</Label></View>
+    </View>}
     {children}
   </View>;
 }

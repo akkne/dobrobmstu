@@ -25,7 +25,8 @@ import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
 import { Calendar, EventEditor } from "./screens/Calendar";
 import { today } from "./dates";
-import { EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
+import { Overview } from "./screens/Overview";
+import { EventForm, LessonDetail, Retakes, Study } from "./screens/Study";
 import { BookingForm, Requests, RoomDetail, Rooms, ScanQr, TeacherDetail, Teachers, Teams, University } from "./screens/University";
 import { PortalContext, SettingsContext, errorText, usePortal, useResource, useSettings, type Settings as AppSettings } from "./state";
 import { Button, Card, Data, Entry, ErrorState, Label, Page, PaletteContext, palettes, usePalette } from "./ui";
@@ -299,7 +300,7 @@ function ScreenContent({ route, selectCalendar, feed, pushError, history, addRep
   route: Route; feed: NoticeFeed; pushError: unknown; history: AssistantTurn[]; addReply: (turn: AssistantTurn) => void;
 }) {
   switch (route.name) {
-    case "overview": return <Overview />;
+    case "overview": return <Overview feed={feed} />;
     case "portalPages": return <PortalPages />;
     case "calendar": return <Calendar day={route.day ?? today()} mode={route.mode ?? (route.day ? "day" : "week")} select={selectCalendar} />;
     case "study": return <Study />;
