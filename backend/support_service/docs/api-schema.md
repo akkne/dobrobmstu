@@ -34,7 +34,7 @@
 
 | Метод и путь | Вход | Результат |
 | --- | --- | --- |
-| `GET /staff/work` | `view` = attention, all, mine, unassigned, overdue, access или awaiting_reply. Необязательные `status`, `service`, `priority`, `search`, `from`, `to`, `offset`, `limit` | 200 `{items,total,nextOffset,updatedAt}`. Период относится к поступлению в очередь. Поиск по UUID обращения или связанной карточки, части контакта, места, корпуса или темы |
+| `GET /staff/work` | `view` = attention, all, open, mine, unassigned, overdue, access или awaiting_reply. Необязательные `status`, `service`, `priority`, `search`, `from`, `to`, `offset`, `limit` | 200 `{items,total,nextOffset,updatedAt}`. Период относится к поступлению в очередь. Поиск по UUID обращения или связанной карточки, части контакта, места, корпуса или темы |
 | `GET /staff/overview` | `days` = 1 (по умолчанию), 7 или 30 | 200, рабочие счётчики сейчас и два смежных одинаковых периода. [Определения](metrics.md#рабочая-очередь) |
 | `GET /staff/work/{id}` | Необязательный `before` с ревизией | 200 `{ticket,history,beforeRevision}`, до 100 событий в хронологическом порядке |
 | `POST /staff/work/{id}` | `Idempotency-Key` как UUID, JSON с `revision`, `action` и параметрами действия | 200, обновлённая карточка и последние события. Устаревшая ревизия даёт `409 work_conflict` |

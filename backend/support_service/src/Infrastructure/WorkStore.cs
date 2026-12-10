@@ -29,6 +29,7 @@ internal sealed class WorkStore(SupportDb db) : IWorkStore
         var resolutionCutoff = filter.Now.AddHours(-WorkRules.ResolutionHours);
         query = filter.View switch
         {
+            "open" => open,
             "attention" => open.Where(x => x.WorkStatus != WorkRules.Waiting || x.FirstReplyAt == null ||
                 (x.DecidedAt ?? x.CreatedAt) < resolutionCutoff),
             "mine" => open.Where(x => x.AssigneeId == filter.ActorId),

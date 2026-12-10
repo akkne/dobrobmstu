@@ -11,7 +11,7 @@ internal sealed class WorkService(IWorkStore store, TimeProvider clock)
     {
         view ??= "attention";
         search = search?.Trim();
-        if (view is not ("all" or "attention" or "mine" or "unassigned" or "overdue" or "access" or "awaiting_reply") ||
+        if (view is not ("all" or "open" or "attention" or "mine" or "unassigned" or "overdue" or "access" or "awaiting_reply") ||
             service is not null && !SupportRules.IsService(service) || status is not null && !WorkRules.IsStatus(status) ||
             priority is not null && !WorkRules.IsPriority(priority) || search is { Length: > 254 } ||
             offset < 0 || limit is < 1 or > 100 || from >= to)
