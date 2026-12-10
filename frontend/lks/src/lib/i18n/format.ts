@@ -25,8 +25,22 @@ export function addMonths(day: string, offset: number): string {
   return isoFromDate(d);
 }
 
+export function addYears(day: string, offset: number): string {
+  const parts = day.split("-").map(Number);
+  const year = (parts[0] ?? 2026) + offset;
+  const month = parts[1] ?? 1;
+  const dom = parts[2] ?? 1;
+  const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const clamped = Math.min(dom, maxDay);
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(clamped).padStart(2, "0")}`;
+}
+
 export function weekStart(day: string): string {
   return addDays(day, -((fromDay(day).getUTCDay() + 6) % 7));
+}
+
+export function sameWeek(a: string, b: string): boolean {
+  return weekStart(a) === weekStart(b);
 }
 
 export function monthStart(day: string): string {

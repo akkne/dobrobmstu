@@ -20,6 +20,7 @@ import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
+import { localDate } from "@/lib/domain/personal-calendar";
 import { TODAY } from "@/lib/domain/demo-data";
 import { TICKET_STATUS, tr, word, WORKFLOW_STATUS } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay } from "@/lib/i18n/format";
@@ -30,6 +31,8 @@ export function OverviewView() {
   const router = useRouter();
   const {
     lang,
+    authMode,
+    ssoUser,
     displayName,
     lessons,
     pendingTasks,
@@ -43,6 +46,7 @@ export function OverviewView() {
     bookings,
     tickets,
   } = usePortal();
+  const today = authMode === "live" && ssoUser ? localDate(new Date()) : TODAY;
 
   const [contactQuery, setContactQuery] = useState("");
 
@@ -98,7 +102,7 @@ export function OverviewView() {
       <PageHeader
         title={tr(lang, `Привет, ${displayName}!`, `Hi, ${displayName}!`)}
         subtitle={[
-          capitalize(formatDay(TODAY, lang, { weekday: "long", day: "numeric", month: "long" })),
+          capitalize(formatDay(today, lang, { weekday: "long", day: "numeric", month: "long" })),
           selectedGroupName,
         ].filter(Boolean).join(" · ")}
         actions={

@@ -113,9 +113,20 @@ export function CalendarView() {
 
   const isWeek = view === "week";
   const wStart = weekStart(day);
-  const columns = isWeek
-    ? Array.from({ length: 7 }, (_, idx) => addDays(wStart, idx))
-    : [day];
+  const weekDays = Array.from({ length: 7 }, (_, idx) => addDays(wStart, idx));
+  const columns = isWeek ? weekDays : [day];
+
+  const handleSelectDay = (nextDay: string, nextView?: typeof view) => {
+    if (live) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("date")) {
+        url.searchParams.delete("date");
+        window.history.replaceState(window.history.state, "", url);
+      }
+    }
+    selectDay(nextDay);
+    if (nextView) setView(nextView);
+  };
 
   const handleEventClick = (item: CalendarTimelineItem) => {
     if (item.action === "lesson") {
@@ -325,13 +336,7 @@ export function CalendarView() {
                 onChange={(e) => {
                   const next = e.target.value;
                   if (validDate(next)) {
-                    if (live) {
-                      const url = new URL(window.location.href);
-                      url.searchParams.delete("date");
-                      window.history.replaceState(window.history.state, "", url);
-                    }
-                    selectDay(next);
-                    if (view !== "day") setView("day");
+                    handleSelectDay(next, view !== "day" ? "day" : undefined);
                   }
                 }}
                 className="glass-inset min-h-[38px] w-full sm:w-auto rounded-[12px] px-3 py-1.5 text-[14px] text-ink tabular-num"
@@ -347,14 +352,7 @@ export function CalendarView() {
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </RoundButton>
-              <GlassPill onClick={() => {
-                if (live) {
-                  const url = new URL(window.location.href);
-                  url.searchParams.delete("date");
-                  window.history.replaceState(window.history.state, "", url);
-                }
-                selectDay(today);
-              }}>
+              <GlassPill onClick={() => handleSelectDay(today)}>
                 {tr(lang, "Сегодня", "Today")}
               </GlassPill>
               <RoundButton
@@ -379,19 +377,90 @@ export function CalendarView() {
             />
           </div>
 
+          {(view === "day" || view === "week") && (
+            <div
+              role="group"
+              aria-label={tr(lang, "Быстрый выбор дня недели", "Quick weekday selector")}
+              className="mt-3 grid grid-cols-7 gap-1 rounded-[16px] border border-hairline bg-inset/60 p-1"
+            >
+              {weekDays.map((wd) => {
+                const isSelected = wd === day;
+                const isToday = wd === today;
+                const hasItems =
+                  !live &&
+                  computeCalendarEventsForDay({
+                    day: wd,
+                    lessons,
+                    events,
+                    retakes,
+                    placed,
+                    group,
+                  }).length > 0;
+                return (
+                  <button
+                    key={wd}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-current={isToday ? "date" : undefined}
+                    aria-label={formatDay(wd, lang, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })}
+                    onClick={() => handleSelectDay(wd)}
+                    className={`flex flex-col items-center justify-center gap-0.5 rounded-[12px] py-1.5 text-center transition-all duration-150 cursor-pointer ${
+                      isSelected
+                        ? "bg-accent-cta text-accent-cta-ink shadow-cta"
+                        : isToday
+                          ? "bg-accent-soft/75 text-accent-text ring-1 ring-inset ring-accent"
+                          : "text-ink-secondary hover:bg-selected/55 hover:text-ink"
+                    }`}
+                  >
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.02em] opacity-85">
+                      {capitalize(formatDay(wd, lang, { weekday: "short" })).replace(/\.$/, "")}
+                    </span>
+                    <span className="tabular-num text-[13.5px] font-bold leading-none">
+                      {dayNum(wd)}
+                    </span>
+                    <span className="flex h-1 items-center justify-center" aria-hidden="true">
+                      {hasItems && (
+                        <span
+                          className={`h-1 w-1 rounded-full ${
+                            isSelected ? "bg-accent-cta-ink/90" : "bg-accent"
+                          }`}
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {live && calendarMode === "teacher" && selectedTeacher && (view === "day" || view === "week") ? (
             <LiveTeacherAgenda
               key={`${ssoUser?.id}:${selectedTeacher}`}
               teacherId={selectedTeacher}
               day={day}
               week={view === "week"}
+              today={today}
+              onSelectDay={(d) => handleSelectDay(d, "day")}
             />
           ) : live && calendarMode === "teacher" && teacherLoadError ? (
             <p role="alert" className="p-4 text-danger">{tr(lang, "Не удалось загрузить список преподавателей.", "Could not load instructor schedules.")}</p>
           ) : live && calendarMode === "teacher" && !selectedTeacher ? (
             <p role="status" className="p-4 text-ink-muted">{tr(lang, "В расписании не найдены преподаватели.", "No instructors were found in the schedule.")}</p>
           ) : live && ssoUser && (view === "day" || view === "week") ? (
-            <LiveCalendarAgenda key={ssoUser.id} account={ssoUser.id} day={day} week={view === "week"} groupId={groupOptions.find((option) => option.id === group)?.name ?? group} teachers={teacherOptions} />
+            <LiveCalendarAgenda
+              key={ssoUser.id}
+              account={ssoUser.id}
+              day={day}
+              week={view === "week"}
+              groupId={groupOptions.find((option) => option.id === group)?.name ?? group}
+              teachers={teacherOptions}
+              today={today}
+              onSelectDay={(d) => handleSelectDay(d, "day")}
+            />
           ) : !live && scheduleLoading ? (
             <div
               role="status"
@@ -418,18 +487,25 @@ export function CalendarView() {
               <GlassPill onClick={retrySchedule}>{tr(lang, "Повторить", "Retry")}</GlassPill>
             </div>
           ) : view === "year" ? (
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
               {Array.from({ length: 12 }, (_, idx) => {
                 const mDay = addMonths(`${day.slice(0, 4)}-01-01`, idx);
+                const monthKey = mDay.slice(0, 7);
+                const isSelectedMonth = monthKey === day.slice(0, 7);
+                const isCurrentMonth = monthKey === today.slice(0, 7);
                 return (
                   <button
                     key={mDay}
                     type="button"
-                    onClick={() => {
-                      selectDay(mDay);
-                      setView("month");
-                    }}
-                    className="min-h-[65px] rounded-[12px] border border-hairline p-2 text-center font-medium text-ink hover:bg-selected transition-colors cursor-pointer"
+                    aria-pressed={isSelectedMonth}
+                    onClick={() => handleSelectDay(mDay, "month")}
+                    className={`min-h-[65px] rounded-[12px] border p-2 text-center font-medium transition-colors cursor-pointer ${
+                      isSelectedMonth
+                        ? "border-accent/40 bg-selected font-bold text-accent-text"
+                        : isCurrentMonth
+                          ? "border-accent/40 bg-accent-soft/65 font-semibold text-accent-text"
+                          : "border-hairline text-ink hover:bg-selected/60"
+                    }`}
                   >
                     {capitalize(formatDay(mDay, lang, { month: "long" }))}
                   </button>
@@ -440,22 +516,20 @@ export function CalendarView() {
             <MonthGrid
               anchor={day}
               big
-              onSelectDay={(d) => {
-                selectDay(d);
-                setView("day");
-              }}
+              onSelectDay={(d) => handleSelectDay(d, "day")}
             />
           ) : (
             <>
-              <div
-                style={
-                  {
-                    "--hour-height": "39px",
-                    "--columns": columns.length,
-                  } as React.CSSProperties
-                }
-                className={`mt-3.5 ${isWeek ? "hidden sm:block" : ""}`}
-              >
+              <div className={`mt-3.5 ${isWeek ? "hidden sm:block overflow-x-auto" : ""}`}>
+                <div
+                  style={
+                    {
+                      "--hour-height": "39px",
+                      "--columns": columns.length,
+                    } as React.CSSProperties
+                  }
+                  className={isWeek ? "min-w-[600px]" : ""}
+                >
                 <div
                   style={{
                     gridTemplateColumns: `39px repeat(${columns.length}, minmax(0, 1fr))`,
@@ -464,7 +538,7 @@ export function CalendarView() {
                 >
                   <span className="self-end pb-2 text-[10px] text-ink-muted">UTC+3</span>
                   {columns.map((colDay, colIdx) => {
-                    const isToday = colDay === TODAY;
+                    const isToday = colDay === today;
                     const isSelected = colDay === day;
                     const isWeekend = isWeek && colIdx >= 5;
                     return (
@@ -473,10 +547,7 @@ export function CalendarView() {
                         type="button"
                         aria-label={dateLabel(colDay, lang)}
                         aria-current={isToday ? "date" : undefined}
-                        onClick={() => {
-                          selectDay(colDay);
-                          setView("day");
-                        }}
+                        onClick={() => handleSelectDay(colDay, "day")}
                         className={`grid min-h-[55px] content-center justify-items-center gap-0.5 rounded-t-[12px] text-[11px] font-semibold cursor-pointer ${
                           isSelected
                             ? "bg-selected/60 text-ink"
@@ -531,7 +602,7 @@ export function CalendarView() {
                       placed,
                       group,
                     });
-                    const isToday = colDay === TODAY;
+                    const isToday = colDay === today;
                     const isWeekend = isWeek && colIdx >= 5;
                     return (
                       <div
@@ -556,6 +627,7 @@ export function CalendarView() {
                       </div>
                     );
                   })}
+                </div>
                 </div>
               </div>
 
@@ -639,7 +711,7 @@ export function CalendarView() {
             <PlanPanel />
           )}
           {authMode === "live" && ssoUser && <IntegrationDayEvents key={ssoUser.id} day={day} lang={lang} />}
-          <InteractiveCard rim dotGrid tilt={false} accent="blue" aria-label={tr(lang, "Выбрать дату", "Select date")}>
+          <InteractiveCard as="section" rim dotGrid tilt={false} accent="blue" aria-label={tr(lang, "Выбрать дату", "Select date")}>
             <div className="mb-2 flex items-center gap-2">
               <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text">
                 <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
@@ -649,9 +721,10 @@ export function CalendarView() {
               </span>
             </div>
             <MiniCalendar
+              highlightWeek={view === "week"}
+              onGoToday={() => handleSelectDay(today)}
               onSelectDay={(d) => {
-                selectDay(d);
-                if (view === "month" || view === "year") setView("day");
+                handleSelectDay(d, view === "month" || view === "year" ? "day" : undefined);
               }}
             />
           </InteractiveCard>

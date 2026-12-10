@@ -6,6 +6,7 @@ import { RoundButton } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { computeCalendarEventsForDay } from "@/lib/domain/calendar";
+import { localDate } from "@/lib/domain/personal-calendar";
 import { TODAY } from "@/lib/domain/demo-data";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { addDays, capitalize, clock, formatDay } from "@/lib/i18n/format";
@@ -13,9 +14,10 @@ import { usePortal } from "@/lib/store/PortalContext";
 
 export function OverviewCalendar() {
   const {
-    lang, day, selectDay, setView, lessons, events, retakes, placed, group,
+    lang, authMode, ssoUser, day, selectDay, setView, lessons, events, retakes, placed, group,
     scheduleLoading, scheduleError, retrySchedule, openDialog,
   } = usePortal();
+  const today = authMode === "live" && ssoUser ? localDate(new Date()) : TODAY;
   const dayItems = computeCalendarEventsForDay({ day, lessons, events, retakes, placed, group });
 
   return (
@@ -45,7 +47,7 @@ export function OverviewCalendar() {
           <RoundButton ghost aria-label={tr(lang, "Предыдущий день", "Previous day")} onClick={() => selectDay(addDays(day, -1))}>
             <ChevronLeft className="size-4" aria-hidden="true" />
           </RoundButton>
-          <button type="button" className="btn-glass-pill !min-h-[34px] !px-3 !text-[12px]" onClick={() => selectDay(TODAY)}>
+          <button type="button" className="btn-glass-pill !min-h-[34px] !px-3 !text-[12px]" onClick={() => selectDay(today)}>
             {tr(lang, "Сегодня", "Today")}
           </button>
           <RoundButton ghost aria-label={tr(lang, "Следующий день", "Next day")} onClick={() => selectDay(addDays(day, 1))}>
