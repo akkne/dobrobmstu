@@ -20,7 +20,7 @@ for (const language of ["ru", "en"] as const) {
       route.fulfill({ contentType: "text/plain", body: "Telegram" }),
     );
 
-    await page.goto("/study");
+    await page.goto("/profile");
     if (language === "en") {
       await page.getByRole("button", { name: "Переключить язык" }).click();
     }
@@ -45,14 +45,14 @@ test("sends a linked account to notification settings", async ({ page }) => {
     route.fulfill({ contentType: "text/plain", body: "Notification settings" }),
   );
 
-  await page.goto("/study");
+  await page.goto("/profile");
   await page.getByRole("button", { name: "Привязать Telegram" }).click();
   await expect(page).toHaveURL("/notifications?lang=ru");
 });
 
 test("asks a signed-out user to sign in and retains the task page", async ({ page }) => {
   await page.route(linkPath, (route) => route.fulfill({ status: 401 }));
-  await page.goto("/study");
+  await page.goto("/profile");
   await page.getByRole("button", { name: "Привязать Telegram" }).click();
-  await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Fstudy");
+  await expect(page).toHaveURL("/auth?mode=signin#returnTo=%2Fprofile");
 });

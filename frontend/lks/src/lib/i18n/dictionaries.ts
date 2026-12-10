@@ -71,6 +71,7 @@ export const SCREEN_TITLES: Record<string, [string, string]> = {
   overview: ["Главная", "Home"],
   calendar: ["Календарь", "Calendar"],
   study: ["Учёба", "Study"],
+  curriculum: ["Учебный план", "Curriculum"],
   lesson: ["Учёба", "Study"],
   ai: ["AI", "AI"],
   messages: ["Мессенджер", "Messages"],

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { Download, Paperclip, Search, Send, X } from "lucide-react";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { PrimaryPill, RoundButton } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { readAttachment } from "@/lib/api/messages";
@@ -78,12 +79,14 @@ export function MessagesView() {
     if (!text && !attachment) return;
     setSending(true);
     try {
-      if (!await sendMessage(activeContact.id, text, attachment ?? undefined)) return;
+      if (!(await sendMessage(activeContact.id, text, attachment ?? undefined))) return;
       setDraft("");
       setAttachment(null);
       setFileError("");
       if (fileRef.current) fileRef.current.value = "";
-    } finally { setSending(false); }
+    } finally {
+      setSending(false);
+    }
   };
 
   const unreadTotal = contacts.filter((c) => c.unread).length;
@@ -101,96 +104,16 @@ export function MessagesView() {
         }
       />
 
-      <GlassPanel
+      <InteractiveCard
         padded={false}
-        interactive={false}
-        className="grid grid-cols-1 md:grid-cols-[minmax(240px,30%)_1fr] overflow-hidden min-h-[540px]"
+        rim
+        tilt={false}
+        accent="amber"
+        className="overview-reveal grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] overflow-hidden min-h-[540px] md:h-[calc(100dvh-215px)]"
       >
-        <aside className="flex flex-col min-w-0 border-b md:border-b-0 md:border-r border-hairline">
-          <div className="p-3 border-b border-hairline">
-            <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
-              <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-              <label className="sr-only" htmlFor="burmalstu-chat-search">
-                {tr(lang, "Поиск по чатам", "Search chats")}
-              </label>
-              <input
-                id="burmalstu-chat-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={tr(lang, "Поиск", "Search")}
-                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid divide-y divide-hairline overflow-y-auto max-h-[300px] md:max-h-[560px]">
-            {filteredContacts.length === 0 ? (
-              <div className="p-3">
-                <StateBlock
-                  variant="empty"
-                  message={tr(lang, "Диалоги не найдены", "No conversations found")}
-                />
-              </div>
-            ) : (
-              filteredContacts.map((contact) => {
-                const selected = contact.id === activeContact?.id;
-                const lastMsg = contact.messages[contact.messages.length - 1];
-                const previewText = lastMsg
-                  ? lastMsg.preview || word(lang, lastMsg.text)
-                  : word(lang, contact.preview);
-                const lastTime = lastMsg?.time ?? word(lang, contact.time);
-
-                return (
-                  <button
-                    key={contact.id}
-                    type="button"
-                    aria-current={selected ? "true" : undefined}
-                    onClick={() => setSelectedContactId(contact.id)}
-                    className={`relative flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
-                      selected
-                        ? "bg-selected"
-                        : contact.unread
-                          ? "bg-selected/35 hover:bg-hover"
-                          : "hover:bg-hover"
-                    }`}
-                  >
-                    {selected && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
-                      />
-                    )}
-                    <UserAvatar name={word(lang, contact.initials)} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="truncate text-[14px] font-semibold text-ink">
-                          {word(lang, contact.name)}
-                        </strong>
-                        <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">
-                          {lastTime}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 mt-0.5">
-                        <p className="truncate text-[12px] text-ink-muted">{previewText}</p>
-                        {contact.unread && (
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full bg-accent"
-                            aria-label={tr(lang, "Непрочитано", "Unread")}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </aside>
-
         {activeContact ? (
-          <div className="flex flex-col min-w-0">
-            <header className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
+          <div className="flex flex-col min-w-0 min-h-0">
+            <header className="shrink-0 flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <UserAvatar name={word(lang, activeContact.initials)} />
                 <div className="min-w-0">
@@ -206,21 +129,24 @@ export function MessagesView() {
 
             <div
               ref={streamRef}
-              className="flex-1 overflow-y-auto px-4 py-4 grid gap-3 content-start max-h-[420px]"
+              className="flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col gap-3"
             >
-              <div className="justify-self-center glass-inset rounded-full px-3 py-1 text-[11px] font-semibold text-ink-muted">
+              <div className="self-center glass-inset rounded-full px-3 py-1 text-[11px] font-semibold text-ink-muted">
                 {dateLabel(TODAY, lang)}
               </div>
 
               {activeContact.messages.map((msg, idx) => {
                 const body = word(lang, msg.text);
                 return (
-                  <div
+                  <motion.div
                     key={msg.id ?? `${activeContact.id}-${idx}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18 }}
                     className={`max-w-[82%] grid gap-1.5 rounded-[16px] px-3.5 py-2.5 text-[14px] ${
                       msg.own
-                        ? "justify-self-end rounded-br-[6px] bg-selected text-ink"
-                        : "justify-self-start rounded-bl-[6px] glass-strong text-ink"
+                        ? "self-end rounded-br-[6px] bg-selected text-ink"
+                        : "self-start rounded-bl-[6px] glass-strong text-ink"
                     }`}
                   >
                     {body && <p className="wrap-anywhere whitespace-pre-line">{body}</p>}
@@ -228,27 +154,39 @@ export function MessagesView() {
                       <button
                         type="button"
                         onClick={() => {
-                          const file = msg.file ? Promise.resolve(msg.file) : readAttachment(activeContact.id, msg.id!, { lang });
-                          void file.then(({ name, base64 }) => {
-                            downloadBlob(name, decodeBase64Bytes(base64), "application/octet-stream");
-                            announce(tr(lang, `Файл ${name} загружен`, `Downloaded ${name}`));
-                          }).catch(() => announce(tr(lang, "Вложение недоступно.", "Attachment unavailable.")));
+                          const file = msg.file
+                            ? Promise.resolve(msg.file)
+                            : readAttachment(activeContact.id, msg.id!, { lang });
+                          void file
+                            .then(({ name, base64 }) => {
+                              downloadBlob(
+                                name,
+                                decodeBase64Bytes(base64),
+                                "application/octet-stream",
+                              );
+                              announce(tr(lang, `Файл ${name} загружен`, `Downloaded ${name}`));
+                            })
+                            .catch(() =>
+                              announce(tr(lang, "Вложение недоступно.", "Attachment unavailable.")),
+                            );
                         }}
                         className="glass-inset inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-hover cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="truncate max-w-[180px]">{msg.file?.name ?? msg.attachmentName}</span>
+                        <span className="truncate max-w-[180px]">
+                          {msg.file?.name ?? msg.attachmentName}
+                        </span>
                       </button>
                     )}
                     <span className="justify-self-end text-[11px] text-ink-muted tabular-nums">
                       {msg.time}
                     </span>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
 
-            <footer className="border-t border-hairline p-3 grid gap-2">
+            <footer className="shrink-0 border-t border-hairline p-3 grid gap-2">
               {attachment && (
                 <div className="glass-inset inline-flex items-center gap-2 justify-self-start rounded-full px-3 py-1 text-[12px] text-ink">
                   <Paperclip className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
@@ -304,10 +242,94 @@ export function MessagesView() {
           </div>
         ) : (
           <div className="p-6 text-[13px] text-ink-muted">
-            {tr(lang, "Выберите диалог слева", "Select a conversation on the left")}
+            {tr(lang, "Выберите диалог справа", "Select a conversation on the right")}
           </div>
         )}
-      </GlassPanel>
+
+        <aside className="flex flex-col min-w-0 min-h-0 border-t md:border-t-0 md:border-l border-hairline">
+          <div className="shrink-0 p-3 border-b border-hairline">
+            <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
+              <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
+              <label className="sr-only" htmlFor="burmalstu-chat-search">
+                {tr(lang, "Поиск по чатам", "Search chats")}
+              </label>
+              <input
+                id="burmalstu-chat-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tr(lang, "Поиск", "Search")}
+                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto max-h-[300px] md:max-h-none divide-y divide-hairline">
+            {filteredContacts.length === 0 ? (
+              <div className="p-3">
+                <StateBlock
+                  variant="empty"
+                  message={tr(lang, "Диалоги не найдены", "No conversations found")}
+                />
+              </div>
+            ) : (
+              filteredContacts.map((contact) => {
+                const selected = contact.id === activeContact?.id;
+                const lastMsg = contact.messages[contact.messages.length - 1];
+                const previewText = lastMsg
+                  ? lastMsg.preview || word(lang, lastMsg.text)
+                  : word(lang, contact.preview);
+                const lastTime = lastMsg?.time ?? word(lang, contact.time);
+
+                return (
+                  <button
+                    key={contact.id}
+                    type="button"
+                    aria-current={selected ? "true" : undefined}
+                    onClick={() => setSelectedContactId(contact.id)}
+                    className={`relative flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                      selected
+                        ? "bg-selected"
+                        : contact.unread
+                          ? "bg-selected/35 hover:bg-hover"
+                          : "hover:bg-hover"
+                    }`}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId="messages-active-bar"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        aria-hidden="true"
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
+                      />
+                    )}
+                    <UserAvatar name={word(lang, contact.initials)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="truncate text-[14px] font-semibold text-ink">
+                          {word(lang, contact.name)}
+                        </strong>
+                        <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">
+                          {lastTime}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <p className="truncate text-[12px] text-ink-muted">{previewText}</p>
+                        {contact.unread && (
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full bg-accent"
+                            aria-label={tr(lang, "Непрочитано", "Unread")}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+      </InteractiveCard>
     </div>
   );
 }
