@@ -2,12 +2,19 @@ name: Verify project
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Verification suite
+        type: choice
+        options: [services, jury]
+        default: services
 
 permissions:
   contents: read
 
 jobs:
   messenger:
+    if: inputs.suite != 'jury'
     runs-on: ubuntu-latest
     env:
       COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/compose.messenger.yaml:infra/compose/tests/messenger/compose.yaml
@@ -37,6 +44,7 @@ jobs:
         if: failure()
         run: docker compose --project-directory . ps --all
   academic:
+    if: inputs.suite != 'jury'
     runs-on: ubuntu-latest
     services:
       redis:
@@ -128,12 +136,16 @@ jobs:
         if: failure()
         run: docker compose --project-directory . ps --all
   calling:
+    if: inputs.suite != 'jury'
     uses: ./.github/workflows/calling.yml
   conference:
+    if: inputs.suite != 'jury'
     uses: ./.github/workflows/conference.yml
   lks:
+    if: inputs.suite != 'jury'
     uses: ./.github/workflows/lks.yml
   verify:
+    if: inputs.suite != 'jury'
     needs: [calling, conference, lks]
     runs-on: ubuntu-latest
     services:
@@ -275,3 +287,30 @@ jobs:
           docker compose --project-directory . up -d --build api-gateway telegram-bot
           curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health/ready
           python3 tests/notifications_flow.py http://localhost:8000
+  jury:
+    if: inputs.suite == 'jury'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start the jury stack from a fresh checkout
+        run: |
+          test ! -e .env
+          python3 -u infra/scripts/jury.py
+          test "$(stat -c '%a' .env)" = 600
+      - name: Verify conference and chat through Gateway
+        run: |
+          source .env
+          LIVE_TEST_ADMIN_EMAIL="$SSO_ADMIN_EMAIL" LIVE_TEST_ADMIN_PASSWORD="$SSO_ADMIN_PASSWORD" python3 e2e/live_chat.py
+      - name: Verify recovery with the same project and credentials
+        run: |
+          sha256sum .env > "$RUNNER_TEMP/jury-env.sha256"
+          python3 infra/scripts/jury.py compose stop
+          python3 -u infra/scripts/jury.py
+          sha256sum --check "$RUNNER_TEMP/jury-env.sha256"
+      - name: Show container state on failure
+        if: failure()
+        run: python3 infra/scripts/jury.py compose ps -a
+      - name: Remove the disposable stack
+        if: always()
+        run: python3 infra/scripts/jury.py compose down --volumes

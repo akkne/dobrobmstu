@@ -37,6 +37,7 @@
 | Проверки | Ручной запуск |
 | --- | --- |
 | [Verify project](../../.github/workflows/verify-project.yml) | `gh workflow run verify-project.yml --ref <ветка>` |
+| Чистый запуск демостенда для жюри | `gh workflow run verify-project.yml --ref <ветка> -f suite=jury` |
 | [Verify News portal](../../.github/workflows/verify-news.yml) | `gh workflow run verify-news.yml --ref <ветка>` |
 | [Verify Library Service](../../.github/workflows/verify-library.yml) | `gh workflow run verify-library.yml --ref <ветка>` |
 | [Verify AI Context](../../.github/workflows/verify-ai-context.yml) | `gh workflow run verify-ai-context.yml --ref <ветка>`. Для приёмки персонального планирования добавь `-f personal_planning=true`. |

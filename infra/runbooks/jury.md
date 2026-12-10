@@ -54,3 +54,5 @@ python3 infra/scripts/jury.py compose stop
 python3 infra/scripts/jury.py compose down --volumes
 rm .env
 ```
+
+Сборка с пустым окружением и повторный запуск проверяются задачей `jury` в [Verify project](../../docs/git/README.md#настройка-github).
