@@ -765,6 +765,9 @@ export function GlobalModals() {
       body = ev ? (
         <div className="grid gap-3">
           <p className="text-[13px] text-ink-muted">{formatTimeRange(ev, lang)}</p>
+          {ev.group && <p className="text-sm text-ink">
+            {tr(lang, "Группа", "Group")} · {selectedGroupName || ev.group}
+          </p>}
           {(!ev.group || effectiveRole === "lead") && (
             <div>
               <DangerPill
@@ -987,16 +990,21 @@ export function GlobalModals() {
     }
 
     case "retakes": {
-      title = tr(lang, "Пересдачи", "Retakes");
+      const selectedSlot = modalId ? retakeSlots.find(slot => slot.id === modalId) : undefined;
+      title = selectedSlot?.title ?? tr(lang, "Пересдачи", "Retakes");
       const canReview = effectiveRole === "admin" || effectiveRole === "teacher";
+      const slots = modalId ? selectedSlot ? [selectedSlot] : [] : retakeSlots;
       body = (
         <div className="grid divide-y divide-hairline">
-          {retakeSlots.map((slot) => {
+          {modalId && !selectedSlot && <p role="status">
+            {tr(lang, "Эта пересдача недоступна.", "This retake is unavailable.")}
+          </p>}
+          {slots.map((slot) => {
             const req = retakes.find((r) => r.slot === slot.id && r.group === group);
             return (
               <div key={slot.id} className="grid gap-2 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-semibold text-ink">{slot.title}</h3>
+                  {!selectedSlot && <h3 className="font-semibold text-ink">{slot.title}</h3>}
                   {req && <WorkflowStatusChip status={req.status} lang={lang} />}
                 </div>
                 <p className="text-[13px] text-ink-muted">

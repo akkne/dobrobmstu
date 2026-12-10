@@ -130,7 +130,7 @@ export function CalendarView() {
     } else if (item.action === "event-details") {
       openDialog("event-details", item.id);
     } else if (item.action === "retakes") {
-      openDialog("retakes");
+      openDialog("retakes", item.id);
     }
   };
 

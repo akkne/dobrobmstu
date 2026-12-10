@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
+import { CalendarEntryDialog } from "@/components/shared/CalendarEntryDialog";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { useIntegrationQuery } from "@/components/integrations/useIntegrationQuery";
 import { deleteIntegrationEvent, listIntegrationEvents, saveIntegrationEvent,
   type IntegrationCalendarEvent, type SyncEvent } from "@/lib/api/integrations";
 import { tr } from "@/lib/i18n/dictionaries";
+import { addDays, dateLabel } from "@/lib/i18n/format";
 import { integrationDate, integrationError } from "@/lib/i18n/integrations";
 import type { Language } from "@/lib/schemas/portal";
 
 export function IntegrationDayEvents({ day, lang }: { day: string; lang: Language }) {
+  const [selected, setSelected] = useState<SyncEvent | null>(null);
   const load = useCallback((signal: AbortSignal) => listIntegrationEvents({ lang, signal }),
     [lang]);
   const events = useIntegrationQuery(load);
@@ -22,14 +25,24 @@ export function IntegrationDayEvents({ day, lang }: { day: string; lang: Languag
     return end ? start <= day && day < end : start === day;
   });
   if (items.length === 0) return null;
+  const untitled = tr(lang, "Без названия", "Untitled");
   return <GlassPanel className="grid gap-2">
     <h2 className="text-base font-semibold text-ink">{tr(lang, "События интеграций", "Events from integrations")}</h2>
     <ul className="grid gap-2 text-sm text-ink">
-      {items.map((item) => <li key={item.id} className="flex flex-wrap gap-2">
-        <span className="font-semibold">{item.event.title || tr(lang, "Без названия", "Untitled")}</span>
-        <span className="text-ink-secondary">{eventTime(item.event, lang)}</span>
+      {items.map(({ id, event }) => <li key={id}>
+        <button type="button" aria-haspopup="dialog" onClick={() => setSelected(event)}
+          className="glass-inset grid w-full cursor-pointer gap-0.5 rounded-xl px-3 py-2 text-left wrap-anywhere transition-colors hover:bg-hover">
+          <strong>{event.title || untitled}</strong>
+          <span className="text-ink-secondary">{eventTime(event, lang)}</span>
+        </button>
       </li>)}
     </ul>
+    {selected && <CalendarEntryDialog title={selected.title || untitled} lang={lang} onClose={() => setSelected(null)}
+      facts={[
+        [tr(lang, "Дата и время", "Date and time"), eventTimeRange(selected, lang)],
+        [tr(lang, "Место", "Location"), selected.location],
+        [tr(lang, "Описание", "Description"), selected.description],
+      ]} />}
   </GlassPanel>;
 }
 
@@ -169,4 +182,22 @@ function eventTime(event: SyncEvent, lang: Language): string {
   if (event.time.startDate) return tr(lang, "Весь день", "All day") + " · " + event.time.startDate;
   if (event.time.startDateTime) return integrationDate(event.time.startDateTime, lang);
   return event.time.floatingStart?.replace("T", " ") ?? "";
+}
+
+function eventTimeRange(event: SyncEvent, lang: Language): string {
+  const { startDate, endDateExclusive, startDateTime, endDateTime, floatingStart, floatingEnd } = event.time;
+  if (startDate) {
+    const lastDay = endDateExclusive && addDays(endDateExclusive, -1);
+    const days = lastDay && lastDay !== startDate
+      ? `${dateLabel(startDate, lang)} – ${dateLabel(lastDay, lang)}`
+      : dateLabel(startDate, lang);
+    return `${tr(lang, "Весь день", "All day")} · ${days}`;
+  }
+  if (startDateTime && endDateTime) {
+    return `${integrationDate(startDateTime, lang)} – ${integrationDate(endDateTime, lang)}`;
+  }
+  if (floatingStart && floatingEnd) {
+    return `${floatingStart.replace("T", " ")} – ${floatingEnd.replace("T", " ")}`;
+  }
+  return eventTime(event, lang);
 }
