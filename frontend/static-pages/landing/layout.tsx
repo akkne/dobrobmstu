@@ -26,7 +26,7 @@ export function LandingHeader({ locale, theme }: { locale: Locale; theme: "light
   return <>
     <SkipLink locale={locale} />
     <header className="site-header landing-header"><div className="header-inner">
-      <Link href="/" className="brand"><Waves />{text.brand}</Link>
+      <Link href="/" className="brand"><Waves /><span>{text.brand}</span></Link>
       <div className="desktop-nav"><Navigation locale={locale} text={text} /></div>
       <div className="header-actions">
         <Preferences locale={locale} theme={theme} />

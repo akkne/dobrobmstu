@@ -119,8 +119,9 @@
   .header-actions .landing-action { padding-inline: .59rem; }
   .header-actions .landing-action span { display: none; }
   .landing-header .header-inner { gap: .25rem; }
-  .landing-header .brand { font-size: 1.45rem; gap: .38rem; }
-  .landing-header .brand svg { width: 25px; height: 25px; }
+  .landing-header .brand { flex: 0 1 auto; min-width: 0; font-size: 1.45rem; gap: .38rem; }
+  .landing-header .brand span { overflow: hidden; text-overflow: ellipsis; }
+  .landing-header .brand svg { flex-shrink: 0; width: 25px; height: 25px; }
   .feature-card { padding-inline: .75rem; }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .bento .feature-card,
