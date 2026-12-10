@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays, ChevronLeft, ChevronRight, Phone } from "lucide-react";
+import { ClassroomReservationButton } from "@/components/shared/ClassroomReservationButton";
 import { useEffect, useState } from "react";
 import { TeachingLessonCard } from "@/components/shared/TeachingLessonCard";
 import { GlassPill, RoundButton } from "@/components/ui/Buttons";
@@ -57,10 +58,13 @@ export function TeachingCalendarView() {
           <p className="text-sm font-medium text-ink-muted">{ssoUser?.displayName}</p>
           <h1 className="text-3xl font-semibold tracking-tight">{tr(lang, "Мои занятия", "My classes")}</h1>
         </div>
-        <a href="/calls" className="btn-glass-pill">
-          <Phone className="size-4" aria-hidden="true" />
-          {tr(lang, "Звонки", "Calls")}
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <ClassroomReservationButton />
+          <a href="/calls" className="btn-glass-pill">
+            <Phone className="size-4" aria-hidden="true" />
+            {tr(lang, "Звонки", "Calls")}
+          </a>
+        </div>
       </header>
       <section className="glass-panel grid gap-5 rounded-2xl p-4 sm:p-5" aria-label={tr(lang, "Расписание преподавателя", "Teaching schedule")}>
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CalendarDays } from "lucide-react";
+import { ClassroomReservationButton } from "@/components/shared/ClassroomReservationButton";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { bookingKinds, bookingStatuses, decideBooking, readBooking, readBookingPage, readOccupancy, type Booking } from "@/lib/api/admin";
@@ -35,7 +36,10 @@ export function BookingDesk({ lang, refresh, changed }: {
     <div className={panelClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={headingClass}>{ru ? "Брони и переносы" : "Bookings and transfers"}</h2>
-        <GlassPill onClick={changed}>{ru ? "Обновить" : "Refresh"}</GlassPill>
+        <div className="flex flex-wrap gap-2">
+          <ClassroomReservationButton />
+          <GlassPill onClick={changed}>{ru ? "Обновить" : "Refresh"}</GlassPill>
+        </div>
       </div>
       <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr_auto]" onSubmit={filter}>
         <label className="grid min-w-0 gap-1 text-sm">{ru ? "Статус заявки" : "Request status"}

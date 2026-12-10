@@ -19,7 +19,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   const view = params.get("view");
   const isAuth = pathname === "/auth";
   const isTeacherPage = pathname === teacherHome;
-  const { lang, openDialog, dialog, hydrated, authChecking, ssoUser } = usePortal();
+  const { lang, openDialog, dialog, modalId, hydrated, authChecking, ssoUser } = usePortal();
   const isTeacher = ssoUser?.role === "teacher";
   const pending = !isAuth && (!hydrated || authChecking);
   const isTeacherArea = isTeacher && (isTeacherPage || pathname === "/messages");
@@ -87,12 +87,8 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
             {children}
           </motion.div>
         </main>
-        {!isAuth && !isTeacherArea && (
-          <>
-            <FloatingDock searchView={view} />
-            <GlobalModals />
-          </>
-        )}
+        {!isAuth && !isTeacherArea && <FloatingDock searchView={view} />}
+        {!isAuth && (!isTeacherArea || (dialog === "university-widget" && modalId === "booking")) && <GlobalModals />}
         <ToastRegion />
       </div>
     </MotionConfig>

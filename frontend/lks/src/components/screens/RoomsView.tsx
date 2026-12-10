@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, MapPin, Navigation, Search } from "lucide-react";
+import { ClassroomReservationButton } from "@/components/shared/ClassroomReservationButton";
 import { Chip } from "@/components/ui/Badges";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -81,6 +82,7 @@ export function RoomsView() {
         )}
         actions={
           <>
+            <ClassroomReservationButton />
             <Link href="/navigation" className="btn-glass-pill">
               <Navigation className="h-4 w-4" aria-hidden="true" />
               <span>{tr(lang, "Навигация по кампусу", "Campus navigation")}</span>
