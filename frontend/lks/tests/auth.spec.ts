@@ -331,8 +331,8 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await expect(calendarContent.getByText(account.displayName, { exact: true })).toHaveCount(0);
   await expect(calendarContent.getByRole("button", { name: "Выйти", exact: true })).toHaveCount(0);
   gate.resolve();
-  const early = page.getByRole("link", { name: /Линейная алгебра/ }).first();
-  const late = page.getByRole("link", { name: /Базы данных/ }).first();
+  const early = page.getByRole("button", { name: /Линейная алгебра/ }).first();
+  const late = page.getByRole("button", { name: /Базы данных/ }).first();
   await expect(early).toBeVisible();
   expect((await early.boundingBox())!.y).toBeLessThan((await late.boundingBox())!.y);
   await page.getByLabel("Группа").selectOption("group-b");
@@ -495,7 +495,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
   await page.route("**/api/v1/support/tickets", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
 
   await page.goto("/calendar");
-  await expect(page.getByRole("link", { name: /Лекция Алисы/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Лекция Алисы/ }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "AI" }).click();
   await expect(page).toHaveURL(/\/ai$/);
@@ -528,7 +528,7 @@ test("sign-out and account switch isolate schedule and AI history and discard la
 
   await expect(page).toHaveURL(baseURL + "/calendar");
   await expect(page.getByLabel("Группа")).toHaveValue("group-b");
-  await expect(page.getByRole("link", { name: /Семинар Боба/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Семинар Боба/ }).first()).toBeVisible();
   await expect(page.getByText("Лекция Алисы")).toHaveCount(0);
 
   await page.getByRole("link", { name: "AI" }).click();
