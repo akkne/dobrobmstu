@@ -86,5 +86,6 @@
 | [Лобби и управление звонком Burmalstu](0080-calling-workspace.md) | 2026-12-10 |
 | [Перезапуск Docker Compose и общий образ PostgreSQL](0081-compose-restart-policy.md) | 2026-12-09 |
 | [Закрытое хранилище вложений News](0082-news-media.md) | 2026-12-10 |
+| [Внутреннее чтение AI Context, первоначальный прототип](0083-ai-context-http-reader.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
