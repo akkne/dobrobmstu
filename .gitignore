@@ -25,3 +25,12 @@ __pycache__/
 /.jury-runtime/
 /jury-data/*
 !/jury-data/README.md
+!/jury-data/manifest.json
+!/jury-data/*.pgdump
+!/jury-data/*.rdb
+!/jury-data/*.archive.gz
+!/jury-data/*.bulk.gz
+!/jury-data/*.index.json
+!/jury-data/*.s3.json
+!/jury-data/*.tar.gz
+!/jury-data/portal.sqlite3
