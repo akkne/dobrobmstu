@@ -2,11 +2,12 @@
 
 import React from "react";
 import Link from "next/link";
-import { CalendarDays, Layers, MapPin, Plus, User, Users, Video } from "lucide-react";
+import { CalendarDays, Layers, MapPin, Plus, User, Users } from "lucide-react";
+import { JoinLessonConference } from "@/components/shared/JoinLessonConference";
 import { LessonRow } from "@/components/shared/LessonRow";
 import { TaskRow } from "@/components/shared/TaskRow";
 import { Chip } from "@/components/ui/Badges";
-import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPill } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
@@ -18,7 +19,7 @@ import { usePortal } from "@/lib/store/PortalContext";
 export function LessonDetailView({ lessonId }: { lessonId: string }) {
   const { lang, lessons, tasks, group, meetings, effectiveRole, openDialog } = usePortal();
 
-  const item = lessons.find((entry) => entry.id === lessonId) ?? lessons[0];
+  const item = lessons.find((entry) => entry.id === lessonId);
   if (!item) {
     return (
       <StateBlock
@@ -133,22 +134,16 @@ export function LessonDetailView({ lessonId }: { lessonId: string }) {
             </div>
           )}
 
-          {item.room === null ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <PrimaryPill onClick={() => openDialog("conference", item.id)}>
-                <Video className="h-4 w-4" aria-hidden="true" />
-                {tr(lang, "Войти в конференцию", "Join conference")}
-              </PrimaryPill>
-              {effectiveRole === "teacher" && (
-                <GlassPill onClick={() => openDialog("manage-meeting", item.id)}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  {meeting
-                    ? tr(lang, "Управление конференцией", "Manage meeting")
-                    : tr(lang, "Создать конференцию", "Create meeting")}
-                </GlassPill>
-              )}
-            </div>
-          ) : (
+          <JoinLessonConference key={item.id} lessonId={item.id} lang={lang} />
+          {item.room === null && effectiveRole === "teacher" && (
+            <GlassPill className="w-fit" onClick={() => openDialog("manage-meeting", item.id)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {meeting
+                ? tr(lang, "Управление конференцией", "Manage meeting")
+                : tr(lang, "Создать конференцию", "Create meeting")}
+            </GlassPill>
+          )}
+          {item.room && (
             <p className="flex items-center gap-2 text-[14px] text-ink-muted">
               <MapPin className="h-4 w-4 text-accent-text shrink-0" aria-hidden="true" />
               <span>{item.room}</span>

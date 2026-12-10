@@ -72,7 +72,7 @@ export function LiveTeacherAgenda({ teacherId, day, week, today, onSelectDay }: 
         </button>)}
       </section>;
     })}
-    {selectedLesson && <CalendarEntryDialog title={selectedLesson.title} lang={lang} onClose={() => setSelectedLesson(null)}
+    {selectedLesson && <CalendarEntryDialog title={selectedLesson.title} lessonId={selectedLesson.id} lang={lang} onClose={() => setSelectedLesson(null)}
       facts={[
         ...scheduledLessonFacts(selectedLesson, lang),
         [tr(lang, "Тема занятия", "Class topic"), selectedLesson.topic],

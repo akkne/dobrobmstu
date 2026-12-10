@@ -19,6 +19,7 @@ const (
 	StartRoom                Operation = "create"
 	PrepareRoom              Operation = "prepare"
 	EndRoom                  Operation = "end"
+	GetLessonInvitation      Operation = "lesson-invitation"
 	GetInvitation            Operation = "invitation"
 	RotateInvitation         Operation = "rotate"
 	AdmitParticipant         Operation = "admit"
@@ -31,12 +32,12 @@ const (
 )
 
 type Command struct {
-	Operation                                              Operation
-	RoomID, TargetID, AdmissionToken, Title, Token, Cursor string
-	Profile                                                contracts.Profile
-	Limit                                                  *int
-	ExpectedVersion                                        int64
-	Days                                                   int
+	Operation                                                          Operation
+	RoomID, TargetID, LessonHost, AdmissionToken, Title, Token, Cursor string
+	Profile                                                            contracts.Profile
+	Limit                                                              *int
+	ExpectedVersion                                                    int64
+	Days                                                               int
 }
 type Result struct {
 	Status     int

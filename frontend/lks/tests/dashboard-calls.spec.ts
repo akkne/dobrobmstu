@@ -23,6 +23,7 @@ for (const role of ["student", "teacher"] as const) {
       const calls = page.getByRole("link", { name: lang === "ru" ? "Звонки" : "Calls", exact: true });
       await expect(calls).toBeVisible();
       if (role === "student") {
+        await expect(calls).toHaveAccessibleDescription(lang === "ru" ? "Конференции для онлайн занятий" : "Conferences for online classes");
         const inbox = page.getByRole("region", { name: lang === "ru" ? "Входящие" : "Inbox" });
         await expect(inbox).toBeVisible();
         const card = (await calls.boundingBox())!;

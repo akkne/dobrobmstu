@@ -43,6 +43,24 @@ public sealed class CatalogScheduleReads(SchedulingDb db)
         return new(lessons, page.Length > limit ? (skip + limit).ToString() : null);
     }
 
+    public async Task<Lesson[]> ConferenceCandidatesAsync(string occurrenceId, CancellationToken ct)
+    {
+        var parts = occurrenceId.Split(':');
+        if (parts.Length != 2 || parts[0].Length != 64 || parts[1].Length != 8) return [];
+        var entry = await db.CatalogScheduleEntries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == parts[0], ct);
+        if (entry is null || Expand(entry).FirstOrDefault(x => x.Id == occurrenceId) is not { } slot) return [];
+        var startsAt = slot.StartsAt.ToUniversalTime();
+        var endsAt = slot.EndsAt.ToUniversalTime();
+        var parallel = await db.CatalogScheduleEntries.AsNoTracking()
+            .Where(x => x.Id != entry.Id && x.GroupName == entry.GroupName && x.Title == entry.Title && x.StartsAt <= startsAt)
+            .ToListAsync(ct);
+        if (parallel.SelectMany(Expand).Any(x => x.StartsAt == startsAt && x.EndsAt == endsAt)) return [];
+        return await db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled" &&
+            x.Title == slot.Title && x.StartsAt == startsAt && x.EndsAt == endsAt &&
+            (x.GroupIds.Contains(entry.GroupName) || (entry.GroupUrlId != null && x.GroupIds.Contains(entry.GroupUrlId))))
+            .ToArrayAsync(ct);
+    }
+
     private static IEnumerable<Occurrence> Expand(CatalogScheduleEntry entry)
     {
         var rule = ParseRule(entry.Recurrence);

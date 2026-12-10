@@ -165,7 +165,20 @@ func TestControllerLifecycle(t *testing.T) {
 	call(att, "admit", 404, "invalid_invitation")
 	att.Token = token
 	call(att, "admit", 409, "room_not_started")
+	calendar := rooms.Command{RoomID: rid, Profile: user, LessonHost: host.ID}
+	call(calendar, rooms.GetLessonInvitation, 409, "room_not_started")
 	call(room, "create", 200, "")
+	wrongHost := calendar
+	wrongHost.LessonHost = user.ID
+	call(wrongHost, rooms.GetLessonInvitation, 404, "not_found")
+	invite := call(calendar, rooms.GetLessonInvitation, 200, "")
+	if invite["roomId"] != rid {
+		t.Fatal("wrong lesson room")
+	}
+	att.Token = invite["token"].(string)
+	foreign := att
+	foreign.Profile.ID = "00000000-0000-4000-8000-000000000099"
+	call(foreign, "admit", 404, "invalid_invitation")
 	call(other, "create", 409, "active_room_exists")
 	racing := att
 	racing.TargetID = "00000000-0000-4000-8000-000000000008"

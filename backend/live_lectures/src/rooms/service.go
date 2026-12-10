@@ -102,6 +102,8 @@ func (s *Service) Do(ctx context.Context, c Command) (Result, error) {
 		r, err = s.read(ctx, c, operation.list)
 	case GetRoom:
 		r, err = s.read(ctx, c, operation.get)
+	case GetLessonInvitation:
+		r, err = s.read(ctx, c, operation.lessonInvitation)
 	case GetInvitation:
 		r, err = s.read(ctx, c, operation.general)
 	case ListRemovals:

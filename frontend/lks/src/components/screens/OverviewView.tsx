@@ -183,15 +183,18 @@ export function OverviewView() {
       )}
 
       <div className="overview-reveal overview-reveal-secondary grid gap-4 md:grid-cols-2">
-        <a href="/calls" className="group grid min-w-0 rounded-[24px]">
-          <InteractiveCard rim dotGrid tilt={false} accent="violet" className="flex items-center justify-between gap-3">
+        <a href="/calls" aria-labelledby="overview-calls" aria-describedby="overview-calls-description" className="group grid min-w-0 rounded-[24px]">
+          <InteractiveCard rim dotGrid tilt={false} accent="violet" className="grid content-start gap-3">
             <div className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
                 <Phone className="size-[18px]" aria-hidden="true" />
               </span>
-              <h2 className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Звонки", "Calls")}</h2>
+              <h2 id="overview-calls" className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Звонки", "Calls")}</h2>
+              <ArrowRight className="ml-auto size-4 shrink-0 text-ink-muted group-hover:text-accent-text" aria-hidden="true" />
             </div>
-            <ArrowRight className="size-4 shrink-0 text-ink-muted group-hover:text-accent-text" aria-hidden="true" />
+            <p id="overview-calls-description" className="text-sm text-ink-muted">
+              {tr(lang, "Конференции для онлайн занятий", "Conferences for online classes")}
+            </p>
           </InteractiveCard>
         </a>
         <InteractiveCard as="section" aria-labelledby="overview-inbox" rim dotGrid tilt={false} accent="amber" className="grid gap-3">

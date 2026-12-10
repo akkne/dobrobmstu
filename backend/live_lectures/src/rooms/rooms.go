@@ -216,3 +216,23 @@ func (o operation) general() (Result, error) {
 	}
 	return o.invitation(r, "", r.version, r.until), nil
 }
+
+func (o operation) lessonInvitation() (Result, error) {
+	if o.c.Profile.Role != "student" {
+		return Result{}, fail(403, "forbidden")
+	}
+	r, err := o.room()
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Result{}, fail(409, "room_not_started")
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if r.host != o.c.LessonHost {
+		return Result{}, hidden()
+	}
+	if err := r.live(o.now); err != nil {
+		return Result{}, err
+	}
+	return ok(object{"roomId": r.id, "token": o.lessonToken(r, o.now)}), nil
+}

@@ -31,6 +31,28 @@ public sealed class SchedulingTests
         Assert.Equal("Требуется действующая сессия.", (await api.CallAsync(HttpMethod.Get, schedule, "", 401, lang: "ru")).GetProperty("message").GetString());
         await api.CallAsync(HttpMethod.Put, path, "student", 403, Body(0, room));
         await api.CallAsync(HttpMethod.Put, path, "admin", 201, Body(0, room), key);
+        var conference = "/internal/v1/conferences/lessons/" + lesson;
+        var binding = await api.CallAsync(HttpMethod.Get, conference, "student", 200);
+        Assert.Equal(lesson, binding.GetProperty("id").GetString());
+        Assert.Equal(app.Owner.Teacher, binding.GetProperty("teacherAccountId").GetGuid());
+        var catalogId = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        await using (var seed = app.Services.CreateAsyncScope())
+        {
+            var database = seed.ServiceProvider.GetRequiredService<SchedulingDb>();
+            database.CatalogScheduleEntries.Add(new Scheduling.Domain.CatalogScheduleEntry
+            {
+                Id = catalogId,
+                SourceId = lesson,
+                GroupName = "Group",
+                GroupUrlId = group,
+                Title = "Lab",
+                StartsAt = DateTimeOffset.Parse(Start),
+                EndsAt = DateTimeOffset.Parse(End)
+            });
+            await database.SaveChangesAsync();
+        }
+        var occurrence = "/internal/v1/conferences/lessons/" + catalogId + ":20261210";
+        Assert.Equal(lesson, (await api.CallAsync(HttpMethod.Get, occurrence, "student", 200)).GetProperty("id").GetString());
         const string teaching = "/internal/v1/teaching/lessons";
         var ownLessons = await api.CallAsync(HttpMethod.Get, teaching + Period, "teacher", 200);
         var ownLesson = Assert.Single(ownLessons.GetProperty("items").EnumerateArray());
@@ -57,6 +79,8 @@ public sealed class SchedulingTests
         Assert.Equal("Room " + room, page.GetProperty("items")[0].GetProperty("room").GetString());
         Assert.Equal(1, (await api.CallAsync(HttpMethod.Get, context, "student", 200)).GetProperty("entityVersion").GetInt64());
         app.Owner.Subgroups = ["other"];
+        await api.CallAsync(HttpMethod.Get, occurrence, "student", 404);
+        await api.CallAsync(HttpMethod.Get, conference, "student", 404);
         Assert.Empty((await api.CallAsync(HttpMethod.Get, schedule, "cookie", 200)).GetProperty("items").EnumerateArray());
         await api.CallAsync(HttpMethod.Get, context, "student", 404);
         app.Owner.Subgroups = ["lab"];

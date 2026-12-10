@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { JoinLessonConference } from "./JoinLessonConference";
 import { GlassModal } from "@/components/ui/GlassModal";
 import { KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
 import { formatTimeRange } from "@/lib/i18n/format";
@@ -9,9 +10,10 @@ import type { Language, Lesson } from "@/lib/schemas/portal";
 
 export type CalendarFacts = Array<[label: string, value: ReactNode]>;
 
-export function CalendarEntryDialog({ title, facts, lang, onClose, children }: {
+export function CalendarEntryDialog({ title, facts, lang, onClose, children, lessonId }: {
   title: string;
   facts?: CalendarFacts;
+  lessonId?: string;
   lang: Language;
   onClose: () => void;
   children?: ReactNode;
@@ -28,6 +30,7 @@ export function CalendarEntryDialog({ title, facts, lang, onClose, children }: {
           ))}
         </dl>
       ) : null}
+      {lessonId && <JoinLessonConference key={lessonId} lessonId={lessonId} lang={lang} />}
       {children}
     </GlassModal>,
     document.body,

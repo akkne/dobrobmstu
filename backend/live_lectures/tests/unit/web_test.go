@@ -304,3 +304,27 @@ func TestLargeChunkedBodiesAndUnknownRoutesHaveLocalizedErrors(t *testing.T) {
 		t.Fatal("invalid request reached the room service")
 	}
 }
+
+func TestLessonInvitationResolvesPlannerRoomForCurrentStudent(t *testing.T) {
+	sso := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{"id": other, "displayName": "Student", "role": "student"})
+	}))
+	defer sso.Close()
+	schedule := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/v1/conferences/lessons/class-1" || r.Header.Get("Authorization") != "Bearer student" || r.Header.Get("Cookie") != "" {
+			t.Error("unexpected scheduling request")
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"id": "class-1", "teacherAccountId": teacher})
+	}))
+	defer schedule.Close()
+	store := &fakeRooms{ready: true}
+	f := &fixture{handler: web.NewHandler(web.Config{SSO: sso.URL, Scheduling: schedule.URL}, store, nil, time.Now)}
+	w := f.call("GET", base+"/lesson-invitation?lessonId=class-1", "", map[string]string{"Authorization": "Bearer student", "Cookie": "other=omit"})
+	if w.Code != 201 || len(store.commands) != 1 {
+		t.Fatal(w.Code)
+	}
+	cmd := store.commands[0]
+	if cmd.RoomID != "e880e5c7-7d05-839c-8fee-bbac23d631aa" || cmd.LessonHost != teacher || cmd.Profile.ID != other || cmd.Operation != rooms.GetLessonInvitation {
+		t.Fatal("wrong teacher, room or listener")
+	}
+}

@@ -14,7 +14,7 @@ import { usePortal } from "@/lib/store/PortalContext";
 import type { Lesson } from "@/lib/schemas/portal";
 
 type CalendarSelection =
-  | { title: string; facts: CalendarFacts; lessonId?: string }
+  | { title: string; facts: CalendarFacts; lessonId?: string; showLessonPage?: boolean }
   | { title: string; personalEventId: string };
 
 const entryStyle = "cal-agenda-card w-full cursor-pointer rounded-xl px-3 py-2 grid text-left wrap-anywhere transition-shadow hover:ring-1 hover:ring-[var(--kind-line)]";
@@ -137,7 +137,8 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
         : `${dateLabel(startDate, lang)} · ${startTime} – ${dateLabel(endDate, lang)} · ${endTime}`;
     setSelection({
       title,
-      lessonId: item.kind === "lesson" && portalLessons.some(lesson => lesson.id === item.sourceId) ? item.sourceId : undefined,
+      lessonId: item.kind === "lesson" ? item.sourceId : undefined,
+      showLessonPage: item.kind === "lesson" && portalLessons.some(lesson => lesson.id === item.sourceId),
       facts: [
         [tr(lang, "Тип записи", "Entry type"), labels[item.kind]],
         [item.kind === "deadline" ? labels.deadline : tr(lang, "Дата и время", "Date and time"), time],
@@ -188,7 +189,7 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
               </span>;
             });
             const materials = load.items.find(item => item.kind === "lesson" && item.sourceId === lesson.id)?.materials;
-            setSelection({ title: lesson.title, facts: [
+            setSelection({ title: lesson.title, lessonId: lesson.id, facts: [
               ...scheduledLessonFacts(lesson, lang, instructor),
               ...materialFacts(materials, lesson.topic),
             ] });
@@ -246,9 +247,10 @@ export function LiveCalendarAgenda({ account, day, week, groupId, teachers, toda
       </ul>
     </section>}
     {selection && <CalendarEntryDialog title={selection.title} lang={lang} onClose={() => setSelection(null)}
+      lessonId={"lessonId" in selection ? selection.lessonId : undefined}
       facts={"facts" in selection ? selection.facts : undefined}>
       {"personalEventId" in selection && <LiveEventEditor id={selection.personalEventId} onClose={() => setSelection(null)} />}
-      {"lessonId" in selection && selection.lessonId && (
+      {"facts" in selection && selection.showLessonPage && selection.lessonId && (
         <Link href={`/lesson/${encodeURIComponent(selection.lessonId)}`} className="btn-glass-pill w-fit" onClick={() => setSelection(null)}>
           {tr(lang, "Открыть страницу занятия", "Open class page")}
         </Link>
