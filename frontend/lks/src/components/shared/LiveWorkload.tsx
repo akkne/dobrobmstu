@@ -16,6 +16,7 @@ import {
   type PlanningPreferences, type WorkloadSnapshot, type WorkloadTask,
 } from "@/lib/api/workload";
 import { planningError } from "@/lib/domain/personal-calendar";
+import type { AssistantHandoff } from "@/lib/assistant-planning-handoff";
 import { tr } from "@/lib/i18n/dictionaries";
 import { addDays, dateShort } from "@/lib/i18n/format";
 import type { Language } from "@/lib/schemas/portal";
@@ -28,7 +29,13 @@ type RecordsState =
   | { kind: "ready"; key: string; tasks: WorkloadTask[]; preferences: PlanningPreferences }
   | { kind: "error"; key: string; error: string };
 
-export function LiveWorkload({ lang }: { lang: Language }) {
+export function LiveWorkload({
+  lang,
+  initialRequest,
+}: {
+  lang: Language;
+  initialRequest: AssistantHandoff | null;
+}) {
   const { personalCalendarRevision, refreshPersonalCalendar } = usePortal();
   const [date, setDate] = useState("");
   const [loadVersion, setLoadVersion] = useState(0);
@@ -165,6 +172,12 @@ export function LiveWorkload({ lang }: { lang: Language }) {
       </> : <StateBlock variant="loading" message={tr(lang, "Загрузка нагрузки…", "Loading workload…")} />}
     {preferences && <LivePlannerPreferences key={preferences.revision} saved={preferences} lang={lang} pending={pending}
       onSave={value => void run(signal => saveWorkloadPreferences(value, lang, signal), tr(lang, "Настройки сохранены", "Preferences saved"))} />}
-    <LivePersonalPlanner lang={lang} timeZone={preferences?.timeZone} onChange={refreshPersonalCalendar} />
+    <LivePersonalPlanner
+      key={`${initialRequest?.intent ?? ""}:${initialRequest?.text ?? ""}`}
+      lang={lang}
+      timeZone={preferences?.timeZone}
+      onChange={refreshPersonalCalendar}
+      initialRequest={initialRequest}
+    />
   </div>;
 }
