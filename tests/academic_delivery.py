@@ -15,7 +15,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 
-def call(base, path, *, token=None, key=None, method=None, body=None, idempotency_key=None, expected=(200,)):
+def call(base, path, *, token=None, key=None, method=None, body=None, idempotency_key=None, revision=None, expected=(200,)):
     headers = {"Accept-Language": "en"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -23,6 +23,8 @@ def call(base, path, *, token=None, key=None, method=None, body=None, idempotenc
         headers["X-Context-Key"] = key
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key
+    if revision is not None:
+        headers["If-Match"] = str(revision)
     data = None
     if body is not None:
         data = json.dumps(body).encode()
@@ -78,15 +80,19 @@ def run(gateway, context, assistant=False):
     def create(suffix, payload, token=admin):
         return call(api, suffix, token=token, body=payload, expected=(200, 201))
 
-    def account(suffix):
+    def account(suffix, role=None):
         email = f"smoke-{prefix}-{suffix}@example.test"
         password = secrets.token_hex(18)
-        profile = create("/users", {"email": email, "displayName": "Smoke", "password": password}, token=None)
+        data = {"email": email, "displayName": "Smoke", "password": password}
+        if role:
+            profile = create("/admin/users", {**data, "role": role})
+        else:
+            profile = create("/users", data, token=None)
         return profile["id"], call(api, "/session", body={"login": email, "password": password})["accessToken"]
 
     student_id, student = account("student")
     _, other = account("other")
-    teacher_account, _ = account("teacher")
+    teacher_account, teacher_session = account("teacher", "teacher")
     teacher = f"teacher-{prefix}"
     create("/admin/academic/teachers", {
         "id": teacher, "accountId": teacher_account, "name": "Verified Test Teacher",
@@ -101,6 +107,9 @@ def run(gateway, context, assistant=False):
                                           "groupId": group, "validFrom": (now.date() - timedelta(days=1)).isoformat()})
     offering = f"course-{prefix}"
     create("/admin/academic/offerings", {"id": offering, "name": "Physics", "termId": "autumn", "groupIds": [group]})
+    create("/admin/academic/teaching-assignments", {
+        "teacherId": teacher, "offeringId": offering, "validFrom": (now.date() - timedelta(days=1)).isoformat(),
+    })
     assignment = create("/planner/assignments", {
         "title": "Course deadline", "kind": "academic", "audience": {"kind": "offering", "id": offering},
     })
@@ -113,9 +122,10 @@ def run(gateway, context, assistant=False):
                     idempotency_key=f"{prefix}-{revision}", expected=(200, 201),
                     body={"title": "Kafka smoke", "roomId": room, "groupIds": [group], "subgroupIds": [],
                           "startsAt": starts_at.isoformat(), "endsAt": ends_at.isoformat(),
-                          "teacherAccountId": teacher_account, "revision": revision})
+                          "teacherAccountId": teacher_account, "offeringId": offering, "revision": revision})
 
     save_lesson(0, start, end)
+    verify_gradebook(api, admin, teacher_session, student, other, lesson, prefix, offering, start)
     available = urlencode({"from": now.isoformat(), "to": start.isoformat(), "equipment": "projector"})
     rooms = call(api, f"/rooms?{available}", token=admin)["items"]
     if not any(item["id"] == room for item in rooms):
@@ -161,6 +171,32 @@ def run(gateway, context, assistant=False):
     print("PASS All three Kafka streams, equipped room search, course audience, reschedule and student isolation.")
     if assistant:
         verify_assistant(gateway, api, context, key, student, other, group, lesson, teacher, start + timedelta(hours=1))
+
+
+def verify_gradebook(api, admin, teacher, student, other, lesson, student_profile, offering, start):
+    query = urlencode({"from": start.isoformat(), "to": (start + timedelta(hours=2)).isoformat()})
+    page = call(api, f"/admin/scheduling/lessons?{query}", token=admin)["items"]
+    scheduled = next(item for item in page if item["id"] == lesson)
+    assert scheduled["offeringId"] == offering
+    book = f"/academic/gradebook/lessons/{lesson}"
+    grades = f"/academic/me/grades?{urlencode({'offeringId': offering})}"
+    roster = call(api, book, token=teacher)["students"]
+    assert [row["studentProfileId"] for row in roster] == [student_profile]
+    call(api, book, token=student, expected=(403,))
+    lab = f"{book}/students/{student_profile}/assessments/lab"
+    payload = {"lessonRevision": scheduled["revision"], "revision": 0, "points": 0, "maxPoints": 10}
+    grade = call(api, lab, token=teacher, method="PUT", body=payload)
+    assert grade["assessmentKind"] == "lab" and grade["value"] == "0"
+    call(api, lab, token=teacher, method="PUT", body=payload, expected=(409,))
+    changed = call(api, lab, token=teacher, method="PUT", body={**payload, "revision": grade["revision"], "points": 7.5})
+    personal = call(api, grades, token=student)["items"]
+    assert [(row["gradeId"], row["subject"], row["value"]) for row in personal] == [(changed["gradeId"], "Physics", "7.5")]
+    assert call(api, grades, token=other)["items"] == []
+    target = f"{book}/grades/{changed['gradeId']}?lessonRevision={scheduled['revision']}"
+    call(api, target, token=teacher, method="DELETE", revision=changed["revision"], expected=(403,))
+    call(api, target, token=admin, method="DELETE", revision=changed["revision"], expected=(204,))
+    assert call(api, grades, token=student)["items"] == []
+    print("PASS Lesson gradebook through Gateway, Scheduling, Academic Directory and SSO.")
 
 
 def verify_assistant(gateway, api, context, key, student, other, group, lesson, teacher, start):
