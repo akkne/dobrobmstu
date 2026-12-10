@@ -47,8 +47,17 @@ public sealed class GradeRegister(DirectoryDb db, Actor actor, DirectoryAccess a
         return grade;
     }
 
-    private Task ChangedAsync(string type, Grade grade, CancellationToken ct) =>
-        journal.AppendAsync(type, "grade", grade.Id, new { removed = type == "GradeDeleted" }, ct);
+    private async Task ChangedAsync(string type, Grade grade, CancellationToken ct)
+    {
+        var deleted = type == "GradeDeleted";
+        await journal.AppendAsync(type, "grade", grade.Id, new { removed = deleted }, ct);
+        var recipient = await (from student in db.Students
+                               join person in db.People on student.PersonId equals person.Id
+                               where student.Id == grade.StudentProfileId
+                               select person.AccountId).SingleOrDefaultAsync(ct);
+        if (recipient.HasValue)
+            journal.GradeNotice(grade.Id, deleted ? (long)grade.Revision + 1 : grade.Revision, recipient.Value);
+    }
 
     public async Task<GradeView> CreateAsync(GradeInput input, CancellationToken ct)
     {

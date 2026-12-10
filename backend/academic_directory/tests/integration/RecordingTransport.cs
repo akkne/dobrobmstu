@@ -5,10 +5,10 @@ namespace AcademicDirectory.Tests;
 internal sealed class RecordingTransport : IEventTransport
 {
     public bool Fail { get; set; }
-    public List<(string Key, string Json)> Sent { get; } = [];
-    public Task SendAsync(string key, string json, CancellationToken ct)
+    public List<(string Topic, string Key, string Json)> Sent { get; } = [];
+    public Task SendAsync(string topic, string key, string json, CancellationToken ct)
     {
-        Sent.Add((key, json));
+        Sent.Add((topic, key, json));
         if (Fail) throw new TimeoutException();
         return Task.CompletedTask;
     }

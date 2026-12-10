@@ -10,7 +10,7 @@ import aiohttp
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
-from .messages import MOSCOW, day_start, lesson_line, split_text, timetable
+from .messages import MOSCOW, day_start, lesson_line, local, split_text, timetable
 from .portal import Identity, Portal, PortalError
 from .schedule_events import SOURCE_PREFIX
 from .telegram import Telegram, TelegramError
@@ -35,6 +35,12 @@ async def delivery_text(job: Job, portal: Portal, user: Identity) -> str | None:
     if job.type == "grades" and re.fullmatch(r"[a-f0-9]{64}", source):
         # Links used by the retired personal grade monitor are revoked at cutover.
         return None
+    if job.type == "grades" and source == "directory:grade":
+        return local(
+            user.language,
+            job.text,
+            "A grade changed. Open the portal for details.",
+        )
     if not job.group:
         return job.text
     if not source.startswith(SOURCE_PREFIX):

@@ -293,6 +293,19 @@ public sealed class DirectoryHttpTests
         await using var db = app.Open();
         var versions = await db.Outbox.Where(x => x.EntityType == "grade" && x.EntityId == id).OrderBy(x => x.EntityVersion).Select(x => x.EntityVersion).ToListAsync();
         Assert.Equal(new long[] { 1, 2, 3, 4 }, versions);
+
+        var transport = new RecordingTransport();
+        while (await OutboxPublisher.PublishNextAsync(db, transport, TimeProvider.System, default)) { }
+        var notifications = transport.Sent.Where(x => x.Topic == "notifications.events.v1").ToArray();
+        Assert.Equal(5, notifications.Length);
+        Assert.Equal(5, notifications.Select(x =>
+        {
+            using var json = JsonDocument.Parse(x.Json);
+            Assert.Equal(app.Sso.Student, json.RootElement.GetProperty("recipientId").GetGuid());
+            Assert.Equal("grades", json.RootElement.GetProperty("type").GetString());
+            Assert.False(json.RootElement.TryGetProperty("value", out _));
+            return json.RootElement.GetProperty("eventId").GetGuid();
+        }).Distinct().Count());
     }
 
     [Fact]

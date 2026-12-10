@@ -13,8 +13,8 @@ public sealed class KafkaTransport(IOptions<DirectorySettings> settings) : IEven
         MessageTimeoutMs = 5000
     }).Build();
 
-    public async Task SendAsync(string key, string json, CancellationToken ct) =>
-        await _producer.ProduceAsync("academic-directory.events.v1", new Message<string, string> { Key = key, Value = json }, ct);
+    public async Task SendAsync(string topic, string key, string json, CancellationToken ct) =>
+        await _producer.ProduceAsync(topic, new Message<string, string> { Key = key, Value = json }, ct);
 
     public void Dispose() => _producer.Dispose();
 }
