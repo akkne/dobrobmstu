@@ -10,7 +10,7 @@ from uuid import uuid4
 
 def compose(*args, stdin=None):
     return subprocess.run(
-        ["docker", "compose", "exec", "-T", *args],
+        ["docker", "compose", "--project-directory", ".", "exec", "-T", *args],
         input=stdin, text=True, capture_output=True, check=True, timeout=30,
     ).stdout
 

@@ -4,10 +4,10 @@
 - **Дата:** 2026-12-09
 
 ## Контекст
-Платформе требуются отложенные повторы с exponential backoff, дедупликация задач по `SyncConfigId`, эксклюзивные аренды на синхронизацию одного календаря, Dead Letter Queue и публикация событий уведомлений. В проекте уже используются PostgreSQL 17 и Apache Kafka (`compose.yaml`).
+Платформе требуются отложенные повторы с exponential backoff, дедупликация задач по `SyncConfigId`, эксклюзивные аренды на синхронизацию одного календаря, Dead Letter Queue и публикация событий уведомлений. В проекте уже используются PostgreSQL 17 и Apache Kafka (`infra/compose/compose.yaml`).
 
 ## Рассмотренные альтернативы
-1. **Добавить Redis + Hangfire/BullMQ или RabbitMQ:** вводит новый stateful-брокер и точку отказа в `compose.yaml`, при этом состояние маппингов и блокировок всё равно лежит в PostgreSQL.
+1. **Добавить Redis + Hangfire/BullMQ или RabbitMQ:** вводит новый stateful-брокер и точку отказа в `infra/compose/compose.yaml`, при этом состояние маппингов и блокировок всё равно лежит в PostgreSQL.
 2. **PostgreSQL `IntegrationSyncJobs` + `FOR UPDATE SKIP LOCKED` + частичный уникальный индекс дедупликации + Transactional Outbox в существующую Kafka.**
 
 ## Решение

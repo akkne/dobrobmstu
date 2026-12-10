@@ -7,16 +7,16 @@
 В корне репозитория создайте .env из .env.example и задайте SSO_DB_PASSWORD, LIVE_DB_PASSWORD, LIVE_MONGO_ADMIN_PASSWORD, LIVE_CHAT_PASSWORD, CHAT_SERVICE_KEY, MINIO_ROOT_PASSWORD и LIVE_TURN_SECRET. Для каждого пароля подходит отдельный результат `openssl rand -hex 24`. Для LIVE_SIGNING_KEY используйте `openssl rand -base64 32`. Сохраните .env и тома между запусками. Инициализатор MongoDB создаёт replica set и пользователя приложения при первом запуске.
 
 ```bash
-export COMPOSE_FILE=compose.yaml:compose.live.yaml:compose.media.yaml
-docker compose config --quiet
-docker compose up -d --build janus coturn live-edge chat-service
-docker compose ps -a
+export COMPOSE_FILE=infra/compose/compose.yaml:infra/compose/compose.live.yaml:infra/compose/compose.media.yaml
+docker compose --project-directory . config --quiet
+docker compose --project-directory . up -d --build janus coturn live-edge chat-service
+docker compose --project-directory . ps -a
 ```
 
 Команда указана для macOS/Linux. Службы инициализации ключа, сертификата, БД и миграций завершаются после подготовки данных. Caddy выдаёт локальный сертификат HTTPS и объявляет HTTP/3. Доверие к локальному CA необходимо настроить в браузере каждого участника. Публичный сертификат CA можно извлечь командой ниже в удобное место вне исходного дерева.
 
 ```bash
-docker compose cp live-edge:/data/caddy/pki/authorities/local/root.crt ./live-lecture-ca.crt
+docker compose --project-directory . cp live-edge:/data/caddy/pki/authorities/local/root.crt ./live-lecture-ca.crt
 ```
 
 Для двух физических устройств задайте LIVE_PUBLIC_HOST (доступное им DNS-имя), LIVE_MEDIA_IP (достижимый с обоих устройств адрес машины с Docker) и LIVE_PORTAL_ORIGIN (например, https://lecture.example.test:8443). Оба устройства должны разрешать это имя в адрес сервера и доверять его CA. TCP и UDP порт 8443 нужны веб-входу и HTTP/3, UDP 20000–20511 — медиатрафику на Janus, порт 3478 — TURN по UDP/TCP, TCP 5349 — TURN с TLS. Coturn выделяет порты 21000–22023 внутри сети медиа. Команда запуска читает значения из .env. Для общего доступа из интернета понадобятся доступный адрес, правила межсетевого экрана и доверенный сертификат.
@@ -37,7 +37,7 @@ Caddy отдаёт `/auth` и страницы личного кабинета �
 
 ## Объектное хранилище чата
 
-Команда `docker compose up -d --build --wait minio` запускает отдельный S3-сервис в сети `chat-data`. Внутри этой сети адрес S3 — `http://minio:9000`. Укажите имя администратора в MINIO_ROOT_USER и пароль в MINIO_ROOT_PASSWORD. Том `chat-objects` сохраняет бакеты и объекты между перезапусками. Проверка готовности обращается к `/minio/health/ready`. Порты доступны внутри сети Compose, веб-консоль выключена.
+Команда `docker compose --project-directory . up -d --build --wait minio` запускает отдельный S3-сервис в сети `chat-data`. Внутри этой сети адрес S3 — `http://minio:9000`. Укажите имя администратора в MINIO_ROOT_USER и пароль в MINIO_ROOT_PASSWORD. Том `chat-objects` сохраняет бакеты и объекты между перезапусками. Проверка готовности обращается к `/minio/health/ready`. Порты доступны внутри сети Compose, веб-консоль выключена.
 
 Образ собирается из официального исходного архива MinIO для релиза RELEASE.2025-10-15T17-29-55Z. Сборка проверяет SHA-256 архива. [Релиз MinIO](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z) · [Dockerfile](../../backend/chat_service/infra/minio/Dockerfile)
 
@@ -47,7 +47,7 @@ Caddy отдаёт `/auth` и страницы личного кабинета �
 2. Войдите в веб-клиент как преподаватель и укажите название. Чтобы разослать приглашение заранее, нажмите «Создать ссылку на урок», скопируйте ссылку и передайте её студентам. Позже найдите его среди подготовленных уроков и нажмите «Начать урок». Ссылка действует 24 часа с выпуска. Студент, который пришёл раньше, может повторить вход после старта. Для немедленного старта сразу выберите «Начать лекцию». Разрешите браузеру использовать микрофон по кнопке включения звука. Для звука вкладки поддержка зависит от браузера, ОС и выбранной поверхности.
 3. Откройте «Участники» и скопируйте ссылку. Во втором профиле браузера или на устройстве студента откройте приглашение и войдите или зарегистрируйтесь на `/auth`. После возврата к тому же звонку нажмите «Присоединиться». Кнопка «Слушать лекцию» включает звук у студента. У каждого отображается состав комнаты.
 4. Откройте «Чат» и отправьте сообщение. Текст становится доступен другим участникам после commit транзакции MongoDB. При потере ответа кнопка повтора использует тот же идентификатор. Преподаватель может отключить студента и выписать ему персональное приглашение для возврата.
-5. Нажмите «Завершить для всех» и подтвердите действие. Остановка инфраструктуры командой `docker compose stop` сохраняет именованные тома, включая переписку.
+5. Нажмите «Завершить для всех» и подтвердите действие. Остановка инфраструктуры командой `docker compose --project-directory . stop` сохраняет именованные тома, включая переписку.
 
 ## Проверки
 

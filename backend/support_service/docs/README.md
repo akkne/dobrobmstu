@@ -13,8 +13,8 @@ Support Service на .NET 10 хранит обращения и предвари
 В `.env` задайте настройки [учебного контура и локального AI](../../../infra/README.md), пароль `SUPPORT_DB_PASSWORD` и два независимых ключа `SUPPORT_AI_KEY` и `SUPPORT_DOCUMENTS_KEY`. Для каждого значения можно использовать `openssl rand -hex 32`. Подготовьте модель и том по [инструкции AI Call](../../ai_call_service/docs/README.md).
 
 ```bash
-docker compose -f compose.yaml -f compose.academic.yaml -f compose.ai.yaml -f compose.support.yaml config --quiet
-docker compose -f compose.yaml -f compose.academic.yaml -f compose.ai.yaml -f compose.support.yaml up -d --build lks
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.support.yaml config --quiet
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.support.yaml up -d --build lks
 ```
 
 При старте Support Service применяет миграции EF Core. Внутренний `GET http://support-service:8080/health/ready` проверяет доступность БД. Gateway маршрутизирует только `/api/v1/support/*`. Если модель или документы временно недоступны, обработчик пробует трижды. Паузы перед следующими попытками составляют 10 и 30 секунд. Личный кабинет позволяет подтвердить или отозвать черновик после исчерпания попыток.

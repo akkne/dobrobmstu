@@ -38,7 +38,7 @@ jobs:
       SSO_ADMIN_EMAIL: academic-smoke-admin@example.test
       SSO_ADMIN_PASSWORD: academic-smoke-password-ci
       COMPOSE_PROJECT_NAME: ai002-ci
-      COMPOSE_FILE: compose.yaml:compose.ai.yaml:compose.academic.yaml:compose.ai-context.yaml:tests/academic/compose.yaml:tests/academic/compose.assistant.yaml
+      COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/compose.ai.yaml:infra/compose/compose.academic.yaml:infra/compose/compose.ai-context.yaml:infra/compose/tests/academic/compose.yaml:infra/compose/tests/academic/compose.assistant.yaml
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Verify four deployment layers
-        run: docker compose -f compose.yaml -f compose.ai.yaml -f compose.academic.yaml -f compose.ai-context.yaml config --quiet
+        run: docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai-context.yaml config --quiet
       - name: Check Python service
         working-directory: backend/ai_call_service
         run: |
@@ -74,13 +74,13 @@ jobs:
           dotnet test backend/planner/PersonalPlanner.slnx --no-build
       - name: Build and start isolated stack
         run: |
-          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service classroom-reservation
-          docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
-          docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json
-          docker compose exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json | grep 'imported: 0'
+          docker compose --project-directory . up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service classroom-reservation
+          docker compose --project-directory . run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
+          docker compose --project-directory . exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json
+          docker compose --project-directory . exec -T ai-context dotnet AiContext.dll import-library /tmp/bmstu-demo.json | grep 'imported: 0'
       - name: Verify live Gateway, identity, owners, Kafka and Elasticsearch
         run: |
-          python tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)" --assistant
+          python tests/academic_delivery.py http://localhost:8000 "http://$(docker compose --project-directory . port ai-context 8080)" --assistant
           python tests/academic/kafka_replay.py
       - name: Verify personal planning through the gateway
         if: github.ref_name == 'feat/ai-personal-planning'
@@ -92,7 +92,7 @@ jobs:
       - name: Verify AI-003 in the real browser and portal
         if: github.ref_name == 'feat/ai-personal-planning'
         run: |
-          docker compose up -d --build lks
+          docker compose --project-directory . up -d --build lks
           timeout 90s bash -c 'until curl -fsS --max-time 3 http://127.0.0.1:3000/auth >/dev/null; do sleep 2; done'
           cd frontend/lks
           npm ci
@@ -100,6 +100,6 @@ jobs:
           LKS_AI_LIVE_URL=http://127.0.0.1:3000 npx playwright test tests/ai-planning-live.spec.ts --project desktop
       - name: Show isolated container state
         if: failure()
-        run: docker compose ps --all
+        run: docker compose --project-directory . ps --all
   portal:
     uses: ./.github/workflows/lks.yml

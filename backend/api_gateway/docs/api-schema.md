@@ -24,7 +24,7 @@
 
 ## Учебные сервисы
 
-В базовом Compose публичные маршруты ЛКС обслуживает фасад portal-service. При подключении compose.academic.yaml шлюз выбирает владельцев из таблицы.
+В базовом Compose публичные маршруты ЛКС обслуживает фасад portal-service. При подключении infra/compose/compose.academic.yaml шлюз выбирает владельцев из таблицы.
 
 | Путь под /api/v1 | Сервис |
 | --- | --- |
@@ -40,7 +40,7 @@
 
 Тело с неизвестными полями даёт 400 `invalid_input`. Отсутствующая или просроченная сессия даёт 401 `unauthorized`. Сбой проверки профиля даёт 503 `sso_unavailable`, ошибка доставки в Kafka — 503 `broker_unavailable`. При потере подтверждения клиент может повторить тот же запрос с прежним ключом. Включённый маршрут направляет весь раздел переписки в Messenger, в том числе запросы по устаревшим путям фасада.
 
-С overlay `compose.news.yaml` публичный `/api/v1/news/{**rest}` направляется в News Service. News обрабатывает также `/api/v1/admin/news/{**rest}` и `/health/news/ready`. Выдача вложений сохраняет Range и Content-Range. [Контракт News](../../news/docs/api-schema.md).
+С overlay `infra/compose/compose.news.yaml` публичный `/api/v1/news/{**rest}` направляется в News Service. News обрабатывает также `/api/v1/admin/news/{**rest}` и `/health/news/ready`. Выдача вложений сохраняет Range и Content-Range. [Контракт News](../../news/docs/api-schema.md).
 
 ## Запланированные маршруты
 
@@ -48,8 +48,8 @@
 
 ## Classroom Reservation
 
-Gateway направляет /api/v1/classroom-reservations и вложенные пути в кластер classroom-reservation. Сервис подключается через compose.classroom.yaml или compose.academic.yaml. [Публичный контракт](../../classroom_reservation/docs/api-schema.md)
+Gateway направляет /api/v1/classroom-reservations и вложенные пути в кластер classroom-reservation. Сервис подключается через `infra/compose/compose.classroom.yaml` или `infra/compose/compose.academic.yaml`. [Публичный контракт](../../classroom_reservation/docs/api-schema.md)
 
 ## Обращения в службы
 
-Оверлей [compose.support.yaml](../../../compose.support.yaml) направляет `/api/v1/support/*` в Support Service. Сервис проверяет сессию SSO и права на обращения. Служебные методы AI Call и AI Context остаются во внутренней сети. [Контракт Support Service](../../support_service/docs/api-schema.md)
+Оверлей [infra/compose/compose.support.yaml](../../../infra/compose/compose.support.yaml) направляет `/api/v1/support/*` в Support Service. Сервис проверяет сессию SSO и права на обращения. Служебные методы AI Call и AI Context остаются во внутренней сети. [Контракт Support Service](../../support_service/docs/api-schema.md)

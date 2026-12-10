@@ -15,9 +15,9 @@
 | [Документация микросервиса](docs/microservices/README.md) | Порядок ведения собственного API и схемы БД |
 | [tests/](tests/README.md), [тесты SSO](backend/sso/tests/README.md) | Сквозные проверки портала и тесты отдельных микросервисов |
 
-[Messenger](backend/messenger/docs/README.md) обслуживает переписку портала вне лекций. С конфигурацией `compose.messenger.yaml` команды идут через Kafka, участники читают историю через Gateway.
+[Messenger](backend/messenger/docs/README.md) обслуживает переписку портала вне лекций. С конфигурацией `infra/compose/compose.messenger.yaml` команды идут через Kafka, участники читают историю через Gateway.
 
-[Сервис нотификаций](backend/notifications/docs/README.md) принимает события Kafka, хранит ленту и планирует отправку. Запуск после настройки `.env` — `docker compose up -d --build notifications`.
+[Сервис нотификаций](backend/notifications/docs/README.md) принимает события Kafka, хранит ленту и планирует отправку. Запуск после настройки `.env` — `docker compose --project-directory . -f infra/compose/compose.yaml up -d --build notifications`.
 
 [Telegram](backend/telegram_bot/docs/README.md) показывает расписание из учебного профиля, принимает вопросы к Copilot и доставляет уведомления по веб-настройкам.
 
@@ -27,7 +27,7 @@
 
 ## Локальная работа
 
-Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
+Для локального запуска шлюза и SSO создайте .env из .env.example, задайте SSO_DB_PASSWORD и выполните `docker compose --project-directory . -f infra/compose/compose.yaml up -d --build api-gateway`. API доступен на http://localhost:8000, готовность проверяет GET /health/ready. По умолчанию SSO_EMAIL_ENABLED=false. [Запуск, создание администратора и тесты](backend/sso/docs/README.md) · [План портала](docs/roadmap.md)
 
 [AI Call Service](backend/ai_call_service/docs/README.md) отвечает о занятиях через Gateway и SSO. Синхронизация университетских данных ожидает согласования; в пустой БД сервис сообщает об этом явно.
 

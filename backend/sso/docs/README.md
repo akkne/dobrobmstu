@@ -7,7 +7,7 @@ SSO управляет пользователями, паролями, роля�
 В корне клона скопируйте `.env.example` в `.env`, если локального файла ещё нет. Задайте случайный `SSO_DB_PASSWORD`. Значения `SSO_DB_NAME` и `SSO_DB_USER` используются при создании пустого тома. По умолчанию почта отключена.
 
 ```bash
-docker compose up -d --build api-gateway
+docker compose --project-directory . -f infra/compose/compose.yaml up -d --build api-gateway
 curl -f http://localhost:8000/health/ready
 ```
 
@@ -15,14 +15,14 @@ Compose сохраняет БД в томе sso-data и выполняет ми�
 
 Образ PostgreSQL 17 задаёт общий параметр `POSTGRES_IMAGE`. После загрузки Docker автоматически поднимает базу и SSO; контейнер миграций остаётся завершённым. [Проверка восстановления](../../../infra/README.md#образы-postgresql-и-восстановление-после-перезагрузки).
 
-Первого администратора создаёт оператор. Задайте `SSO_ADMIN_EMAIL` и `SSO_ADMIN_PASSWORD` в окружении оболочки и выполните `docker compose run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin`. Повтор для занятого адреса завершается ошибкой. Публичная регистрация создаёт только студентов.
+Первого администратора создаёт оператор. Задайте `SSO_ADMIN_EMAIL` и `SSO_ADMIN_PASSWORD` в окружении оболочки и выполните `docker compose --project-directory . -f infra/compose/compose.yaml run --rm -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin`. Повтор для занятого адреса завершается ошибкой. Публичная регистрация создаёт только студентов.
 
 ## Тестовая почта
 
-`SSO_EMAIL_ENABLED=false` разрешает локальный вход без почты. Эндпоинты запроса писем отвечают 202 без выпуска кода. Смена известного пароля доступна. Для проверки полного восстановления установите `true` и пересоздайте SSO командой `docker compose up -d sso`. Мок платёжного сервиса сохраняет письма в локальном ящике PostgreSQL. Внешние вызовы отсутствуют. Для просмотра письма синтетического пользователя откройте psql:
+`SSO_EMAIL_ENABLED=false` разрешает локальный вход без почты. Эндпоинты запроса писем отвечают 202 без выпуска кода. Смена известного пароля доступна. Для проверки полного восстановления установите `true` и пересоздайте SSO командой `docker compose --project-directory . -f infra/compose/compose.yaml up -d sso`. Мок платёжного сервиса сохраняет письма в локальном ящике PostgreSQL. Внешние вызовы отсутствуют. Для просмотра письма синтетического пользователя откройте psql:
 
 ```bash
-docker compose exec sso-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose --project-directory . -f infra/compose/compose.yaml exec sso-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
 ```sql
@@ -42,7 +42,7 @@ dotnet restore backend/sso/Sso.sln
 dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
 dotnet build backend/sso/Sso.sln --no-restore
 dotnet test backend/sso/Sso.sln --no-build
-docker compose config --quiet
+docker compose --project-directory . -f infra/compose/compose.yaml config --quiet
 ```
 
 Для диагностики серверной ошибки сопоставьте requestId ответа с журналом SSO.

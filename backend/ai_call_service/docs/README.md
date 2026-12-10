@@ -11,10 +11,10 @@ set -a
 . ./.env
 set +a
 docker volume create ai-ollama-models
-docker compose -f compose.yaml -f compose.ai.yaml config --quiet
-docker compose -f compose.yaml -f compose.ai.yaml up -d ollama
-docker compose -f compose.yaml -f compose.ai.yaml exec ollama ollama pull "$LLM_MODEL"
-docker compose -f compose.yaml -f compose.ai.yaml up -d --build ai-call-service api-gateway
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml config --quiet
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml up -d ollama
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml exec ollama ollama pull "$LLM_MODEL"
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml up -d --build ai-call-service api-gateway
 curl --fail http://127.0.0.1:8000/health/assistant/ready
 ```
 
@@ -22,7 +22,7 @@ curl --fail http://127.0.0.1:8000/health/assistant/ready
 
 Backend запускает прогрев в фоне сразу при старте. Ollama сначала возвращает метаданные для проверки допуска, затем выполняет два коротких запроса RU/EN. Если Ollama ещё недоступна, backend записывает код ошибки и повторяет проверку при следующем запросе готовности или разрешённом вопросе.
 
-`OLLAMA_KEEP_ALIVE=-1` удерживает модель в памяти без тайм-аута. Значение `0` выгружает модель после генерации. Интервалы в секундах, минутах и часах задаются строками, например `45s`, `30m` или `24h`. После старта с `-1` выполните `docker compose -f compose.yaml -f compose.ai.yaml exec ollama ollama ps` до первого обращения к API и проверьте, что модель уже загружена.
+`OLLAMA_KEEP_ALIVE=-1` удерживает модель в памяти без тайм-аута. Значение `0` выгружает модель после генерации. Интервалы в секундах, минутах и часах задаются строками, например `45s`, `30m` или `24h`. После старта с `-1` выполните `docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml exec ollama ollama ps` до первого обращения к API и проверьте, что модель уже загружена.
 
 Для целевого Ubuntu с RTX 3060 12 GB на стенде проверены `LLM_MODEL=qwen3.5:4b`, `LLM_CONTEXT_LENGTH=8192`, `OLLAMA_NUM_PARALLEL=8`, `OLLAMA_MAX_LOADED_MODELS=1` и `OLLAMA_KEEP_ALIVE=-1`. При изменении настроек самого Ollama пересоздайте контейнер `ollama` вместе с backend. На этом стенде наблюдалось около 239 токенов/с суммарно на пике.
 
@@ -45,7 +45,7 @@ Backend ограничивает обработку вопросов отдел�
 Подготовьте карточку нового кандидата и скачайте его в существующий том. Измените `LLM_MODEL` и при необходимости `LLM_*` в `.env`, затем:
 
 ```bash
-docker compose -f compose.yaml -f compose.ai.yaml up -d --no-build --force-recreate ai-call-service
+docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml up -d --no-build --force-recreate ai-call-service
 curl --fail http://127.0.0.1:8000/health/assistant/ready
 ```
 
@@ -85,4 +85,4 @@ HTTP-контракт и адаптеры SSO/Ollama также проверяю
 
 Внутренний маршрут Telegram использует тот же обработчик вопросов и модель Ollama. Актуальный учебный контекст он получает через `AI_PLANNER_URL` (по умолчанию `http://planner:8080`). [Контракт](api-schema.md#вопросы-из-telegram)
 
-Для AI-002 используется `compose.ai-context.yaml` после основного, AI и академического Compose. [Команды обновления и отката](../../../infra/ai-context-rollout.md).
+Для AI-002 используется `infra/compose/compose.ai-context.yaml` после основного, AI и академического Compose. [Команды обновления и отката](../../../infra/runbooks/ai/ai-context-rollout.md).
