@@ -32,7 +32,7 @@ public sealed class DirectoryApiTests
             role = "student",
             studentProfile = new
             {
-                fullName = "Соколов Артём Дмитриевич",
+                fullName = "Соколов Кирилл Дмитриевич",
                 group = "иу5 – 12/4",
                 studentIdNumber = "00091",
                 studyMode = "fullTime"
@@ -96,7 +96,7 @@ public sealed class DirectoryApiTests
 
         var allStudents = await client.GetFromJsonAsync<JsonElement>("users/directory?role=student");
         var studentEntry = Assert.Single(allStudents.GetProperty("items").EnumerateArray());
-        Assert.Equal("Соколов Артём Дмитриевич", studentEntry.GetProperty("fullName").GetString());
+        Assert.Equal("Соколов Кирилл Дмитриевич", studentEntry.GetProperty("fullName").GetString());
 
         var allUsers = await client.GetFromJsonAsync<JsonElement>("users/directory");
         Assert.DoesNotContain(allUsers.GetProperty("items").EnumerateArray(),
