@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Bell,
   Building2,
   CalendarDays,
   CheckSquare,
   ChevronRight,
   MessageCircle,
+  Phone,
   Search,
   Ticket,
   Users,
@@ -21,8 +21,8 @@ import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { campusDay } from "@/lib/i18n/format";
-import { TICKET_STATUS, tr, word, WORKFLOW_STATUS } from "@/lib/i18n/dictionaries";
-import { capitalize, dateShort, formatDay } from "@/lib/i18n/format";
+import { tr, word } from "@/lib/i18n/dictionaries";
+import { capitalize, formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 import { OverviewCalendar } from "./OverviewCalendar";
 
@@ -31,7 +31,6 @@ export function OverviewView() {
   const {
     lang,
     displayName,
-    lessons,
     pendingTasks,
     groupPosts,
     group,
@@ -54,31 +53,6 @@ export function OverviewView() {
   );
 
   const postsForGroup = groupPosts.filter((p) => p.group === group).slice(0, 2);
-  const importantItems = useMemo(
-    () => [
-      ...lessons.filter((lesson) => lesson.status === "moved" || lesson.status === "cancelled").map((lesson) => ({
-        id: `lesson-${lesson.id}`,
-        text: lesson.status === "moved"
-          ? tr(lang, `«${lesson.title}» перенесена: ${lesson.previousTime ?? ""} → ${lesson.start}–${lesson.end}${lesson.room ? `, ${lesson.room}` : ""}`, `“${lesson.title}” moved: ${lesson.previousTime ?? ""} → ${lesson.start}–${lesson.end}${lesson.room ? `, ${lesson.room}` : ""}`)
-          : tr(lang, `«${lesson.title}» отменена`, `“${lesson.title}” was cancelled`),
-        meta: `${dateShort(lesson.day, lang)} · ${lesson.start}–${lesson.end}`,
-        href: `/lesson/${encodeURIComponent(lesson.id)}`,
-      })),
-      ...bookings.filter((booking) => booking.status === "approved" || booking.status === "rejected" || booking.status === "conflict").map((booking) => ({
-        id: `booking-${booking.id}`,
-        text: `${word(lang, WORKFLOW_STATUS[booking.status])}: ${booking.title} · ${booking.room}`,
-        meta: `${dateShort(booking.day, lang)} · ${booking.start}–${booking.end}`,
-        href: "/requests",
-      })),
-      ...tickets.filter((ticket) => ticket.status === "resolved" || ticket.status === "in_progress").map((ticket) => ({
-        id: `ticket-${ticket.id}`,
-        text: `${ticket.service} · ${word(lang, TICKET_STATUS[ticket.status])}: ${ticket.description}`,
-        meta: ticket.location,
-        href: "/tickets",
-      })),
-    ].slice(0, 3),
-    [lessons, bookings, tickets, lang],
-  );
   const unreadCount = contacts.filter((c) => c.unread).length;
 
   const needle = contactQuery.trim().toLowerCase();
@@ -208,41 +182,18 @@ export function OverviewView() {
         </div>
       )}
 
-      <div className="overview-reveal overview-reveal-secondary grid items-start gap-4 md:grid-cols-2">
-        <div className="grid min-w-0 gap-4">
-          <InteractiveCard as="section" aria-labelledby="overview-important" rim dotGrid tilt={false} accent="violet" className="grid gap-2">
+      <div className="overview-reveal overview-reveal-secondary grid gap-4 md:grid-cols-2">
+        <a href="/calls" className="group grid min-w-0 rounded-[24px]">
+          <InteractiveCard rim dotGrid tilt={false} accent="violet" className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]">
-                <Bell className="size-[18px]" aria-hidden="true" />
+                <Phone className="size-[18px]" aria-hidden="true" />
               </span>
-              <h2 id="overview-important" className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Важное", "Important")}</h2>
+              <h2 className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Звонки", "Calls")}</h2>
             </div>
-            {importantItems.length ? (
-              <div className="grid divide-y divide-hairline">
-                {importantItems.map((item) => (
-                  <Link key={item.id} href={item.href} className="grid gap-1 rounded-lg px-2 py-2 text-[13px] text-ink transition-colors hover:bg-selected hover:text-accent-text">
-                    <span className="wrap-anywhere">{item.text}</span>
-                    <small className="text-ink-muted">{item.meta}</small>
-                  </Link>
-                ))}
-              </div>
-            ) : <StateBlock variant="empty" message={tr(lang, "Нет важных обновлений", "No important updates")} />}
+            <ArrowRight className="size-4 shrink-0 text-ink-muted group-hover:text-accent-text" aria-hidden="true" />
           </InteractiveCard>
-          {postsForGroup.length > 0 && (
-            <InteractiveCard as="section" aria-labelledby="overview-announcements" rim dotGrid tilt={false} accent="emerald" className="grid gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
-                  <Users className="size-[18px]" aria-hidden="true" />
-                </span>
-                <h2 id="overview-announcements" className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Объявления группы", "Group announcements")}</h2>
-              </div>
-              <div className="grid divide-y divide-hairline">
-                {postsForGroup.map((post, idx) => <p key={post.id ?? idx} className="py-2 text-ink wrap-anywhere">{post.title}</p>)}
-              </div>
-            </InteractiveCard>
-          )}
-        </div>
-
+        </a>
         <InteractiveCard as="section" aria-labelledby="overview-inbox" rim dotGrid tilt={false} accent="amber" className="grid gap-3">
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]">
@@ -317,6 +268,20 @@ export function OverviewView() {
             )}
           </div>
         </InteractiveCard>
+
+        {postsForGroup.length > 0 && (
+          <InteractiveCard as="section" aria-labelledby="overview-announcements" rim dotGrid tilt={false} accent="emerald" className="grid gap-2 md:col-span-2">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-xl bg-[var(--tint-emerald)] text-[var(--tint-emerald-ink)]">
+                <Users className="size-[18px]" aria-hidden="true" />
+              </span>
+              <h2 id="overview-announcements" className="text-[19px] font-bold tracking-tight text-ink">{tr(lang, "Объявления группы", "Group announcements")}</h2>
+            </div>
+            <div className="grid divide-y divide-hairline">
+              {postsForGroup.map((post, idx) => <p key={post.id ?? idx} className="py-2 text-ink wrap-anywhere">{post.title}</p>)}
+            </div>
+          </InteractiveCard>
+        )}
       </div>
     </div>
   );
