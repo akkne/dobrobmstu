@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
@@ -19,14 +19,24 @@ import { Chip } from "@/components/ui/Badges";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
+import { DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
+import { localDate } from "@/lib/domain/personal-calendar";
 import {
   computeWorkloadAnalytics,
   type ActivitySliceId,
   type DailyLoadPoint,
+  type DeadlineUrgency,
   type LoadIntensity,
 } from "@/lib/domain/workload-analytics";
 import { tr } from "@/lib/i18n/dictionaries";
-import { capitalize, dateShort, formatDay, formatDuration } from "@/lib/i18n/format";
+import {
+  capitalize,
+  dateShort,
+  formatDay,
+  formatDuration,
+  formatRemainingTime,
+  mins,
+} from "@/lib/i18n/format";
 import type { Language, TaskCategory, TaskPriority } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
@@ -168,6 +178,34 @@ function priorityLabel(priority: TaskPriority, lang: Language): string {
   }
 }
 
+function deadlineBarColor(urgency: DeadlineUrgency, highPriorityCount: number): string {
+  if (urgency === "overdue" || urgency === "today" || highPriorityCount > 0) {
+    return "var(--status-danger)";
+  }
+  if (urgency === "soon") {
+    return "var(--status-warning)";
+  }
+  return "var(--kind-online-line)";
+}
+
+function deadlineTextClass(urgency: DeadlineUrgency): string {
+  if (urgency === "overdue" || urgency === "today") {
+    return "text-danger";
+  }
+  if (urgency === "soon") {
+    return "text-warning";
+  }
+  return "text-ink";
+}
+
+function readCurrentClock(): { day: string; minutes: number } {
+  const now = new Date();
+  return {
+    day: localDate(now),
+    minutes: now.getHours() * 60 + now.getMinutes(),
+  };
+}
+
 function buildSmoothLinePath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return "";
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
@@ -183,6 +221,8 @@ function buildSmoothLinePath(points: Array<{ x: number; y: number }>): string {
 
 export function WorkloadAnalytics() {
   const {
+    authMode,
+    ssoUser,
     lang,
     day,
     lessons,
@@ -195,6 +235,22 @@ export function WorkloadAnalytics() {
     toggleTask,
   } = usePortal();
   const reducedMotion = useReducedMotion();
+  const isLive = authMode === "live" && ssoUser !== null;
+  const [liveClock, setLiveClock] = useState<{ day: string; minutes: number }>(readCurrentClock);
+
+  useEffect(() => {
+    if (!isLive) return;
+    const refresh = () => setLiveClock(readCurrentClock());
+    const immediate = window.setTimeout(refresh, 0);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      window.clearTimeout(immediate);
+      window.clearInterval(timer);
+    };
+  }, [isLive]);
+
+  const nowDay = isLive ? liveClock.day : TODAY;
+  const nowMinutes = isLive ? liveClock.minutes : mins(DEMO_NOW_CLOCK);
 
   const summary = useMemo(
     () =>
@@ -206,8 +262,10 @@ export function WorkloadAnalytics() {
         events,
         placed,
         plannerPrefs,
+        nowDay,
+        nowMinutes,
       }),
-    [day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs],
+    [day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs, nowDay, nowMinutes],
   );
 
   const [chartMode, setChartMode] = useState<ChartMode>("stacked");
@@ -281,10 +339,6 @@ export function WorkloadAnalytics() {
 
   const maxSubjectMinutes = summary.subjectLoads.reduce(
     (m, s) => Math.max(m, s.totalMinutes),
-    1,
-  );
-  const maxDeadlineMinutes = summary.deadlineLoads.reduce(
-    (m, d) => Math.max(m, d.minutes),
     1,
   );
 
@@ -1282,43 +1336,39 @@ export function WorkloadAnalytics() {
             )
           ) : summary.deadlineLoads.length > 0 ? (
             <ul role="list" className="grid gap-2.5">
-              {summary.deadlineLoads.map((dl) => {
-                const widthPct = Math.round((dl.minutes / maxDeadlineMinutes) * 100);
-                return (
-                  <li key={dl.day} className="grid gap-1">
-                    <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                      <span className="flex items-center gap-2 font-medium text-ink">
-                        <time dateTime={dl.day}>{dateShort(dl.day, lang)}</time>
-                        <span className="text-[11.5px] text-ink-muted tabular-num">
-                          {tr(lang, `задач: ${dl.count}`, `tasks: ${dl.count}`)}
+              {summary.deadlineLoads.map((dl) => (
+                <li key={dl.day} className="grid gap-1">
+                  <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                    <span className="flex items-center gap-2 font-medium text-ink">
+                      <time dateTime={dl.day}>{dateShort(dl.day, lang)}</time>
+                      <span className="text-[11.5px] text-ink-muted tabular-num">
+                        {tr(lang, `задач: ${dl.count}`, `tasks: ${dl.count}`)}
+                      </span>
+                      {dl.highPriorityCount > 0 && (
+                        <span className="rounded-full bg-danger-bg px-1.5 py-0.5 text-[10px] font-semibold text-danger">
+                          {tr(lang, "срочно", "urgent")}
                         </span>
-                        {dl.highPriorityCount > 0 && (
-                          <span className="rounded-full bg-danger-bg px-1.5 py-0.5 text-[10px] font-semibold text-danger">
-                            {tr(lang, "срочно", "urgent")}
-                          </span>
-                        )}
-                      </span>
-                      <span className="tabular-num font-semibold text-ink">
-                        {formatDuration(dl.minutes, lang)}
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-inset" aria-hidden="true">
-                      <motion.span
-                        initial={reducedMotion ? false : { width: 0 }}
-                        animate={{ width: `${widthPct}%` }}
-                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                        style={{
-                          backgroundColor:
-                            dl.highPriorityCount > 0
-                              ? "var(--status-danger)"
-                              : "var(--kind-online-line)",
-                        }}
-                        className="block h-full rounded-full"
-                      />
-                    </div>
-                  </li>
-                );
-              })}
+                      )}
+                    </span>
+                    <span
+                      className={`tabular-num shrink-0 font-semibold ${deadlineTextClass(dl.urgency)}`}
+                    >
+                      {formatRemainingTime(dl.remainingMinutes, lang)}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-inset" aria-hidden="true">
+                    <motion.span
+                      initial={reducedMotion ? false : { width: 0 }}
+                      animate={{ width: `${dl.urgencyPct}%` }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                      style={{
+                        backgroundColor: deadlineBarColor(dl.urgency, dl.highPriorityCount),
+                      }}
+                      className="block h-full rounded-full"
+                    />
+                  </div>
+                </li>
+              ))}
             </ul>
           ) : (
             <StateBlock

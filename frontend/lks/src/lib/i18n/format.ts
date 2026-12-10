@@ -95,6 +95,34 @@ export function formatDuration(minutes: number, lang: Language): string {
   return [hours, remainder].filter(Boolean).join(" ");
 }
 
+export function formatRemainingTime(remainingMinutes: number, lang: Language): string {
+  const overdue = remainingMinutes < 0;
+  const abs = Math.abs(Math.round(remainingMinutes));
+  const days = Math.floor(abs / 1440);
+  const hours = Math.floor((abs % 1440) / 60);
+
+  let span: string;
+  if (days >= 7) {
+    span = lang === "en" ? `${days}d` : `${days} д`;
+  } else if (days >= 1) {
+    span =
+      hours > 0
+        ? lang === "en"
+          ? `${days}d ${hours}h`
+          : `${days} д ${hours} ч`
+        : lang === "en"
+          ? `${days}d`
+          : `${days} д`;
+  } else {
+    span = formatDuration(abs, lang);
+  }
+
+  if (overdue) {
+    return lang === "en" ? `${span} overdue` : `просрочено ${span}`;
+  }
+  return lang === "en" ? `${span} left` : `осталось ${span}`;
+}
+
 export function localClock(value: string): boolean {
   return /^(0[8-9]|1\d|20):[0-5]\d$/.test(value) && mins(value) <= 1200;
 }
