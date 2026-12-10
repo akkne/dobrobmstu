@@ -66,7 +66,17 @@ export function LiveCalendarAgenda({ account, day, week }: { account: string; da
             ? tr(lang, "Весь день", "All day")
             : item.kind === "deadline" ? localTime(item.startsAt) : `${localTime(item.startsAt)} – ${localTime(item.endsAt)}`;
           const contents = <><strong>{item.title || labels[item.kind]}</strong><span className="text-sm text-ink-muted">{labels[item.kind]} · {meta}{item.room ? ` · ${item.room}` : ""}{item.conflict ? tr(lang, " · конфликт", " · conflict") : ""}</span></>;
-          const style = "glass-inset rounded-lg px-3 py-2 grid text-left";
+          const kindClass =
+            item.kind === "lesson"
+              ? item.room
+                ? "kind-lecture"
+                : "kind-online is-online"
+              : item.kind === "studyBlock"
+                ? "kind-planned is-planned"
+                : item.kind === "personalEvent"
+                  ? "kind-personal"
+                  : "kind-retake";
+          const style = `cal-agenda-card ${kindClass} rounded-xl px-3 py-2 grid text-left transition-shadow hover:ring-1 hover:ring-[var(--kind-line)]`;
           if (item.kind === "personalEvent") return <button key={item.sourceId} type="button" className={style} onClick={() => openDialog("event-details", item.sourceId)}>{contents}</button>;
           if (item.kind === "lesson") return (
             <div key={item.sourceId} className={style}>
