@@ -24,6 +24,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { RETAKE_SLOTS } from "@/lib/domain/demo-data";
+import { computeGradesSummary, DEMO_SUBJECT_GRADES } from "@/lib/domain/grades-data";
 import { tr } from "@/lib/i18n/dictionaries";
 import { capitalize, dateShort, formatDay, formatDuration } from "@/lib/i18n/format";
 import type { Language, PortalTask } from "@/lib/schemas/portal";
@@ -57,6 +58,8 @@ export function StudyView() {
   const upcomingByDeadline = tasksByDeadline(pendingTasks);
   const groups = showCompleted ? tasksByDeadline(completed) : upcomingByDeadline;
   const courseCount = new Set(lessons.map((l) => l.title)).size;
+  const fallGrades = DEMO_SUBJECT_GRADES.filter((g) => g.semester === "fall-2026");
+  const gradesSummary = computeGradesSummary(fallGrades);
 
   return (
     <div className="grid gap-5">
@@ -227,7 +230,11 @@ export function StudyView() {
                     {tr(lang, "Успеваемость", "Academic progress")}
                   </span>
                   <span className="block text-[12px] text-ink-muted tabular-num">
-                    {tr(lang, "Баллы и аттестация", "Scores and assessments")}
+                    {tr(
+                      lang,
+                      `Средний балл: ${gradesSummary.gpa.toFixed(2)} · ${gradesSummary.avgScore}/100`,
+                      `GPA: ${gradesSummary.gpa.toFixed(2)} · ${gradesSummary.avgScore}/100`,
+                    )}
                   </span>
                 </span>
                 <ChevronRight
