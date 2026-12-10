@@ -1,13 +1,8 @@
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator, Callable
-from contextlib import (
-    AbstractContextManager,
-    AsyncExitStack,
-    asynccontextmanager,
-    nullcontext,
-    suppress,
-)
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -21,18 +16,25 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 from starlette.types import Lifespan
 
-from ai_call_service.application.ports import Planner, Projections, Sessions
+from ai_call_service.application.ports import Planner, ReadyProjections, Sessions
 from ai_call_service.application.questions import Questions
 from ai_call_service.domain.errors import ServiceError
+from ai_call_service.domain.models import Answer
 from ai_call_service.http.body_limit import BodyLimit
 from ai_call_service.http.contracts import AnswerOutput, QuestionInput, SourceOutput
 from ai_call_service.http.errors import MESSAGES
 from ai_call_service.http.request_slots import RequestSlots
-from ai_call_service.infrastructure.ai_context import ContextProjections
+from ai_call_service.http.support import map_support
+from ai_call_service.infrastructure.ai_context import ContextProjections, ContextSession
 from ai_call_service.infrastructure.ollama import OllamaPlanner
 from ai_call_service.infrastructure.projections import PostgresProjections
 from ai_call_service.infrastructure.settings import Settings
 from ai_call_service.infrastructure.sso import SSO_COOKIE, SsoSessions
+from ai_call_service.infrastructure.telegram_planner import TelegramPlanner
+from ai_call_service.planning.contracts import EventRequest, ProposalRequest
+from ai_call_service.planning.nlp import PlanningNlp
+from ai_call_service.planning.planner_http import PlannerHttp
+from ai_call_service.planning.service import Planning
 
 logger = logging.getLogger("ai_call_service")
 
@@ -46,13 +48,13 @@ def language(request: Request) -> str:
 def build_app(
     settings: Settings,
     sessions: Sessions,
-    projections: Projections,
+    projections: ReadyProjections | ContextProjections,
     planner: Planner,
     clock: Callable[[], datetime],
     lifespan: Lifespan[FastAPI] | None = None,
-    context_session: Callable[[str | None, str | None], AbstractContextManager[None]] | None = None,
+    planner_client: httpx.AsyncClient | None = None,
+    planning_nlp: PlanningNlp | None = None,
 ) -> FastAPI:
-    questions = Questions(projections, planner, settings.timezone)
     slots = RequestSlots(
         settings.max_concurrent_requests, settings.max_queued_requests, settings.queue_timeout_ms
     )
@@ -126,23 +128,78 @@ def build_app(
         authorization = request.headers.get("Authorization")
         cookie = request.cookies.get(SSO_COOKIE)
         user = await sessions.authenticate(authorization, cookie)
+        lang = language(request)
+        owner = (
+            projections.for_session(authorization, cookie, lang)
+            if isinstance(projections, ContextProjections)
+            else projections
+        )
         async with slots.acquire():
-            with context_session(authorization, cookie) if context_session else nullcontext():
-                answer = await questions.ask(
-                    user, body.groupId, body.question, language(request), clock(), check_model
-                )
-            return AnswerOutput(
-                text=answer.text,
-                sources=[
-                    SourceOutput(
-                        kind=s.kind,
-                        id=s.id,
-                        groupId=s.group_id,
-                        startsAt=s.starts_at,
-                    )
-                    for s in answer.sources
-                ],
+            now = clock()
+            if body.groupId is not None and not isinstance(projections, ContextProjections):
+                # The legacy adapter rejects unauthorized groups before probing the model.
+                await owner.authorize(user, body.groupId, now)
+                await check_model()
+            library = owner if isinstance(owner, ContextSession) else None
+            answer = await Questions(owner, planner, settings.timezone, library).ask(
+                user, body.groupId, body.question, lang, now
             )
+            return output(answer)
+
+    async def planning(request: Request) -> Planning:
+        authorization = request.headers.get("Authorization")
+        cookie = request.cookies.get(SSO_COOKIE)
+        await sessions.authenticate(authorization, cookie)
+        if planner_client is None or planning_nlp is None:
+            raise ServiceError("planner_unavailable")
+        transport = PlannerHttp(
+            planner_client, settings.planner_url, authorization, cookie, language(request)
+        )
+        return Planning(planning_nlp, transport, clock())
+
+    @app.post("/api/v1/assistant/planner/events")
+    async def create_event(body: EventRequest, request: Request) -> dict[str, object]:
+        service = await planning(request)
+        async with slots.acquire():
+            keys = request.headers.getlist("Idempotency-Key")
+            if len(keys) != 1:
+                raise ServiceError("invalid_input", 400)
+            return await service.event(body.text, keys[0])
+
+    @app.post("/api/v1/assistant/planner/proposals")
+    async def create_proposal(body: ProposalRequest, request: Request) -> dict[str, object]:
+        service = await planning(request)
+        async with slots.acquire():
+            return await service.proposal(body)
+
+    @app.post("/internal/v1/telegram/questions", response_model=AnswerOutput)
+    async def ask_telegram(body: QuestionInput, request: Request) -> AnswerOutput:
+        authorization = request.headers.get("Authorization", "")
+        if re.fullmatch(r"Telegram [A-Za-z0-9_-]{1,1024}", authorization) is None:
+            raise ServiceError("unauthorized", 401)
+        if body.groupId is None or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", body.groupId) is None:
+            raise ServiceError("invalid_input", 400)
+        if planner_client is None:
+            raise ServiceError("planner_unavailable")
+        async with slots.acquire():
+            owner = TelegramPlanner(
+                planner_client, settings.planner_url, settings.timezone, authorization
+            )
+            user = await owner.identify()
+            now = clock()
+            await owner.authorize(user, body.groupId, now)
+            await check_model()
+            answer = await Questions(owner, planner, settings.timezone).ask(
+                user, body.groupId, body.question, language(request), now
+            )
+            return output(answer)
+
+    if (
+        settings.support_api_key
+        and isinstance(planner, OllamaPlanner)
+        and planner_client is not None
+    ):
+        map_support(app, settings, planner_client, planner, slots)
 
     @app.get("/health/ready")
     async def ready() -> dict[str, str]:
@@ -154,24 +211,36 @@ def build_app(
     return app
 
 
+def output(answer: Answer) -> AnswerOutput:
+    return AnswerOutput(
+        text=answer.text,
+        sources=[
+            SourceOutput(
+                kind=s.kind,
+                id=s.id,
+                groupId=s.group_id,
+                startsAt=s.starts_at,
+                href=s.href,
+                label=s.label,
+            )
+            for s in answer.sources
+        ],
+    )
+
+
 def create_app() -> FastAPI:
     settings = Settings.load()
-    sso_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
-    model_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
-    context_client = None
-    context_session = None
+    context_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    projections: ReadyProjections | ContextProjections
     engine = None
-    projections: Projections
-    if settings.context_url is not None:
-        context_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
-        adapter = ContextProjections(
+    if settings.context_provider == "context":
+        projections = ContextProjections(
             context_client,
             settings.context_url,
-            settings.context_service_token,
+            settings.context_key,
             settings.context_timeout_seconds,
+            settings.timezone,
         )
-        projections = adapter
-        context_session = adapter.session
     else:
         engine = create_async_engine(
             settings.database_url,
@@ -188,6 +257,9 @@ def create_app() -> FastAPI:
         projections = PostgresProjections(
             async_sessionmaker(engine), settings.timezone, settings.freshness_seconds
         )
+    sso_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    model_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    planner_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -196,17 +268,19 @@ def create_app() -> FastAPI:
         finally:
             await sso_client.aclose()
             await model_client.aclose()
-            if context_client is not None:
-                await context_client.aclose()
+            await planner_client.aclose()
+            await context_client.aclose()
             if engine is not None:
                 await engine.dispose()
 
+    ollama = OllamaPlanner(model_client, settings)
     return build_app(
         settings,
         SsoSessions(sso_client, settings.sso_url),
         projections,
-        OllamaPlanner(model_client, settings),
+        ollama,
         lambda: datetime.now(UTC),
         lifespan,
-        context_session,
+        planner_client,
+        PlanningNlp(ollama),
     )

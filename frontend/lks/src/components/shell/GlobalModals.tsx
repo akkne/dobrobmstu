@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveEventEditor } from "@/components/shared/LiveEventEditor";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -52,6 +53,7 @@ import {
   validInterval,
 } from "@/lib/i18n/format";
 import type { TaskCategory, TaskPriority } from "@/lib/schemas/portal";
+import { openAuth, openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function GlobalModals() {
@@ -67,7 +69,7 @@ export function GlobalModals() {
     openDialog,
     displayName,
     group,
-    availableGroups,
+    groupOptions,
     selectGroup,
     lessons,
     tasks,
@@ -169,9 +171,9 @@ export function GlobalModals() {
             onClick={() => {
               resetAndClose();
               if (authMode === "live") {
-                void signOut().then(() => router.push("/login"));
+                void signOut().then(() => openAuthAfterSignOut(lang));
               } else {
-                router.push("/login");
+                openAuth();
               }
             }}
             className="flex items-center gap-2.5 py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
@@ -187,6 +189,15 @@ export function GlobalModals() {
                 : tr(lang, "Войти через SSO", "Sign in with SSO")}
             </span>
           </button>
+          {authMode !== "live" && (
+            <button
+              type="button"
+              onClick={() => { resetAndClose(); openAuth("register"); }}
+              className="py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
+            >
+              {tr(lang, "Зарегистрироваться", "Register")}
+            </button>
+          )}
         </div>
       );
       break;
@@ -194,12 +205,16 @@ export function GlobalModals() {
 
     case "group": {
       title = tr(lang, "Группа", "Group");
-      const filteredGroups = availableGroups
-        .filter((g) => g.toLowerCase().includes(groupQuery.trim().toLowerCase()))
+      const needle = groupQuery.trim().toLowerCase();
+      const filteredGroups = groupOptions
+        .filter(
+          (g) =>
+            g.name.toLowerCase().includes(needle) || g.id.toLowerCase().includes(needle),
+        )
         .slice(0, 60);
       body = (
         <div className="grid gap-3">
-          {availableGroups.length > 5 && (
+          {groupOptions.length > 5 && (
             <label className="glass-inset flex items-center gap-2 rounded-[14px] px-3 py-2">
               <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
               <input
@@ -215,18 +230,18 @@ export function GlobalModals() {
           <div className="grid max-h-[320px] divide-y divide-hairline overflow-y-auto">
             {filteredGroups.map((grp) => (
               <button
-                key={grp}
+                key={grp.id}
                 type="button"
-                aria-pressed={grp === group}
+                aria-pressed={grp.id === group}
                 onClick={() => {
-                  void selectGroup(grp);
+                  void selectGroup(grp.id);
                   resetAndClose();
                 }}
                 className="flex items-center gap-2.5 py-2.5 px-2 text-left hover:bg-inset rounded-[10px] cursor-pointer"
               >
                 <Users className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-                <span className="flex-1 font-medium text-ink">{grp}</span>
-                {grp === group && <Check className="h-4 w-4 text-accent" aria-hidden="true" />}
+                <span className="flex-1 font-medium text-ink">{grp.name}</span>
+                {grp.id === group && <Check className="h-4 w-4 text-accent" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -358,7 +373,12 @@ export function GlobalModals() {
         ? UNIVERSITY_WIDGETS.filter((w) => word(lang, w.title).toLowerCase().includes(needle))
         : [];
       const groupMatches = needle
-        ? availableGroups.filter((g) => g.toLowerCase().includes(needle)).slice(0, 10)
+        ? groupOptions
+            .filter(
+              (g) =>
+                g.name.toLowerCase().includes(needle) || g.id.toLowerCase().includes(needle),
+            )
+            .slice(0, 10)
         : [];
 
       const hasAny =
@@ -389,6 +409,11 @@ export function GlobalModals() {
               </p>
             ) : (
               <>
+                {navMatches.length > 0 && (
+                  <div className="px-1.5 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Разделы", "Sections")}
+                  </div>
+                )}
                 {navMatches.map(([href, label]) => (
                   <button
                     key={href}
@@ -403,6 +428,11 @@ export function GlobalModals() {
                     <span className="font-medium text-ink">{label}</span>
                   </button>
                 ))}
+                {lessonMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Занятия", "Classes")}
+                  </div>
+                )}
                 {lessonMatches.map((entry) => (
                   <button
                     key={entry.id}
@@ -422,6 +452,11 @@ export function GlobalModals() {
                     </span>
                   </button>
                 ))}
+                {docMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Документы", "Documents")}
+                  </div>
+                )}
                 {docMatches.map((doc) => (
                   <button
                     key={doc.id}
@@ -434,6 +469,11 @@ export function GlobalModals() {
                     <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                   </button>
                 ))}
+                {widgetMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Сервисы", "Services")}
+                  </div>
+                )}
                 {widgetMatches.map((w) => (
                   <button
                     key={w.id}
@@ -445,19 +485,24 @@ export function GlobalModals() {
                     <span className="text-ink">{word(lang, w.title)}</span>
                   </button>
                 ))}
+                {groupMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Учебные группы", "Academic groups")}
+                  </div>
+                )}
                 {groupMatches.map((grp) => (
                   <button
-                    key={grp}
+                    key={grp.id}
                     type="button"
                     onClick={() => {
-                      void selectGroup(grp);
+                      void selectGroup(grp.id);
                       resetAndClose();
                       router.push("/calendar");
                     }}
                     className="flex items-center gap-2.5 py-2.5 px-1.5 text-left hover:bg-inset rounded-[10px] cursor-pointer"
                   >
                     <Users className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-                    <span className="text-ink">{grp}</span>
+                    <span className="text-ink">{grp.name}</span>
                   </button>
                 ))}
               </>
@@ -758,6 +803,10 @@ export function GlobalModals() {
       title = isGroup
         ? tr(lang, "Событие группы", "Group event")
         : tr(lang, "Личное событие", "Personal event");
+      if (!isGroup && portal.authMode === "live" && portal.ssoUser) {
+        body = <LiveEventEditor key={portal.ssoUser.id} onClose={resetAndClose} />;
+        break;
+      }
       body = (
         <form
           className="grid gap-3"
@@ -855,6 +904,11 @@ export function GlobalModals() {
     }
 
     case "event-details": {
+      if (portal.authMode === "live" && portal.ssoUser && modalId) {
+        title = tr(lang, "Личное событие", "Personal event");
+        body = <LiveEventEditor key={`${portal.ssoUser.id}:${modalId}`} id={modalId} onClose={resetAndClose} />;
+        break;
+      }
       const ev = events.find((item) => item.id === modalId);
       title = ev?.title ?? "";
       body = ev ? (
@@ -1412,7 +1466,7 @@ export function GlobalModals() {
               <GlassPill
                 onClick={() =>
                   downloadBlob(
-                    "potok-calendar.ics",
+                    "burmalstu-calendar.ics",
                     buildCalendarIcs({
                       lessons,
                       events,
@@ -1479,7 +1533,7 @@ export function GlobalModals() {
               ))}
             </div>
             <label className="grid gap-1 text-[13px] text-ink-muted">
-              {tr(lang, "Импортировать задачи Потока из JSON", "Import Potok tasks from JSON")}
+              {tr(lang, "Импортировать задачи Burmalstu из JSON", "Import Burmalstu tasks from JSON")}
               <input
                 type="file"
                 accept=".json,application/json"
@@ -1499,8 +1553,8 @@ export function GlobalModals() {
                     announce(
                       tr(
                         lang,
-                        "Формат файла не поддерживается. Используйте JSON Потока.",
-                        "Unsupported file format. Use Potok JSON.",
+                        "Формат файла не поддерживается. Используйте JSON Burmalstu.",
+                        "Unsupported file format. Use Burmalstu JSON.",
                       ),
                     );
                   }

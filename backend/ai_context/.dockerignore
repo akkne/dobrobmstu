@@ -1,4 +1,3 @@
-**/bin/
-**/obj/
-tests/
-docs/
+**/bin
+**/obj
+tests

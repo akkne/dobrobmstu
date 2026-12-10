@@ -29,7 +29,7 @@
 | 1 | `GET /api/v1/integrations/providers` | Вошедший пользователь | Список доступных провайдеров и их capabilities |
 | 2 | `GET /api/v1/integrations/connections` | Вошедший пользователь | Список подключённых аккаунтов текущего пользователя |
 | 3 | `POST /api/v1/integrations/connections/{providerKey}/init` | Вошедший пользователь | Инициализация подключения (`Idempotency-Key`) |
-| 4 | `GET /api/v1/integrations/oauth/{providerKey}/callback` | Браузер с сессией + `__Host-potok-oauth` | Завершение OAuth 2.0 + PKCE и редирект в UI |
+| 4 | `GET /api/v1/integrations/oauth/{providerKey}/callback` | Браузер с сессией + `__Host-burmalstu-oauth` | Завершение OAuth 2.0 + PKCE и редирект в UI |
 | 5 | `GET /api/v1/integrations/connections/{connectionId}` | Владелец | Детальный статус подключения, предупреждения, webhook |
 | 6 | `POST /api/v1/integrations/connections/{connectionId}/reconnect` | Владелец | Повторная авторизация / смена пароля приложения с сохранением маппингов |
 | 7 | `POST /api/v1/integrations/connections/{connectionId}/pause` | Владелец | Приостановка фоновой и исходящей синхронизации |
@@ -86,7 +86,7 @@
 }
 ```
 - Валидация: `redirectPath` обязан быть относительным путём портала (начинаться с `/`, не `//`), иначе `400 invalid_input`.
-- Ответ `200 OK` (+ `Set-Cookie: __Host-potok-oauth=...; HttpOnly; Secure; SameSite=Lax; Path=/`):
+- Ответ `200 OK` (+ `Set-Cookie: __Host-burmalstu-oauth=...; HttpOnly; Secure; SameSite=Lax; Path=/`):
 ```json
 {
   "flow": "oauth_redirect",

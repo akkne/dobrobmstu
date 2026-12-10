@@ -55,7 +55,8 @@ namespace Sso.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Accounts_Email");
 
                     b.ToTable("Accounts");
                 });
@@ -86,7 +87,8 @@ namespace Sso.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("AccountId", "Purpose")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_EmailActions_AccountId_Purpose");
 
                     b.ToTable("EmailActions");
                 });
@@ -127,6 +129,41 @@ namespace Sso.Infrastructure.Migrations
                     b.ToTable("Sessions");
                 });
 
+            modelBuilder.Entity("Sso.Domain.TelegramLink", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ChallengeExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChallengeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long?>("ChatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("ChallengeHash")
+                        .IsUnique();
+
+                    b.HasIndex("ChatId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TelegramLinks_ChatId");
+
+                    b.ToTable("TelegramLinks");
+                });
+
             modelBuilder.Entity("Sso.Infrastructure.MockPaymentMail", b =>
                 {
                     b.Property<Guid>("EmailActionId")
@@ -159,6 +196,15 @@ namespace Sso.Infrastructure.Migrations
                     b.HasOne("Sso.Domain.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sso.Domain.TelegramLink", b =>
+                {
+                    b.HasOne("Sso.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("Sso.Domain.TelegramLink", "AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

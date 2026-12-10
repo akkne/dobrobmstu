@@ -5,20 +5,16 @@ import {
   AssistantActionSchema,
   AssistantSourceSchema,
   BookingStatusSchema,
+  GroupOptionSchema,
+  type GroupOption,
   type Language,
   type Lesson,
 } from "@/lib/schemas/portal";
 
-const GroupsListSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      program: z.string().optional(),
-      faculty: z.string().optional(),
-    }),
-  ),
-});
+const GroupsListSchema = z.union([
+  z.object({ items: z.array(GroupOptionSchema) }),
+  z.array(GroupOptionSchema).transform((items) => ({ items })),
+]);
 
 const ScheduleListSchema = z.object({
   items: z.array(ApiLessonSchema),
@@ -55,18 +51,16 @@ const BookingApiSchema = z.object({
   decisionReason: z.string().nullable().optional(),
 });
 
-const TicketApiSchema = z.object({
-  id: z.string(),
-  service: z.string(),
-  location: z.string(),
-  description: z.string(),
-  status: z.enum(["pending", "in_progress", "resolved"]),
-  createdAt: z.string(),
-  revision: z.number().int(),
-});
-
 const NewsApiSchema = z.object({
-  items: z.array(
+  items: z.array(z.union([
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      body: z.string(),
+      publishedAt: z.string(),
+    }).transform(({ id, title, body, publishedAt }) => ({
+      id, titleRu: title, titleEn: title, bodyRu: body, bodyEn: body, publishedAt,
+    })),
     z.object({
       id: z.string(),
       titleRu: z.string(),
@@ -75,7 +69,7 @@ const NewsApiSchema = z.object({
       bodyEn: z.string(),
       publishedAt: z.string(),
     }),
-  ),
+  ])),
 });
 
 const GradesApiSchema = z.object({
@@ -100,17 +94,37 @@ export function apiLessonToUi(item: z.infer<typeof ApiLessonSchema>): Lesson {
     end: item.endsAt.slice(11, 16),
     title: item.title,
     kind: item.kind,
-    room: item.room,
+    room: item.room ?? null,
     teacher: item.teacher ?? null,
     topic: item.topic ?? null,
-    status: item.status,
+    status: item.status === "rescheduled" ? "moved" : item.status,
     previousTime: item.previousTime ?? null,
   };
 }
 
-export async function fetchGroups(lang: Language, query?: string) {
+function compareApiLessons(
+  a: z.infer<typeof ApiLessonSchema>,
+  b: z.infer<typeof ApiLessonSchema>,
+): number {
+  const aMs = Date.parse(a.startsAt);
+  const bMs = Date.parse(b.startsAt);
+  if (Number.isFinite(aMs) && Number.isFinite(bMs) && aMs !== bMs) {
+    return aMs - bMs;
+  }
+  const byStart = a.startsAt.localeCompare(b.startsAt);
+  if (byStart !== 0) return byStart;
+  const byEnd = a.endsAt.localeCompare(b.endsAt);
+  if (byEnd !== 0) return byEnd;
+  return a.id.localeCompare(b.id);
+}
+
+export async function fetchGroups(
+  lang: Language,
+  query?: string,
+  signal?: AbortSignal,
+): Promise<{ items: GroupOption[] }> {
   const qs = query ? `?q=${encodeURIComponent(query)}&limit=100` : "?limit=100";
-  return apiJson(`/api/v1/groups${qs}`, GroupsListSchema, { lang });
+  return apiJson(`/api/v1/groups${qs}`, GroupsListSchema, { lang, signal });
 }
 
 export async function fetchGroupSchedule(
@@ -120,16 +134,22 @@ export async function fetchGroupSchedule(
   lang: Language,
   signal?: AbortSignal,
 ): Promise<Lesson[]> {
-  const url = `/api/v1/groups/${encodeURIComponent(groupId)}/schedule?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
+  const encodedGroupId = encodeURIComponent(groupId).replace(/%2F/gi, "/");
+  const url = `/api/v1/groups/${encodedGroupId}/schedule?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
   const res = await apiJson(url, ScheduleListSchema, { lang, signal });
-  return res.items.map(apiLessonToUi);
+  return [...res.items].sort(compareApiLessons).map(apiLessonToUi);
 }
 
-export async function selectAcademicGroup(groupId: string, lang: Language): Promise<void> {
+export async function selectAcademicGroup(
+  groupId: string,
+  lang: Language,
+  signal?: AbortSignal,
+): Promise<void> {
   await apiVoid("/api/v1/academic/me/group", {
     method: "PUT",
     body: { groupId },
     lang,
+    signal,
   });
 }
 
@@ -162,8 +182,11 @@ export async function searchAvailableRooms(
   });
 }
 
-export async function listBookingRequests(lang: Language) {
-  return apiJson("/api/v1/requests", z.object({ items: z.array(BookingApiSchema) }), { lang });
+export async function listBookingRequests(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/requests", z.object({ items: z.array(BookingApiSchema) }), {
+    lang,
+    signal,
+  });
 }
 
 export async function createBookingRequestApi(
@@ -225,21 +248,6 @@ export async function cancelBookingRequestApi(
       lang,
     },
   );
-}
-
-export async function listTicketsApi(lang: Language) {
-  return apiJson("/api/v1/tickets", z.object({ items: z.array(TicketApiSchema) }), { lang });
-}
-
-export async function createTicketApi(
-  body: { service: string; location: string; description: string },
-  lang: Language,
-) {
-  return apiJson("/api/v1/tickets", TicketApiSchema, {
-    method: "POST",
-    body,
-    lang,
-  });
 }
 
 export async function fetchCampusNews(lang: Language) {

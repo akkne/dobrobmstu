@@ -16,7 +16,7 @@
 | [Стандарты реализации сервисов](0010-service-code-standards.md) | 2026-12-09 |
 | [Внешний вход через API Gateway](0011-api-gateway.md) | 2026-12-09 |
 | [Kafka и тестовый сервис нотификаций](0012-kafka-notifications.md) | 2026-12-09 |
-| [Дизайн-система «поток.» (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
+| [Дизайн-система Burmalstu (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
 | [Обновление рабочих веток](0014-sync-pr-branches.md) | 2026-12-09 |
 | [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
 | [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
@@ -60,6 +60,32 @@
 | [Доставка учебных уведомлений](0054-notification-delivery.md) | 2026-12-10 |
 | [Автослияние PR без ожидания CI](0055-immediate-pr-merge.md) | 2026-12-10 |
 | [Интерфейс личного кабинета в `frontend/lks/` и фасад `portal_service`](0056-lks-portal-frontend-and-backend.md) | 2026-12-10 |
-| [Внутреннее чтение AI Context](0061-ai-context-http-reader.md) | 2026-12-10 |
+| [Проверка учебных фактов у владельца при чтении AI Context](0057-context-owner-read.md) | 2026-12-10 |
+| [Контроллер лекций и чат на Go](../live-lectures/0058-lecture-services-go.md) | 2026-12-10 |
+| [Квитанции команд Messenger](0059-messenger-command-receipts.md) | 2026-12-10 |
+| [Общий экран входа и регистрации](0060-unified-auth.md) | 2026-12-10 |
+| [Локальная проекция календаря интеграций](0061-integration-personal-calendar-projection.md) | 2026-12-10 |
+| [Дизайн Liquid Glass и панели Телемоста для звонков](0062-calling-liquid-glass-telemost-ui.md) | 2026-12-10 |
+| [Квитанция отправки сообщения в MongoDB](0063-chat-transaction-receipt.md) | 2026-12-10 |
+| [Операции комнат и режим транзакций PostgreSQL](0064-lecture-room-operation-dispatch.md) | 2026-12-10 |
+| [Привязка Telegram и учебный контекст портала](0065-telegram-portal-context.md) | 2026-12-10 |
+| [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
+| [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
+| [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
+| [Ревизии публикаций News и курсоры ленты](0069-news-core.md) | 2026-12-10 |
+| [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
+| [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
+| [Камера и экран через WebRTC и Janus](0072-janus-video.md) | 2026-12-10 |
+| [News Admin и публичный портал](0073-news-portal-web.md) | 2026-12-10 |
+| [Каталог литературы в AI Context](0074-ai-library-catalog.md) | 2026-12-10 |
+| [AI Call читает контекст по действующей SSO-сессии](0075-ai-call-current-context.md) | 2026-12-10 |
+| [Естественный язык для личного планирования](0076-ai-personal-planning.md) | 2026-12-10 |
+| [Дедлайны и календарь на «Обзоре»](0077-overview-deadlines-calendar.md) | 2026-12-10 |
+| [Обращения с предварительной справкой AI](0078-support-service.md) | 2026-12-10 |
+| [Список задач в разделе «Учёба»](0079-study-task-list.md) | 2026-12-10 |
+| [Лобби и управление звонком Burmalstu](0080-calling-workspace.md) | 2026-12-10 |
+| [Перезапуск Docker Compose и общий образ PostgreSQL](0081-compose-restart-policy.md) | 2026-12-09 |
+| [Закрытое хранилище вложений News](0082-news-media.md) | 2026-12-10 |
+| [Внутреннее чтение AI Context, первоначальный прототип](0083-ai-context-http-reader.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

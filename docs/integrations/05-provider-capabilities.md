@@ -23,7 +23,7 @@
 | **Timezones, DST, All-day** | IANA TZ, RFC 3339, all-day `{date}` (exclusive end) | `VTIMEZONE` / TZID, `VALUE=DATE` (exclusive end), floating time | `VTIMEZONE` / TZID, `VALUE=DATE`, floating time | Windows/IANA TZ (`Prefer: outlook.timezone`), `isAllDay` | `VTIMEZONE` / TZID, `VALUE=DATE` |
 | **Подавление писем участникам при синхронизации** | **Да, гарантировано**: параметр `sendUpdates=none` | **Да при исключении `ATTENDEE`**; поддержка `SCHEDULE-AGENT=NONE` не подтверждена (`SPIKE-02`) | Не применимо (нет гостей) | **Ограничено**: при изменении `attendees` от имени организатора Graph может отправлять обновления | Зависит от реализации сервера (безопаснее опускать `ATTENDEE`) |
 | **Free / Busy запросы** | Да (`freebusy.query`) | Ограниченно (`CALDAV:free-busy-query`) | Нет | Да (`getSchedule`) | Опционально |
-| **Скрытые метаданные приложения** | Да (`extendedProperties.private`, скрыто от других гостей) | Только кастомные X-свойства RFC 5545 (`X-POTOK-*`, видны в сыром `.ics`) | Кастомные `X-POTOK-*` при экспорте | Да (`singleValueExtendedProperties` / `extensions`) | Кастомные `X-POTOK-*` |
+| **Скрытые метаданные приложения** | Да (`extendedProperties.private`, скрыто от других гостей) | Только кастомные X-свойства RFC 5545 (`X-BURMALSTU-*`, видны в сыром `.ics`) | Кастомные `X-BURMALSTU-*` при экспорте | Да (`singleValueExtendedProperties` / `extensions`) | Кастомные `X-BURMALSTU-*` |
 | **Официальные лимиты (Rate Limits)** | ~10 000 QPM/проект, ~600 QPM/пользователь (обязателен `quotaUser`) | **Не опубликованы Apple** (`SPIKE-03` для эмпирической калибровки) | Лимит на частоту HTTP-опроса задаётся порталом | ~10 000 req / 10 мин per app per mailbox (`429` + `Retry-After`) | Зависит от провайдера (Яндекс/Nextcloud) |
 | **Требования верификации приложения** | **Google OAuth Verification** (Sensitive scopes; без CASA Tier 2/3, если не запрашиваются Gmail/Drive). В статусе Testing refresh-токен живёт 7 дней. | Не требуется регистрация приложения у Apple; пользователь сам генерирует App-Specific Password при включённой 2FA. | Не требуется | Регистрация App в Microsoft Entra ID (Publisher Verification для multi-tenant). | Регистрация OAuth (для Яндекса) или без регистрации (Basic). |
 | **Стоимость API** | Бесплатно (\$0) | Бесплатно (\$0) | Бесплатно (\$0) | Бесплатно (\$0) | Бесплатно (\$0) |
@@ -50,7 +50,7 @@
 | `RecurrenceExceptions` | **R / W** (отдельные event-ресурсы с `recurringEventId` + `originalStartTime`) | **R / W** (дочерние `VEVENT` с `RECURRENCE-ID` в том же `<uid>.ics`) | **W** (`RECURRENCE-ID` в том же `.ics`) | Различие модели хранения инкапсулируется внутри провайдеров. |
 | `ConferenceLink` | **R** (`hangoutLink` / `conferenceData`) | **R** (`X-APPLE-STRUCTURED-LOCATION` / `URL` / `CONFERENCE`) | **W** (`URL`) | Ссылки видеовстреч из `ADR 0043` / модуля звонков сохраняются без потери `conferenceData` Google. |
 | `ExternalETag` / `Revision` | **RO-meta** (`etag`) | **RO-meta** (`DAV:getetag`) | **RO-meta** (HTTP `ETag`) | Используется исключительно для оптимистичных блокировок (`If-Match`) и 3-way conflict detection. |
-| `PotokSyncMetadata` | **R / W** (`extendedProperties.private`) | **R / W** (`X-POTOK-ID`, `X-POTOK-HASH`, `X-POTOK-SRC`) | **W** (`X-POTOK-ID`) | Скрыто от гостей в Google; в CalDAV минимизировано и не содержит ПДн. |
+| `BurmalstuSyncMetadata` | **R / W** (`extendedProperties.private`) | **R / W** (`X-BURMALSTU-ID`, `X-BURMALSTU-HASH`, `X-BURMALSTU-SRC`) | **W** (`X-BURMALSTU-ID`) | Скрыто от гостей в Google; в CalDAV минимизировано и не содержит ПДн. |
 
 ---
 

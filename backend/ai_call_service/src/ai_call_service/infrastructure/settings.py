@@ -44,9 +44,16 @@ class Settings:
     max_concurrent_requests: int = 1
     max_queued_requests: int = 1
     queue_timeout_ms: int = 50
-    context_url: str | None = None
-    context_service_token: str = field(default="", repr=False)
-    context_timeout_seconds: int = 8
+    planner_url: str = "http://planner:8080"
+
+    context_provider: str = "postgres"
+    context_url: str = "http://ai-context:8080"
+    context_key: str = field(default="", repr=False)
+    context_timeout_seconds: int = 32
+    planning_output_tokens: int = 1024
+    support_api_key: str = ""
+    support_context_key: str = ""
+    support_context_url: str = "http://ai-context:8080"
 
     @classmethod
     def load(cls) -> "Settings":
@@ -59,27 +66,17 @@ class Settings:
             except ValueError:
                 raise ValueError(name) from None
 
-        context = os.getenv("AI_CONTEXT_URL", "")
-        context_url = origin(context, "AI_CONTEXT_URL") if context else None
-        context_token = os.getenv("AI_CONTEXT_SERVICE_TOKEN", "")
-        if context_url is not None and not (
-            32 <= len(context_token) <= 256 and all(32 < ord(c) < 127 for c in context_token)
+        provider = os.getenv("AI_CONTEXT_PROVIDER", "postgres")
+        if provider not in {"context", "postgres"}:
+            raise ValueError("AI_CONTEXT_PROVIDER")
+        key = os.getenv("CONTEXT_SERVICE_KEY", "")
+        if provider == "context" and (
+            not key or len(key) > 1024 or not all(33 <= ord(c) <= 126 for c in key)
         ):
-            raise ValueError("AI_CONTEXT_SERVICE_TOKEN")
+            raise ValueError("CONTEXT_SERVICE_KEY")
         database = os.getenv("AI_DATABASE_URL", "")
-        if database or context_url is None:
-            try:
-                url = make_url(database)
-                if (
-                    url.drivername != "postgresql+asyncpg"
-                    or not url.host
-                    or not url.username
-                    or not url.database
-                    or not 0 < (url.port or 5432) < 65536
-                ):
-                    raise ValueError
-            except (ArgumentError, ValueError):
-                raise ValueError("AI_DATABASE_URL") from None
+        if provider == "postgres":
+            cls.validate_database(database)
         if os.getenv("LLM_PROVIDER", "ollama") != "ollama":
             raise ValueError("LLM_PROVIDER")
         model = os.getenv("LLM_MODEL", "qwen3.5:4b")
@@ -98,6 +95,13 @@ class Settings:
         keep_alive = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
         if not re.fullmatch(r"(?:-1|0|[1-9][0-9]{0,4}[smh])", keep_alive):
             raise ValueError("OLLAMA_KEEP_ALIVE")
+        support_key = os.getenv("AI_SUPPORT_API_KEY", "")
+        documents_key = os.getenv("AI_SUPPORT_CONTEXT_KEY", "")
+        if (support_key or documents_key) and not all(
+            re.fullmatch(r"[A-Za-z0-9_-]{32,}", support_value)
+            for support_value in (support_key, documents_key)
+        ):
+            raise ValueError("AI_SUPPORT_API_KEY / AI_SUPPORT_CONTEXT_KEY")
         return cls(
             database,
             origin(os.getenv("AI_SSO_URL", "http://sso:8080"), "AI_SSO_URL"),
@@ -114,7 +118,31 @@ class Settings:
             integer("LLM_MAX_CONCURRENT_REQUESTS", 1),
             integer("LLM_MAX_QUEUED_REQUESTS", 1, minimum=0),
             integer("LLM_QUEUE_TIMEOUT_MS", 50),
-            context_url,
-            context_token,
-            integer("AI_CONTEXT_TIMEOUT_SECONDS", 8, 30),
+            origin(os.getenv("AI_PLANNER_URL", "http://planner:8080"), "AI_PLANNER_URL"),
+            provider,
+            origin(os.getenv("AI_CONTEXT_URL", "http://ai-context:8080"), "AI_CONTEXT_URL"),
+            key,
+            integer("AI_CONTEXT_TIMEOUT_SECONDS", 32, 60),
+            integer("LLM_PLANNING_OUTPUT_TOKENS", 1024, 2048, minimum=128),
+            support_key,
+            documents_key,
+            origin(
+                os.getenv("AI_SUPPORT_CONTEXT_URL", "http://ai-context:8080"),
+                "AI_SUPPORT_CONTEXT_URL",
+            ),
         )
+
+    @staticmethod
+    def validate_database(database: str) -> None:
+        try:
+            url = make_url(database)
+            if (
+                url.drivername != "postgresql+asyncpg"
+                or not url.host
+                or not url.username
+                or not url.database
+                or not 0 < (url.port or 5432) < 65536
+            ):
+                raise ValueError
+        except (ArgumentError, ValueError):
+            raise ValueError("AI_DATABASE_URL") from None

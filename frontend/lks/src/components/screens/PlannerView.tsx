@@ -1,17 +1,28 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
 import { PlanPanel } from "@/components/shared/PlanPanel";
-import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { tr } from "@/lib/i18n/dictionaries";
 import { validInterval } from "@/lib/i18n/format";
 import { TODAY } from "@/lib/domain/demo-data";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function PlannerView() {
+  const { authMode, ssoUser, lang } = usePortal();
+  if (authMode === "live" && ssoUser) {
+    return <div className="grid gap-5">
+      <PageHeader title={tr(lang, "Распределение нагрузки", "Workload planning")} backHref="/study" backLabel={tr(lang, "Учёба", "Study")} />
+      <LivePersonalPlanner key={ssoUser.id} lang={lang} />
+    </div>;
+  }
+  return <DemoPlannerView />;
+}
+
+function DemoPlannerView() {
   const { lang, plannerPrefs, savePlannerPrefs } = usePortal();
   const [start, setStart] = useState(plannerPrefs.start);
   const [end, setEnd] = useState(plannerPrefs.end);
@@ -20,18 +31,11 @@ export function PlannerView() {
 
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Распределение нагрузки", "Workload planning")}
-        </h1>
-        <Link
-          href="/study"
-          className="mt-1 inline-flex min-h-[33px] items-center gap-1 text-[13px] font-semibold text-accent-text hover:opacity-80"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          <span>{tr(lang, "Учёба", "Study")}</span>
-        </Link>
-      </div>
+      <PageHeader
+        title={tr(lang, "Распределение нагрузки", "Workload planning")}
+        backHref="/study"
+        backLabel={tr(lang, "Учёба", "Study")}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         <GlassPanel className="grid gap-4">

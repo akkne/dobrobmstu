@@ -11,9 +11,11 @@ internal static class ServiceCommands
     private const string Migrate = "migrate";
     private const string CreateAdmin = "create-admin";
 
+    private const string ImportTelegram = "import-telegram-links";
+
     internal static async Task<bool> TryRunAsync(string[] args, IServiceProvider provider)
     {
-        if (args is not ([Migrate] or [CreateAdmin]))
+        if (args is not ([Migrate] or [CreateAdmin] or [ImportTelegram]))
             return false;
 
         await using var scope = provider.CreateAsyncScope();
@@ -21,6 +23,10 @@ internal static class ServiceCommands
         if (args[0] == Migrate)
         {
             await services.GetRequiredService<IdentityDatabase>().Database.MigrateAsync();
+        }
+        else if (args[0] == ImportTelegram)
+        {
+            await TelegramImport.RunAsync(services, Console.In, Console.Out);
         }
         else
         {

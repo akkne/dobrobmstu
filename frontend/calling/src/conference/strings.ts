@@ -2,6 +2,7 @@ import type { Language } from "../lectures/copy";
 export const dictionary = {
   ru: {
     signIn: "Войти в портал",
+    register: "Зарегистрироваться",
     signOut: "Выйти из аккаунта",
     email: "Электронная почта",
     password: "Пароль",
@@ -22,7 +23,9 @@ export const dictionary = {
     participants: "Участники",
     chat: "Чат",
     leave: "Выйти из лекции",
+    leaveShort: "Выйти",
     end: "Завершить для всех",
+    endShort: "Завершить",
     ending: "Завершаем лекцию…",
     ended: "Эфир завершён",
     left: "Вы вышли из лекции",
@@ -88,6 +91,7 @@ export const dictionary = {
   },
   en: {
     signIn: "Sign in to the portal",
+    register: "Register",
     signOut: "Sign out of account",
     email: "Email",
     password: "Password",
@@ -108,7 +112,9 @@ export const dictionary = {
     participants: "Participants",
     chat: "Chat",
     leave: "Leave lecture",
+    leaveShort: "Leave",
     end: "End for everyone",
+    endShort: "End call",
     ending: "Ending lecture…",
     ended: "Lecture ended",
     left: "You left the lecture",

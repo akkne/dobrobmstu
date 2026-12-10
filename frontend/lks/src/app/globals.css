@@ -1,8 +1,21 @@
 @import "tailwindcss";
 
+@property --card-rim-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --card-glow {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 :root {
   color-scheme: light;
   --bg-canvas: #f5f8fd;
+  --bg-glow-top: radial-gradient(64% 38% at 50% -6%, rgba(147, 197, 253, 0.34) 0%, rgba(219, 234, 254, 0.14) 52%, transparent 100%);
   --bg-glow-left: radial-gradient(62% 46% at 6% 100%, rgba(166, 204, 255, 0.58) 0%, rgba(214, 232, 255, 0.24) 55%, transparent 100%);
   --bg-glow-right: radial-gradient(58% 44% at 94% 98%, rgba(178, 212, 255, 0.48) 0%, rgba(224, 238, 255, 0.20) 55%, transparent 100%);
 
@@ -25,6 +38,25 @@
   --border-glass-outer: rgba(186, 206, 235, 0.52);
   --border-glass-specular: rgba(255, 255, 255, 0.95);
   --glass-sheen: rgba(255, 255, 255, 0.55);
+  --card-spotlight: rgba(255, 255, 255, 0.68);
+  --card-border-glow: rgba(11, 116, 255, 0.42);
+  --card-dot-color: rgba(11, 116, 255, 0.24);
+  --card-rim-sky: #38bdf8;
+  --surface-subpanel: rgba(255, 255, 255, 0.64);
+
+  --tint-blue: rgba(11, 116, 255, 0.12);
+  --tint-teal: rgba(13, 148, 136, 0.12);
+  --tint-violet: rgba(124, 58, 237, 0.12);
+  --tint-amber: rgba(217, 119, 6, 0.13);
+  --tint-emerald: rgba(22, 163, 74, 0.12);
+  --tint-rose: rgba(225, 29, 72, 0.12);
+
+  --tint-blue-ink: #0558cc;
+  --tint-teal-ink: #0f766e;
+  --tint-violet-ink: #6d28d9;
+  --tint-amber-ink: #b45309;
+  --tint-emerald-ink: #15803d;
+  --tint-rose-ink: #be123c;
 
   --accent-primary: #0b74ff;
   --accent-cta: #0762de;
@@ -62,6 +94,7 @@
   --file-ics-text: #5535bf;
 
   --shadow-glass: 0 8px 32px -4px rgba(15, 35, 75, 0.06), 0 2px 8px -2px rgba(15, 35, 75, 0.03);
+  --shadow-card-hover: 0 18px 44px -10px rgba(11, 55, 130, 0.16), 0 6px 16px -4px rgba(15, 35, 75, 0.06);
   --shadow-dock: 0 12px 36px -6px rgba(15, 40, 90, 0.14), 0 4px 12px -2px rgba(15, 40, 90, 0.06);
   --shadow-cta: 0 8px 20px -4px rgba(7, 98, 222, 0.34);
 }
@@ -69,6 +102,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg-canvas: #070c18;
+  --bg-glow-top: radial-gradient(64% 38% at 50% -4%, rgba(59, 142, 255, 0.18) 0%, rgba(23, 56, 128, 0.08) 54%, transparent 100%);
   --bg-glow-left: radial-gradient(62% 46% at 8% 100%, rgba(28, 100, 242, 0.24) 0%, rgba(15, 45, 110, 0.09) 55%, transparent 100%);
   --bg-glow-right: radial-gradient(58% 44% at 92% 96%, rgba(56, 139, 253, 0.20) 0%, transparent 65%);
 
@@ -91,6 +125,25 @@
   --border-glass-outer: rgba(148, 180, 235, 0.18);
   --border-glass-specular: rgba(255, 255, 255, 0.14);
   --glass-sheen: rgba(142, 192, 255, 0.10);
+  --card-spotlight: rgba(142, 192, 255, 0.14);
+  --card-border-glow: rgba(96, 165, 250, 0.45);
+  --card-dot-color: rgba(142, 192, 255, 0.26);
+  --card-rim-sky: #60a5fa;
+  --surface-subpanel: rgba(15, 23, 42, 0.56);
+
+  --tint-blue: rgba(59, 142, 255, 0.20);
+  --tint-teal: rgba(45, 212, 191, 0.18);
+  --tint-violet: rgba(167, 139, 250, 0.20);
+  --tint-amber: rgba(251, 191, 36, 0.18);
+  --tint-emerald: rgba(74, 222, 128, 0.18);
+  --tint-rose: rgba(251, 113, 133, 0.18);
+
+  --tint-blue-ink: #8ec0ff;
+  --tint-teal-ink: #5eead4;
+  --tint-violet-ink: #c4b5fd;
+  --tint-amber-ink: #fcd34d;
+  --tint-emerald-ink: #86efac;
+  --tint-rose-ink: #fda4af;
 
   --accent-primary: #3b8eff;
   --accent-cta: #1b72f5;
@@ -128,6 +181,7 @@
   --file-ics-text: #d2bfff;
 
   --shadow-glass: 0 12px 36px -4px rgba(0, 0, 0, 0.40), 0 2px 10px -2px rgba(0, 0, 0, 0.24);
+  --shadow-card-hover: 0 22px 48px -10px rgba(0, 0, 0, 0.65), 0 6px 20px -4px rgba(27, 114, 245, 0.22);
   --shadow-dock: 0 16px 40px -6px rgba(0, 0, 0, 0.58), 0 4px 14px -2px rgba(0, 0, 0, 0.38);
   --shadow-cta: 0 8px 22px -4px rgba(27, 114, 245, 0.44);
 }
@@ -192,6 +246,12 @@
   }
 }
 
+@keyframes card-rim-spin {
+  to {
+    --card-rim-angle: 360deg;
+  }
+}
+
 @layer base {
   html {
     background-color: var(--bg-canvas);
@@ -229,7 +289,7 @@
     min-height: 100dvh;
     isolation: isolate;
     background-color: var(--bg-canvas);
-    background-image: var(--bg-glow-left), var(--bg-glow-right);
+    background-image: var(--bg-glow-top), var(--bg-glow-left), var(--bg-glow-right);
     background-attachment: fixed;
     color: var(--text-primary);
   }
@@ -239,7 +299,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image: var(--bg-glow-left), var(--bg-glow-right);
+    background-image: var(--bg-glow-top), var(--bg-glow-left), var(--bg-glow-right);
     animation: glow-drift 16s ease-in-out infinite;
   }
 
@@ -280,6 +340,171 @@
     opacity: 1;
   }
 
+  .glass-card-interactive {
+    --card-glow: 0;
+    --lift: 0px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--lift), 0);
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      --card-glow 300ms ease;
+    will-change: transform;
+  }
+
+  .glass-card-interactive::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      320px circle at var(--mx, 50%) var(--my, 0%),
+      var(--card-accent-glow, var(--card-spotlight)),
+      transparent 70%
+    );
+    transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .glass-card-interactive::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      240px circle at var(--mx, 50%) var(--my, 0%),
+      var(--card-accent-border, var(--card-border-glow)),
+      transparent 70%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .glass-card-dotgrid {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(var(--card-dot-color) 1.15px, transparent 1.45px) 0 0 / 18px 18px;
+    -webkit-mask-image: radial-gradient(240px circle at var(--mx, 75%) var(--my, 25%), #000 0%, rgba(0, 0, 0, 0.12) 72%, transparent 100%);
+    mask-image: radial-gradient(240px circle at var(--mx, 75%) var(--my, 25%), #000 0%, rgba(0, 0, 0, 0.12) 72%, transparent 100%);
+    opacity: calc(0.35 + var(--card-glow) * 0.65);
+    transition: opacity 280ms ease;
+  }
+
+  .glass-subpanel {
+    background-color: var(--surface-subpanel);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid var(--border-glass-specular);
+    box-shadow: inset 0 1px 0 var(--border-glass-specular);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .glass-card-interactive:hover {
+      --lift: -3px;
+      --card-glow: 1;
+      box-shadow: var(--shadow-card-hover), inset 0 1px 0 var(--border-glass-specular);
+      border-color: var(--card-accent-border, var(--card-border-glow));
+    }
+
+    .glass-card-interactive.glass-card-rim:hover {
+      --lift: -5px;
+    }
+
+    .glass-card-interactive:hover::before,
+    .glass-card-interactive:hover::after {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .glass-card-interactive.glass-card-rim::after {
+      padding: 1.75px;
+      background: conic-gradient(
+        from var(--card-rim-angle),
+        transparent 0 54%,
+        var(--card-rim-sky) 72%,
+        var(--card-accent-border, var(--accent-primary)) 84%,
+        transparent 94%
+      );
+      animation: card-rim-spin 4.5s linear infinite paused;
+    }
+
+    .glass-card-interactive.glass-card-rim:hover::after {
+      opacity: 1;
+      animation-play-state: running;
+    }
+  }
+
+  .glass-card-interactive:active {
+    --lift: -1px;
+    transform: perspective(1200px) translate3d(0, var(--lift), 0) scale(0.992);
+  }
+
+  .glass-card-interactive:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .card-accent-blue {
+    --card-accent-bg: var(--tint-blue);
+    --card-accent-ink: var(--tint-blue-ink);
+    --card-accent-glow: var(--tint-blue);
+    --card-accent-border: rgba(11, 116, 255, 0.42);
+  }
+
+  .card-accent-teal {
+    --card-accent-bg: var(--tint-teal);
+    --card-accent-ink: var(--tint-teal-ink);
+    --card-accent-glow: var(--tint-teal);
+    --card-accent-border: rgba(13, 148, 136, 0.42);
+  }
+
+  .card-accent-violet {
+    --card-accent-bg: var(--tint-violet);
+    --card-accent-ink: var(--tint-violet-ink);
+    --card-accent-glow: var(--tint-violet);
+    --card-accent-border: rgba(124, 58, 237, 0.42);
+  }
+
+  .card-accent-amber {
+    --card-accent-bg: var(--tint-amber);
+    --card-accent-ink: var(--tint-amber-ink);
+    --card-accent-glow: var(--tint-amber);
+    --card-accent-border: rgba(217, 119, 6, 0.42);
+  }
+
+  .card-accent-emerald {
+    --card-accent-bg: var(--tint-emerald);
+    --card-accent-ink: var(--tint-emerald-ink);
+    --card-accent-glow: var(--tint-emerald);
+    --card-accent-border: rgba(22, 163, 74, 0.42);
+  }
+
+  .card-accent-rose {
+    --card-accent-bg: var(--tint-rose);
+    --card-accent-ink: var(--tint-rose-ink);
+    --card-accent-glow: var(--tint-rose);
+    --card-accent-border: rgba(225, 29, 72, 0.42);
+  }
+
   .glass-dock {
     background-color: var(--surface-dock);
     backdrop-filter: blur(28px) saturate(180%);
@@ -292,10 +517,16 @@
   .glass-inset {
     background-color: var(--surface-inset);
     border: 1px solid var(--border-hairline);
+    transition:
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .glass-inset:has(input:focus-visible) {
+  .glass-inset:has(:is(input, textarea, select):focus-visible),
+  .glass-inset:is(input, textarea, select):focus-visible {
     border-color: var(--focus-ring);
+    box-shadow: 0 0 0 3px var(--surface-selected);
   }
 
   .glass-strong {
@@ -307,6 +538,9 @@
   }
 
   .btn-primary-pill {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -315,20 +549,43 @@
     padding-inline: 1.25rem;
     border-radius: 9999px;
     background-color: var(--accent-cta);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 60%);
     color: #ffffff;
     font-size: 0.875rem;
     font-weight: 600;
     white-space: nowrap;
     box-shadow: var(--shadow-cta), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     transition:
-      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-primary-pill::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: -55%;
+    width: 45%;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 10%, rgba(255, 255, 255, 0.34) 50%, transparent 90%);
+    transform: skewX(-20deg);
+    opacity: 0;
+    transition: left 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .btn-primary-pill:hover:not(:disabled)::before {
+      left: 120%;
+      opacity: 1;
+    }
   }
 
   .btn-primary-pill:hover:not(:disabled) {
     background-color: var(--accent-primary-hover);
-    transform: translateY(-0.5px);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 26px -4px rgba(7, 98, 222, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
 
   .btn-primary-pill:active:not(:disabled) {
@@ -365,6 +622,7 @@
   .btn-glass-pill:hover:not(:disabled) {
     background-color: var(--surface-selected);
     border-color: var(--accent-primary);
+    transform: translateY(-0.5px);
   }
 
   .btn-glass-pill:active:not(:disabled) {
@@ -430,6 +688,33 @@
 
   .tabular-num {
     font-variant-numeric: tabular-nums;
+  }
+
+  .deadline-task {
+    border-color: var(--surface-selected-hover);
+    background-color: var(--tint-blue);
+    transition: background-color 200ms ease, border-color 200ms ease;
+  }
+
+  .deadline-task:focus-within {
+    border-color: var(--focus-ring);
+    background-color: var(--surface-selected-hover);
+  }
+
+  @media (hover: hover) {
+    .deadline-task:hover {
+      background-color: var(--surface-selected-hover);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .overview-reveal {
+      animation: overview-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .overview-reveal-secondary {
+      animation-delay: 80ms;
+    }
   }
 
   /* Timetable & Calendar semantic classes */
@@ -540,6 +825,13 @@
   }
 }
 
+@keyframes overview-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 @supports not (backdrop-filter: blur(1px)) {
   .glass-panel,
   .glass-dock,
@@ -554,8 +846,15 @@
   .glass-dock,
   .glass-inset,
   .glass-strong,
+  .glass-subpanel,
+  .glass-card-interactive,
   .cal-event-card {
     border: 1px solid CanvasText;
+  }
+  .glass-card-interactive::before,
+  .glass-card-interactive::after,
+  .glass-card-dotgrid {
+    display: none;
   }
   [aria-pressed="true"],
   [aria-current="page"] {
@@ -574,5 +873,15 @@
   }
   .app-canvas-ambient {
     animation: none !important;
+  }
+  .glass-card-interactive,
+  .glass-card-interactive:hover,
+  .glass-card-interactive:active {
+    transform: none !important;
+  }
+  .glass-card-interactive.glass-card-rim::after,
+  .btn-primary-pill::before {
+    animation: none !important;
+    display: none;
   }
 }

@@ -4,19 +4,27 @@
 
 [SSO](../backend/sso/docs/README.md) — запуск, контракт управления аккаунтами, модель данных и проверка восстановления пароля.
 
+[Messenger](../backend/messenger/docs/README.md) — переписка вне лекций, команды Kafka, история и [метрика сохранённых сообщений](../backend/messenger/docs/metrics.md).
+
+[Платформа интеграций](../backend/integrations/docs/README.md) — запуск, календарные подключения и [метрики](../backend/integrations/docs/metrics.md).
+
 [Сервис нотификаций](../backend/notifications/docs/README.md) — настройки, лента, доставка через Kafka и запуск.
 
-[Telegram-бот расписания](../backend/telegram_bot/docs/README.md) — команды, запуск и доставка напоминаний.
+[Telegram](../backend/telegram_bot/docs/README.md) — расписание, Copilot и доставка. [Метрики](../backend/telegram_bot/docs/metrics.md).
 
 [Учебный справочник](academic-directory.md) и [личный планировщик](personal-planner.md) — проект моделей, прав доступа и API для учебных групп, расписания и личного календаря.
 
 [События портала, уведомления и контекст ИИ](portal-events.md) — инфраструктура пяти сервисов, три источника Kafka, доставка пользователям и поиск через Elasticsearch.
 
-[Онлайн-лекции](live-lectures/README.md) — приглашения, участники, чат, передача звука, [запуск клиента](live-lectures/FRONTEND.md) и план разработки.
+[Онлайн-лекции](live-lectures/README.md) — приглашения, участники, чат, звук, камера и демонстрация экрана, [запуск клиента](live-lectures/FRONTEND.md) и план разработки.
+
+[Academic Directory](../backend/academic_directory/docs/README.md), [Scheduling](../backend/scheduling/docs/README.md), [Personal Planner](../backend/planner/docs/README.md) и [AI Context](../backend/ai_context/docs/README.md) — запуск, HTTP API, миграции и обработка учебных событий Kafka.
+
+[Support Service](../backend/support_service/docs/README.md) — обращения в службы, документы AI Context и Kafka. [Метрики](../backend/support_service/docs/metrics.md).
 
 | Документ | Когда обновлять |
 | --- | --- |
-| [План бэкенда](backend-plan.md) | Границы 13 сервисов, текущий и целевой стек, владельцы данных и этапы |
+| [План бэкенда](backend-plan.md) | Границы 15 сервисов, текущий и целевой стек, владельцы данных и этапы |
 | [Метрики бэкенда](metrics.md) | При выборе показателей для администратора и эксплуатации и при добавлении измерений в сервис |
 | [Функции](features-description.md), [карта экранов](screens.md), [план](roadmap.md) | При изменении пользовательского сценария или объёма этапа |
 | [Архитектура](architecture.md), [стек](tech-stack.md) | При выборе границ, зависимостей и технологий |
@@ -28,3 +36,5 @@
 | [Сквозная приёмка](../tests/README.md), [проверки сервиса](../backend/sso/tests/README.md) | При изменении ожидаемого результата или порядка проверки |
 
 [AI Call Service](../backend/ai_call_service/docs/README.md) — локальные вопросы, проекции и блокеры синхронизации.
+
+[Classroom Reservation](../backend/classroom_reservation/docs/README.md) — подбор, бронирование и календарь аудитории. [Метрики](../backend/classroom_reservation/docs/metrics.md)

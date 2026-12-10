@@ -1,5 +1,6 @@
 x-ai-env: &ai-env
   AI_DATABASE_URL: postgresql+asyncpg://ai_call:${AI_DB_PASSWORD:?Set AI_DB_PASSWORD}@ai-call-db:5432/ai_call
+  AI_PLANNER_URL: ${AI_PLANNER_URL:-http://planner:8080}
   AI_SSO_URL: ${AI_SSO_URL:-http://sso:8080}
   AI_UNIVERSITY_TIMEZONE: ${AI_UNIVERSITY_TIMEZONE:-Europe/Moscow}
   AI_FRESHNESS_SECONDS: ${AI_FRESHNESS_SECONDS:-900}
@@ -9,6 +10,7 @@ x-ai-env: &ai-env
   LLM_MAX_PARAMETERS: ${LLM_MAX_PARAMETERS:-8000000000}
   LLM_CONTEXT_LENGTH: ${LLM_CONTEXT_LENGTH:-8192}
   LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+  LLM_PLANNING_OUTPUT_TOKENS: ${LLM_PLANNING_OUTPUT_TOKENS:-1024}
   LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-512}
   LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
   LLM_MAX_CONCURRENT_REQUESTS: ${LLM_MAX_CONCURRENT_REQUESTS:-1}
@@ -18,7 +20,8 @@ x-ai-env: &ai-env
 
 services:
   ai-call-db:
-    image: postgres:17
+    restart: unless-stopped
+    image: ${POSTGRES_IMAGE:-postgres:17}
     networks: [ai-data]
     environment:
       POSTGRES_DB: ai_call
@@ -32,6 +35,7 @@ services:
       timeout: 3s
       retries: 20
   ai-call-migrate:
+    restart: "no"
     image: dobrobmstu-ai-call:local
     build: ./backend/ai_call_service
     environment: *ai-env
@@ -56,7 +60,13 @@ services:
   ollama:
     image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
     restart: unless-stopped
-    gpus: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     networks: [ai-model]
     ports:
       - "127.0.0.1:11434:11434"

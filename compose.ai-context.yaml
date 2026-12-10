@@ -1,31 +1,35 @@
+# Layer after compose.yaml, compose.ai.yaml and compose.academic.yaml.
 services:
   ai-context:
-    build: ./backend/ai_context
-    restart: unless-stopped
-    networks: [sso-api, ai-data, ai-context-api]
+    networks: [ai-context-api]
     environment:
-      AI_CONTEXT_SSO_URL: ${AI_SSO_URL:-http://sso:8080}
-      AI_CONTEXT_DB_HOST: ai-call-db
-      AI_CONTEXT_DB_USER: ${AI_CONTEXT_DB_USER:-ai_call}
-      AI_CONTEXT_DB_PASSWORD: ${AI_CONTEXT_DB_PASSWORD:-${AI_DB_PASSWORD}}
-      AI_CONTEXT_SERVICE_TOKEN: ${AI_CONTEXT_SERVICE_TOKEN:?Set AI_CONTEXT_SERVICE_TOKEN}
-      AI_FRESHNESS_SECONDS: ${AI_FRESHNESS_SECONDS:-900}
-      AI_UNIVERSITY_TIMEZONE: ${AI_UNIVERSITY_TIMEZONE:-Europe/Moscow}
-    depends_on:
-      ai-call-migrate:
-        condition: service_completed_successfully
-      sso:
-        condition: service_started
+      Elasticsearch__Index: ${AI_CONTEXT_ACADEMIC_INDEX:-ai-context-v1}
+      Elasticsearch__LibraryIndex: ${AI_CONTEXT_LIBRARY_INDEX:-ai-library-v1}
   ai-call-service:
     networks: !override [sso-api, ai-model, ai-context-api]
     environment:
       AI_DATABASE_URL: ""
-      AI_CONTEXT_URL: http://ai-context:8080
-      AI_CONTEXT_SERVICE_TOKEN: ${AI_CONTEXT_SERVICE_TOKEN:?Set AI_CONTEXT_SERVICE_TOKEN}
-      AI_CONTEXT_TIMEOUT_SECONDS: ${AI_CONTEXT_TIMEOUT_SECONDS:-8}
-    depends_on:
+      AI_CONTEXT_PROVIDER: context
+      AI_CONTEXT_URL: ${AI_CONTEXT_URL:-http://ai-context:8080}
+      CONTEXT_SERVICE_KEY: ${CONTEXT_SERVICE_KEY:?Set CONTEXT_SERVICE_KEY in .env}
+      AI_CONTEXT_TIMEOUT_SECONDS: ${AI_CONTEXT_TIMEOUT_SECONDS:-32}
+    depends_on: !override
+      sso:
+        condition: service_started
+      ollama:
+        condition: service_started
       ai-context:
         condition: service_started
+  context-search:
+    mem_limit: 4g
+    environment:
+      ES_JAVA_OPTS: -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0 -Xms1g -Xmx1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
 networks:
   ai-context-api:
     internal: true

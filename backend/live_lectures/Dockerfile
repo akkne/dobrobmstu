@@ -1,13 +1,14 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM golang:1.26.12-alpine AS build
 WORKDIR /src
-COPY src/LiveLectures.csproj .
-RUN dotnet restore LiveLectures.csproj
-COPY src/ .
-RUN dotnet publish LiveLectures.csproj -c Release --no-restore -o /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY src/ ./src/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/live-lectures ./src
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates
 WORKDIR /app
-COPY --from=build /app .
-USER $APP_UID
+COPY --from=build /out/live-lectures ./live-lectures
+USER 65532:65532
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "LiveLectures.dll"]
+ENTRYPOINT ["/app/live-lectures"]

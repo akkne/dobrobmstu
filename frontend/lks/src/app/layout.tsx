@@ -7,14 +7,14 @@ import { PortalProvider } from "@/lib/store/PortalContext";
 import { AppShell } from "@/components/shell/AppShell";
 
 export const metadata: Metadata = {
-  title: "поток. · Университетский портал",
+  title: "Burmalstu · Университетский портал",
   description: "Учебный портал МГТУ им. Н.Э. Баумана — расписание, задачи, AI-помощник, мессенджер",
   referrer: "no-referrer",
 };
 
 const THEME_INIT_SCRIPT = `
 try {
-  var saved = JSON.parse(localStorage.getItem("potok.offline.v1") || "null");
+  var saved = JSON.parse(localStorage.getItem("burmalstu.offline.v1") || localStorage.getItem("potok.offline.v1") || "null");
   var theme = (saved && (saved.theme === "dark" || saved.theme === "light"))
     ? saved.theme
     : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");

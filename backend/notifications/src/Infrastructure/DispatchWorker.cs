@@ -22,7 +22,7 @@ internal sealed class DispatchWorker(IOptions<KafkaOptions> options, IServiceSco
             var now = clock.GetUtcNow();
             var due = db.Notices.Where(n => n.ExpiresAt > now && n.NextAttempt <= now &&
                 (n.State == "pending" || n.State == "queued" || n.State == "sending"));
-            var ids = await due.OrderBy(n => n.NextAttempt).Select(n => new { n.Id, n.State, n.Attempt, n.RecipientId, n.Text, n.Type, n.Group, n.SourceRef, n.ExpiresAt }).Take(100).ToListAsync(ct);
+            var ids = await due.OrderBy(n => n.NextAttempt).Select(n => new { n.Id, n.State, n.Attempt, n.RecipientId, n.Text, n.Type, n.Group, n.SourceRef, n.ScheduledAt, n.ExpiresAt }).Take(100).ToListAsync(ct);
             foreach (var job in ids)
             {
                 var id = job.Id;
@@ -45,6 +45,7 @@ internal sealed class DispatchWorker(IOptions<KafkaOptions> options, IServiceSco
                             type = job.Type,
                             group = job.Group,
                             sourceRef = job.SourceRef,
+                            scheduledAt = job.ScheduledAt,
                             expiresAt = job.ExpiresAt
                         })
                     }, ct);

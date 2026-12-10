@@ -25,7 +25,7 @@ function readDescription(value: unknown): Description | null {
   throw new MediaFailure("media_unavailable");
 }
 
-export async function mediaPut(
+async function mediaPut(
   request: MediaRequest,
   path: string,
   signal: AbortSignal,
@@ -109,13 +109,13 @@ async function gather(
   return desc;
 }
 
-export async function negotiate(
+async function negotiate(
   request: MediaRequest,
   path: string,
   signal: AbortSignal,
   track: MediaStreamTrack | null,
   created: (peer: RTCPeerConnection, turnExpiry: number) => void,
-): Promise<void> {
+): Promise<RTCPeerConnection> {
   const reservation = await mediaPut(request, path, signal);
   signal.throwIfAborted();
   const pc = new RTCPeerConnection({
@@ -145,4 +145,100 @@ export async function negotiate(
       throw new MediaFailure("media_unavailable");
     await pc.setRemoteDescription(answer);
   }
+  return pc;
+}
+
+type Connection = {
+  request: MediaRequest;
+  mediaPath: string;
+  signal: AbortSignal;
+  track: MediaStreamTrack | null;
+  onPeer?: (pc: RTCPeerConnection) => void;
+  onConnected: () => void;
+  onTrack: (track: MediaStreamTrack, signal: AbortSignal) => void;
+  onClosed: (pc: RTCPeerConnection) => void;
+};
+
+export async function connectMedia({
+  request,
+  mediaPath,
+  signal,
+  track,
+  onPeer,
+  onConnected,
+  onTrack,
+  onClosed,
+}: Connection): Promise<string> {
+  if (signal.aborted) return "";
+  const path = mediaPath + "/connections/" + crypto.randomUUID();
+  const attempt = new AbortController();
+  const abort = () => attempt.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  let peer: RTCPeerConnection | undefined;
+  let lease: ReturnType<typeof setTimeout> | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  let reason = "";
+  try {
+    const pc = await negotiate(request, path, attempt.signal, track, (pc, expiry) => {
+      peer = pc;
+      onPeer?.(pc);
+      async function renew() {
+        try {
+          if (Date.now() > expiry - 60000) {
+            abort();
+            return;
+          }
+          await mediaPut(request, path + "/lease", attempt.signal);
+          if (!attempt.signal.aborted) lease = setTimeout(renew, 10000);
+        } catch (error) {
+          if (error instanceof MediaFailure) reason = error.code;
+          abort();
+        }
+      }
+      lease = setTimeout(renew, 10000);
+      pc.onconnectionstatechange = () => {
+        if (attempt.signal.aborted) return;
+        if (pc.connectionState === "connected") {
+          clearTimeout(deadline);
+          onConnected();
+        }
+        if (pc.connectionState === "failed" || pc.connectionState === "disconnected")
+          abort();
+      };
+      pc.ontrack = (event) => {
+        if (attempt.signal.aborted) return;
+        event.track.addEventListener("ended", abort, { signal: attempt.signal });
+        onTrack(event.track, attempt.signal);
+      };
+    });
+    if (pc.connectionState !== "connected") deadline = setTimeout(abort, 12000);
+    if (!attempt.signal.aborted)
+      await new Promise<void>((resolve) =>
+        attempt.signal.addEventListener("abort", () => resolve(), { once: true }),
+      );
+  } catch (error) {
+    if (error instanceof MediaFailure) reason = error.code;
+  } finally {
+    abort();
+    clearTimeout(deadline);
+    clearTimeout(lease);
+    signal.removeEventListener("abort", abort);
+    if (peer) {
+      peer.close();
+      onClosed(peer);
+    }
+    await request(path, { method: "DELETE", signal: AbortSignal.timeout(4000) }).catch(() => {});
+  }
+  return reason;
+}
+
+export function mediaAccessEnded(code: string): boolean {
+  return [
+    "unauthorized",
+    "forbidden",
+    "participant_removed",
+    "room_closed",
+    "admission_expired",
+    "unsupported_media",
+  ].includes(code);
 }

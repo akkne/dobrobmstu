@@ -16,12 +16,40 @@
 
 Более специфичный маршрут сообщений направляется непосредственно в chat-service. Служебные методы проверки допуска и применения ревизий доступны только внутри сети. [API микросервиса чата](../../chat_service/docs/api-schema.md)
 
-Раздел `/api/v1/notifications` обслуживает [Notifications](../../notifications/docs/api-schema.md). Точный маршрут `/api/v1/users/me/telegram-link` обслуживает [Telegram Service](../../telegram_bot/docs/api-schema.md) с проверкой сессии через SSO.
+Раздел `/api/v1/notifications` обслуживает [Notifications](../../notifications/docs/api-schema.md). Маршрут `/api/v1/users/me/telegram-link` обслуживает [SSO](../../sso/docs/api-schema.md#привязка-telegram).
 
 ## Временный локальный фасад портала (`portal-service`)
 
-Маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
+В базовой конфигурации маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
+
+## Учебные сервисы
+
+В базовом Compose публичные маршруты ЛКС обслуживает фасад portal-service. При подключении compose.academic.yaml шлюз выбирает владельцев из таблицы.
+
+| Путь под /api/v1 | Сервис |
+| --- | --- |
+| /academic, /admin/academic, /groups, /offerings, /teachers, /directory и их дочерние пути | Academic Directory |
+| /groups/{groupId}/schedule, /rooms, /requests, /admin/scheduling | Scheduling |
+| /planner и /me/calendar | Personal Planner |
+
+Точный маршрут расписания имеет приоритет перед общим маршрутом группы. Сервис-владелец получает исходный путь, параметры и сессию. Внутренние методы AI Context доступны в сети сервисов. [Запуск учебного контура](../../../infra/README.md)
+
+## Команды Messenger
+
+При `Messenger__Enabled=true` шлюз проверяет сессию через `GET /api/v1/users/me`. Идентификатор инициатора в Kafka берётся из профиля SSO. `POST /api/v1/messenger/conversations` требует заголовок `Idempotency-Key`, а `PUT /api/v1/messenger/conversations/{id}/messages/{clientMessageId}` использует идентификатор сообщения из пути. После подтверждения Kafka с `acks=all` шлюз возвращает 202, JSON `{"commandId":"…"}` и заголовок `Location` с адресом результата. Чтение диалогов, истории и результата обслуживает Messenger через YARP. [Контракт Messenger](../../messenger/docs/api-schema.md)
+
+Тело с неизвестными полями даёт 400 `invalid_input`. Отсутствующая или просроченная сессия даёт 401 `unauthorized`. Сбой проверки профиля даёт 503 `sso_unavailable`, ошибка доставки в Kafka — 503 `broker_unavailable`. При потере подтверждения клиент может повторить тот же запрос с прежним ключом. Включённый маршрут направляет весь раздел переписки в Messenger, в том числе запросы по устаревшим путям фасада.
+
+С overlay `compose.news.yaml` публичный `/api/v1/news/{**rest}` направляется в News Service. News обрабатывает также `/api/v1/admin/news/{**rest}` и `/health/news/ready`. Выдача вложений сохраняет Range и Content-Range. [Контракт News](../../news/docs/api-schema.md).
 
 ## Запланированные маршруты
 
-Для Academic Directory, Scheduling, Planner, News, Messenger и AI Call назначение и статус каждого внешнего раздела указаны в [реестре API](../../../docs/api-schema.md). Для команд Messenger проектируется преобразование в Kafka, для чтения — запрос к владельцу. Внутренние API контекста, погашения Telegram-ссылок и доставки остаются внутри сети.
+Для News назначение и статус внешнего раздела указаны в [реестре API](../../../docs/api-schema.md).
+
+## Classroom Reservation
+
+Gateway направляет /api/v1/classroom-reservations и вложенные пути в кластер classroom-reservation. Сервис подключается через compose.classroom.yaml или compose.academic.yaml. [Публичный контракт](../../classroom_reservation/docs/api-schema.md)
+
+## Обращения в службы
+
+Оверлей [compose.support.yaml](../../../compose.support.yaml) направляет `/api/v1/support/*` в Support Service. Сервис проверяет сессию SSO и права на обращения. Служебные методы AI Call и AI Context остаются во внутренней сети. [Контракт Support Service](../../support_service/docs/api-schema.md)

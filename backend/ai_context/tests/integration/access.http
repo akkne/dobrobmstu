@@ -1,10 +1,26 @@
-# Run against the isolated, internal AI Context address.
-GET {{baseUrl}}/health/ready
-
-###
-
-# Session and service identity are both required. Expected status: 401.
+### Контекст без удостоверения вызывающего сервиса
 POST {{baseUrl}}/internal/v1/context/query
+Accept: application/json
 Content-Type: application/json
 
-{"groupId":"group-under-test","intent":"nextLesson"}
+{"intent":"changes","groupId":"group-a"}
+
+> {%
+    client.test("HTTP 401", function () {
+        client.assert(response.status === 401, "Unexpected status: " + response.status);
+    });
+%}
+
+### Текущая разрешённая версия занятия внутри сети сервисов
+POST {{baseUrl}}/internal/v1/context/query
+X-Context-Key: {{serviceKey}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"intent":"current","source":"scheduling","entityType":"lesson","entityId":"{{lessonId}}"}
+
+> {%
+    client.test("Owner returned current lesson", function () {
+        client.assert(response.status === 200 && response.body.facts.length === 1);
+    });
+%}

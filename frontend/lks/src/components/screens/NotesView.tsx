@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowLeft, Bookmark, NotebookPen, Plus, Trash2 } from "lucide-react";
+import { Bookmark, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -23,22 +24,17 @@ export function NotesView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="btn-glass-pill">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Обзор", "Overview")}</span>
-          </Link>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Заметки", "Notes")}
-          </h1>
-        </div>
-
-        <PrimaryPill onClick={() => openDialog("new-note")}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{tr(lang, "Новая заметка", "New note")}</span>
-        </PrimaryPill>
-      </div>
+      <PageHeader
+        title={tr(lang, "Заметки", "Notes")}
+        backHref="/"
+        backLabel={tr(lang, "Обзор", "Overview")}
+        actions={
+          <PrimaryPill onClick={() => openDialog("new-note")}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{tr(lang, "Новая заметка", "New note")}</span>
+          </PrimaryPill>
+        }
+      />
 
       <GlassPanel
         padded={false}
@@ -47,9 +43,12 @@ export function NotesView() {
       >
         <aside className="border-b md:border-b-0 md:border-r border-hairline divide-y divide-hairline overflow-y-auto max-h-[300px] md:max-h-[540px]">
           {notes.length === 0 ? (
-            <p className="p-4 text-[13px] text-ink-muted">
-              {tr(lang, "Заметок пока нет", "No notes yet")}
-            </p>
+            <div className="p-3">
+              <StateBlock
+                variant="empty"
+                message={tr(lang, "Заметок пока нет", "No notes yet")}
+              />
+            </div>
           ) : (
             notes.map((note) => {
               const selected = note.id === current?.id;

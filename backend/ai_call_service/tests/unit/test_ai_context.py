@@ -1,95 +1,109 @@
 import asyncio
-from datetime import UTC, datetime
-from uuid import uuid4
+import json
+from datetime import timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+from conftest import NOW
 
 from ai_call_service.domain.errors import ServiceError
 from ai_call_service.domain.models import Operation, Plan
 from ai_call_service.infrastructure.ai_context import ContextProjections
 
-SECRET = "test-secret-only-" * 3
-NOW = datetime(2026, 12, 10, 8, tzinfo=UTC)
-USER = uuid4()
-GOOD = {
-    "facts": {
-        "lessons": [
+USER = UUID(int=1)
+
+
+def reply(payload, *, bad_source=False):
+    start = NOW + timedelta(hours=1)
+    version = 2
+    fact = {
+        "source": "scheduling",
+        "entityType": "lesson",
+        "entityId": "math",
+        "entityVersion": version,
+        "data": {
+            "id": "math",
+            "startsAt": start.isoformat(),
+            "endsAt": (start + timedelta(hours=1)).isoformat(),
+            "title": payload["groupId"],
+            "room": None,
+            "status": "scheduled",
+            "revision": version,
+        },
+    }
+    return {
+        "facts": [fact],
+        "sources": [
             {
-                "id": "lesson",
-                "groupId": "group",
-                "title": "Algorithms",
-                "startsAt": "2026-12-10T10:00:00Z",
-                "endsAt": "2026-12-10T11:00:00Z",
-                "room": "312",
-                "teacherId": "teacher",
+                "source": "scheduling",
+                "kind": "lesson",
+                "id": "math",
+                "version": version + bad_source,
+                "href": "/internal/v1/context/lesson/math",
             }
         ],
-        "teachers": [{"id": "teacher", "displayName": "Professor"}],
-    },
-    "sources": [{"kind": "lesson", "id": "lesson"}, {"kind": "teacher", "id": "teacher"}],
-    "completeness": {"coverageEnd": "2026-12-10T12:00:00Z"},
-}
+        "completeness": {
+            "mode": "owner",
+            "historyComplete": False,
+            "hasVersionGaps": False,
+            "observedFrom": None,
+        },
+    }
 
 
-@pytest.mark.asyncio
-async def test_concurrent_sessions_are_forwarded_separately_and_cleared() -> None:
-    credentials = []
-
-    async def respond(request: httpx.Request) -> httpx.Response:
+async def test_context_checks_transport_and_keeps_concurrent_sessions_separate():
+    async def serve(request):
         await asyncio.sleep(0)
-        assert request.headers["X-AI-Context-Token"] == SECRET
-        credentials.append((request.headers.get("authorization"), request.headers.get("cookie")))
-        return httpx.Response(204)
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        adapter = ContextProjections(client, "http://ai-context", SECRET, 5)
-
-        async def call(authorization: str | None, cookie: str | None) -> None:
-            with adapter.session(authorization, cookie):
-                await adapter.authorize(USER, "group", NOW)
-
-        await asyncio.gather(call("Bearer first", "ignored"), call(None, "second"))
-        with pytest.raises(ServiceError, match="unauthorized"):
-            await adapter.authorize(USER, "group", NOW)
-    assert set(credentials) == {("Bearer first", None), (None, "__Host-sso=second")}
-
-
-@pytest.mark.asyncio
-async def test_reads_only_typed_verified_facts_and_actual_sources() -> None:
-    async def respond(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
         assert request.url.path == "/internal/v1/context/query"
-        assert b"nextLessonTeacher" in request.content
-        assert b"Bearer" not in request.content
-        return httpx.Response(200, json=GOOD)
+        assert request.headers["X-Context-Key"] == "test-secret"
+        assert payload["intent"] == "nextLesson"
+        if payload["groupId"] == "alice":
+            assert request.headers["Authorization"] == "Bearer alice"
+            assert request.headers["Cookie"] == ""
+            assert request.headers["Accept-Language"] == "en"
+        else:
+            assert "Authorization" not in request.headers
+            assert request.headers["Cookie"] == "__Host-sso=bob"
+            assert request.headers["Accept-Language"] == "ru"
+        return httpx.Response(200, json=reply(payload), headers={"Set-Cookie": "__Host-sso=trap"})
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        adapter = ContextProjections(client, "http://ai-context", SECRET, 5)
-        with adapter.session("Bearer first", None):
-            result = await adapter.read(USER, "group", Plan(Operation.NEXT_LESSON_TEACHER), NOW)
-            assert result.lessons[0].room == "312"
-            assert result.teachers[0].id == "teacher"
-            with pytest.raises(ServiceError, match="context_unavailable"):
-                await adapter.read(USER, "foreign", Plan(Operation.NEXT_LESSON_TEACHER), NOW)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        context = ContextProjections(
+            client, "http://context", "test-secret", 1, ZoneInfo("Europe/Moscow")
+        )
+        plan = Plan(Operation.NEXT_LESSON)
+        a, b = await asyncio.gather(
+            context.for_session("Bearer alice", None, "en").read(USER, "alice", plan, NOW),
+            context.for_session(None, "bob", "ru").read(USER, "bob", plan, NOW),
+        )
+        assert a.lessons[0].title == "alice" and b.lessons[0].title == "bob"
+        assert (
+            await context.for_session("Bearer alice", None, "en").read(USER, "alice", plan, NOW)
+        ).lessons[0].title == "alice"
 
 
 @pytest.mark.parametrize(
     ("status", "code", "expected"),
     [
-        (404, "not_found", "not_found"),
-        (503, "data_stale", "data_stale"),
-        (503, "data_not_synchronized", "data_not_synchronized"),
-        (200, "not_found", "context_unavailable"),
-        (302, "not_found", "context_unavailable"),
+        (401, "unauthorized", "unauthorized"),
+        (404, "hidden", "not_found"),
+        (503, "read_unavailable", "context_unavailable"),
+        (200, "", "context_unavailable"),
     ],
 )
-@pytest.mark.asyncio
-async def test_distinguishes_unavailable_context_from_projection_state(
-    status: int, code: str, expected: str
-) -> None:
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: httpx.Response(status, json={"code": code}))
-    ) as client:
-        adapter = ContextProjections(client, "http://ai-context", SECRET, 5)
-        with adapter.session("Bearer first", None), pytest.raises(ServiceError, match=expected):
-            await adapter.read(USER, "group", Plan(Operation.NEXT_LESSON), NOW)
+async def test_context_rejects_failures_and_mismatched_sources(status, code, expected):
+    def serve(request):
+        payload = json.loads(request.content)
+        return httpx.Response(
+            status, json=reply(payload, bad_source=True) if status == 200 else {"code": code}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        session = ContextProjections(
+            client, "http://context", "test-secret", 1, ZoneInfo("Europe/Moscow")
+        ).for_session("Bearer valid", None, "en")
+        with pytest.raises(ServiceError, match=expected):
+            await session.read(USER, "g1", Plan(Operation.NEXT_LESSON), NOW)

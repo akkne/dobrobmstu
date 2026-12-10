@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { Download, KeyRound, Plug, RotateCcw, Upload } from "lucide-react";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
 import { changePasswordSso } from "@/lib/api/sso";
@@ -102,18 +104,14 @@ export function SettingsView() {
 
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Настройки", "Settings")}
-        </h1>
-        <p className="mt-1 text-[13px] text-ink-muted">
-          {tr(
-            lang,
-            "Оформление Liquid Glass, язык интерфейса, планировщик и данные",
-            "Liquid Glass appearance, interface language, planner preferences and data",
-          )}
-        </p>
-      </div>
+      <PageHeader
+        title={tr(lang, "Настройки", "Settings")}
+        subtitle={tr(
+          lang,
+          "Оформление Liquid Glass, язык интерфейса, планировщик и данные",
+          "Liquid Glass appearance, interface language, planner preferences and data",
+        )}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <GlassPanel className="grid gap-4">
@@ -200,7 +198,7 @@ export function SettingsView() {
             <GlassPill
               onClick={() =>
                 downloadBlob(
-                  "potok-calendar.ics",
+                  "burmalstu-calendar.ics",
                   buildCalendarIcs({
                     lessons,
                     events,
@@ -241,8 +239,11 @@ export function SettingsView() {
             </GlassPill>
             <GlassPill onClick={() => openDialog("integrations")}>
               <Plug className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Все интеграции", "All integrations")}</span>
+              <span>{tr(lang, "Другие форматы", "More formats")}</span>
             </GlassPill>
+            <Link href="/settings/integrations" className="btn-glass-pill">
+              {tr(lang, "Интеграции календарей", "Calendar integrations")}
+            </Link>
           </div>
 
           <div className="border-t border-hairline pt-3">
@@ -301,8 +302,8 @@ export function SettingsView() {
             <p className="text-[13px] text-ink-muted">
               {tr(
                 lang,
-                "Смена пароля доступна после входа через Поток SSO.",
-                "Password change is available after signing in via Potok SSO.",
+                "Смена пароля доступна после входа через Burmalstu SSO.",
+                "Password change is available after signing in via Burmalstu SSO.",
               )}
             </p>
           )}

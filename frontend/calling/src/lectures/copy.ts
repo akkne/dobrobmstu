@@ -2,13 +2,12 @@ export const copy = {
   ru: {
     receipt:
       "Войдите в аккаунт, чтобы вернуться в лекцию.",
-    service: "Лекторий",
     language: "Язык интерфейса",
-    home: "Аудиолекции",
+    home: "Звонки",
     join: "Вход по приглашению",
     label: "Ссылка-приглашение",
-    intro:
-      "Вставьте ссылку от преподавателя, чтобы открыть приглашение на лекцию.",
+    intro: "Вставьте ссылку от преподавателя, чтобы присоединиться к онлайн-занятию.",
+    notifications: "Настройки уведомлений",
     explanation:
       "Для участия нужен студенческий аккаунт портала. Нажмите кнопку, чтобы проверить приглашение.",
     open: "Открыть приглашение",
@@ -28,17 +27,17 @@ export const copy = {
     rate_limited: "Слишком много попыток. Попробуйте позже.",
     back: "На главную",
     preparing: "Открываем приглашение…",
-    title: "Лекторий · Университетский портал",
+    title: "Звонки · Burmalstu",
   },
   en: {
     receipt:
       "Sign in to your account to return to the lecture.",
-    service: "Lecture hall",
     language: "Interface language",
-    home: "Audio lectures",
+    home: "Calls",
     join: "Join by invitation",
     label: "Invitation link",
-    intro: "Paste the link from your lecturer to open your lecture invitation.",
+    intro: "Paste the link from your lecturer to join an online class.",
+    notifications: "Notification preferences",
     explanation:
       "Use your student portal account to attend. Select Join to check your invitation.",
     open: "Open invitation",
@@ -58,7 +57,7 @@ export const copy = {
     rate_limited: "Too many attempts. Try again later.",
     back: "Back to home",
     preparing: "Opening invitation…",
-    title: "Lecture hall · University portal",
+    title: "Calls · Burmalstu",
   },
 } as const;
 

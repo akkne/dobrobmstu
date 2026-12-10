@@ -11,10 +11,12 @@ class QuestionInput(BaseModel):
 
 
 class SourceOutput(BaseModel):
-    kind: Literal["lesson", "teacher"]
+    kind: Literal["lesson", "teacher", "book"]
     id: str
-    groupId: str
+    groupId: str | None
     startsAt: datetime | None = None
+    href: str | None = None
+    label: str | None = None
 
 
 class AnswerOutput(BaseModel):

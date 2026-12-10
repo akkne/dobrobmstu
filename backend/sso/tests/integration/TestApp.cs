@@ -15,6 +15,7 @@ namespace Sso.Tests;
 internal sealed class TestApp(bool mail) : WebApplicationFactory<Program>
 {
     public const string Password = "sample-passphrase-one";
+    public const string TelegramServiceKey = "fixture-only-telegram-service-key-for-tests";
     public const string NewPassword = "sample-passphrase-two";
     public TestClock Clock { get; } = new();
     private readonly string _connection = new NpgsqlConnectionStringBuilder(
@@ -26,6 +27,8 @@ internal sealed class TestApp(bool mail) : WebApplicationFactory<Program>
     {
         builder.UseSetting("ConnectionStrings:Sso", _connection);
         builder.UseSetting("SSO_EMAIL_ENABLED", mail.ToString());
+        builder.UseSetting("Telegram:BotName", "FixtureBot");
+        builder.UseSetting("Telegram:ServiceKey", TelegramServiceKey);
         builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 

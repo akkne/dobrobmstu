@@ -1,12 +1,11 @@
 # Платформа интеграций и внешние адаптеры
 
-Этот каталог объединяет два уровня документации портала **«поток.»** (`potok.`):
+Этот каталог объединяет два уровня документации портала **Burmalstu**:
 
 1. **Часть I. Integration Platform (`01`–`20`, `adr/`)** — архитектура, протоколы, контракты, модель данных, безопасность, синхронизация и эксплуатация платформы подключения внешних сервисов (в первую очередь **Google Calendar** и **Apple iCloud Calendar**, с расширяемостью на Microsoft Outlook, CalDAV, ICS, задачи, мессенджеры и хранилища знаний).
 2. **Часть II. Регламент карточек AI-моделей (`template.md`, `adapter.api.md`)** — действующий стандарт документирования адаптеров сторонних AI-моделей, на который ссылаются [AGENTS.md](../../AGENTS.md), [архитектура](../architecture.md) и [стиль кода](../code-style.md).
 
-> [!IMPORTANT]
-> На текущем этапе документация является **единым источником архитектурных и технических требований** для последующей реализации. Бизнес-логика существующих сервисов, миграции и `compose.yaml` в рамках этого пакета документов не изменяются. Обязательный офлайн-контур портала ([README](../../README.md), [задачи пользователей](../features-description.md)) остаётся инвариантом: внешние интеграции строго опциональны и не блокируют локальную работу с расписанием, заявками и ИИ-помощником.
+[Состояние реализации и приёмки](implementation-status.md) описывает поставленные модули, проверенные сценарии и открытые пункты подготовки. Профиль интеграций опционален для офлайн-контура портала. [Фактический контракт сервиса](../../backend/integrations/docs/api-schema.md)
 
 ---
 
@@ -38,7 +37,7 @@
 | 09 | [09-calendar-domain.md](09-calendar-domain.md) | Каноническая модель `UnifiedCalendarEvent`, совместимость с расписанием портала, часовые пояса, DST, floating time, all-day, RRULE/исключения, подавление рассылки приглашений |
 | 10 | [10-conflict-resolution.md](10-conflict-resolution.md) | Трёхсторонний diff на базе снимков и ETag, политики разрешения, безопасное поведение по умолчанию и 7 граничных сценариев конфликтов |
 | 11 | [11-api-specification.md](11-api-specification.md) | Внешний HTTP-контракт `/api/v1/integrations/*` (17 операций), схемы запросов/ответов, `Idempotency-Key`, коды ошибок RU/EN, маршруты YARP |
-| 12 | [12-frontend-and-ux.md](12-frontend-and-ux.md) | Раздел `Settings -> Integrations` в дизайн-системе «поток.» (Liquid Glass), 9 состояний UI, онбординг Apple Calendar, user flows, wireframes, локализация RU/EN |
+| 12 | [12-frontend-and-ux.md](12-frontend-and-ux.md) | Раздел `Settings -> Integrations` в дизайн-системе Burmalstu (Liquid Glass), 9 состояний UI, онбординг Apple Calendar, user flows, wireframes, локализация RU/EN |
 | 13 | [13-background-jobs.md](13-background-jobs.md) | Очереди на PostgreSQL (`SKIP LOCKED`), расписание, exponential backoff with jitter, DLQ, дедупликация, rate limits, продление webhooks и резервный polling |
 | 14 | [14-observability.md](14-observability.md) | Структурное логирование без секретов и ПДн, метрики OpenTelemetry, трейсинг, health checks, алерты и 5 операционных runbook-ов |
 | 15 | [15-testing-strategy.md](15-testing-strategy.md) | Пирамида тестирования, контрактные тесты, 14 обязательных сценариев надёжности и безопасности, критерии приёмки компонентов |

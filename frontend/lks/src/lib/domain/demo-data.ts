@@ -296,8 +296,8 @@ export const UNIVERSITY_WIDGETS: UniversityWidgetMeta[] = [
   {
     id: "booking",
     icon: "calendar-plus",
-    title: ["Бронирование", "Booking"],
-    description: ["Интервалы и статусы заявок", "Time slots and booking status"],
+    title: ["Бронирование аудиторий", "Classroom reservation"],
+    description: ["Поиск свободных аудиторий и бронирование", "Find and reserve available classrooms"],
   },
   {
     id: "faculty",

@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
+  count?: number;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -14,6 +15,7 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   ariaLabel: string;
   layoutId: string;
+  activeButtonRef?: React.Ref<HTMLButtonElement>;
   compact?: boolean;
 }
 
@@ -23,11 +25,12 @@ export function SegmentedControl<T extends string>({
   onChange,
   ariaLabel,
   layoutId,
+  activeButtonRef,
   compact = false,
 }: SegmentedControlProps<T>) {
   return (
     <div
-      className="glass-inset inline-flex flex-wrap items-center gap-0.5 rounded-full p-[3px]"
+      className="glass-inset inline-flex flex-wrap items-center justify-center gap-0.5 rounded-[18px] sm:rounded-full p-[3px]"
       role="group"
       aria-label={ariaLabel}
     >
@@ -37,6 +40,7 @@ export function SegmentedControl<T extends string>({
           <button
             key={opt.value}
             type="button"
+            ref={active ? activeButtonRef : undefined}
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
             className={`relative z-0 min-h-[28px] rounded-full font-semibold transition-colors cursor-pointer ${
@@ -51,6 +55,9 @@ export function SegmentedControl<T extends string>({
               />
             )}
             {opt.label}
+            {opt.count !== undefined && (
+              <> <span className="tabular-num ml-0.5 rounded-full bg-hover px-1.5 py-0.5">{opt.count}</span></>
+            )}
           </button>
         );
       })}

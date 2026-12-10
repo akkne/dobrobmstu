@@ -15,6 +15,17 @@ import { TeacherDesk } from "../conference/TeacherDesk";
 import { RoomView } from "../conference/RoomView";
 import { authRequest, type Person } from "../conference/api";
 import { dictionary, errorText } from "../conference/strings";
+import { TopBar } from "../ui/TopBar";
+import { trackPointerSheen } from "../ui/pointerSheen";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  BellIcon,
+  BurmalstuLogo,
+  LinkIcon,
+  RadioIcon,
+  VideoIcon,
+} from "../ui/icons";
 import { copy, type Language } from "./copy";
 import {
   exchange,
@@ -27,17 +38,6 @@ import {
 import styles from "./entry.module.css";
 
 type View = Entry | { kind: "initial" };
-const bars = Array.from({ length: 73 }, (_, i) => {
-  const x = (i - 36) / 36;
-  const envelope = Math.exp(-3.3 * x * x);
-  return (
-    3 +
-    envelope *
-      (28 +
-        62 * Math.abs(Math.sin(i * 0.175)) +
-        37 * Math.abs(Math.cos(i * 0.58)))
-  );
-});
 
 export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const [language, setLanguage] = useState<Language>("ru");
@@ -45,6 +45,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const [urlError, setUrlError] = useState(false);
+  const [returnHash, setReturnHash] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const active = useRef<AbortController | null>(null);
   const opened = useRef<string | null>(null);
@@ -61,6 +62,7 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
         ? view.admissionToken
         : undefined;
   const activeRoom = hostRoom ?? (admitted ? roomId : null);
+
   const leaveRoom = useCallback(
     (code: string) => {
       if (roomId) {
@@ -94,6 +96,8 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
       setBusy(false);
       setFailure(null);
       setOutcome("");
+      // The room scrubs its invitation from the address bar after reading it.
+      setReturnHash(location.hash);
       const entry = openInvitation(id);
       remember(id, entry);
       setView(entry);
@@ -177,46 +181,27 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.brand}>
-          <svg
-            className={styles.logo}
-            aria-hidden="true"
-            viewBox="0 0 28 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          >
-            {[5, 12, 19].map((y) => (
-              <path key={y} d={`M2 ${y}q5 -5 12 0t12 0`} />
-            ))}
-          </svg>
-          {language === "ru" ? "поток." : "potok."}
-          <span className={styles.service}>{t.service}</span>
-        </Link>
-        <div role="group" aria-label={t.language} className={styles.languages}>
-          {(["ru", "en"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              lang={value}
-              aria-pressed={language === value}
-              onClick={() => selectLanguage(value)}
-            >
-              {value.toUpperCase()}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className={`app-canvas ${styles.shell}`}>
+      <div className="app-canvas-ambient" aria-hidden="true" />
+      <TopBar
+        language={language}
+        onLanguage={selectLanguage}
+        section={t.home}
+        languageLabel={t.language}
+      />
       {outcome ? (
-        <main className={styles.main}>
-          <section className={styles.panel}>
+        <main className={styles.mainOutcome}>
+          <section
+            className={`glass-panel glass-panel-interactive ${styles.outcomeCard}`}
+            onPointerMove={trackPointerSheen}
+          >
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
+              <RadioIcon className="h-6 w-6" />
+            </div>
             <h1>{errorText(words, outcome)}</h1>
             <Link
-              href="/"
-              className={styles.back}
+              href="/calls"
+              className="btn-primary-pill no-underline"
               onClick={() => setOutcome("")}
             >
               {words.home}
@@ -234,116 +219,186 @@ export function EntryScreen({ roomId }: { roomId?: string }): ReactElement {
         />
       ) : (
         <main className={styles.main}>
-          <div className={styles.stage} aria-hidden="true">
-            <div className={styles.wave}>
-              {bars.map((height, index) => (
-                <i key={index} style={{ height: height + "px" }} />
-              ))}
+          <div
+            className={`glass-panel glass-panel-interactive ${styles.lobby}`}
+            data-invitation={!!roomId}
+            onPointerMove={trackPointerSheen}
+          >
+            <div className={styles.art} aria-hidden="true">
+              <div className={styles.aperture}>
+                <span className={styles.lens} />
+                <span className={styles.lens} />
+                <span className={styles.lens} />
+                <span className={styles.cameraGlass}>
+                  <VideoIcon />
+                </span>
+                <span className={styles.brandGlass}>
+                  <BurmalstuLogo />
+                </span>
+              </div>
             </div>
-          </div>
-          <section className={`${styles.panel} min-w-0`}>
-            <h1>{roomId ? t.join : t.home}</h1>
-            <Account
-              request={request}
-              t={words}
-              user={user}
-              onUser={setUser}
-              open={
-                !!roomId && view.kind !== "invalid" && view.kind !== "initial"
-              }
-            />
-            {!roomId && user && (
-              <Link
-                className={styles.back}
-                href={`/notifications?lang=${language}`}
-              >
-                {language === "ru"
-                  ? "Настройки уведомлений"
-                  : "Notification preferences"}
-              </Link>
-            )}
-            {!roomId && user?.role === "teacher" && (
-              <TeacherDesk
-                key={user.id}
-                request={request}
-                t={words}
-                onRoom={(r) => setHostRoom(r.id)}
-              />
-            )}
-            {!roomId ? (
-              <>
-                <p>{t.intro}</p>
-                <form onSubmit={openLink} noValidate>
-                  <label htmlFor="lecture-url">{t.label}</label>
-                  <input
-                    id="lecture-url"
-                    ref={inputRef}
-                    type="url"
-                    inputMode="url"
-                    autoComplete="off"
-                    spellCheck={false}
-                    autoCapitalize="none"
-                    placeholder="https://…"
-                    aria-invalid={urlError}
-                    aria-describedby={urlError ? "invite-error" : undefined}
-                    onChange={() => setUrlError(false)}
-                  />
-                  {urlError && (
-                    <p id="invite-error" className={styles.alert} role="alert">
-                      {t.invalidUrl}
+
+            <section className={styles.panel}>
+              <h1>{roomId ? t.join : t.home}</h1>
+              {roomId && (
+                <Account
+                  request={request}
+                  t={words}
+                  user={user}
+                  onUser={setUser}
+                  language={language}
+                  returnHash={returnHash}
+                />
+              )}
+
+              {!roomId ? (
+                <div className={styles.inviteBox}>
+                  <p className={styles.lead}>{t.intro}</p>
+                  <form
+                    className={styles.inviteForm}
+                    onSubmit={openLink}
+                    noValidate
+                  >
+                    <div>
+                      <label htmlFor="lecture-url" className={styles.fieldLabel}>
+                        {t.label}
+                      </label>
+                      <div className={styles.inputWrap}>
+                        <span className={styles.inputIcon} aria-hidden="true">
+                          <LinkIcon className="h-4 w-4" />
+                        </span>
+                        <input
+                          id="lecture-url"
+                          ref={inputRef}
+                          type="url"
+                          inputMode="url"
+                          autoComplete="off"
+                          spellCheck={false}
+                          autoCapitalize="none"
+                          placeholder="https://…"
+                          className={styles.inputField}
+                          aria-invalid={urlError}
+                          aria-describedby={urlError ? "invite-error" : undefined}
+                          onChange={() => setUrlError(false)}
+                        />
+                        <button
+                          type="submit"
+                          className={`btn-primary-pill ${styles.openButton}`}
+                        >
+                          {t.open}
+                          <ArrowRightIcon className={styles.actionArrow} />
+                        </button>
+                      </div>
+                    </div>
+                    {urlError && (
+                      <p
+                        id="invite-error"
+                        className={styles.alertBox}
+                        role="alert"
+                      >
+                        <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{t.invalidUrl}</span>
+                      </p>
+                    )}
+                  </form>
+                </div>
+              ) : (
+                <div className="grid gap-3.5">
+                  {view.kind === "receipt" && (
+                    <p className={styles.statusBox} role="status">
+                      {t.receipt}
                     </p>
                   )}
-                  <button type="submit" className={styles.action}>
-                    {t.open}
-                    <span aria-hidden="true">→</span>
-                  </button>
-                </form>
-              </>
-            ) : (
-              <>
-                {view.kind === "receipt" && <p role="status">{t.receipt}</p>}
-                {view.kind === "initial" && <p role="status">{t.preparing}</p>}
-                {view.kind === "ready" && (
-                  <>
-                    <p
-                      role={
-                        failure === "room_not_started" ? "status" : undefined
-                      }
-                    >
-                      {failure === "room_not_started"
-                        ? t.room_not_started
-                        : t.explanation}
+                  {view.kind === "initial" && (
+                    <p className={styles.statusBox} role="status">
+                      {t.preparing}
                     </p>
-                    <button
-                      className={styles.action}
-                      type="button"
-                      onClick={join}
-                      disabled={busy || !user || user.role !== "student"}
-                    >
-                      {busy
-                        ? t.loading
-                        : failure === "room_not_started"
-                          ? t.checkAgain
-                          : t.submit}
-                      <span aria-hidden="true">→</span>
-                    </button>
-                  </>
+                  )}
+                  {view.kind === "ready" && (
+                    <div className={styles.inviteBox}>
+                      <p
+                        className={
+                          failure === "room_not_started"
+                            ? styles.statusBox
+                            : styles.lead
+                        }
+                        role={
+                          failure === "room_not_started" ? "status" : undefined
+                        }
+                      >
+                        {failure === "room_not_started"
+                          ? t.room_not_started
+                          : t.explanation}
+                      </p>
+                      <button
+                        className="btn-primary-pill w-full justify-between"
+                        type="button"
+                        onClick={join}
+                        disabled={busy || !user || user.role !== "student"}
+                      >
+                        <span>
+                          {busy
+                            ? t.loading
+                            : failure === "room_not_started"
+                              ? t.checkAgain
+                              : t.submit}
+                        </span>
+                        <ArrowRightIcon className={styles.actionArrow} />
+                      </button>
+                    </div>
+                  )}
+                  {view.kind === "ready" && user && user.role !== "student" && (
+                    <p className={styles.statusBox} role="status">
+                      {t.forbidden}
+                    </p>
+                  )}
+                  {((failure && failure !== "room_not_started") ||
+                    view.kind === "invalid") && (
+                    <p className={styles.alertBox} role="alert">
+                      <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{t[failure ?? "invalid"]}</span>
+                    </p>
+                  )}
+                  <div>
+                    <Link href="/calls" className="btn-glass-pill w-max no-underline">
+                      <span aria-hidden="true">←</span>
+                      <span>{t.back}</span>
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+          {!roomId && (
+            <div className={styles.workspace}>
+              <div className={`glass-panel ${styles.account}`}>
+                <Account
+                  request={request}
+                  t={words}
+                  user={user}
+                  onUser={setUser}
+                  language={language}
+                />
+                {user && (
+                  <Link
+                    className={`btn-glass-pill no-underline ${styles.notifications}`}
+                    href={`/notifications?lang=${language}`}
+                  >
+                    <BellIcon className="h-4 w-4 text-accent-text" />
+                    {t.notifications}
+                  </Link>
                 )}
-                {view.kind === "ready" && user && user.role !== "student" && (
-                  <p role="status">{t.forbidden}</p>
-                )}
-                {((failure && failure !== "room_not_started") ||
-                  view.kind === "invalid") && (
-                  <p className={styles.alert} role="alert">
-                    {t[failure ?? "invalid"]}
-                  </p>
-                )}
-                <Link href="/" className={styles.back}>
-                  ← {t.back}
-                </Link>
-              </>
-            )}
-          </section>
+              </div>
+              {user?.role === "teacher" && (
+                <TeacherDesk
+                  key={user.id}
+                  request={request}
+                  t={words}
+                  onRoom={(room) => setHostRoom(room.id)}
+                />
+              )}
+            </div>
+          )}
         </main>
       )}
     </div>
