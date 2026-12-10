@@ -313,6 +313,10 @@ jobs:
           test ! -e .env
           python3 -u infra/scripts/jury.py
           test "$(stat -c '%a' .env)" = 600
+      - name: Verify the installed model and AI answer from the generated schedule
+        run: |
+          python3 infra/scripts/jury.py compose exec -T ollama ollama show qwen3.5:4b-q4_K_M | grep -F Q4_K_M
+          python3 tests/jury_assistant.py
       - name: Verify both external provider containers run with blank credentials
         run: |
           running=$(python3 infra/scripts/jury.py compose ps --status running --services)
