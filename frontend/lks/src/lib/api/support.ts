@@ -79,3 +79,37 @@ export function supportError(error: unknown, lang: Language): string {
   if (status === 429) return tr(lang, "Повторите отправку через минуту.", "Try again in one minute.");
   return tr(lang, "Сервис обращений временно недоступен. Попробуйте ещё раз.", "Support is temporarily unavailable. Try again.");
 }
+
+const threadSchema = z.object({
+  ticket: z.object({
+    id: z.string().uuid(),
+    revision: z.number().int(),
+    status: z.enum(["new", "in_progress", "waiting_requester", "closed"]),
+  }),
+  history: z.array(z.object({
+    revision: z.number().int(),
+    action: z.enum(["reply", "clarify", "requester_reply", "close", "reopen", "resolved", "unresolved"]),
+    text: z.string().nullable(),
+    createdAt: z.string(),
+  })),
+  beforeRevision: z.number().int().nullable(),
+});
+
+export type SupportThread = z.infer<typeof threadSchema>;
+export type ThreadAction = "requester_reply" | "resolved" | "unresolved";
+
+export function readSupportThread(
+  id: string, lang: Language, before?: number, signal?: AbortSignal,
+): Promise<SupportThread> {
+  const url = `${path}/${encodeURIComponent(id)}/thread`;
+  return apiJson(before ? `${url}?before=${before}` : url, threadSchema, { lang, signal });
+}
+
+export function changeSupportThread(
+  id: string, lang: Language, idempotencyKey: string,
+  body: { revision: number; action: ThreadAction; text?: string },
+): Promise<SupportThread> {
+  return apiJson(`${path}/${encodeURIComponent(id)}/thread`, threadSchema, {
+    method: "POST", body, lang, idempotencyKey,
+  });
+}
