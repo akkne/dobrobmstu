@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PersonalPlanner;
 
-public sealed class TeachingCalendar(PlannerDb db, IOwners owners)
+public sealed class TeachingCalendar(PlannerDb db, IOwners owners, LessonHomework delivery)
 {
     public async Task<object> ReadAsync(Guid user, Period period, CancellationToken ct)
     {
@@ -50,6 +50,8 @@ public sealed class TeachingCalendar(PlannerDb db, IOwners owners)
             row = new LessonMaterials { LessonId = lessonId };
             db.LessonMaterials.Add(row);
         }
+        if (row.Homework != homework)
+            await delivery.SyncAsync(lessonId, homework, ct);
         row.Topic = topic;
         row.Description = description;
         row.Homework = homework;

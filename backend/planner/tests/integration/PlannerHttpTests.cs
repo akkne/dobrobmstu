@@ -126,6 +126,22 @@ public sealed class PlannerHttpTests(PlannerHost host) : IClassFixture<PlannerHo
             var visible = (await SendAsync(HttpMethod.Get, calendar, Owners.Student)).Array("items", 1)[0]!.AsObject();
             Assert.Equal(body.homework, visible.Object("materials").Text("homework"));
             Assert.Empty((await SendAsync(HttpMethod.Get, calendar, Owners.Stranger)).Array("items", 1));
+            async Task<JsonObject[]> Homework(Guid user) =>
+                (await SendAsync(HttpMethod.Get, Api + "/tasks?limit=100", user)).Array("items", 100)
+                    .OfType<JsonObject>().Where(task => (string?)task["lessonId"] == id).ToArray();
+            var copy = Assert.Single(await Homework(Owners.Student));
+            Assert.Equal(body.homework, copy.Text("title"));
+            Assert.Single(await Homework(Owners.CourseStudent));
+            Assert.Empty(await Homework(Owners.Stranger));
+            await SendAsync(HttpMethod.Patch, Api + "/tasks/" + copy.Uuid("id"), Owners.Student, new { revision = 1, status = "done" });
+            await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body with { revision = 1, homework = "Exercise 6" });
+            var updated = Assert.Single(await Homework(Owners.Student));
+            Assert.Equal(copy.Uuid("id"), updated.Uuid("id"));
+            Assert.Equal("done", updated.Text("status"));
+            Assert.Equal("Exercise 6", updated.Text("title"));
+            await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body with { revision = 2, homework = "" });
+            Assert.Empty(await Homework(Owners.Student));
+            Assert.Empty(await Homework(Owners.CourseStudent));
             Owners.TeachingLessons = [];
             await SendAsync(HttpMethod.Put, materials, Owners.CourseTeacher, body, HttpStatusCode.NotFound);
         }

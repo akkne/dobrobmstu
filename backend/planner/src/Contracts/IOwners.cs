@@ -13,6 +13,7 @@ public interface IOwners
     Task<string[]> GroupsAsync(CancellationToken ct);
     Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct, bool includeCatalog = false);
     Task<TeachingLesson[]> TeachingLessonsAsync(Period period, CancellationToken ct);
+    Task<HomeworkAudience> HomeworkAudienceAsync(string lessonId, CancellationToken ct);
     Task CheckTeachingLessonAsync(string lessonId, CancellationToken ct);
     Task<Dictionary<string, string>> GroupNamesAsync(CancellationToken ct);
     Task<bool> CanReadLessonChangeAsync(string lesson, long revision, CancellationToken ct);

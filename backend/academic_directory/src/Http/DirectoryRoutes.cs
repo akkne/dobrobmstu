@@ -8,6 +8,8 @@ public static class DirectoryRoutes
             await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
         var api = app.MapGroup("/api/v1").AddEndpointFilter<TransactionFilter>();
         var internalApi = app.MapGroup("/internal/v1").AddEndpointFilter<TransactionFilter>();
+        internalApi.MapGet("/lessons/{lessonId}/homework-audience", (string lessonId, LessonGradebook grades, CancellationToken ct) =>
+            grades.HomeworkAudienceAsync(lessonId, ct));
         internalApi.MapGet("/telegram/groups", (DirectoryQueries q, CancellationToken ct) => q.GroupsAsync(ct));
         internalApi.MapGet("/telegram/schedule-groups", (string query, DirectoryQueries q, CancellationToken ct) => q.ScheduleGroupsAsync(query, ct));
         internalApi.MapGet("/telegram/groups/{id}/access", (string id, DirectoryAccess access, CancellationToken ct) => access.GroupAsync(id, ct));
