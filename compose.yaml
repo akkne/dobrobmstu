@@ -52,6 +52,9 @@ services:
     networks: [default, sso-api, notifications-data]
     environment:
       NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-${SSO_DB_PASSWORD}}
+      Push__Enabled: ${NOTIFICATIONS_PUSH_ENABLED:-false}
+      Push__AccessToken: ${NOTIFICATIONS_EXPO_ACCESS_TOKEN:-}
+      Push__Origin: ${NOTIFICATIONS_EXPO_ORIGIN:-https://exp.host/}
       Kafka__BootstrapServers: ${Kafka__BootstrapServers:-kafka:9092}
     depends_on:
       notifications-db:
@@ -204,7 +207,7 @@ services:
       ReverseProxy__Clusters__integrations__Destinations__integrations__Address: ${GATEWAY_INTEGRATIONS_URL:-http://integrations:8080}
       ReverseProxy__Clusters__assistant__Destinations__assistant__Address: ${GATEWAY_AI_URL:-http://ai-call-service:8080}
     ports:
-      - "127.0.0.1:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${GATEWAY_PORT:-${SSO_PORT:-8000}}:8080"
     networks: [sso-api]
     depends_on:
       notifications:

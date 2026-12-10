@@ -724,8 +724,8 @@ export function GlobalModals() {
               setFormError(tr(lang, "Заполните обязательные поля.", "Fill in the required fields."));
               return;
             }
-            saveNote({ id: existing?.id, title: nTitle, subtitle: sub, text });
-            resetAndClose();
+            void saveNote({ id: existing?.id, title: nTitle, subtitle: sub, text })
+              .then((id) => { if (id) resetAndClose(); });
           }}
         >
           <label className="grid gap-1 text-[13px] text-ink-secondary">

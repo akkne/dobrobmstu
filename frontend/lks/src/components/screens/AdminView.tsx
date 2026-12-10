@@ -26,6 +26,8 @@ export function AdminView() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [newRole, setNewRole] = useState<SsoRole>("student");
+  const [leadGroupId, setLeadGroupId] = useState("");
+  const [leadGroups, setLeadGroups] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
 
   const loadUsers = useCallback(async () => {
@@ -74,7 +76,8 @@ export function AdminView() {
     setCreating(true);
     try {
       const created = await createAdminUser(
-        { email: email.trim(), displayName: displayName.trim(), password, role: newRole },
+        { email: email.trim(), displayName: displayName.trim(), password, role: newRole,
+          leadGroupId: newRole === "lead" ? leadGroupId.trim() : undefined },
         lang,
       );
       setUsers((prev) => [created, ...prev]);
@@ -93,7 +96,7 @@ export function AdminView() {
     }
   };
 
-  const handlePatch = async (userId: string, patch: { role?: SsoRole; disabled?: boolean }) => {
+  const handlePatch = async (userId: string, patch: { role?: SsoRole; disabled?: boolean; leadGroupId?: string }) => {
     try {
       const updated = await updateAdminUserAccess(userId, patch, lang);
       setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
@@ -219,11 +222,29 @@ export function AdminView() {
                     <select
                       aria-label={tr(lang, `Роль для ${u.email}`, `Role for ${u.email}`)}
                       value={u.role}
-                      onChange={(e) => void handlePatch(u.id, { role: e.target.value as SsoRole })}
+                      onChange={(e) => {
+                        const role = SsoRoleSchema.parse(e.target.value);
+                        if (role === "lead" && !leadGroups[u.id]?.trim()) {
+                          setLoadError(tr(lang, "Сначала укажите группу старосты.", "Enter the representative’s group first."));
+                          return;
+                        }
+                        void handlePatch(u.id, { role, leadGroupId: role === "lead" ? leadGroups[u.id].trim() : undefined });
+                      }}
                       className="glass-inset rounded-[8px] px-2.5 py-1 text-[13px] text-ink"
                     >
                       {roleOptions}
                     </select>
+                    <input
+                      aria-label={tr(lang, "Группа старосты", "Representative group")}
+                      placeholder={tr(lang, "Группа старосты", "Representative group")}
+                      className="glass-inset rounded-[8px] px-2.5 py-1 text-[13px]"
+                      value={leadGroups[u.id] ?? u.leadGroupId ?? ""}
+                      maxLength={128}
+                      onChange={(e) => setLeadGroups((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                    />
+                    {u.role === "lead" && <GlassPill
+                      onClick={() => void handlePatch(u.id, { leadGroupId: leadGroups[u.id]?.trim() || u.leadGroupId || undefined })}
+                    >{tr(lang, "Сохранить группу", "Save group")}</GlassPill>}
                     <DangerPill
                       onClick={() => void handlePatch(u.id, { disabled: !u.disabled })}
                       className="!min-h-[30px] !px-3 !text-[12px]"
@@ -283,6 +304,11 @@ export function AdminView() {
                   {roleOptions}
                 </select>
               </label>
+              {newRole === "lead" && <label className="grid gap-1 text-[13px] text-ink-secondary">
+                {tr(lang, "Группа старосты", "Representative group")}
+                <input required value={leadGroupId} maxLength={128} onChange={(e) => setLeadGroupId(e.target.value)}
+                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px]" />
+              </label>}
               <div>
                 <PrimaryPill type="submit" loading={creating}>
                   {tr(lang, "Добавить пользователя", "Add user")}

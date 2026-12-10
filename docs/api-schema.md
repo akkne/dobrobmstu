@@ -20,8 +20,10 @@
 | [Support Service](../backend/support_service/docs/api-schema.md) | В оверлее Support — история и создание под `/support/tickets`, решение под `/support/tickets/{id}/decision`, очередь под `/support/staff/tickets` | — |
 | [AI Context](../backend/ai_context/docs/api-schema.md) | Внутренний POST /internal/v1/context/query, актуальные права и факты проверяет владелец | Подключение AI Call как клиента |
 | [AI Call](../backend/ai_call_service/docs/api-schema.md) | `POST /assistant/questions` с question и необязательной groupId. Возвращает text, sources и action | Чтение через общий AI Context |
-| [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences | Регистрация мобильных push-устройств |
+| [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link в SSO, личные /start и /help, inline-меню, Kafka-задания | Чтение расписания через Planner и обращение к Copilot |
+
+В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом. [Контракт вложений](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
 
 ## Асинхронный обмен
 
