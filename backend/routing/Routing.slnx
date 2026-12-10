@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Routing.csproj" />
+  <Project Path="tests/unit/Routing.Unit.Tests.csproj" />
+  <Project Path="tests/integration/Routing.Integration.Tests.csproj" />
+</Solution>

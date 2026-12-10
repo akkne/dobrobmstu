@@ -105,6 +105,7 @@
 | [Первый вход и выбор группы в Telegram](0095-telegram-onboarding.md) | 2026-12-10 |
 | [Routing Service владеет картами и маршрутами кампусов](0096-routing-service.md) | 2026-12-10 |
 | [Схемы и граф Routing хранятся в PostgreSQL](0097-routing-map-storage.md) | 2026-12-10 |
+| [Опубликованные карты Routing и демонстрационная навигация ЛКС](0107-routing-live-publication.md) | 2026-12-10 |
 | [Отдельный экран 404 публичного портала](0098-standalone-portal-404.md) | 2026-12-10 |
 | [Восстановление пароля через привязанный Telegram](0098-telegram-password-recovery.md) | 2026-12-10 |
 | [Отдельный экран 404 личного кабинета](0099-standalone-lks-404.md) | 2026-12-10 |
