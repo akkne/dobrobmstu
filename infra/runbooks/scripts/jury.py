@@ -8,7 +8,6 @@ import hashlib
 import json
 import re
 import secrets
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -39,73 +38,17 @@ def digest(path):
     return h.hexdigest()
 
 
-SNAPSHOT_REPO = "github.com/akkne/burmalstu-jury-data"
-SNAPSHOT_TAG = "jury-2026-12-10"
-SNAPSHOT_ASSET = "burmalstu-jury-9c8ac1d.tar.gz"
-SNAPSHOT_SHA256 = "5bd5dad01a662a1c16cfad877aa94224bb285314f13950cf631277182de89d92"
-
-
 def load_snapshot():
     manifest = DATA / "manifest.json"
-    if manifest.is_file():
-        return json.loads(manifest.read_text())
-    DATA.mkdir(mode=0o700, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=DATA) as directory:
-        stage = Path(directory)
-        print("Скачиваем комплект жюри с GitHub.", flush=True)
-        try:
-            subprocess.run(
-                [
-                    "gh",
-                    "release",
-                    "download",
-                    SNAPSHOT_TAG,
-                    "--repo",
-                    SNAPSHOT_REPO,
-                    "--pattern",
-                    SNAPSHOT_ASSET,
-                    "--dir",
-                    str(stage),
-                ],
-                check=True,
-            )
-        except (FileNotFoundError, subprocess.CalledProcessError) as error:
-            raise RuntimeError(
-                "Для загрузки нужен GitHub CLI (gh) с доступом на чтение к "
-                "akkne/burmalstu-jury-data. Выполните gh auth login или распакуйте "
-                "готовый комплект из закрытого релиза."
-            ) from error
-        asset = stage / SNAPSHOT_ASSET
-        if digest(asset) != SNAPSHOT_SHA256:
-            raise ValueError("Не совпала контрольная сумма архива GitHub")
-        with tarfile.open(asset, "r:gz") as archive:
-            prefix = "burmalstu/jury-data/"
-            for member in archive:
-                if not member.name.startswith(prefix) or not member.isfile():
-                    continue
-                name = member.name[len(prefix) :]
-                if (
-                    not name
-                    or Path(name).name != name
-                    or name in (SNAPSHOT_ASSET, "telegram.token")
-                ):
-                    raise ValueError("Неожиданный файл в комплекте жюри")
-                dest = stage / name
-                with archive.extractfile(member) as source, dest.open("xb") as target:
-                    shutil.copyfileobj(source, target)
-                dest.chmod(0o600)
-        staged_manifest = stage / "manifest.json"
-        snapshot = json.loads(staged_manifest.read_text())
-        for name, checksum in snapshot["sha256"].items():
-            if Path(name).name != name or digest(stage / name) != checksum:
-                raise ValueError(f"Не совпала контрольная сумма {name}")
-            target = DATA / name
-            if target.is_symlink() or (target.exists() and digest(target) != checksum):
-                raise ValueError(f"В каталоге jury-data уже есть другой файл {name}")
-        for name in snapshot["sha256"]:
-            (stage / name).replace(DATA / name)
-        staged_manifest.replace(manifest)
-        return snapshot
+    if not manifest.is_file():
+        raise ValueError("В клоне отсутствует jury-data/manifest.json. Проверьте полноту копии.")
+    snapshot = json.loads(manifest.read_text())
+    if snapshot["schema"] != 1:
+        raise ValueError("Неизвестный формат снимка")
+    for name, checksum in snapshot["sha256"].items():
+        if Path(name).name != name or digest(DATA / name) != checksum:
+            raise ValueError(f"Не совпала контрольная сумма {name}")
+    return snapshot
 
 
 def unpack_catalog(name):
@@ -389,8 +332,8 @@ def main() -> None:
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
     with (RUNTIME / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        stack = snapshot_stack(telegram_environment() if options.action == "start" else {})
         if options.action == "build":
+            stack = snapshot_stack({})
             stack.compose("build")
             services = stack.config["services"]
             built_images = {s.get("image") for s in services.values() if "build" in s}
@@ -402,13 +345,9 @@ def main() -> None:
                 stack.compose("pull", *external)
             return
         m = load_snapshot()
-        if m["schema"] != 1:
-            raise ValueError("Неизвестный формат снимка")
-        for name, want in m["sha256"].items():
-            if Path(name).name != name or digest(DATA / name) != want:
-                raise ValueError(f"Не совпала контрольная сумма {name}")
         for name in ("schedule", "library"):
             unpack_catalog(name)
+        stack = snapshot_stack(telegram_environment())
         state = RUNTIME / "restore.json"
         identity = {
             "project": stack.project,

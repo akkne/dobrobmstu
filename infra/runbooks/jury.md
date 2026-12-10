@@ -4,13 +4,15 @@
 
 ## Стенд со снимком
 
-Для подготовки всех образов без запуска контейнеров выполните из корня репозитория:
-
 ```bash
-python3 infra/runbooks/scripts/jury.py build
+git clone https://github.com/akkne/dobrobmstu.git
+cd dobrobmstu
+python3 infra/runbooks/scripts/jury.py
 ```
 
-Из корня клона выполните `python3 infra/runbooks/scripts/jury.py`. Для первого скачивания установите GitHub CLI и войдите через `gh auth login` с аккаунтом, которому организатор предоставил чтение `akkne/burmalstu-jury-data`. Скрипт проверяет SHA-256 закреплённого архива и файлов, затем сохраняет снимок в `jury-data/`. При наличии локального комплекта повторная авторизация GitHub не требуется. Альтернативный вариант — скачать архив из релиза через браузер и скопировать каталог `jury-data/` в текущий клон. [Архив с кодом и данными](https://github.com/akkne/burmalstu-jury-data/releases/tag/jury-2026-12-10)
+Весь снимок находится в [jury-data](../../jury-data/README.md). При каждом запуске скрипт сверяет файлы с SHA-256 в манифесте до обращения к Docker.
+
+Чтобы заранее собрать и загрузить образы без запуска сервисов, выполните `python3 infra/runbooks/scripts/jury.py build`.
 
 Понадобятся также свободный TCP-порт 13001 для Grafana и порты приложений, перечисленные ниже. Приложения используют учётные записи, пароли, связи преподавателей и студентов из снимка. Войти можно по адресу [https://localhost:8443/auth](https://localhost:8443/auth).
 
