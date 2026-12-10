@@ -3,6 +3,8 @@
 import json
 import threading
 import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 updates, sent = [], []
@@ -14,15 +16,26 @@ class BotApi(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def reply(self, body):
+    def reply(self, body, status=200):
         data = json.dumps(body).encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path == "/internal/v1/telegram/groups":
+            request = Request(
+                "http://sso:8080/internal/v1/telegram/profile",
+                headers={"Authorization": self.headers.get("Authorization", "")},
+            )
+            try:
+                with urlopen(request, timeout=5) as response:
+                    self.reply({"userId": json.load(response)["id"], "groups": []})
+            except HTTPError as error:
+                self.reply({}, status=error.code)
+            return
         with lock:
             self.reply(sent)
 
@@ -34,7 +47,7 @@ class BotApi(BaseHTTPRequestHandler):
         with lock:
             result = True
             if method == "getMe":
-                result = {"username": "NotificationFixtureBot"}
+                result = {"id": 123, "username": "NotificationFixtureBot"}
             elif method == "getUpdates":
                 result = [u for u in updates if u["update_id"] >= data["offset"]]
             elif method == "sendMessage":

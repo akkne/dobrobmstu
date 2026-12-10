@@ -56,59 +56,23 @@ services:
         condition: service_healthy
       notifications-topic:
         condition: service_completed_successfully
-  telegram-db:
-    profiles: [telegram]
-    image: postgres:17
-    networks: [telegram-data]
-    environment:
-      POSTGRES_DB: telegram
-      POSTGRES_USER: telegram
-      POSTGRES_PASSWORD: ${TELEGRAM_DB_PASSWORD:-${SSO_DB_PASSWORD}}
-    volumes:
-      - telegram-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "telegram"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-  telegram-calendar-topic:
-    image: apache/kafka:latest
-    profiles: [telegram]
-    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
-    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "telegram.calendar.checkpoints.v1", "--partitions", "1", "--replication-factor", "1", "--config", "cleanup.policy=compact"]
-    depends_on:
-      kafka:
-        condition: service_healthy
   telegram-bot:
-    networks: [default, sso-api, telegram-data]
+    networks: [default, sso-api]
     build: ./backend/telegram_bot
     profiles: [telegram]
     restart: unless-stopped
     environment:
-      TELEGRAM_DB_PASSWORD: ${TELEGRAM_DB_PASSWORD:-${SSO_DB_PASSWORD}}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_SERVICE_KEY: ${TELEGRAM_SERVICE_KEY:-}
+      TELEGRAM_WEB_URL: ${TELEGRAM_WEB_URL:-https://localhost:8443}
       TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
       TELEGRAM_DIGEST_TIME: ${TELEGRAM_DIGEST_TIME:-20:00}
-      TELEGRAM_CALENDAR_INTERVAL_MINUTES: ${TELEGRAM_CALENDAR_INTERVAL_MINUTES:-15}
-      TELEGRAM_GRADES_BIND_ADDRESS: 0.0.0.0
-      TELEGRAM_GRADES_HTTP_PORT: ${TELEGRAM_GRADES_HTTP_PORT:-8092}
       TELEGRAM_KAFKA_BOOTSTRAP_SERVERS: ${TELEGRAM_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
-      TELEGRAM_SCHEDULE_FILE: /schedule/bmstu-schedule.json
-      TELEGRAM_STATE_DB: /state/state.sqlite3
-    ports:
-      - "127.0.0.1:${TELEGRAM_GRADES_HTTP_PORT:-8092}:${TELEGRAM_GRADES_HTTP_PORT:-8092}"
-    volumes:
-      - "${TELEGRAM_SCHEDULE_DIR:-telegram-schedule}:/schedule:ro"
-      - telegram-bot-state:/state:ro
     depends_on:
-      telegram-db:
-        condition: service_healthy
       notifications:
         condition: service_started
       sso:
         condition: service_started
-      telegram-calendar-topic:
-        condition: service_completed_successfully
   sso-db:
     networks: [sso-data]
     image: postgres:17
@@ -149,6 +113,8 @@ services:
       SSO_DB_PASSWORD: ${SSO_DB_PASSWORD:?Set SSO_DB_PASSWORD in .env}
       SSO_EMAIL_ENABLED: ${SSO_EMAIL_ENABLED:-false}
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Telegram__BotName: ${TELEGRAM_BOT_NAME:-}
+      Telegram__ServiceKey: ${TELEGRAM_SERVICE_KEY:-}
     networks: [sso-api, sso-data]
     depends_on:
       sso-migrate:
@@ -226,7 +192,6 @@ services:
   api-gateway:
     build: ./backend/api_gateway
     environment:
-      ReverseProxy__Clusters__telegram__Destinations__telegram__Address: http://telegram-bot:${TELEGRAM_GRADES_HTTP_PORT:-8092}
       ReverseProxy__Clusters__notifications__Destinations__notifications__Address: http://notifications:8080
       ReverseProxy__Clusters__sso__Destinations__sso__Address: ${GATEWAY_SSO_URL:-http://sso:8080}
       ReverseProxy__Clusters__portal__Destinations__portal__Address: ${GATEWAY_PORTAL_URL:-http://portal-service:8080}
@@ -272,8 +237,6 @@ services:
 networks:
   integrations-data:
     internal: true
-  telegram-data:
-    internal: true
   notifications-data:
     internal: true
   sso-api:
@@ -281,10 +244,8 @@ networks:
     internal: true
 volumes:
   integrations-data:
-  telegram-data:
   notifications-data:
   kafka-data:
   sso-data:
   portal-data:
   telegram-schedule:
-  telegram-bot-state:

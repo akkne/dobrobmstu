@@ -13,7 +13,7 @@
 | Звонки и чат (цель) | Обмен событиями через общую Kafka запланирован. Сейчас Go-контроллер и Go-чат проверяют доступ и подтверждают отзыв по внутреннему HTTP API |
 | Новости (цель) | News на .NET с PostgreSQL, Redis и S3 |
 | Messenger | .NET 10, Kafka, отдельная MongoDB 8 в режиме replica set и Redis для истории. [Запуск](../backend/messenger/docs/README.md) |
-| Telegram и доставка | Telegram на Python с PostgreSQL, Notifications на .NET с Kafka и PostgreSQL. Доступны лента и Telegram Bot API. Мобильный push запланирован |
+| Telegram и доставка | Telegram на Python, Notifications на .NET с Kafka и PostgreSQL. Привязкой Telegram владеет SSO. Доступны лента и Telegram Bot API. Мобильный push запланирован |
 | Помощник (действующий) | Python 3.12/FastAPI, собственные проекции PostgreSQL 17, локальный Ollama, лимит до 8 млрд параметров включительно |
 | Помощник (цель) | AI Call на Python, Ollama с локальной моделью до 8 млрд параметров включительно, API контекста. Конкретный артефакт выбирается перед интеграцией |
 | Проверки | Unit и integration на уровне микросервиса, e2e через портал. Правила инструментов по языкам приведены в стиле кода |

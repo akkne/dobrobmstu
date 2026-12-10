@@ -75,7 +75,11 @@ def run():
             "POST",
             "/incoming",
             200,
-            {"chat": {"type": "private", "id": chat}, "text": "/start " + code},
+            {
+                "chat": {"type": "private", "id": chat},
+                "from": {"id": chat, "language_code": "en"},
+                "text": "/start " + code,
+            },
         )
         until(lambda: me("GET", link)["linked"])
         assert not request(api, "GET", link, 200, headers=second)[0]["linked"]
@@ -152,7 +156,7 @@ def run():
             ]
 
         until(lambda: marker["text"] in messages())
-        assert [x["text"] for x in me("GET", "/notifications")] == [marker["text"]]
+        until(lambda: [x["text"] for x in me("GET", "/notifications")] == [marker["text"]])
         saved["types"]["event"]["leadMinutes"] = 180
         saved["types"]["classStart"]["leadMinutes"] = 180
         me("PUT", prefs, 200, saved)

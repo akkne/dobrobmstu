@@ -1,100 +1,138 @@
+import asyncio
 import json
+import logging
+import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 import aiohttp
-from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
+from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
-from .messages import render, unsubscribe_keyboard
-from .notifications import Notice, digest
-from .schedule import ScheduleFile
+from .messages import MOSCOW, day_start, lesson_line, split_text, timetable
+from .portal import Identity, Portal, PortalError
+from .schedule_events import SOURCE_PREFIX
 from .telegram import Telegram, TelegramError
-from .users import Users
+
+logger = logging.getLogger(__name__)
+
+
+class Job(BaseModel):
+    id: UUID
+    attempt: UUID
+    recipientId: UUID
+    text: str = Field(min_length=1, max_length=4096)
+    type: str
+    group: str | None = Field(default=None, max_length=256)
+    sourceRef: str | None = None
+    scheduledAt: AwareDatetime | None = None
+    expiresAt: AwareDatetime
+
+
+async def delivery_text(job: Job, portal: Portal, user: Identity) -> str | None:
+    source = job.sourceRef or ""
+    if job.type == "grades" and re.fullmatch(r"[a-f0-9]{64}", source):
+        # Links used by the retired personal grade monitor are revoked at cutover.
+        return None
+    if not job.group:
+        return job.text
+    if not source.startswith(SOURCE_PREFIX):
+        return job.text if job.group in await portal.groups(user) else None
+
+    if job.type == "classStart" and job.scheduledAt is not None:
+        day = job.scheduledAt.astimezone(MOSCOW).date()
+        lessons = await portal.lessons(
+            user, job.group, day_start(day), day_start(day + timedelta(days=1))
+        )
+        lesson_id = source.removeprefix(f"{SOURCE_PREFIX}lesson:")
+        for lesson in lessons:
+            if lesson.id == lesson_id and lesson.startsAt == job.scheduledAt:
+                return f"🔔 {lesson_line(lesson, user.language)}"
+        return None
+    if job.type == "digest":
+        try:
+            day_value, page_value = source.removeprefix(f"{SOURCE_PREFIX}digest:").split(":")
+            day, page = date.fromisoformat(day_value), int(page_value)
+            if page < 0:
+                return None
+        except ValueError:
+            return None
+        lessons = await portal.lessons(
+            user, job.group, day_start(day), day_start(day + timedelta(days=1))
+        )
+        pages = list(split_text(timetable(day, lessons, user.language)))
+        return pages[page] if page < len(pages) else None
+    return None
+
+
+async def deliver(
+    job: Job, portal: Portal, telegram: Telegram, clock: Callable[[], datetime]
+) -> tuple[str, int]:
+    try:
+        user = await portal.resolve(job.recipientId)
+        if user is None:
+            return "unlinked", 0
+        if clock() >= job.expiresAt:
+            return "obsolete", 0
+        text = await delivery_text(job, portal, user)
+        if text is None or clock() >= job.expiresAt:
+            return "obsolete", 0
+        for part in split_text(text):
+            await telegram.send(user.chatId, part)
+    except PortalError as error:
+        if error.status in {403, 404}:
+            return "obsolete", 0
+        return "retry", 10
+    except TelegramError as error:
+        return ("retry" if error.retryable else "rejected"), max(10, error.delay)
+    return "sent", 0
+
+
+async def claim(session: aiohttp.ClientSession, origin: str, job: Job) -> bool:
+    url = f"{origin}/internal/telegram/{job.id}/{job.attempt}/claim"
+    while True:
+        try:
+            async with session.post(
+                url, timeout=aiohttp.ClientTimeout(total=5), allow_redirects=False
+            ) as response:
+                if response.status in {200, 204}:
+                    return response.status == 200
+                logger.warning("Notification claim returned %d", response.status)
+        except (aiohttp.ClientError, TimeoutError):
+            logger.warning("Notification claim unavailable")
+        await asyncio.sleep(2)
 
 
 async def consume(
     consumer: AIOKafkaConsumer,
     producer: AIOKafkaProducer,
-    users: Users,
+    portal: Portal,
     telegram: Telegram,
     session: aiohttp.ClientSession,
     origin: str,
-    schedule: ScheduleFile,
     clock: Callable[[], datetime],
 ) -> None:
     async for record in consumer:
+        offset = {TopicPartition(record.topic, record.partition): record.offset + 1}
         try:
-            body = json.loads(record.value)
-            path = f"{origin}/internal/telegram/{UUID(body['id'])}/{UUID(body['attempt'])}"
-        except (ValueError, KeyError, TypeError, AttributeError):
-            await consumer.commit()
+            job = Job.model_validate_json(record.value)
+        except (ValidationError, TypeError):
+            logger.warning("Invalid notification job at offset %d", record.offset)
+            await consumer.commit(offset)
             continue
-        async with session.post(path + "/claim", allow_redirects=False) as response:
-            if response.status == 204:
-                await consumer.commit()
-                continue
-            response.raise_for_status()
-
-        user = await users.recipient(UUID(body["recipientId"]))
-        outcome, delay = "unlinked", 0
-        if user is not None:
-            current = not body["group"] or user.group == body["group"]
-            source = body["sourceRef"]
-            if current and body["type"] == "grades" and source:
-                current = await users.grades_recipient(source) == user.chat_id
-            text, keyboard, mode = body["text"], None, None
-            if current and body["type"] in {"classStart", "digest"} and body["group"] and source:
-                group = schedule.find(body["group"])
-                try:
-                    kind, timestamp, page = source.split("/")
-                    when, part = datetime.fromisoformat(timestamp), int(page)
-                    if group is None or part < 0:
-                        raise ValueError("unavailable group or page")
-                    if kind == "digest":
-                        notice = digest(group, when.date() + timedelta(days=1), when.time())
-                    elif kind in {"first", "next"}:
-                        lessons = tuple(
-                            x for x in group.lessons_on(when.date()) or () if x.starts_at == when
-                        )
-                        if not lessons:
-                            raise ValueError("slot removed")
-                        notice = Notice(
-                            "first" if kind == "first" else "next",
-                            when.date(),
-                            when,
-                            when + timedelta(minutes=1),
-                            lessons,
-                            when.time(),
-                        )
-                    else:
-                        raise ValueError("unknown source")
-                    pages = render(notice, group.name, user.language)
-                    text = pages[part]
-                    if kind == "digest":
-                        mode = "HTML"
-                        if part == len(pages) - 1:
-                            keyboard = unsubscribe_keyboard(group.name, user.language)
-                except (ValueError, IndexError):
-                    current = False
-            outcome = "obsolete"
-            if current and clock() < datetime.fromisoformat(body["expiresAt"]):
-                try:
-                    await telegram.send(user.chat_id, text, keyboard=keyboard, parse_mode=mode)
-                    outcome = "sent"
-                except TelegramError as error:
-                    outcome = "retry" if error.retryable else "rejected"
-                    delay = max(10, error.delay)
-        await producer.send_and_wait(
-            "notifications.telegram-results.v1",
-            key=record.key,
-            value=json.dumps(
-                {
-                    "id": body["id"],
-                    "attempt": body["attempt"],
-                    "status": outcome,
-                    "retryAfter": delay,
-                }
-            ).encode(),
-        )
-        await consumer.commit()
+        if await claim(session, origin, job):
+            outcome, delay = await deliver(job, portal, telegram, clock)
+            await producer.send_and_wait(
+                "notifications.telegram-results.v1",
+                key=record.key,
+                value=json.dumps(
+                    {
+                        "id": str(job.id),
+                        "attempt": str(job.attempt),
+                        "status": outcome,
+                        "retryAfter": delay,
+                    }
+                ).encode(),
+            )
+        await consumer.commit(offset)

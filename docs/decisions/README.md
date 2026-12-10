@@ -66,5 +66,6 @@
 | [Общий экран входа и регистрации](0060-unified-auth.md) | 2026-12-10 |
 | [Локальная проекция календаря интеграций](0061-integration-personal-calendar-projection.md) | 2026-12-10 |
 | [Дизайн Liquid Glass и панели Телемоста для звонков](0062-calling-liquid-glass-telemost-ui.md) | 2026-12-10 |
+| [Привязка Telegram и учебный контекст портала](0063-telegram-portal-context.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

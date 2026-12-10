@@ -1,76 +1,95 @@
 import asyncio
-import re
-from collections.abc import Callable
-from dataclasses import replace
+import logging
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from html import unescape
+from uuid import UUID
 
 from .events import Events
-from .messages import render
-from .notifications import digest, due_notices
-from .schedule import MOSCOW, ScheduleFile
-from .users import Users
+from .messages import MOSCOW, day_start, lesson_line, split_text, timetable
+from .portal import Identity, Lesson, Portal, PortalError
+
+logger = logging.getLogger(__name__)
+SOURCE_PREFIX = "planner:"
+POLL_SECONDS = 120
+
+
+@dataclass(frozen=True)
+class ScheduleNotice:
+    kind: str
+    scheduled: datetime
+    expires: datetime
+    source: str
+    text: str
+
+
+def notices(
+    lessons: list[Lesson], identity: Identity, now: datetime, digest_time: time
+) -> Iterator[ScheduleNotice]:
+    today = now.astimezone(MOSCOW).date()
+    for item in lessons:
+        expires = item.startsAt + timedelta(minutes=1)
+        if expires > now:
+            text = f"🔔 {lesson_line(item, identity.language)}"
+            yield ScheduleNotice(
+                "classStart", item.startsAt, expires, f"{SOURCE_PREFIX}lesson:{item.id}", text
+            )
+    for days in (1, 2):
+        day = today + timedelta(days=days)
+        start = day_start(day)
+        previous_evening = datetime.combine(day - timedelta(days=1), digest_time, MOSCOW)
+        if not previous_evening - timedelta(days=1) <= now < start:
+            continue
+        items = [item for item in lessons if item.startsAt.astimezone(MOSCOW).date() == day]
+        for page, text in enumerate(split_text(timetable(day, items, identity.language))):
+            yield ScheduleNotice(
+                "digest", previous_evening, start, f"{SOURCE_PREFIX}digest:{day}:{page}", text
+            )
 
 
 async def publish_schedule(
-    schedule: ScheduleFile,
-    users: Users,
-    events: Events,
-    clock: Callable[[], datetime],
-    digest_time: time,
+    portal: Portal, events: Events, clock: Callable[[], datetime], digest_time: time
 ) -> None:
-    published: dict[tuple[str, str], tuple[datetime, int]] = {}
+    published: dict[tuple[UUID, str], tuple[datetime, str]] = {}
     while True:
-        await asyncio.to_thread(schedule.refresh)
         now = clock()
-        published = {key: expiry for key, expiry in published.items() if expiry[0] > now}
-        for user in await users.subscribers():
-            group = schedule.find(user.group or "")
-            if group is None:
-                continue
-            recipient, linked = await users.identity(user.chat_id)
-            horizon = replace(user, first_minutes=1440, next_minutes=1440) if linked else user
-            notices = due_notices(group, horizon, now, digest_time)
-            if linked:
-                # The digest can also be requested up to one day ahead of the usual evening slot.
-                for days in (1, 2):
-                    candidate = digest(group, now.date() + timedelta(days=days), digest_time)
-                    if (
-                        candidate.due_at - timedelta(days=1) <= now < candidate.expires_at
-                        and candidate not in notices
-                    ):
-                        notices.append(candidate)
-            for notice in notices:
-                kind = "digest" if notice.kind == "digest" else "classStart"
-                when = (
-                    notice.due_at
-                    if notice.slot is None
-                    else datetime.combine(notice.day, notice.slot, MOSCOW)
-                )
-                lead = (
-                    0
-                    if notice.slot is None
-                    else user.first_minutes
-                    if notice.kind == "first"
-                    else user.next_minutes
-                )
-                for part, text in enumerate(render(notice, group.name, user.language)):
-                    identity = f"{group.name}/{kind}/{when.isoformat()}/{part}"
-                    key = (str(recipient), identity)
-                    signature = hash((text, notice.kind))
-                    if key in published and published[key][1] == signature:
+        today = now.astimezone(MOSCOW).date()
+        start, end = day_start(today), day_start(today + timedelta(days=3))
+        published = {key: value for key, value in published.items() if value[0] > now}
+        try:
+            async for recipient in portal.recipients():
+                try:
+                    identity = await portal.resolve(recipient)
+                    if identity is None:
                         continue
-                    await events.publish(
-                        recipient,
-                        identity,
-                        kind,
-                        unescape(re.sub(r"</?(?:b|pre)>", "", text)) if kind == "digest" else text,
-                        notice.expires_at if kind == "digest" else when + timedelta(minutes=1),
-                        scheduled=when,
-                        version=int(now.timestamp() * 1_000_000),
-                        lead=None if linked else max(0, lead),
-                        group=group.name,
-                        source=f"{notice.kind}/{when.isoformat()}/{part}",
-                    )
-                    published[key] = (notice.expires_at, signature)
-        await asyncio.sleep(10)
+                    for group in await portal.groups(identity):
+                        lessons = await portal.lessons(identity, group, start, end)
+                        for notice in notices(lessons, identity, now, digest_time):
+                            if notice.kind == "classStart" and notice.scheduled > now + timedelta(
+                                days=1
+                            ):
+                                continue
+                            key = (
+                                recipient,
+                                f"{group}/{notice.source}/{notice.scheduled.isoformat()}",
+                            )
+                            value = (notice.expires, notice.text)
+                            if published.get(key) == value:
+                                continue
+                            await events.publish(
+                                recipient,
+                                key[1],
+                                notice.kind,
+                                notice.text,
+                                notice.expires,
+                                scheduled=notice.scheduled,
+                                group=group,
+                                source=notice.source,
+                                version=int(clock().timestamp() * 1_000_000),
+                            )
+                            published[key] = value
+                except PortalError as error:
+                    logger.warning("Schedule notification source returned %d", error.status)
+        except PortalError as error:
+            logger.warning("Schedule notification recipients unavailable (%d)", error.status)
+        await asyncio.sleep(POLL_SECONDS)

@@ -16,7 +16,7 @@
 
 Более специфичный маршрут сообщений направляется непосредственно в chat-service. Служебные методы проверки допуска и применения ревизий доступны только внутри сети. [API микросервиса чата](../../chat_service/docs/api-schema.md)
 
-Раздел `/api/v1/notifications` обслуживает [Notifications](../../notifications/docs/api-schema.md). Точный маршрут `/api/v1/users/me/telegram-link` обслуживает [Telegram Service](../../telegram_bot/docs/api-schema.md) с проверкой сессии через SSO.
+Раздел `/api/v1/notifications` обслуживает [Notifications](../../notifications/docs/api-schema.md). Маршрут `/api/v1/users/me/telegram-link` обслуживает [SSO](../../sso/docs/api-schema.md#привязка-telegram).
 
 ## Временный локальный фасад портала (`portal-service`)
 
