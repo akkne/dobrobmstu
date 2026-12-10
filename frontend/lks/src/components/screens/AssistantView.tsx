@@ -19,6 +19,8 @@ const LIVE_PROMPTS: [string, string][] = [
   ["Кто ведёт ближайшую пару?", "Who teaches my next class?"],
   ["Какое расписание на завтра?", "What is tomorrow’s schedule?"],
   ["Каталог: линейная алгебра", "Library: линейная алгебра"],
+  ["Распредели мою учебную нагрузку на неделю", "Plan my workload for this week"],
+  ["Добавь событие: завтра в 18:00 тренировка", "Add an event: training tomorrow at 6 PM"],
 ];
 
 export function AssistantView() {
@@ -121,11 +123,11 @@ function AssistantSessionView() {
               <StateBlock
                 variant="empty"
                 icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
-                title={tr(lang, "Спросите о расписании или книгах НТБ", "Ask about your timetable or library books")}
+                title={tr(lang, "Спросите о расписании, книгах или планировании нагрузки", "Ask about your timetable, library or workload planning")}
                 message={tr(
                   lang,
-                  "Выберите быстрый вопрос справа или введите свой запрос ниже.",
-                  "Pick a quick question on the right or ask your own question below.",
+                  "Помощник также подскажет, как распределить задачи и добавить личное событие.",
+                  "The assistant can also route you to workload planning and personal events.",
                 )}
               />
             </div>
@@ -142,7 +144,7 @@ function AssistantSessionView() {
                   {entry.question}
                 </div>
                 {entry.status === "answered" ? (
-                  <AssistantReplyCard reply={entry.reply} />
+                  <AssistantReplyCard reply={entry.reply} question={entry.question} />
                 ) : (
                   <StateBlock
                     variant="error"

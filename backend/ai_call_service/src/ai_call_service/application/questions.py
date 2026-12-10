@@ -31,9 +31,7 @@ class Questions:
             raise ServiceError("invalid_input", 400)
         if group_id is not None and (not group_id.strip() or len(group_id) > 128):
             raise ServiceError("invalid_input", 400)
-        if self.library is None:
-            if group_id is None:
-                return self.select_group(language)
+        if self.library is None and group_id is not None:
             await self.projections.authorize(user_id, group_id, now)
         plan = await self.plan(question, now, language)
         if plan.operation == Operation.LIBRARY_SEARCH and self.library is not None:
@@ -45,16 +43,39 @@ class Questions:
             ):
                 raise ServiceError("model_invalid_response")
             return await self.library_answer(self.library, plan.query.strip(), language)
+        if plan.operation == Operation.WORKLOAD_PLAN:
+            return Answer(
+                local(
+                    language,
+                    "Подготовлю черновик распределения задач с учётом сроков, расписания и свободного времени. Откройте планировщик, чтобы проверить блоки и подтвердить выбранные.",
+                    "I can draft a workload plan around your deadlines, timetable and free time. Open the planner to review the suggested blocks and confirm your selection.",
+                ),
+                intent="workload_plan",
+            )
+        if plan.operation == Operation.CREATE_EVENT:
+            return Answer(
+                local(
+                    language,
+                    "Помогу добавить личное событие в календарь. Уточните дату и время, затем проверьте его перед сохранением.",
+                    "I can add a personal calendar event. Provide its date and time, then review it before saving.",
+                ),
+                intent="create_event",
+            )
+        if plan.operation == Operation.FEATURE_HELP:
+            return Answer(
+                local(
+                    language,
+                    "Планировщик распределяет учебные задачи по срокам, расписанию и свободным окнам. Вы проверяете черновик и подтверждаете только выбранные блоки. Личные события можно добавить текстом.",
+                    "The planner schedules study tasks around deadlines, your timetable and free time. You review the draft and confirm only the blocks you choose. You can also add personal events in natural language.",
+                ),
+                intent="feature_help",
+            )
         if plan.operation in {Operation.UNSUPPORTED, Operation.LIBRARY_SEARCH}:
             return Answer(
                 local(
                     language,
-                    "Спросите о занятиях или расписании. Для поиска книг введите «Каталог: название или автор»."
-                    if self.library is not None
-                    else "Доступны вопросы о занятиях и расписании.",
-                    "Ask about classes or schedules. For books, enter ‘Library: title or author’."
-                    if self.library is not None
-                    else "Questions about classes and schedules are supported.",
+                    "Могу помочь с расписанием, поиском книг, распределением учебной нагрузки и личными событиями.",
+                    "I can help with schedules, library searches, workload planning and personal events.",
                 )
             )
         if group_id is None:

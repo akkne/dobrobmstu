@@ -40,11 +40,14 @@ def assistant(settings):
                     },
                 )
             question = json.loads(request.content)["messages"][-1]["content"]
-            operation = (
-                "next_lesson_teacher"
-                if question in {"Кто ведёт мою следующую пару?", "Who teaches my next class?"}
-                else "unsupported"
-            )
+            operation = {
+                "Кто ведёт мою следующую пару?": "next_lesson_teacher",
+                "Who teaches my next class?": "next_lesson_teacher",
+                "Распредели мою учебную нагрузку на эту неделю.": "workload_plan",
+                "Add a personal event to my calendar.": "create_event",
+                "Как планировщик распределяет задачи по свободному времени?": "feature_help",
+                "Какая у меня оценка по физике?": "unsupported",
+            }.get(question, "unsupported")
             if question.startswith("request-"):
                 entered.put_nowait(question)
                 await asyncio.wait_for(release.wait(), timeout=5)
@@ -66,10 +69,13 @@ def assistant(settings):
                 transport=httpx.ASGITransport(app=app), base_url="http://assistant"
             ) as client:
 
-                async def ask(number):
+                async def ask(number, *, question=None, group_id="g1"):
+                    body = {"question": question or f"request-{number}"}
+                    if group_id is not None:
+                        body["groupId"] = group_id
                     return await client.post(
                         "/api/v1/assistant/questions",
-                        json={"question": f"request-{number}", "groupId": "g1"},
+                        json=body,
                     )
 
                 try:
@@ -78,6 +84,23 @@ def assistant(settings):
                     release.set()
 
     return open_client
+
+
+async def test_personal_planner_and_unrelated_questions_are_scoped_in_http_response(assistant):
+    async with assistant(concurrent=1, queued=0, timeout_ms=1000) as (ask, _, _):
+        workload = await ask(
+            1,
+            question="Распредели мою учебную нагрузку на эту неделю.",
+            group_id=None,
+        )
+        assert workload.status_code == 200
+        assert workload.json()["intent"] == "workload_plan"
+        assert "черновик распределения задач" in workload.json()["text"]
+
+        unrelated = await ask(2, question="Какая у меня оценка по физике?", group_id=None)
+        assert unrelated.status_code == 200
+        assert unrelated.json()["intent"] is None
+        assert "распределением учебной нагрузки" in unrelated.json()["text"]
 
 
 async def test_two_model_requests_run_in_parallel_then_queue_and_reject_overflow(assistant):

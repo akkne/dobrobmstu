@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Clock, Plus } from "lucide-react";
 import { LivePersonalPlanner } from "@/components/shared/LivePersonalPlanner";
+import { clearAssistantHandoff, useAssistantHandoff } from "@/lib/assistant-planning-handoff";
 import { PlanPanel } from "@/components/shared/PlanPanel";
 import { WorkloadAnalytics } from "@/components/shared/WorkloadAnalytics";
 import { PrimaryPill } from "@/components/ui/Buttons";
@@ -15,6 +16,14 @@ import { usePortal } from "@/lib/store/PortalContext";
 
 export function PlannerView() {
   const { authMode, ssoUser, lang, openDialog } = usePortal();
+  const assistantHandoff = useAssistantHandoff();
+  const handoffCleanup = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (handoffCleanup.current !== null) clearTimeout(handoffCleanup.current);
+    return () => {
+      handoffCleanup.current = setTimeout(clearAssistantHandoff, 0);
+    };
+  }, []);
   const addAction = (
     <PrimaryPill onClick={() => openDialog("new-task")}>
       <Plus className="size-4" aria-hidden="true" />
@@ -32,7 +41,11 @@ export function PlannerView() {
           actions={addAction}
         />
         <WorkloadAnalytics />
-        <LivePersonalPlanner key={ssoUser.id} lang={lang} />
+        <LivePersonalPlanner
+          key={`${ssoUser.id}:${assistantHandoff?.intent ?? ""}:${assistantHandoff?.text ?? ""}`}
+          lang={lang}
+          initialRequest={assistantHandoff}
+        />
       </div>
     );
   }

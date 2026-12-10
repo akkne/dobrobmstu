@@ -6,10 +6,17 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Sparkles, Ticket } from "lucide-react";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { tr } from "@/lib/i18n/dictionaries";
+import { setAssistantHandoff } from "@/lib/assistant-planning-handoff";
 import type { AssistantReply, AssistantSource } from "@/lib/schemas/portal";
 import { usePortal } from "@/lib/store/PortalContext";
 
-export function AssistantReplyCard({ reply }: { reply: AssistantReply }) {
+export function AssistantReplyCard({
+  reply,
+  question,
+}: {
+  reply: AssistantReply;
+  question: string;
+}) {
   const router = useRouter();
   const { lang } = usePortal();
 
@@ -87,6 +94,21 @@ export function AssistantReplyCard({ reply }: { reply: AssistantReply }) {
                 {tr(lang, "Открыть обращения", "Open support tickets")}
               </PrimaryPill>
             </div>
+          </div>
+        )}
+
+        {reply.intent && (
+          <div>
+            <Link
+              className="btn-glass-pill"
+              href="/planner"
+              onClick={() => setAssistantHandoff({ intent: reply.intent!, text: question })}
+            >
+              {reply.intent === "create_event"
+                ? tr(lang, "Перейти к событию", "Continue to event")
+                : tr(lang, "Открыть планировщик", "Open planner")}
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
         )}
       </div>

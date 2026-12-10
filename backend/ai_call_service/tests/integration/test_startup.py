@@ -30,14 +30,16 @@ async def test_startup_probes_ollama_without_inbound_requests(
             )
         assert request.url.path == "/api/chat"
         assert json.loads(request.content)["keep_alive"] == -1
-        if requests.count("/api/chat") == 8:
+        if requests.count("/api/chat") == 11:
             warmed.set()
         question = json.loads(request.content)["messages"][-1]["content"]
-        operation = (
-            "next_lesson_teacher"
-            if question in {"Кто ведёт мою следующую пару?", "Who teaches my next class?"}
-            else "unsupported"
-        )
+        operation = {
+            "Кто ведёт мою следующую пару?": "next_lesson_teacher",
+            "Who teaches my next class?": "next_lesson_teacher",
+            "Распредели мою учебную нагрузку на эту неделю.": "workload_plan",
+            "Add a personal event to my calendar.": "create_event",
+            "Как планировщик распределяет задачи по свободному времени?": "feature_help",
+        }.get(question, "unsupported")
         return httpx.Response(
             200,
             json={
@@ -62,6 +64,6 @@ async def test_startup_probes_ollama_without_inbound_requests(
         await asyncio.wait_for(started.wait(), timeout=2)
         if first_show_status == 200:
             await asyncio.wait_for(warmed.wait(), timeout=2)
-            assert requests == ["/api/show", *["/api/chat"] * 8]
+            assert requests == ["/api/show", *["/api/chat"] * 11]
         else:
             assert requests == ["/api/show"]

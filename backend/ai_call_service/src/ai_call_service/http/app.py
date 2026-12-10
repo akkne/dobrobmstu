@@ -225,6 +225,7 @@ def output(answer: Answer) -> AnswerOutput:
             )
             for s in answer.sources
         ],
+        intent=answer.intent,
     )
 
 

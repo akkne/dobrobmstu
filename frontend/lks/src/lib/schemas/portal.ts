@@ -247,6 +247,7 @@ export const AssistantReplySchema = z.object({
   text: z.string().trim().min(1),
   sources: z.array(AssistantSourceSchema),
   action: AssistantActionSchema.nullable().optional(),
+  intent: z.enum(["workload_plan", "create_event", "feature_help"]).nullable().optional(),
 });
 export type AssistantReply = z.infer<typeof AssistantReplySchema>;
 
