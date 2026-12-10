@@ -11,15 +11,20 @@ import { useSettings } from "./state";
 const projectId = process.env.EXPO_PUBLIC_EXPO_PROJECT_ID;
 const installationKey = "burmalstu.mobile.installation";
 const permissionSchema = z.object({ granted: z.boolean() });
+const diagnosticPayload = z.object({ localDiagnostic: z.literal(true), recipientId: z.string().uuid(), sampleId: z.string().uuid() });
 const payload = z.object({ noticeId: z.string().uuid(), recipientId: z.string().uuid() });
 let operations: Promise<unknown> = Promise.resolve();
 let installation: Promise<string> | undefined;
 let cancelling = false;
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const diagnostic = __DEV__ && diagnosticPayload.safeParse(notification.request.content.data).success;
+    return {
+      shouldShowBanner: diagnostic, shouldShowList: diagnostic,
+      shouldPlaySound: diagnostic && Boolean(notification.request.content.sound), shouldSetBadge: false,
+    };
+  },
 });
 
 function serialize<T>(run: () => Promise<T>) {
@@ -53,12 +58,33 @@ async function ensureChannels() {
   ]);
 }
 
-export async function requestPushPermission() {
-  if (!projectId) throw new ApiError(0, "push_configuration");
+async function requestNotificationPermission() {
   await ensureChannels();
   const status = await Notifications.requestPermissionsAsync();
   return permissionSchema.parse(status).granted ||
     status.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+}
+
+export async function requestPushPermission() {
+  if (!projectId) throw new ApiError(0, "push_configuration");
+  return requestNotificationPermission();
+}
+
+export async function scheduleLocalDiagnostic(userId: string, sound: boolean, text: string) {
+  if (!__DEV__) return;
+  if (!await requestNotificationPermission()) throw new ApiError(0, "push_permission");
+  await Notifications.cancelScheduledNotificationAsync("burmalstu-local-check");
+  await Notifications.scheduleNotificationAsync({
+    identifier: "burmalstu-local-check",
+    content: {
+      title: "burmalstu", body: text, sound: sound ? "notice.wav" : false,
+      data: { localDiagnostic: true, recipientId: userId, sampleId: randomUUID() },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 8,
+      channelId: sound ? "portal-alerts" : "portal-silent",
+    },
+  });
 }
 
 export async function unlinkPush(api: Gateway, all: boolean) {
@@ -69,7 +95,11 @@ export async function unlinkPush(api: Gateway, all: boolean) {
       if (id || all) await api.command(all ? "/notifications/devices" : `/notifications/devices/${id}`, { method: "DELETE" });
     });
   } finally {
-    await Promise.allSettled([Notifications.dismissAllNotificationsAsync(), Notifications.clearLastNotificationResponseAsync()]);
+    await Promise.allSettled([
+      Notifications.cancelScheduledNotificationAsync("burmalstu-local-check"),
+      Notifications.dismissAllNotificationsAsync(),
+      Notifications.clearLastNotificationResponseAsync(),
+    ]);
   }
 }
 
@@ -77,11 +107,12 @@ export function resumePushUpdates() {
   cancelling = false;
 }
 
-export function usePush(userId: string, onReceived: (entry: Notice) => void, onResponse: (entry: Notice) => void) {
+export function usePush(userId: string, onReceived: (entry: Notice) => void,
+  onResponse: (entry: Notice) => void, onDiagnosticResponse: () => void) {
   const { api, lang, sounds, pushEnabled } = useSettings();
   const [error, setError] = useState<unknown>();
-  const callbacks = useRef({ onReceived, onResponse });
-  callbacks.current = { onReceived, onResponse };
+  const callbacks = useRef({ onReceived, onResponse, onDiagnosticResponse });
+  callbacks.current = { onReceived, onResponse, onDiagnosticResponse };
 
   useEffect(() => {
     let active = true;
@@ -120,6 +151,16 @@ export function usePush(userId: string, onReceived: (entry: Notice) => void, onR
     let active = true;
     const responses = new Set<string>();
     const handle = async (notification: Notifications.Notification, pressed: boolean) => {
+      if (__DEV__) {
+        const sample = diagnosticPayload.safeParse(notification.request.content.data);
+        if (sample.success) {
+          if (pressed && sample.data.recipientId === userId && !responses.has(sample.data.sampleId)) {
+            responses.add(sample.data.sampleId);
+            callbacks.current.onDiagnosticResponse();
+          }
+          return;
+        }
+      }
       const info = payload.safeParse(notification.request.content.data);
       if (!info.success || info.data.recipientId !== userId) return;
       const id = info.data.noticeId;

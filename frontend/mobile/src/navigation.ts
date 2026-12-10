@@ -5,7 +5,7 @@ export type Route =
   | { name: "overview" | "study" | "ai" | "messages" | "university" |
     "profile" | "settings" | "groups" | "notifications" | "noticeSettings" | "search" |
     "notes" | "tasks" | "planner" | "requests" | "retakes" | "lead" |
-    "teachers" | "teams" | "exchange" | "documents" | "qr" | "calling" }
+    "teachers" | "teams" | "classroomReservation" | "exchange" | "documents" | "qr" | "calling" }
   | { name: "calendar"; day?: string }
   | { name: "lesson"; lesson: Lesson }
   | { name: "room"; id: string }
@@ -37,10 +37,12 @@ export const titles: Record<Screen, [string, string]> = {
   task: ["Задача", "Task"], note: ["Заметка", "Note"], event: ["Событие", "Event"],
   booking: ["Заявка на аудиторию", "Room request"], teacher: ["Преподаватель", "Instructor"],
   calling: ["Онлайн-лекции", "Live lectures"],
+  classroomReservation: ["Быстрое бронирование", "Instant classroom reservation"],
 };
 
 export function allowed(role: User["role"], route: Route) {
   if (role === "admin") return false;
+  if (route.name === "classroomReservation") return role === "teacher";
   if (route.name === "booking") return role === "teacher" || (role === "lead" && !route.lessonId);
   if (route.name === "rooms" && route.transfer) return role === "teacher";
   if (route.name === "lead" || (route.name === "event" && route.groupEvent) ||

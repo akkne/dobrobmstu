@@ -15,7 +15,7 @@ import { LessonRow } from "./Study";
 
 export function University() {
   const { api, t, lang } = useSettings();
-  const { navigate } = usePortal();
+  const { navigate, user } = usePortal();
   const stories = useResource(() => api.request("/news", items(news)).then((r) => r.items), lang);
   const grades = useResource(() => api.request("/academic/me/grades", items(grade)).then((r) => r.items), lang);
   const services = ["rooms", "qr", "teachers", "teams", "documents", "tickets", "calling", "ai"] as const;
@@ -23,6 +23,8 @@ export function University() {
     <Card title={t("Сервисы кампуса", "Campus services")}>
       {services.map((name) => <Entry key={name} title={t(...titles[name])} onPress={() => navigate({ name })} />)}
       <Entry title={t(...titles.requests)} onPress={() => navigate({ name: "requests" })} />
+      {user.role === "teacher" && <Entry title={t(...titles.classroomReservation)}
+        onPress={() => navigate({ name: "classroomReservation" })} />}
     </Card>
     <Card title={t("Новости", "News")}>
       <Data resource={stories}>{(list) => list.map((item) => <View key={item.id} style={{ gap: 5 }}>

@@ -6,7 +6,7 @@ import {
   ArrowLeft, Bell, Building2, CalendarDays, GraduationCap, House, Menu, MessageCircle, Search, Sparkles, UserRound,
 } from "lucide-react-native";
 import {
-  AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet,
+  AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, StatusBar, StyleSheet,
   Text, View, useColorScheme,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -19,6 +19,7 @@ import { Groups, Profile, Settings } from "./screens/Account";
 import { Auth } from "./screens/Auth";
 import { Assistant, Chat, Messages, Search as PortalSearch, Tickets, type AssistantTurn } from "./screens/Communications";
 import { Exchange } from "./screens/Exchange";
+import { ClassroomReservation } from "./screens/ClassroomReservation";
 import { NoticeBanner, NoticeList, NoticeSettings, routeForNotice, useNoticeFeed, type NoticeFeed } from "./screens/Notifications";
 import { Lead, NoteForm, Notes, Planner, TaskForm, Tasks } from "./screens/Productivity";
 import { Calendar, EventForm, LessonDetail, Overview, Retakes, Study } from "./screens/Study";
@@ -200,10 +201,19 @@ function Portal({ user, setUser, signOut }: {
     return () => sub.remove();
   }, [academicInfo.retry]);
 
+  useEffect(() => {
+    const openNotifications = (url: string | null | undefined) => {
+      if (url === "burmalstu://notifications") navigate({ name: "notifications" });
+    };
+    void Linking.getInitialURL().then(openNotifications).catch(() => undefined);
+    const subscription = Linking.addEventListener("url", ({ url }) => openNotifications(url));
+    return () => subscription.remove();
+  }, [navigate]);
+
   const pushError = usePush(user.id, feed.present, (entry) => {
     void feed.markRead(entry).catch(() => undefined);
     navigate(routeForNotice(entry));
-  });
+  }, () => navigate({ name: "notifications" }));
   const activeTab = route.name === "lesson" ? "study" : route.name === "chat" ? "messages" : route.name;
   return <PortalContext.Provider value={portal}>
     <View style={[styles.top, { backgroundColor: p.glass, borderBottomColor: p.edge }]}>
@@ -302,6 +312,7 @@ function ScreenContent({ route, feed, pushError, history, addReply }: {
     case "noticeSettings": return <NoticeSettings pushError={pushError} />;
     case "university": return <University />;
     case "rooms": return <Rooms transfer={route.transfer} />;
+    case "classroomReservation": return <ClassroomReservation />;
     case "room": return <RoomDetail id={route.id} />;
     case "booking": return <BookingForm route={route} />;
     case "requests": return <Requests />;

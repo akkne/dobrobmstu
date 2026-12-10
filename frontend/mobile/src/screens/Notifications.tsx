@@ -4,7 +4,7 @@ import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import { z } from "zod";
 import { notice, noticePreferences, segment, type Notice } from "../api/contracts";
 import { dateShort } from "../dates";
-import { requestPushPermission } from "../push";
+import { requestPushPermission, scheduleLocalDiagnostic } from "../push";
 import type { Route } from "../navigation";
 import { useAction, usePortal, useResource, useSettings, type Resource } from "../state";
 import { ActionState, Button, Card, Data, Entry, ErrorState, Field, Label, Page, Toggle, useConfirm } from "../ui";
@@ -112,6 +112,7 @@ export function NoticeList({ feed }: { feed: NoticeFeed }) {
   const { navigate } = usePortal();
   const act = useAction();
   return <Page>
+    {__DEV__ && <LocalNoticeCheck />}
     <Button label={t("Настройки уведомлений", "Notification preferences")}
       onPress={() => navigate({ name: "noticeSettings" })} />
     <Card>
@@ -128,6 +129,25 @@ export function NoticeList({ feed }: { feed: NoticeFeed }) {
       <ActionState action={act} />
     </Card>
   </Page>;
+}
+
+function LocalNoticeCheck() {
+  const { sounds, t } = useSettings();
+  const { user } = usePortal();
+  const action = useAction();
+  const [scheduled, setScheduled] = useState(false);
+
+  return <Card>
+    <Button label={t("Проверить локальное уведомление", "Test a local notification")}
+      disabled={action.busy} onPress={() => void action.run(async () => {
+        setScheduled(false);
+        await scheduleLocalDiagnostic(user.id, sounds, t("Локальная проверка звука и перехода.", "Local sound and navigation check."));
+        setScheduled(true);
+      })} />
+    {scheduled && <Label kind="muted">{t("Тестовое уведомление появится через 8 секунд.",
+      "The test notification will appear in 8 seconds.")}</Label>}
+    <ActionState action={action} />
+  </Card>;
 }
 
 export function NoticeBanner({ feed }: { feed: NoticeFeed }) {
