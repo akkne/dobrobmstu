@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { randomUUID } from "expo-crypto";
+import { getDocumentAsync } from "expo-document-picker";
+import { Directory, File, Paths } from "expo-file-system";
+import { isAvailableAsync, shareAsync } from "expo-sharing";
+import { ApiError } from "../api/client";
 import { z } from "zod";
 import { assistant, conversation, items, message, note, query, search as searchContract, segment, sendMessage, task, teacher, ticket } from "../api/contracts";
 import { useAction, usePortal, useResource, useSettings } from "../state";
@@ -31,7 +35,8 @@ export function Chat({ id, title }: { id: string; title: string }) {
   const path = `/messenger/conversations/${segment(id)}`;
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
-  const draft = useRef<{ id: string; text: string } | null>(null);
+  const [file, setFile] = useState<{ attachmentName: string; attachmentBase64: string }>();
+  const draft = useRef<{ id: string; body: string } | null>(null);
   const result = useResource(async () => {
     const reply = await api.request(`${path}/messages`, items(message));
     await api.command(`${path}/read`, { method: "POST" });
@@ -43,13 +48,41 @@ export function Chat({ id, title }: { id: string; title: string }) {
     const tick = setInterval(() => { if (AppState.currentState === "active") retry(); }, 12000);
     return () => clearInterval(tick);
   }, [retry]);
+  const pick = () => action.run(async () => {
+    const picked = await getDocumentAsync({ copyToCacheDirectory: true });
+    if (picked.canceled) return;
+    const asset = picked.assets[0];
+    const cached = new File(asset.uri);
+    try {
+      if (cached.size > 256 * 1024 || !safeAttachmentName(asset.name)) throw new ApiError(400, "attachment_invalid");
+      setFile({ attachmentName: asset.name, attachmentBase64: await cached.base64() });
+    } finally {
+      if (cached.exists) cached.delete();
+    }
+  });
   const send = () => action.run(async () => {
-    const clean = text.trim();
-    if (draft.current?.text !== clean) draft.current = { id: randomUUID(), text: clean };
-    await api.request(`${path}/messages/${draft.current.id}`, sendMessage, { method: "PUT", body: { text: clean } });
+    const body = { text: text.trim(), ...file };
+    const fingerprint = JSON.stringify(body);
+    if (draft.current?.body !== fingerprint) draft.current = { id: randomUUID(), body: fingerprint };
+    await api.request(`${path}/messages/${draft.current.id}`, sendMessage, { method: "PUT", body });
     draft.current = null;
     setText("");
+    setFile(undefined);
     retry();
+  });
+  const openFile = (messageId: string) => action.run(async () => {
+    if (!await isAvailableAsync()) throw new ApiError(0, "sharing_unavailable");
+    const attachment = await api.request(`${path}/messages/${segment(messageId)}/attachment`,
+      z.object({ name: z.string().refine(safeAttachmentName), base64: z.string() }));
+    const directory = new Directory(Paths.cache, randomUUID());
+    directory.create();
+    try {
+      const file = new File(directory, attachment.name);
+      await file.write(attachment.base64, { encoding: "base64" });
+      await shareAsync(file.uri, { mimeType: "application/octet-stream" });
+    } finally {
+      if (directory.exists) directory.delete();
+    }
   });
   return <Page>
     <Label kind="title">{title}</Label>
@@ -57,7 +90,13 @@ export function Chat({ id, title }: { id: string; title: string }) {
       <Field label={t("Поиск сообщений", "Search messages")} value={search} onChangeText={setSearch} />
       <Field label={t("Написать сообщение", "Write a message")} value={text} onChangeText={setText} multiline
         editable={!action.busy} maxLength={2000} />
-      <Button primary label={t("Отправить", "Send")} disabled={!text.trim() || action.busy} onPress={() => void send()} />
+      <Row>
+        <Button label={t("Прикрепить файл", "Attach file")} disabled={action.busy} onPress={() => void pick()} />
+        {file && <Button label={`${t("Удалить", "Remove")} · ${file.attachmentName}`}
+          disabled={action.busy} onPress={() => setFile(undefined)} />}
+      </Row>
+      <Button primary label={t("Отправить", "Send")} disabled={(!text.trim() && !file) || action.busy}
+        onPress={() => void send()} />
       <ActionState action={action} />
     </Card>
     <Data resource={{ ...result, data: result.data?.filter((item) => item.text.toLowerCase().includes(search.trim().toLowerCase())) }}
@@ -69,10 +108,16 @@ export function Chat({ id, title }: { id: string; title: string }) {
       }}>
         <Label kind="muted">{item.authorName} · {item.sentAt.slice(11, 16)}</Label>
         <Label>{item.text}</Label>
-        {!!item.attachmentName && <Label kind="muted">{item.attachmentName} · {t("Файл недоступен", "File unavailable")}</Label>}
+        {!!item.attachmentName && <Button label={item.attachmentName} disabled={action.busy}
+          onPress={() => void openFile(item.id)} />}
       </View>)}
     </Data>
   </Page>;
+}
+
+function safeAttachmentName(name: string) {
+  return name.length > 0 && name.length <= 255 && name !== "." && name !== ".." &&
+    !/[\/\\\u0000-\u001f\u007f]/.test(name);
 }
 
 export type AssistantTurn = { id: string; question: string; answer: z.infer<typeof assistant> };

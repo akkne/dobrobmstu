@@ -137,6 +137,7 @@ export const ChatMessageSchema = z.object({
   own: z.boolean().optional(),
   preview: z.string().optional(),
   file: AttachmentSchema.optional(),
+  attachmentName: z.string().optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 

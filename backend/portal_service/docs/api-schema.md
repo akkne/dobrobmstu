@@ -11,3 +11,10 @@
 | Мессенджер | `GET /messenger/conversations`, `GET /messenger/conversations/{id}/messages`, `PUT /messenger/conversations/{id}/messages/{clientMessageId}`, `POST /messenger/conversations/{id}/read` | Идемпотентная отправка по `clientMessageId`, `409 message_conflict` при изменении текста |
 | Новости и помощник | `GET /news`, `POST /assistant/questions` | Публичные новости и ответы помощника `{text, sources, action}` |
 | Рабочее пространство | `GET/POST /notes`, `PATCH/DELETE /notes/{id}`, `GET/POST /tickets`, `GET /retakes`, `POST /retakes/requests`, `POST /retakes/requests/{id}/decision`, `GET/POST /group-posts`, `GET /meetings`, `PUT /meetings/{id}`, `POST /meetings/{id}/state`, `GET /teams`, `GET /search` | Заметки, обращения в службы, пересдачи, объявления старосты, ссылки на конференции и поиск |
+
+
+## Вложения Portal Service
+
+В `PUT /api/v1/messenger/conversations/{conversationId}/messages/{clientMessageId}` файл можно передать как `attachmentName` и `attachmentBase64`. Максимальный размер исходного файла — 256 КиБ. Имя не содержит компонентов пути. Для сообщения с файлом текст можно оставить пустым. Повтор с изменённым файлом или именем возвращает `409 message_conflict`.
+
+`GET /api/v1/messenger/conversations/{conversationId}/messages/{messageId}/attachment` возвращает `{name, base64}` владельцу диалога. Если у старого сообщения сохранено только имя, или запрашивается чужой файл, сервер возвращает 404. Имя, текст и содержимое не включаются в журналы приложения.

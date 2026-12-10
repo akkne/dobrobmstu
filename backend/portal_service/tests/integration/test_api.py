@@ -202,14 +202,19 @@ def test_planner_and_messenger_idempotency(tmp_path: Path) -> None:
     assert len(conf.json()["items"]) == 1
 
     # Messenger idempotent send
+    conversations = client.get("/api/v1/messenger/conversations", headers=headers)
+    assert conversations.status_code == 200
+    office = next(item for item in conversations.json()["items"] if item["titleEn"] == "Academic office")
+    send_path = (f"/api/v1/messenger/conversations/{office['id']}"
+                 "/messages/11111111-1111-1111-1111-111111111111")
     m1 = client.put(
-        "/api/v1/messenger/conversations/office/messages/11111111-1111-1111-1111-111111111111",
+        send_path,
         json={"text": "Привет!"},
         headers=headers,
     )
     assert m1.status_code == 200
     m2 = client.put(
-        "/api/v1/messenger/conversations/office/messages/11111111-1111-1111-1111-111111111111",
+        send_path,
         json={"text": "Привет!"},
         headers=headers,
     )
@@ -217,8 +222,48 @@ def test_planner_and_messenger_idempotency(tmp_path: Path) -> None:
     assert m2.json()["message"]["id"] == m1.json()["message"]["id"]
 
     m_bad = client.put(
-        "/api/v1/messenger/conversations/office/messages/11111111-1111-1111-1111-111111111111",
+        send_path,
         json={"text": "Другой текст"},
         headers=headers,
     )
     assert m_bad.status_code == 409
+
+
+def test_second_account_seeds_separate_workspace(tmp_path: Path) -> None:
+    client = _build_client(tmp_path)
+    student = {"Authorization": "Bearer student-token"}
+    teacher = {"Authorization": "Bearer teacher-token"}
+    prefix = "/api/v1/messenger/conversations"
+    first = client.get(prefix, headers=student)
+    second = client.get(prefix, headers=teacher)
+    assert first.status_code == second.status_code == 200
+    first_ids = {item["id"] for item in first.json()["items"]}
+    second_ids = {item["id"] for item in second.json()["items"]}
+    assert len(first_ids) == len(second_ids) == 3
+    assert first_ids.isdisjoint(second_ids)
+    assert client.get("/api/v1/notes", headers=teacher).status_code == 200
+    assert client.get(f"{prefix}/{next(iter(first_ids))}/messages", headers=teacher).status_code == 404
+
+
+def test_attachment_is_private_and_idempotent(tmp_path: Path) -> None:
+    client = _build_client(tmp_path)
+    student = {"Authorization": "Bearer student-token"}
+    teacher = {"Authorization": "Bearer teacher-token"}
+    prefix = "/api/v1/messenger/conversations"
+    thread = client.get(prefix, headers=student).json()["items"][0]["id"]
+    path = f"{prefix}/{thread}/messages"
+    body = {"attachmentName": "schedule.txt", "attachmentBase64": "aGVsbG8="}
+    original = client.put(f"{path}/file-test", json=body, headers=student)
+    assert original.status_code == 200
+    message_id = original.json()["message"]["id"]
+    assert client.put(f"{path}/file-test", json=body, headers=student).json() == original.json()
+    changed = {**body, "attachmentBase64": "d29ybGQ="}
+    assert client.put(f"{path}/file-test", json=changed, headers=student).status_code == 409
+    assert client.get(f"{path}/{message_id}/attachment", headers=student).json() == {
+        "name": "schedule.txt",
+        "base64": "aGVsbG8=",
+    }
+    assert client.get(f"{path}/{message_id}/attachment", headers=teacher).status_code == 404
+    assert client.put(
+        f"{path}/bad-name", json={**body, "attachmentName": "../other.txt"}, headers=student
+    ).status_code == 400

@@ -22,6 +22,8 @@
 | [Notifications](../backend/notifications/docs/api-schema.md) | Лента, отметка прочтения, GET/PUT /notifications/preferences, PUT/DELETE /notifications/devices | — |
 | [Telegram](../backend/telegram_bot/docs/api-schema.md) | GET/POST/DELETE /users/me/telegram-link в SSO, личные /start и /help, inline-меню, Kafka-задания | Чтение расписания через Planner и обращение к Copilot |
 
+В локальной конфигурации с Portal Service вложения мессенджера передаются через Gateway вместе с сообщением и читаются отдельным авторизованным запросом. [Контракт вложений](../backend/portal_service/docs/api-schema.md#вложения-portal-service)
+
 ## Асинхронный обмен
 
 | Топик или поток | Издатель → получатель | Статус и результат |

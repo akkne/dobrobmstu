@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
@@ -762,6 +764,18 @@ def create_app(
         body: MessageSendInput,
         caller: CallerDep,
     ) -> dict[str, object]:
+        attachment = None
+        name = body.attachmentName
+        if body.attachmentBase64 is not None:
+            try:
+                attachment = base64.b64decode(body.attachmentBase64, validate=True)
+            except (binascii.Error, ValueError) as error:
+                raise ValidationError("Повреждённое вложение.", "Invalid attachment.") from error
+            if (not name or name in (".", "..") or any(c in name for c in "/\\") or
+                    not name.isprintable() or len(attachment) > 256 * 1024):
+                raise ValidationError("Некорректное вложение.", "Invalid attachment.")
+        if not body.text.strip() and attachment is None:
+            raise ValidationError("Добавьте текст или файл.", "Enter text or attach a file.")
         msg, cmd_id = store.send_message(
             user_id=caller.id,
             user_name=caller.display_name,
@@ -769,7 +783,8 @@ def create_app(
             client_message_id=client_message_id,
             text=body.text.strip(),
             sent_at=clk.now().isoformat(),
-            attachment_name=body.attachmentName,
+            attachment_name=name,
+            attachment=attachment,
         )
         return {
             "commandId": cmd_id,
@@ -787,6 +802,11 @@ def create_app(
                 "attachmentName": msg.attachment_name,
             },
         }
+
+    @app.get("/api/v1/messenger/conversations/{conversation_id}/messages/{message_id}/attachment")
+    def message_attachment(conversation_id: str, message_id: str, caller: CallerDep) -> dict[str, str]:
+        name, content = store.get_message_attachment(caller.id, conversation_id, message_id)
+        return {"name": name, "base64": base64.b64encode(content).decode("ascii")}
 
     @app.post("/api/v1/messenger/conversations/{conversation_id}/read", status_code=204)
     def read_conversation(conversation_id: str, caller: CallerDep) -> Response:
