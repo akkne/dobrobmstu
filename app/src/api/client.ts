@@ -195,6 +195,7 @@ export class Gateway {
 
   async clear() {
     this.scope.abort();
+    this.scope = new AbortController();
     this.session = null;
     await this.writeStorage(() => SecureStore.deleteItemAsync(storeKey, storeOptions));
   }

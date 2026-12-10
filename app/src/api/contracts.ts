@@ -6,7 +6,7 @@ const localized = { titleRu: text, titleEn: text };
 export const items = <S extends z.ZodTypeAny>(item: S) => z.object({
   items: z.array(item), nextCursor: text.nullish(),
 });
-export const group = z.object({ id, name: text, faculty: text.optional(), program: text.optional() });
+export const group = z.object({ id, name: text, faculty: text.nullish(), department: text.nullish(), program: text.optional() });
 export const studyModes = ["fullTime", "partTime", "correspondence"] as const;
 export const studentProfile = z.object({
   fullName: text, groupId: text, groupName: text, studentIdNumber: text, studyMode: z.enum(studyModes),
