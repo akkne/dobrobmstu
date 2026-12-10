@@ -62,6 +62,16 @@ jobs:
           dotnet restore backend/ai_context/AiContext.slnx
           dotnet build backend/ai_context/AiContext.slnx --no-restore
           dotnet test backend/ai_context/AiContext.slnx --no-build
+      - name: Check .NET Planner migrations and integration tests
+        if: github.ref_name == 'feat/ai-personal-planning'
+        env:
+          PGPASSWORD: ci-only
+          ConnectionStrings__Database: Host=localhost;Username=postgres;Password=ci-only;Database=ai003_planner_test
+        run: |
+          createdb -h localhost -U postgres ai003_planner_test
+          dotnet restore backend/planner/PersonalPlanner.slnx
+          dotnet build backend/planner/PersonalPlanner.slnx --no-restore
+          dotnet test backend/planner/PersonalPlanner.slnx --no-build
       - name: Build and start isolated stack
         run: |
           docker compose up -d --build api-gateway academic-directory scheduling planner ai-context ai-call-service
