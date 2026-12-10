@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { BurmalstuLogo } from "@/components/ui/BurmalstuLogo";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
@@ -157,10 +157,18 @@ export function AuthView() {
     : "";
 
   return (
-    <GlassPanel className="w-full max-w-[440px] grid gap-5">
+    <InteractiveCard
+      rim
+      dotGrid
+      tilt={false}
+      accent="blue"
+      className="mx-auto w-full max-w-[440px] grid gap-5 bg-gradient-to-b from-glass-strong to-glass"
+    >
       <div className="grid justify-items-center gap-2 text-center">
-        <div className="flex items-center gap-2 text-[22px] font-bold tracking-[-0.035em] text-ink">
-          <BurmalstuLogo className="w-[26px] h-[22px] text-accent" />
+        <div className="flex items-center gap-2.5 text-[22px] font-bold tracking-[-0.035em] text-ink">
+          <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-selected text-accent shadow-xs">
+            <BurmalstuLogo className="w-[22px] h-[19px] text-accent" />
+          </span>
           {word(lang, BRAND_NAME)}
         </div>
         <h1 className="text-[22px] font-bold text-ink">{title}</h1>
@@ -296,6 +304,6 @@ export function AuthView() {
           {tr(lang, "Деморежим портала", "Portal demo mode")}
         </button>
       </div>
-    </GlassPanel>
+    </InteractiveCard>
   );
 }

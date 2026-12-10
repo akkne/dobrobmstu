@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Download, KeyRound, Plug, RotateCcw, Upload } from "lucide-react";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PortalApiError } from "@/lib/api/client";
 import { changePasswordSso } from "@/lib/api/sso";
@@ -103,18 +104,14 @@ export function SettingsView() {
 
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Настройки", "Settings")}
-        </h1>
-        <p className="mt-1 text-[13px] text-ink-muted">
-          {tr(
-            lang,
-            "Оформление Liquid Glass, язык интерфейса, планировщик и данные",
-            "Liquid Glass appearance, interface language, planner preferences and data",
-          )}
-        </p>
-      </div>
+      <PageHeader
+        title={tr(lang, "Настройки", "Settings")}
+        subtitle={tr(
+          lang,
+          "Оформление Liquid Glass, язык интерфейса, планировщик и данные",
+          "Liquid Glass appearance, interface language, planner preferences and data",
+        )}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <GlassPanel className="grid gap-4">

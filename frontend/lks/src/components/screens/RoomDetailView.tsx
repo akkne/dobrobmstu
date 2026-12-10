@@ -3,11 +3,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Accessibility, ArrowLeft, CalendarPlus, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { Accessibility, CalendarPlus, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { QrCodeSvg } from "@/components/shared/QrCodeSvg";
 import { Chip, WorkflowStatusChip } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { getRoom, roomEntriesForDay } from "@/lib/domain/calendar";
 import { ALTERNATIVE_LESSONS, INITIAL_LESSONS, QR_MATRICES, TODAY } from "@/lib/domain/demo-data";
 import { EQUIPMENT_LABELS, KIND_LABELS, tr, word } from "@/lib/i18n/dictionaries";
@@ -27,29 +29,25 @@ export function RoomDetailView() {
   if (!room) {
     return (
       <div className="grid gap-5">
-        <div className="flex items-center gap-3">
-          <Link href="/rooms" className="btn-glass-pill">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Аудитории", "Rooms")}</span>
-          </Link>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Аудитория не найдена", "Room not found")}
-          </h1>
-        </div>
-        <GlassPanel className="grid gap-3 max-w-[540px]">
-          <p className="text-[14px] text-ink-muted">
-            {tr(
-              lang,
-              `Карточка для «${roomId}» отсутствует в справочнике аудиторий.`,
-              `Room "${roomId}" was not found in the campus room directory.`,
-            )}
-          </p>
-          <div>
+        <PageHeader
+          title={tr(lang, "Аудитория не найдена", "Room not found")}
+          backHref="/rooms"
+          backLabel={tr(lang, "Аудитории", "Rooms")}
+        />
+        <StateBlock
+          variant="empty"
+          className="max-w-[540px]"
+          message={tr(
+            lang,
+            `Карточка для «${roomId}» отсутствует в справочнике аудиторий.`,
+            `Room "${roomId}" was not found in the campus room directory.`,
+          )}
+          action={
             <Link href="/rooms" className="btn-primary-pill">
               {tr(lang, "Открыть каталог аудиторий", "Open rooms directory")}
             </Link>
-          </div>
-        </GlassPanel>
+          }
+        />
       </div>
     );
   }
@@ -61,28 +59,23 @@ export function RoomDetailView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/rooms" className="btn-glass-pill">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Аудитории", "Rooms")}</span>
+      <PageHeader
+        title={tr(lang, `Аудитория ${room.name}`, `Room ${room.name}`)}
+        subtitle={
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <span>{word(lang, room.location)}</span>
+          </span>
+        }
+        backHref="/rooms"
+        backLabel={tr(lang, "Аудитории", "Rooms")}
+        actions={
+          <Link href="/rooms" className="btn-primary-pill">
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            <span>{tr(lang, "Подобрать слот", "Find free slot")}</span>
           </Link>
-          <div>
-            <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-              {tr(lang, `Аудитория ${room.name}`, `Room ${room.name}`)}
-            </h1>
-            <p className="text-[13px] text-ink-muted flex items-center gap-1.5 mt-0.5">
-              <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              <span>{word(lang, room.location)}</span>
-            </p>
-          </div>
-        </div>
-
-        <Link href="/rooms" className="btn-primary-pill">
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          <span>{tr(lang, "Подобрать слот", "Find free slot")}</span>
-        </Link>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 items-start">
         <GlassPanel className="grid gap-4">

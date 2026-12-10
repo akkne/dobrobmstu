@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, CalendarPlus, Megaphone, Plus, Trash2, Users } from "lucide-react";
+import { CalendarPlus, Megaphone, Plus, Trash2, Users } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatTimeRange } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -40,18 +41,12 @@ export function LeadView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="btn-glass-pill">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Обзор", "Overview")}</span>
-          </Link>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Режим старосты", "Group representative")}
-          </h1>
-        </div>
-        <Chip>{group}</Chip>
-      </div>
+      <PageHeader
+        title={tr(lang, "Режим старосты", "Group representative")}
+        eyebrow={<Chip>{group}</Chip>}
+        backHref="/"
+        backLabel={tr(lang, "Обзор", "Overview")}
+      />
 
       {effectiveRole !== "lead" ? (
         <GlassPanel className="grid gap-3 max-w-[620px]">
@@ -109,9 +104,11 @@ export function LeadView() {
                   </p>
                 ))
               ) : (
-                <p className="py-2 text-[13px] text-ink-muted">
-                  {tr(lang, "Объявлений пока нет", "No announcements yet")}
-                </p>
+                <StateBlock
+                  variant="empty"
+                  message={tr(lang, "Объявлений пока нет", "No announcements yet")}
+                  className="my-1"
+                />
               )}
             </div>
           </GlassPanel>
@@ -137,9 +134,10 @@ export function LeadView() {
                   </div>
                 ))
               ) : (
-                <p className="py-2 text-[13px] text-ink-muted">
-                  {tr(lang, "Общих дедлайнов пока нет", "No shared deadlines yet")}
-                </p>
+                <StateBlock
+                  variant="empty"
+                  message={tr(lang, "Общих дедлайнов пока нет", "No shared deadlines yet")}
+                />
               )}
             </div>
           </GlassPanel>
@@ -175,9 +173,10 @@ export function LeadView() {
                   </div>
                 ))
               ) : (
-                <p className="py-2 text-[13px] text-ink-muted">
-                  {tr(lang, "Групповых событий пока нет", "No group events yet")}
-                </p>
+                <StateBlock
+                  variant="empty"
+                  message={tr(lang, "Групповых событий пока нет", "No group events yet")}
+                />
               )}
             </div>
           </GlassPanel>

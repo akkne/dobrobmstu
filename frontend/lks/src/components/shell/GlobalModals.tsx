@@ -408,6 +408,11 @@ export function GlobalModals() {
               </p>
             ) : (
               <>
+                {navMatches.length > 0 && (
+                  <div className="px-1.5 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Разделы", "Sections")}
+                  </div>
+                )}
                 {navMatches.map(([href, label]) => (
                   <button
                     key={href}
@@ -422,6 +427,11 @@ export function GlobalModals() {
                     <span className="font-medium text-ink">{label}</span>
                   </button>
                 ))}
+                {lessonMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Занятия", "Classes")}
+                  </div>
+                )}
                 {lessonMatches.map((entry) => (
                   <button
                     key={entry.id}
@@ -441,6 +451,11 @@ export function GlobalModals() {
                     </span>
                   </button>
                 ))}
+                {docMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Документы", "Documents")}
+                  </div>
+                )}
                 {docMatches.map((doc) => (
                   <button
                     key={doc.id}
@@ -453,6 +468,11 @@ export function GlobalModals() {
                     <Download className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                   </button>
                 ))}
+                {widgetMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Сервисы", "Services")}
+                  </div>
+                )}
                 {widgetMatches.map((w) => (
                   <button
                     key={w.id}
@@ -464,6 +484,11 @@ export function GlobalModals() {
                     <span className="text-ink">{word(lang, w.title)}</span>
                   </button>
                 ))}
+                {groupMatches.length > 0 && (
+                  <div className="px-1.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {tr(lang, "Учебные группы", "Academic groups")}
+                  </div>
+                )}
                 {groupMatches.map((grp) => (
                   <button
                     key={grp.id}

@@ -26,8 +26,9 @@ const DOCK_ITEMS = [
 
 export function FloatingDock({ searchView }: { searchView?: string | null }) {
   const pathname = usePathname();
-  const { lang } = usePortal();
+  const { lang, contacts } = usePortal();
 
+  const unreadCount = contacts.filter((c) => c.unread).length;
   const isActive = (id: string): boolean => {
     if (pathname === "/") return id === "overview";
     if (pathname === "/calendar" || (pathname === "/schedule" && searchView === "calendar")) {
@@ -58,14 +59,19 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
           const fullLabel = tr(lang, ru, en);
           const compactPair = SHORT_DOCK_LABELS[id];
           const compactLabel = compactPair ? word(lang, compactPair) : fullLabel;
+          const badge = id === "messages" && unreadCount > 0 ? unreadCount : 0;
 
           return (
             <Link
               key={id}
               href={href}
-              aria-label={fullLabel}
+              aria-label={
+                badge > 0
+                  ? `${fullLabel} (${badge} ${tr(lang, "непрочитанных", "unread")})`
+                  : fullLabel
+              }
               aria-current={current ? "page" : undefined}
-              className={`relative z-0 flex flex-1 sm:flex-initial min-w-0 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-full py-1.5 sm:py-2 px-1 sm:px-[clamp(10px,1.7vw,20px)] text-[10px] sm:text-[13px] font-semibold transition-colors ${
+              className={`group relative z-0 flex flex-1 sm:flex-initial min-w-0 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-full py-1.5 sm:py-2 px-1 sm:px-[clamp(10px,1.7vw,20px)] text-[10px] sm:text-[13px] font-semibold transition-colors ${
                 current ? "text-accent-text" : "text-ink-secondary hover:text-ink"
               }`}
             >
@@ -73,11 +79,32 @@ export function FloatingDock({ searchView }: { searchView?: string | null }) {
                 <motion.span
                   layoutId="burmalstu-dock-pill"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-full bg-selected shadow-xs"
+                  className="absolute inset-0 -z-10 rounded-full bg-selected shadow-xs ring-1 ring-accent/20"
                 />
               )}
-              <Icon className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+              <span className="relative inline-flex">
+                <Icon
+                  className="h-[17px] w-[17px] shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+                {badge > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="sm:hidden absolute -top-1.5 -right-2 grid min-w-[14px] h-[14px] place-items-center rounded-full bg-accent-cta px-0.5 text-[9px] font-bold text-white tabular-num"
+                  >
+                    {badge}
+                  </span>
+                )}
+              </span>
               <span className="hidden sm:inline whitespace-nowrap">{fullLabel}</span>
+              {badge > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:inline-grid min-w-[18px] h-[18px] place-items-center rounded-full bg-accent-cta px-1 text-[10px] font-bold text-white tabular-num"
+                >
+                  {badge}
+                </span>
+              )}
               <span className="sm:hidden truncate max-w-full leading-tight">{compactLabel}</span>
             </Link>
           );

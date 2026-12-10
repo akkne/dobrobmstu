@@ -39,9 +39,9 @@ export function LessonRow({
     </>
   );
 
-  const classes = `relative flex min-h-[44px] w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors ${
+  const classes = `relative flex min-h-[44px] w-full items-center gap-2.5 px-2.5 py-2 text-left transition-all duration-150 ${
     selected
-      ? "rounded-[14px] bg-selected"
+      ? "rounded-[14px] bg-selected shadow-xs"
       : "rounded-[12px] hover:bg-inset"
   }`;
 
