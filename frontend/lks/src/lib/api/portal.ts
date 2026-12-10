@@ -52,7 +52,15 @@ const BookingApiSchema = z.object({
 });
 
 const NewsApiSchema = z.object({
-  items: z.array(
+  items: z.array(z.union([
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      body: z.string(),
+      publishedAt: z.string(),
+    }).transform(({ id, title, body, publishedAt }) => ({
+      id, titleRu: title, titleEn: title, bodyRu: body, bodyEn: body, publishedAt,
+    })),
     z.object({
       id: z.string(),
       titleRu: z.string(),
@@ -61,7 +69,7 @@ const NewsApiSchema = z.object({
       bodyEn: z.string(),
       publishedAt: z.string(),
     }),
-  ),
+  ])),
 });
 
 const GradesApiSchema = z.object({
