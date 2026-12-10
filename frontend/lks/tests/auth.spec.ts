@@ -331,6 +331,12 @@ test("assistant quick and typed questions use the gateway and localize service e
   });
 
   await page.goto("/ai");
+  await expect(page.getByText("Спросите о расписании или книгах НТБ")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Чем помочь сегодня, Student\?/ })).toBeVisible();
+  await page.getByRole("button", { name: "«Каталог:»" }).click();
+  await expect(page.locator("#burmalstu-ai-input")).toHaveValue("Каталог: ");
+  await page.locator("#burmalstu-ai-input").clear();
+
   const quickQuestion = page.getByRole("button", { name: "Во сколько начинается следующая пара?" });
   await quickQuestion.click();
   await expect(quickQuestion).toBeDisabled();
