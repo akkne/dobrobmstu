@@ -11,16 +11,16 @@ import {
   fetchBookingRequestApi,
   fetchGroupSchedule,
   fetchGroups,
+  readAcademicProfile,
   listBookingRequests,
   selectAcademicGroup,
 } from "@/lib/api/portal";
-import { fetchProfileDetails, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
+import { fetchProfileDetails, fetchStudentProfile, updateProfileDetails, fetchCurrentSsoUser, loginSso, logoutSso } from "@/lib/api/sso";
 import {
   conversationThread, createConversation, markThreadRead, postMessage, readHistory, readThreads,
 } from "@/lib/api/messages";
 import {
   changeRetake,
-  markTask,
   publishGroupPost,
   readGroupPosts,
   readMeetings,
@@ -29,12 +29,15 @@ import {
   type PublishedRetake,
   type RequestedRetake,
   readEvents,
-  readTasks,
-  removeWorkspaceRecord,
+  removeGroupEvent,
   writeEvent,
-  writeTask,
+  toPortalTask,
   type WorkspaceOptions,
 } from "@/lib/api/workspace";
+import {
+  changeWorkloadStatus, deleteWorkloadTask, publishWorkloadAssignment, readWorkloadTasks, saveWorkloadTask,
+  type WorkloadTask, type WorkloadTaskInput,
+} from "@/lib/api/workload";
 import { listSupportTickets, serviceName } from "@/lib/api/support";
 import { mapApiErrorMessage, tr } from "@/lib/i18n/dictionaries";
 import { addDays, addYears, campusDay, weekStart } from "@/lib/i18n/format";
@@ -69,6 +72,15 @@ function clearClientSessionStorage(lang: Language, theme: Theme): void {
   } catch {
     // ignore storage errors
   }
+}
+
+function workloadInput(task: Omit<PortalTask, "id" | "done">): WorkloadTaskInput {
+  return {
+    title: task.title, description: task.description, category: task.group,
+    due: task.date ? { kind: "date", date: task.date, timeZone: "Europe/Moscow" } : null,
+    estimatedMinutes: task.minutes ?? null, priority: task.priority,
+    subjectLabel: task.subject || null,
+  };
 }
 
 function scheduleRangeFor(targetDay: string, targetView: CalendarViewMode) {
@@ -213,7 +225,7 @@ const PortalContext = createContext<PortalStateValue | null>(null);
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const usesLegacyWorkspace = !["/planner", "/study", "/calendar"].includes(pathname);
+  const usesLegacyWorkspace = !["/auth", "/planner", "/study", "/calendar", "/teacher"].includes(pathname);
   const [hydrated, setHydrated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [ssoUser, setSsoUser] = useState<SsoUser | null>(null);
@@ -239,7 +251,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const [scheduleState, setScheduleState] = useState<ScheduleState>({ status: "idle" });
 
-  const [tasks, setTasks] = useState<PortalTask[]>([]);
+  const [taskRecords, setTaskRecords] = useState<WorkloadTask[]>([]);
+  const tasks = useMemo(() => taskRecords.map(toPortalTask), [taskRecords]);
   const [contacts, setContacts] = useState<ContactThread[]>([]);
   const [canStartConversation, setCanStartConversation] = useState(false);
   const [selectedContactId, setSelectedContactId] = useState("");
@@ -479,15 +492,21 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     if (!ssoUserId || !usesLegacyWorkspace) return;
     let active = true;
     const refresh = () => {
-      void runWorkspace("tasks", readTasks, (data) => { if (active) setTasks(data); }, false);
-      void runWorkspace("events", (options) => readEvents(group, options),
-        (data) => { if (active) setEvents(data); }, false);
+      void runWorkspace("tasks", ({ lang, signal }) => readWorkloadTasks(lang, signal),
+        (data) => { if (active) setTaskRecords(data); }, false);
     };
     refresh();
     window.addEventListener("focus", refresh);
     return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [group, runWorkspace, ssoUserId, usesLegacyWorkspace]);
+  }, [runWorkspace, ssoUserId, usesLegacyWorkspace, personalCalendarRevision]);
 
+  useEffect(() => {
+    if (!ssoUserId || !group) return;
+    let active = true;
+    void runWorkspace("events", (options) => readEvents(group, options),
+      (data) => { if (active) setEvents(data); }, false);
+    return () => { active = false; };
+  }, [group, runWorkspace, ssoUserId]);
 
   useEffect(() => {
     if (!ssoUserId || !group) return;
@@ -574,18 +593,31 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     if (!ssoUserId) return;
     const epoch = sessionEpochRef.current;
     const ctrl = new AbortController();
-    void Promise.resolve().then(() => {
-      if (ctrl.signal.aborted) return;
+    void Promise.resolve().then(async () => {
+      if (ctrl.signal.aborted || !ssoUser) return;
       setGroupsState({ status: "loading" });
-      return fetchGroups(langRef.current, undefined, ctrl.signal);
+      const lang = langRef.current;
+      const [groups, profile, student] = await Promise.all([
+        fetchGroups(lang, undefined, ctrl.signal),
+        readAcademicProfile(lang, ctrl.signal).catch(() => undefined),
+        ssoUser.role === "student" || ssoUser.role === "lead"
+          ? fetchStudentProfile(lang, ctrl.signal).catch(() => null) : null,
+      ]);
+      const memberGroups = profile?.groups.map((item) => typeof item === "string" ? item : item.id) ?? [];
+      return {
+        items: groups.items,
+        preferred: [profile?.selectedGroupId, ssoUser.leadGroupId, student?.groupId, ...memberGroups],
+      };
+
     })
       .then((res) => {
         if (!res || epoch !== sessionEpochRef.current || ctrl.signal.aborted) return;
         setGroupOptions(res.items);
         setGroupsState({ status: "ready", items: res.items });
         setGroup((prev) => {
-          if (res.items.length === 0) return "";
-          return res.items.some((g) => g.id === prev) ? prev : res.items[0].id;
+          const preferred = [prev, ...res.preferred].find((id) => id && res.items.some((item) => item.id === id));
+          return preferred ?? (res.items.length === 1 ? res.items[0].id : "");
+
         });
         if (res.items.length === 0) {
           setScheduleState({ status: "empty", groupId: "", rangeKey: "" });
@@ -616,7 +648,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       ctrl.abort();
     };
-  }, [ssoUserId, groupsRetryToken]);
+  }, [ssoUser, ssoUserId, groupsRetryToken]);
 
   // Fetch live schedule whenever group, date, or view changes
   useEffect(() => {
@@ -810,53 +842,71 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setModalId("");
   }, []);
 
-  const toggleTask = useCallback(
-    (taskId: string, done: boolean) => {
-      const current = tasks.find((item) => item.id === taskId);
-      if (!current) return;
-      void runWorkspace("tasks", (options) => markTask(taskId, done, current.revision, options), (task) => {
-        setTasks((items) => items.map((item) => item.id === task.id ? task : item));
-      });
-    },
-    [tasks, runWorkspace],
-  );
+  const toggleTask = useCallback((taskId: string, done: boolean) => {
+    const current = taskRecords.find((item) => item.id === taskId);
+    if (!current) return;
+    void runWorkspace("tasks", async ({ lang, signal }) => {
+      const { revision, status } = await changeWorkloadStatus(current, done, lang, signal);
+      return { revision, status };
+    }, (updated) => {
+      setTaskRecords((items) => items.map((item) => item.id === taskId
+        ? { ...item, revision: updated.revision, status: updated.status } : item));
+      refreshPersonalCalendar();
+    });
+  }, [taskRecords, runWorkspace, refreshPersonalCalendar]);
 
   const saveTask = useCallback(
     (payload: Omit<PortalTask, "id" | "done"> & { id?: string; ownerGroup?: string }) => {
-      const current = tasks.find((item) => item.id === payload.id);
-      const ownerGroup = payload.ownerGroup ? ssoUser?.leadGroupId ?? payload.ownerGroup : undefined;
-      void runWorkspace("tasks", (options) => writeTask({ ...payload, ownerGroup, revision: current?.revision }, options), (task) => {
-        setTasks((items) => current ? items.map((item) => item.id === task.id ? task : item) : [...items, task]);
+      const current = payload.id ? taskRecords.find((item) => item.id === payload.id) ?? null : null;
+      if (payload.id && current?.kind !== "personalTask") return;
+      const groupId = payload.ownerGroup && ssoUser?.leadGroupId;
+      if (payload.ownerGroup && (!groupId || payload.ownerGroup !== groupId)) return;
+      const input = workloadInput(payload);
+      void runWorkspace("tasks", async ({ lang, signal }) => {
+        if (groupId) {
+          const saved = await publishWorkloadAssignment(input, groupId, lang, signal);
+          return {
+            ...saved, kind: "groupAssignment" as const, groupId,
+            revision: saved.myProgress.revision, status: saved.myProgress.status,
+            priority: saved.myProgress.personalPriority ?? "normal", estimatedMinutes: saved.myProgress.estimatedMinutes,
+          };
+        }
+        const saved = await saveWorkloadTask(input, current, lang, signal);
+        return { ...saved, kind: "personalTask" as const };
+      }, (task) => {
+        setTaskRecords((items) => current ? items.map((item) => item.id === task.id ? task : item) : [...items, task]);
+        refreshPersonalCalendar();
         announce(tr(lang, "Задача сохранена", "Task saved"));
       });
     },
-    [ssoUser, tasks, runWorkspace, lang, announce],
+    [ssoUser, taskRecords, runWorkspace, lang, announce, refreshPersonalCalendar],
   );
 
-  const deleteTask = useCallback(
-    (taskId: string) => {
-      void runWorkspace("tasks", (options) => removeWorkspaceRecord("tasks", taskId, options), () => {
-        setTasks((items) => items.filter((task) => task.id !== taskId));
-        announce(tr(lang, "Задача удалена", "Task deleted"));
-      });
-    },
-    [runWorkspace, lang, announce],
-  );
+  const deleteTask = useCallback((taskId: string) => {
+    const task = taskRecords.find((item) => item.id === taskId);
+    if (task?.kind !== "personalTask") return;
+    void runWorkspace("tasks", ({ lang, signal }) => deleteWorkloadTask(task, lang, signal), () => {
+      setTaskRecords((items) => items.filter((item) => item.id !== taskId));
+      refreshPersonalCalendar();
+      announce(tr(lang, "Задача удалена", "Task deleted"));
+    });
+  }, [taskRecords, runWorkspace, lang, announce, refreshPersonalCalendar]);
 
   const addEvent = useCallback(
     (ev: Omit<CalendarEvent, "id">) => {
       const input = ev.kind === "groupEvent" ? { ...ev, group: ssoUser?.leadGroupId ?? ev.group } : ev;
       void runWorkspace("events", (options) => writeEvent(input, options), (event) => {
-        setEvents((items) => [...items, event]);
+        if (event.kind === "groupEvent") setEvents((items) => [...items, event]);
+        refreshPersonalCalendar();
         announce(tr(lang, "Событие добавлено в календарь", "Event added to Calendar"));
       });
     },
-    [ssoUser, runWorkspace, lang, announce],
+    [ssoUser, runWorkspace, lang, announce, refreshPersonalCalendar],
   );
 
   const deleteEvent = useCallback(
     (eventId: string) => {
-      void runWorkspace("events", (options) => removeWorkspaceRecord("events", eventId, options), () => {
+      void runWorkspace("events", (options) => removeGroupEvent(eventId, options), () => {
         setEvents((items) => items.filter((event) => event.id !== eventId));
         announce(tr(lang, "Событие удалено", "Event deleted"));
       });
@@ -877,13 +927,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const sendMessage = useCallback(
     async (contactId: string, text: string, attachment?: Attachment) => {
+      if (!messengerActor) return false;
       const epoch = sessionEpochRef.current;
       const draft = JSON.stringify([contactId, text, attachment]);
       if (messageAttempt.current?.draft !== draft || messageAttempt.current.epoch !== epoch) {
         messageAttempt.current = { epoch, draft, id: crypto.randomUUID() };
       }
       const messageId = messageAttempt.current.id;
-      return runWorkspace("messages", (options) => postMessage(contactId, messageId, text, attachment, options), (message) => {
+      return runWorkspace("messages", (options) => postMessage(contactId, messengerActor, messageId, text, attachment, options), (message) => {
         messageAttempt.current = null;
         setContacts((items) => items.map((item) => item.id !== contactId ? item : {
           ...item, unread: false, preview: message.preview ?? "", time: message.time,
@@ -892,7 +943,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         announce(tr(lang, "Сообщение отправлено", "Message sent"));
       });
     },
-    [runWorkspace, lang, announce],
+    [messengerActor, runWorkspace, lang, announce],
   );
 
   const startDirectChat = useCallback(
@@ -926,7 +977,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const ctrl = new AbortController();
       assistantAbortRef.current = ctrl;
       const isCurrent = () => epoch === sessionEpochRef.current && !ctrl.signal.aborted;
-      const entry = { id: `ai-${Date.now()}`, question: clean };
+      const entry = { id: crypto.randomUUID(), question: clean };
       try {
         const reply = await askLiveAssistant(clean, group || null, langRef.current, ctrl.signal);
         if (!isCurrent()) return;
@@ -1140,10 +1191,13 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     let count = 0;
     for (const { id, done, ...input } of incoming) {
       if (tasks.some((task) => task.id === id)) continue;
-      const saved = await runWorkspace("tasks", async (options) => {
-        const task = await writeTask({ ...input, ownerGroup: undefined }, options);
-        return done ? markTask(task.id, true, task.revision, options) : task;
-      }, (task) => setTasks((items) => [...items, task]));
+      const saved = await runWorkspace("tasks", async ({ lang, signal }) => {
+        const created = await saveWorkloadTask(workloadInput(input), null, lang, signal);
+        const task: WorkloadTask = { ...created, kind: "personalTask" };
+        if (!done) return task;
+        const updated = await changeWorkloadStatus(task, true, lang, signal);
+        return { ...task, revision: updated.revision, status: updated.status };
+      }, (task) => setTaskRecords((items) => [...items, task]));
       if (!saved) break;
       count++;
     }
@@ -1157,7 +1211,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       if (events.some((item) => item.id === id ||
         (item.title === event.title && item.day === event.day && item.start === event.start && item.end === event.end))) continue;
       const saved = await runWorkspace("events", (options) => writeEvent(event, options),
-        (item) => setEvents((items) => [...items, item]));
+        () => undefined);
       if (!saved) break;
       count++;
     }
@@ -1174,7 +1228,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setGroupsState({ status: "idle" });
     setScheduleState({ status: "idle" });
     setAiHistory([]);
-    setTasks([]);
+    setTaskRecords([]);
     setBookings([]);
     setTickets([]);
     setEvents([]);
@@ -1216,6 +1270,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       clearStoredTokens();
     } finally {
       clearUserSessionState();
+      setAuthChecking(true);
       signingOutRef.current = false;
     }
   }, [beginNewSessionScope, clearUserSessionState]);

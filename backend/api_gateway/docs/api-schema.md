@@ -20,7 +20,7 @@
 
 ## Временный локальный фасад портала (`portal-service`)
 
-В базовой конфигурации маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
+В базовой конфигурации маршруты `/api/v1/groups/{**rest}`, `/api/v1/academic/{**rest}`, `/api/v1/teachers/{**rest}`, `/api/v1/directory/{**rest}`, `/api/v1/rooms/{**rest}`, `/api/v1/requests/{**rest}`, `/api/v1/planner/{**rest}`, `/api/v1/me/{**rest}`, `/api/v1/messenger/{**rest}`, `/api/v1/news/{**rest}`, `/api/v1/notes/{**rest}`, `/api/v1/tickets/{**rest}`, `/api/v1/retakes/{**rest}`, `/api/v1/group-events/{**rest}`, `/api/v1/group-posts/{**rest}`, `/api/v1/meetings/{**rest}`, `/api/v1/teams/{**rest}` и `/api/v1/search/{**rest}` направляются в кластер `portal` (`http://127.0.0.1:8006` локально, `http://portal-service:8080` в Compose). [Контракт Portal Service](../../portal_service/docs/api-schema.md)
 
 ## Учебные сервисы
 

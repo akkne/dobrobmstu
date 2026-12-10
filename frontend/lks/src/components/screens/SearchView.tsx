@@ -73,7 +73,7 @@ export function SearchView() {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [query, needle, lang]);
+  }, [live, query, needle, lang]);
 
   const matchedGroups = useMemo(
     () =>

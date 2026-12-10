@@ -216,8 +216,6 @@ def create_app(
     def require_group_representative(caller: Caller, group_id: str | None) -> None:
         if caller.role != "lead" or not group_id or group_id != caller.lead_group_id:
             raise ForbiddenError()
-        if cat.get_group(group_id) is None:
-            raise NotFoundError("Группа не найдена.", "Study group was not found.")
 
     @app.get("/api/v1/academic/me")
     def get_academic_me(caller: CallerDep) -> dict[str, object]:
@@ -542,6 +540,22 @@ def create_app(
     def delete_event(event_id: str, caller: CallerDep) -> Response:
         store.delete_event(event_id, caller.id)
         return Response(status_code=204)
+
+    @app.get("/api/v1/group-events")
+    def list_group_events(groupId: str, caller: CallerDep) -> dict[str, object]:
+        result = list_events(caller, groupId)
+        items = result["items"]
+        assert isinstance(items, list)
+        return {"items": [item for item in items if item["kind"] == "groupEvent"]}
+
+    @app.post("/api/v1/group-events", status_code=201)
+    def create_group_event(body: EventCreateInput, caller: CallerDep) -> dict[str, object]:
+        require_group_representative(caller, body.groupId)
+        return create_event(body.model_copy(update={"kind": "groupEvent"}), caller)
+
+    @app.delete("/api/v1/group-events/{event_id}", status_code=204)
+    def delete_group_event(event_id: str, caller: CallerDep) -> Response:
+        return delete_event(event_id, caller)
 
     @app.get("/api/v1/planner/preferences")
     def get_preferences(caller: CallerDep) -> dict[str, object]:

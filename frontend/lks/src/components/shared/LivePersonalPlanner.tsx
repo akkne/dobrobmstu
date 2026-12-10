@@ -143,7 +143,6 @@ export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Langua
             </div>
             <label className="grid gap-1">{tr(lang, "Пожелания к плану", "Planning preferences")}
               <textarea rows={4} maxLength={2000} value={text} className={field}
-                placeholder={tr(lang, "До пятницы два часа на отчёт. Завтра с 16:00 до 19:00 занят.", "Two hours for the report by Friday. Busy tomorrow from 16:00 to 19:00.")}
                 onChange={e => { setText(e.target.value); resetProposal(); }} />
             </label>
             <PrimaryPill type="submit">
@@ -202,8 +201,7 @@ export function LivePersonalPlanner({ lang, timeZone, onChange }: { lang: Langua
                 eventKey.current = "";
                 setEventDay(null);
                 setEventMessage("");
-              }}
-              placeholder={tr(lang, "Завтра с 18:00 до 19:30 тренировка в спортзале", "Training at the gym tomorrow from 18:00 to 19:30")} />
+              }} />
           </label>
           <PrimaryPill type="submit" disabled={busy !== null}>
             {busy === "event" ? tr(lang, "Обрабатываю…", "Processing…") : tr(lang, "Добавить событие", "Add event")}

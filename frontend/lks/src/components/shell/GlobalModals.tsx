@@ -796,12 +796,12 @@ export function GlobalModals() {
     }
 
     case "event-details": {
-      if (portal.ssoUser && modalId) {
+      const ev = events.find((item) => item.id === modalId);
+      if (!ev && portal.ssoUser && modalId) {
         title = tr(lang, "Личное событие", "Personal event");
         body = <LiveEventEditor key={`${portal.ssoUser.id}:${modalId}`} id={modalId} onClose={resetAndClose} />;
         break;
       }
-      const ev = events.find((item) => item.id === modalId);
       title = ev?.title ?? "";
       body = ev ? (
         <div className="grid gap-3">

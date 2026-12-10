@@ -352,7 +352,7 @@ test("live calendar reads Planner and handles loading, dates and retry in RU and
   await expect(calendarContent.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
 });
 
-test("assistant quick and typed questions use the gateway and localize service errors", async ({ page }) => {
+test("assistant typed questions use the gateway and localize service errors", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem(
     "burmalstu.sso.v1", JSON.stringify({ access: "test-access" }),
   ));
@@ -375,9 +375,10 @@ test("assistant quick and typed questions use the gateway and localize service e
   await expect(page.getByText(/Поиск по библиотеке НТБ — начните запрос/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "«Каталог:»", exact: true })).toHaveCount(0);
 
-  const quickQuestion = page.getByRole("button", { name: "Во сколько начинается следующая пара?" });
-  await quickQuestion.click();
-  await expect(quickQuestion).toBeDisabled();
+  const question = page.getByRole("textbox", { name: "Спросить помощника" });
+  await question.fill("Во сколько начинается следующая пара?");
+  await question.press("Enter");
+  await expect(question).toBeDisabled();
   await expect(page.getByText("Помощник готовит ответ...")).toBeVisible();
   answer.resolve();
   await expect(page.getByText("Ответ из API")).toBeVisible();

@@ -92,29 +92,6 @@ async function awaitCommand(commandId: string, options: WorkspaceOptions): Promi
   throw new PortalApiError(504, "upstream_timeout", "Messenger command timed out");
 }
 
-export async function openDirectConversation(person: DirectoryPerson, options: WorkspaceOptions) {
-  return apiJson(`${base}/direct`, facadeThread, {
-    ...options,
-    method: "POST",
-    body: {
-      peerId: person.id,
-      fullName: person.fullName,
-      role: person.role,
-      groupId: person.groupId ?? null,
-      groupName: person.groupName ?? null,
-      leadGroupId: person.leadGroupId ?? null,
-      studyMode: person.studyMode ?? null,
-      faculty: person.faculty ?? null,
-      department: person.department ?? null,
-      officeRoom: person.officeRoom ?? null,
-      disciplines: person.disciplines ?? [],
-      contactEmail: person.contactEmail ?? null,
-      avatar: person.avatar ?? null,
-      scheduleTeacherId: person.scheduleTeacherId ?? null,
-    },
-  });
-}
-
 export async function createConversation(recipientId: string, options: WorkspaceOptions): Promise<string> {
   const { commandId } = await apiJson(base, accepted, {
     ...options, method: "POST", idempotencyKey: `direct-${recipientId}`, body: { memberIds: [recipientId] },
@@ -122,15 +99,17 @@ export async function createConversation(recipientId: string, options: Workspace
   return awaitCommand(commandId, options);
 }
 
-export async function postMessage(threadId: string, messageId: string, text: string, attachment: Attachment | undefined,
+export async function postMessage(threadId: string, actorId: string, messageId: string, text: string, attachment: Attachment | undefined,
   options: WorkspaceOptions): Promise<ChatMessage> {
   const response = await apiJson(`${base}/${id(threadId)}/messages/${id(messageId)}`,
     z.union([accepted, z.object({ status: z.literal("applied"), message })]), {
       ...options, method: "PUT", body: { text, attachmentName: attachment?.name, attachmentBase64: attachment?.base64 },
     });
-  if ("message" in response) return toMessage(response.message, "");
+  if ("message" in response) return toMessage(response.message, actorId);
   const resourceId = await awaitCommand(response.commandId, options);
-  return toMessage({ id: resourceId, text, own: true, sentAt: new Date().toISOString() }, "");
+  const stored = (await readHistory(threadId, actorId, true, options)).find((item) => item.id === resourceId);
+  if (!stored) throw new PortalApiError(502, "bad_response", "The saved message was absent from conversation history.");
+  return stored;
 }
 
 export function readAttachment(threadId: string, messageId: string, options: WorkspaceOptions) {

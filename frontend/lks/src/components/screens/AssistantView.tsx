@@ -292,6 +292,7 @@ function AssistantSessionView() {
               type="text"
               maxLength={300}
               value={question}
+              disabled={asking}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={tr(
                 lang,

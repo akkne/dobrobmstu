@@ -130,3 +130,5 @@ Planner обслуживает `GET /api/v1/planner/teaching/calendar` и `PUT /
 В живом ЛКС список задач раздела «Учёба» и вкладка нагрузки используют Personal Planner. Сводка `GET /api/v1/planner/workload` содержит группу `noSubject` в `taskGroups`. В календаре параметр `includeUndated=true` добавляет открытые задачи без срока. [Формат задач, нагрузки и календаря](../backend/planner/docs/api-schema.md)
 
 Portal Service обслуживает резервные маршруты каталога и рабочего пространства по [своему контракту](../backend/portal_service/docs/api-schema.md). Каталог использует настроенную университетскую выгрузку. При отсутствии выбранной группы его `GET /academic/me` возвращает `selectedGroupId: null`. Запросы `POST /assistant/questions` проходят через Gateway в AI Call Service.
+
+Portal Service хранит события группы и выдаёт их через `/api/v1/group-events`. Создание доступно назначенному старосте, удаление доступно автору. [Контракт событий группы](../backend/portal_service/docs/api-schema.md)

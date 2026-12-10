@@ -144,7 +144,9 @@ def test_unconfigured_catalog_and_new_workspace_are_empty(tmp_path: Path) -> Non
 def _insert_existing_conversation(tmp_path: Path) -> str:
     with sqlite3.connect(tmp_path / "portal.sqlite3") as connection:
         connection.execute(
-            """INSERT INTO conversations VALUES (?, ?, ?, ?, ?, ?, 0, '', '', '', '')""",
+            """INSERT INTO conversations (id, user_id, title_ru, title_en, initials_ru, initials_en,
+                    unread, last_preview_ru, last_preview_en, last_time_ru, last_time_en)
+                    VALUES (?, ?, ?, ?, ?, ?, 0, '', '', '', '')""",
             (
                 "existing-conversation",
                 FakeIdentityClient.USERS["student-token"].id,

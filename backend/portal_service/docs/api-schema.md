@@ -24,3 +24,5 @@ SSO вызывает `POST /internal/v1/study-groups/resolve` в сети сер
 В `PUT /api/v1/messenger/conversations/{conversationId}/messages/{clientMessageId}` файл можно передать как `attachmentName` и `attachmentBase64`. Максимальный размер исходного файла — 256 КиБ. Имя не содержит компонентов пути. Для сообщения с файлом текст можно оставить пустым. Повтор с изменённым файлом или именем возвращает `409 message_conflict`.
 
 `GET /api/v1/messenger/conversations/{conversationId}/messages/{messageId}/attachment` возвращает `{name, base64}` владельцу диалога. Если у старого сообщения сохранено только имя, или запрашивается чужой файл, сервер возвращает 404. Имя, текст и содержимое не включаются в журналы приложения.
+
+События группы доступны по `GET /group-events?groupId=…`. Создание `POST /group-events` разрешено старосте указанной группы, удаление `DELETE /group-events/{id}` доступно автору. Тело создания содержит `title`, `day`, `start`, `end` и `groupId`. Личные события рабочего календаря обслуживает Planner.

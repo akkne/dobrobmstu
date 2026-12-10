@@ -170,7 +170,7 @@ export function MessagesView() {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [shouldFetchDirectory, activeDirectoryQuery, roleFilter, sidebarMode, lang, peopleReloadToken]);
+  }, [live, shouldFetchDirectory, activeDirectoryQuery, roleFilter, sidebarMode, lang, peopleReloadToken]);
 
   const manualForUrl = pickedForUrl && pickedForUrl.base === urlContactId ? pickedForUrl.id : null;
   const preferredId = manualForUrl ?? urlContactId ?? selectedContactId;

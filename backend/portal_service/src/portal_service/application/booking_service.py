@@ -119,7 +119,9 @@ class BookingService:
         idempotency_key: str | None,
     ) -> tuple[BookingRequestRecord, bool]:
         """Submit a booking or transfer request."""
-        if caller.role not in ("teacher", "lead", "admin") or (caller.role == "lead" and kind != "booking"):
+        if caller.role not in ("teacher", "lead", "admin") or (
+            caller.role == "lead" and kind != "booking"
+        ):
             raise ForbiddenError(
                 "Подавать заявки на аудитории могут только преподаватели.",
                 "Only instructors can submit room booking requests.",

@@ -117,6 +117,15 @@ function compareApiLessons(
   return a.id.localeCompare(b.id);
 }
 
+const academicProfile = z.object({
+  selectedGroupId: z.string().nullish(),
+  groups: z.array(z.union([GroupOptionSchema, z.string()])),
+});
+
+export async function readAcademicProfile(lang: Language, signal?: AbortSignal) {
+  return apiJson("/api/v1/academic/me", academicProfile, { lang, signal });
+}
+
 export async function fetchGroups(
   lang: Language,
   query?: string,

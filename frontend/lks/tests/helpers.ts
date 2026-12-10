@@ -29,3 +29,21 @@ export async function switchTheme(page: Page, target?: "light" | "dark"): Promis
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 }
+
+export async function stubWorkspaceSession(page: Page) {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({ access: "test-access" }));
+  });
+  await page.route("**/api/v1/users/me", route => route.fulfill({ json: {
+    id: "c6f58ce3-6eb1-45b7-8312-1193a4b62718",
+    email: "student@example.test",
+    displayName: "Тестовый студент",
+    role: "student",
+  } }));
+  await page.route("**/api/v1/groups?**", route => route.fulfill({ json: { items: [{ id: "group-for-layout", name: "Учебная группа" }] } }));
+  await page.route("**/api/v1/groups/*/schedule**", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/me/calendar?**", route => route.fulfill({ json: {
+    items: [],
+    sources: { scheduling: "available", directory: "available", planner: "available" },
+  } }));
+}

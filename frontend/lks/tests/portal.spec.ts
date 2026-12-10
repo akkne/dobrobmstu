@@ -5,7 +5,7 @@ const protectedPages = ["/", "/calendar", "/study", "/planner", "/ai", "/tickets
 for (const language of ["ru", "en"] as const) {
   test(`protects workspace routes and keeps the sign-in language (${language})`, async ({ page }) => {
     await page.goto(`/auth?lang=${language}`);
-    const heading = language === "ru" ? "Вход" : "Sign in";
+    const heading = language === "ru" ? "Вход в Burmalstu" : "Sign in to Burmalstu";
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
 
     for (const path of protectedPages) {
@@ -29,7 +29,7 @@ test("clears workspace records from browser storage on sign-in entry", async ({ 
     }));
   });
   await page.goto("/auth");
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Burmalstu", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("burmalstu.offline.v1") ?? "{}")))
     .toEqual({ lang: "en", theme: "dark" });
   await expect(page.getByText("Archived account")).toHaveCount(0);

@@ -1,104 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { switchLanguage, switchTheme } from "./helpers";
+import { stubWorkspaceSession, switchLanguage } from "./helpers";
 
-test.describe("Messenger Studio, People Directory, and Date Navigation", () => {
-  test("Messenger Studio allows searching people by full name, inspecting role cards, and starting direct chats in RU/EN and light/dark", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/messages");
-
-    await expect(page.getByRole("heading", { name: "Мессенджер", level: 1 })).toBeVisible();
-    await expect(page.locator("#burmalstu-chat-input")).toBeVisible();
-
-    // Open People directory tab and inspect a Headman (Староста) card with full student info
-    await page.getByRole("button", { name: "Люди", exact: true }).click();
-    const directory = page.locator("aside");
-    const peopleSearch = page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" });
-    await expect(peopleSearch).toBeVisible();
-    await peopleSearch.fill("Морозова");
-
-    await directory.getByRole("button", { name: /Морозова Екатерина Сергеевна/ }).click();
-    const profileCard = page.getByRole("article", { name: "Морозова Екатерина Сергеевна" });
-    await expect(profileCard).toBeVisible();
-    await expect(profileCard.getByText("Студент", { exact: true })).toBeVisible();
-    await expect(profileCard.getByText("Староста", { exact: true })).toBeVisible();
-    await expect(profileCard.getByText("ИУ5-12/4", { exact: true })).toBeVisible();
-    await expect(profileCard.getByText("Очная форма")).toBeVisible();
-    await expect(profileCard.getByText("Староста группы ИУ5-12/4", { exact: true })).toBeVisible();
-
-    // Start direct chat from the profile card and send a message
-    await profileCard.getByRole("button", { name: "Написать сообщение" }).click();
-    const chatInput = page.locator("#burmalstu-chat-input");
-    await expect(chatInput).toBeFocused();
-    await chatInput.fill("Привет, подскажи по расписанию!");
-    await page.locator('form button[type="submit"]').click();
-    await expect(page.getByText("Привет, подскажи по расписанию!").last()).toBeVisible();
-
-    // Reload and verify the new direct chat and message persist in demo storage
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Морозова Екатерина Сергеевна", level: 2 })).toBeVisible();
-    await expect(page.getByText("Привет, подскажи по расписанию!").last()).toBeVisible();
-
-    // Filter by Students (includes both regular students and headmen) and Faculty
-    await page.getByRole("button", { name: "Найти человека" }).click();
-    await page.getByRole("button", { name: "Студенты", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Соколов Артём Дмитриевич/ })).toBeVisible();
-    await expect(directory.getByRole("button", { name: /Морозова Екатерина Сергеевна/ })).toBeVisible();
-
-    await page.getByRole("button", { name: "Преподаватели", exact: true }).click();
-    await page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" }).fill("Воронов");
-    await page.getByRole("button", { name: /Воронов Алексей Сергеевич/ }).click();
-    const teacherCard = page.getByRole("article", { name: "Воронов Алексей Сергеевич" });
-    await expect(teacherCard.getByText("Преподаватель", { exact: true })).toBeVisible();
-    await expect(teacherCard.getByText("322к", { exact: true })).toBeVisible();
-    await expect(teacherCard.getByText("Алгоритмизация и программирование")).toBeVisible();
-
-    // Verify EN + Dark theme parity
-    await switchLanguage(page, "en");
-    await switchTheme(page, "dark");
-    await expect(page.getByRole("heading", { name: "Messages", level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Chats(?: \d+)?$/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "People", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Headmen", exact: true }).click();
-    await page.getByRole("searchbox", { name: "Search users by full name" }).fill("Морозова");
-    await directory.getByRole("button", { name: /Морозова Екатерина Сергеевна/ }).click();
-    const cardEn = page.getByRole("article", { name: "Морозова Екатерина Сергеевна" });
-    await expect(cardEn.getByText("Student", { exact: true })).toBeVisible();
-    await expect(cardEn.getByText("Headman", { exact: true })).toBeVisible();
-    await expect(cardEn.getByText("Full-time")).toBeVisible();
-    await expect(cardEn.getByText("Group representative for ИУ5-12/4", { exact: true })).toBeVisible();
-  });
-
-  test("Messenger mobile viewport supports people search modal and zero horizontal overflow", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/messages");
-
-    await expect(page.locator("#burmalstu-chat-input")).toBeVisible();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    );
-    expect(overflow).toBe(false);
-
-    await page.getByRole("button", { name: "Найти человека" }).click();
-    const peopleSearch = page.getByRole("searchbox", { name: "Поиск пользователей по ФИО" });
-    await peopleSearch.fill("Соколов");
-    await page.getByRole("button", { name: /Соколов Артём Дмитриевич/ }).click();
-
-    const modal = page.getByRole("dialog", { name: "Профиль участника" });
-    await expect(modal).toBeVisible();
-    await expect(modal.getByText("Студент", { exact: true })).toBeVisible();
-    await expect(modal.getByText("ИУ5-12/4", { exact: true })).toBeVisible();
-    await modal.getByRole("button", { name: "Написать сообщение" }).click();
-    await expect(modal).toBeHidden();
-    await expect(page.locator("#burmalstu-chat-input")).toBeVisible();
-  });
-
+test.describe("Calendar and date navigation", () => {
   test("Calendar and MiniCalendar date navigation supports day clicks, week strip, 3-level month/year drill-down, and Today snap in RU/EN", async ({
     page,
   }) => {
+    await stubWorkspaceSession(page);
+    await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/calendar");
 
