@@ -50,38 +50,47 @@ const floors = (count: number): number[] => Array.from({ length: count }, (_, in
 
 export const CAMPUS_BUILDINGS: CampusBuilding[] = [
   {
-    id: "guk", code: "A1", nameRu: "Главный учебный корпус", nameEn: "Main Academic Building", kind: "academic", zone: "A", x: 16, y: 22,
+    id: "guk", code: "A1", nameRu: "Главный учебный корпус", nameEn: "Main Academic Building", kind: "academic", zone: "A", x: 776, y: 343,
     addressRu: "2-я Бауманская улица, 5с1", addressEn: "5 bldg. 1, 2nd Baumanskaya Street", roomSuffix: "ю", floors: [1, 2, 3, 4, 5], floorStatus: "official",
     officialRooms: [
-      { floor: 1, number: "189а" }, { floor: 1, number: "191" }, { floor: 2, number: "278" },
-      { floor: 2, number: "281" }, { floor: 2, number: "291" }, { floor: 3, number: "397" },
-      { floor: 3, number: "393" }, { floor: 5, number: "501ю" },
+      { floor: 1, number: "189а" }, { floor: 1, number: "191" },
+      { floor: 2, number: "219" }, { floor: 2, number: "225" }, { floor: 2, number: "278" },
+      { floor: 2, number: "281" }, { floor: 2, number: "291" },
+      { floor: 3, number: "345" }, { floor: 3, number: "384" }, { floor: 3, number: "386" },
+      { floor: 3, number: "388" }, { floor: 3, number: "390" }, { floor: 3, number: "393" }, { floor: 3, number: "397" },
+      { floor: 4, number: "406ю" }, { floor: 4, number: "413ю" }, { floor: 4, number: "417ю" },
+      { floor: 4, number: "419ю" }, { floor: 4, number: "423ю" }, { floor: 4, number: "424ю" },
+      { floor: 4, number: "425ю" }, { floor: 4, number: "427ю" }, { floor: 4, number: "429ю" },
+      { floor: 4, number: "420" }, { floor: 4, number: "422" }, { floor: 4, number: "424" },
+      { floor: 4, number: "426" }, { floor: 4, number: "428" }, { floor: 4, number: "430" },
+      { floor: 4, number: "432" },
+      { floor: 5, number: "501ю" },
     ],
   },
   {
-    id: "mt", code: "A2", nameRu: "Машиностроительные технологии", nameEn: "Mechanical Engineering Technologies", kind: "academic", zone: "A", x: 32, y: 15,
+    id: "mt", code: "A2", nameRu: "Машиностроительные технологии", nameEn: "Mechanical Engineering Technologies", kind: "academic", zone: "A", x: 881, y: 372,
     addressRu: "2-я Бауманская улица, 5/10", addressEn: "5/10, 2nd Baumanskaya Street", roomSuffix: "т", floors: floors(5), floorStatus: "partial",
     officialRooms: [{ floor: 1, number: "120т" }, { floor: 5, number: "522т" }],
   },
   {
-    id: "ibm", code: "A3", nameRu: "Инженерный бизнес и менеджмент", nameEn: "Engineering Business and Management", kind: "academic", zone: "A", x: 45, y: 29,
+    id: "ibm", code: "A3", nameRu: "Инженерный бизнес и менеджмент", nameEn: "Engineering Business and Management", kind: "academic", zone: "A", x: 937, y: 429,
     addressRu: "2-я Бауманская улица, 7", addressEn: "7, 2nd Baumanskaya Street", roomSuffix: "", floors: floors(5), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "himlab", code: "B1", nameRu: "Химическая лаборатория", nameEn: "Chemistry Laboratory", kind: "academic", zone: "B", x: 19, y: 46,
+    id: "himlab", code: "B1", nameRu: "Химическая лаборатория", nameEn: "Chemistry Laboratory", kind: "academic", zone: "B", x: 624, y: 445,
     addressRu: "Бригадирский переулок, 13с1", addressEn: "13 bldg. 1, Brigadirskiy Lane", roomSuffix: "х", floors: floors(4), floorStatus: "partial",
     officialRooms: [{ floor: 2, number: "213х" }],
   },
   {
-    id: "quantum", code: "B2", nameRu: "Квантум-парк", nameEn: "Quantum Park", kind: "academic", zone: "B", x: 34, y: 43,
+    id: "quantum", code: "B2", nameRu: "Квантум-парк", nameEn: "Quantum Park", kind: "academic", zone: "B", x: 694, y: 452,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(5), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "fenagoria", code: "B3", nameRu: "Фанагорийский дворец", nameEn: "Fanagoriysky Palace", kind: "public", zone: "B", x: 48, y: 53,
+    id: "fenagoria", code: "B3", nameRu: "Фанагорийский дворец", nameEn: "Fanagoriysky Palace", kind: "public", zone: "B", x: 586, y: 505,
     addressRu: "Бригадирский переулок", addressEn: "Brigadirskiy Lane", roomSuffix: "", floors: [1, 2], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "congress", code: "B4", nameRu: "Конгресс-центр", nameEn: "Congress Center", kind: "public", zone: "B", x: 61, y: 44,
+    id: "congress", code: "B4", nameRu: "Конгресс-центр", nameEn: "Congress Center", kind: "public", zone: "B", x: 757, y: 497,
     addressRu: "Бригадирский переулок, 13", addressEn: "13, Brigadirskiy Lane", roomSuffix: "к", floors: [1, 2], floorStatus: "partial",
     officialRooms: [
       { floor: 1, number: "Инженер", nameRu: "Зал «Инженер»", nameEn: "Engineer Hall" },
@@ -90,51 +99,51 @@ export const CAMPUS_BUILDINGS: CampusBuilding[] = [
     ],
   },
   {
-    id: "nature", code: "B5", nameRu: "Технологии защиты природы", nameEn: "Environmental Protection Technologies", kind: "academic", zone: "B", x: 76, y: 50,
+    id: "nature", code: "B5", nameRu: "Технологии защиты природы", nameEn: "Environmental Protection Technologies", kind: "academic", zone: "B", x: 831, y: 479,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(4), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "materials", code: "B6", nameRu: "Цифровое материаловедение", nameEn: "Digital Materials Science", kind: "academic", zone: "B", x: 88, y: 38,
+    id: "materials", code: "B6", nameRu: "Цифровое материаловедение", nameEn: "Digital Materials Science", kind: "academic", zone: "B", x: 694, y: 526,
     addressRu: "Бригадирский переулок, 13", addressEn: "13, Brigadirskiy Lane", roomSuffix: "", floors: floors(4), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "test-center", code: "B8", nameRu: "Федеральный испытательный центр", nameEn: "Federal Testing Center", kind: "academic", zone: "B", x: 91, y: 59,
+    id: "test-center", code: "B8", nameRu: "Федеральный испытательный центр", nameEn: "Federal Testing Center", kind: "academic", zone: "B", x: 902, y: 525,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(3), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "pish", code: "B9", nameRu: "Передовая инженерная школа", nameEn: "Advanced Engineering School", kind: "academic", zone: "B", x: 68, y: 65,
+    id: "pish", code: "B9", nameRu: "Передовая инженерная школа", nameEn: "Advanced Engineering School", kind: "academic", zone: "B", x: 759, y: 552,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(4), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "medical", code: "C1", nameRu: "Медицинский центр", nameEn: "Medical Center", kind: "public", zone: "C", x: 20, y: 57,
+    id: "medical", code: "C1", nameRu: "Медицинский центр", nameEn: "Medical Center", kind: "public", zone: "C", x: 952, y: 478,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(3), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "bmt", code: "C2", nameRu: "Центр биомедицинских систем и технологий", nameEn: "Biomedical Systems and Technologies Center", kind: "academic", zone: "C", x: 36, y: 74,
+    id: "bmt", code: "C2", nameRu: "Центр биомедицинских систем и технологий", nameEn: "Biomedical Systems and Technologies Center", kind: "academic", zone: "C", x: 518, y: 491,
     addressRu: "Бригадирский переулок", addressEn: "Brigadirskiy Lane", roomSuffix: "бм", floors: floors(5), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "robotics", code: "C3", nameRu: "Роботоцентр", nameEn: "Robotics Center", kind: "academic", zone: "C", x: 52, y: 72,
+    id: "robotics", code: "C3", nameRu: "Роботоцентр", nameEn: "Robotics Center", kind: "academic", zone: "C", x: 622, y: 558,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(4), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "lipgart", code: "C5", nameRu: "Липгарт", nameEn: "Lipgart Building", kind: "academic", zone: "C", x: 69, y: 80,
+    id: "lipgart", code: "C5", nameRu: "Липгарт", nameEn: "Lipgart Building", kind: "academic", zone: "C", x: 505, y: 546,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(4), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "nts", code: "C6", nameRu: "НТС", nameEn: "Scientific and Technical Center", kind: "academic", zone: "C", x: 85, y: 74,
+    id: "nts", code: "C6", nameRu: "НТС", nameEn: "Scientific and Technical Center", kind: "academic", zone: "C", x: 918, y: 574,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: floors(4), floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "energy", code: "D1", nameRu: "Энергомашиностроение", nameEn: "Power Engineering Building", kind: "academic", zone: "D", x: 34, y: 24,
+    id: "energy", code: "D1", nameRu: "Энергомашиностроение", nameEn: "Power Engineering Building", kind: "academic", zone: "D", x: 534, y: 285,
     addressRu: "Лефортовская набережная, 1", addressEn: "1, Lefortovskaya Embankment", roomSuffix: "э", floors: floors(5), floorStatus: "partial", officialRooms: [],
   },
   {
-    id: "sm", code: "D2", nameRu: "Специальное машиностроение", nameEn: "Special Engineering Building", kind: "academic", zone: "D", x: 65, y: 21,
+    id: "sm", code: "D2", nameRu: "Специальное машиностроение", nameEn: "Special Engineering Building", kind: "academic", zone: "D", x: 429, y: 258,
     addressRu: "Госпитальный переулок, 10", addressEn: "10, Gospitalny Lane", roomSuffix: "м", floors: floors(5), floorStatus: "partial", officialRooms: [],
   },
   {
-    id: "ulc", code: "E1", nameRu: "Учебно-лабораторный корпус", nameEn: "Academic Laboratory Building", kind: "academic", zone: "E", x: 46, y: 39,
+    id: "ulc", code: "E1", nameRu: "Учебно-лабораторный корпус", nameEn: "Academic Laboratory Building", kind: "academic", zone: "E", x: 222, y: 196,
     addressRu: "Рубцовская набережная, 2/18", addressEn: "2/18, Rubtsovskaya Embankment", roomSuffix: "л", floors: floors(11), floorStatus: "partial",
     officialRooms: [
       { floor: 2, number: "212л" }, { floor: 2, number: "220л", nameRu: "Конференц-зал", nameEn: "Conference Hall" },
@@ -142,47 +151,47 @@ export const CAMPUS_BUILDINGS: CampusBuilding[] = [
     ],
   },
   {
-    id: "dorm-1", code: "C4", nameRu: "Общежитие № 1", nameEn: "Dormitory No. 1", kind: "residence", zone: "C", x: 22, y: 86,
+    id: "dorm-1", code: "C4", nameRu: "Общежитие № 1", nameEn: "Dormitory No. 1", kind: "residence", zone: "C", x: 192, y: 306,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "dorm-10", code: "D3", nameRu: "Общежитие № 10", nameEn: "Dormitory No. 10", kind: "residence", zone: "D", x: 83, y: 27,
+    id: "dorm-10", code: "D3", nameRu: "Общежитие № 10", nameEn: "Dormitory No. 10", kind: "residence", zone: "D", x: 381, y: 373,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "dorm-11", code: "D4", nameRu: "Общежитие № 11", nameEn: "Dormitory No. 11", kind: "residence", zone: "D", x: 15, y: 36,
+    id: "dorm-11", code: "D4", nameRu: "Общежитие № 11", nameEn: "Dormitory No. 11", kind: "residence", zone: "D", x: 345, y: 419,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "dorm-16", code: "E2", nameRu: "Общежитие № 16", nameEn: "Dormitory No. 16", kind: "residence", zone: "E", x: 70, y: 47,
+    id: "dorm-16", code: "E2", nameRu: "Общежитие № 16", nameEn: "Dormitory No. 16", kind: "residence", zone: "E", x: 326, y: 115,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "dorm-17", code: "E3", nameRu: "Общежитие № 17", nameEn: "Dormitory No. 17", kind: "residence", zone: "E", x: 83, y: 25,
+    id: "dorm-17", code: "E3", nameRu: "Общежитие № 17", nameEn: "Dormitory No. 17", kind: "residence", zone: "E", x: 277, y: 63,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "dorm-18", code: "E4", nameRu: "Общежитие № 18", nameEn: "Dormitory No. 18", kind: "residence", zone: "E", x: 18, y: 75,
+    id: "dorm-18", code: "E4", nameRu: "Общежитие № 18", nameEn: "Dormitory No. 18", kind: "residence", zone: "E", x: 369, y: 64,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "spectrum", code: "F1", nameRu: "Общежитие «Спектр»", nameEn: "Spectrum Dormitory", kind: "residence", zone: "F", x: 20, y: 34,
+    id: "spectrum", code: "F1", nameRu: "Общежитие «Спектр»", nameEn: "Spectrum Dormitory", kind: "residence", zone: "F", x: 115, y: 278,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "strelka", code: "F2", nameRu: "Общежитие «Стрела»", nameEn: "Strelka Dormitory", kind: "residence", zone: "F", x: 40, y: 29,
+    id: "strelka", code: "F2", nameRu: "Общежитие «Стрела»", nameEn: "Strelka Dormitory", kind: "residence", zone: "F", x: 146, y: 226,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "sports", code: "F3", nameRu: "Спортивный комплекс", nameEn: "Sports Complex", kind: "sport", zone: "F", x: 63, y: 40,
+    id: "sports", code: "F3", nameRu: "Спортивный комплекс", nameEn: "Sports Complex", kind: "sport", zone: "F", x: 196, y: 86,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "dorm-2", code: "F4", nameRu: "Общежитие № 2", nameEn: "Dormitory No. 2", kind: "residence", zone: "F", x: 79, y: 60,
+    id: "dorm-2", code: "F4", nameRu: "Общежитие № 2", nameEn: "Dormitory No. 2", kind: "residence", zone: "F", x: 104, y: 70,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
   {
-    id: "stadium", code: "G", nameRu: "Стадион «Металлург»", nameEn: "Metallurg Stadium", kind: "sport", zone: "G", x: 54, y: 68,
+    id: "stadium", code: "G", nameRu: "Стадион «Металлург»", nameEn: "Metallurg Stadium", kind: "sport", zone: "G", x: 786, y: 157,
     addressRu: "Кампус на Яузе", addressEn: "Yauza Campus", roomSuffix: "", floors: [], floorStatus: "generated", officialRooms: [],
   },
 ];
@@ -199,24 +208,19 @@ export function getCampusBuilding(id: string): CampusBuilding {
 
 export function getCampusRooms(building: CampusBuilding, floor: number): CampusRoom[] {
   const actual = building.officialRooms
-    .filter((room) => room.floor === floor)
-    .map((room, index): CampusRoom => ({
+    .filter((room) => room.floor === floor && /^\d+\p{L}*$/u.test(room.number))
+    .map((room) => ({
       id: `${building.id}-${room.number}`,
       buildingId: building.id,
       floor,
       number: room.number,
       nameRu: room.nameRu ?? `Аудитория ${room.number}`,
       nameEn: room.nameEn ?? `Room ${room.number}`,
-      x: 230 + (index % 6) * 102,
-      y: index < 6 ? 150 : 470,
-      status: "official",
+      status: "official" as const,
     }));
 
-  const roomSuffix = building.roomSuffix;
-  const generated = Array.from({ length: 10 }, (_, index): CampusRoom => {
-    const row = index < 5 ? 0 : 1;
-    const column = index % 5;
-    const number = `${floor}${String(index + 1).padStart(2, "0")}${roomSuffix}`;
+  const generated = Array.from({ length: 10 }, (_, index) => {
+    const number = `${floor}${String(index + 1).padStart(2, "0")}${building.roomSuffix}`;
     return {
       id: `${building.id}-${number}`,
       buildingId: building.id,
@@ -224,14 +228,19 @@ export function getCampusRooms(building: CampusBuilding, floor: number): CampusR
       number,
       nameRu: `Аудитория ${number}`,
       nameEn: `Room ${number}`,
-      x: 215 + column * 120,
-      y: row === 0 ? 150 : 470,
-      status: "generated",
+      status: "generated" as const,
     };
   });
 
   const knownIds = new Set(actual.map((room) => room.id));
-  return [...actual, ...generated.filter((room) => !knownIds.has(room.id))];
+  const rooms = [...actual, ...generated.filter((room) => !knownIds.has(room.id))];
+  const rowY = [242, 398, 155, 485];
+
+  return rooms.map((room, index) => ({
+    ...room,
+    x: 196 + (index % 8) * 87,
+    y: rowY[Math.floor(index / 8)],
+  }));
 }
 
 interface RouteNode {
