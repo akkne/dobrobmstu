@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
@@ -20,13 +20,13 @@ import { InteractiveCard } from "@/components/ui/InteractiveCard";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StateBlock } from "@/components/ui/StateBlock";
 import { DEMO_NOW_CLOCK, TODAY } from "@/lib/domain/demo-data";
-import { localDate } from "@/lib/domain/personal-calendar";
 import {
   computeWorkloadAnalytics,
   type ActivitySliceId,
   type DailyLoadPoint,
   type DeadlineUrgency,
   type LoadIntensity,
+  type WorkloadSummary,
 } from "@/lib/domain/workload-analytics";
 import { tr } from "@/lib/i18n/dictionaries";
 import {
@@ -49,6 +49,7 @@ const ACTIVITY_COLOR: Record<ActivitySliceId, string> = {
   seminar: "var(--kind-seminar-line)",
   practice: "var(--kind-practice-line)",
   online: "var(--kind-online-line)",
+  unknown: "var(--text-muted)",
   homework: "var(--kind-lecture-line)",
   prep: "var(--kind-online-line)",
   other: "var(--kind-seminar-line)",
@@ -156,6 +157,8 @@ function activityLabel(id: ActivitySliceId, lang: Language): string {
       return tr(lang, "Практика", "Practice");
     case "online":
       return tr(lang, "Онлайн-пары", "Online classes");
+    case "unknown":
+      return tr(lang, "Занятия без типа", "Classes without a type");
     case "homework":
       return tr(lang, "Домашние задания", "Homework");
     case "prep":
@@ -198,14 +201,6 @@ function deadlineTextClass(urgency: DeadlineUrgency): string {
   return "text-ink";
 }
 
-function readCurrentClock(): { day: string; minutes: number } {
-  const now = new Date();
-  return {
-    day: localDate(now),
-    minutes: now.getHours() * 60 + now.getMinutes(),
-  };
-}
-
 function buildSmoothLinePath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return "";
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
@@ -219,55 +214,42 @@ function buildSmoothLinePath(points: Array<{ x: number; y: number }>): string {
   return d;
 }
 
-export function WorkloadAnalytics() {
-  const {
-    authMode,
-    ssoUser,
-    lang,
-    day,
-    lessons,
-    visibleTasks,
-    pendingTasks,
-    events,
-    placed,
-    plannerPrefs,
-    openDialog,
-    toggleTask,
-  } = usePortal();
+export function DemoWorkloadAnalytics() {
+  const { lang, day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs, openDialog, toggleTask } = usePortal();
+  const summary = useMemo(() => computeWorkloadAnalytics({
+    referenceDay: day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs,
+    nowDay: TODAY, nowMinutes: mins(DEMO_NOW_CLOCK),
+  }), [day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs]);
+
+  return <WorkloadAnalytics
+    lang={lang}
+    summary={summary}
+    visibleTasks={visibleTasks}
+    toggleTask={toggleTask}
+    editTask={id => openDialog("edit-task", id)}
+  />;
+}
+
+export interface WorkloadRow {
+  id: string;
+  title: string;
+  group: TaskCategory;
+  date: string;
+  minutes: number | null;
+  done: boolean;
+  canEdit?: boolean;
+  subject?: string;
+}
+
+export function WorkloadAnalytics({ lang, summary, visibleTasks, toggleTask, editTask, pending = false }: {
+  lang: Language;
+  summary: WorkloadSummary;
+  visibleTasks: WorkloadRow[];
+  toggleTask: (id: string, done: boolean) => void;
+  editTask: (id: string) => void;
+  pending?: boolean;
+}) {
   const reducedMotion = useReducedMotion();
-  const isLive = authMode === "live" && ssoUser !== null;
-  const [liveClock, setLiveClock] = useState<{ day: string; minutes: number }>(readCurrentClock);
-
-  useEffect(() => {
-    if (!isLive) return;
-    const refresh = () => setLiveClock(readCurrentClock());
-    const immediate = window.setTimeout(refresh, 0);
-    const timer = window.setInterval(refresh, 60_000);
-    return () => {
-      window.clearTimeout(immediate);
-      window.clearInterval(timer);
-    };
-  }, [isLive]);
-
-  const nowDay = isLive ? liveClock.day : TODAY;
-  const nowMinutes = isLive ? liveClock.minutes : mins(DEMO_NOW_CLOCK);
-
-  const summary = useMemo(
-    () =>
-      computeWorkloadAnalytics({
-        referenceDay: day,
-        lessons,
-        visibleTasks,
-        pendingTasks,
-        events,
-        placed,
-        plannerPrefs,
-        nowDay,
-        nowMinutes,
-      }),
-    [day, lessons, visibleTasks, pendingTasks, events, placed, plannerPrefs, nowDay, nowMinutes],
-  );
-
   const [chartMode, setChartMode] = useState<ChartMode>("stacked");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
@@ -487,7 +469,7 @@ export function WorkloadAnalytics() {
                 style={{ backgroundColor: "var(--kind-online-line)" }}
                 aria-hidden="true"
               />
-              {tr(lang, "Задачи", "Tasks")}: {formatDuration(summary.taskPendingMinutes, lang)}
+              {tr(lang, "Задачи", "Tasks")}: {formatDuration(summary.weeklyTaskMinutes, lang)}
             </span>
             {summary.personalMinutes > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-inset px-2 py-0.5 tabular-num">
@@ -687,7 +669,9 @@ export function WorkloadAnalytics() {
                       { key: "seminar", val: d.seminarMin, color: ACTIVITY_COLOR.seminar },
                       { key: "practice", val: d.practiceMin, color: ACTIVITY_COLOR.practice },
                       { key: "online", val: d.onlineMin, color: ACTIVITY_COLOR.online },
-                      { key: "task", val: d.taskMin, color: "var(--kind-planned-line)" },
+                      { key: "unknown", val: d.unknownMin ?? 0, color: ACTIVITY_COLOR.unknown },
+                      { key: "task", val: d.scheduledTaskMinutes ?? d.taskMin, color: "var(--kind-planned-line)" },
+                      { key: "forecast", val: d.forecastTaskMinutes ?? 0, color: "var(--kind-retake-line)" },
                       { key: "personal", val: d.personalMin, color: ACTIVITY_COLOR.personal },
                     ].filter((s) => s.val > 0);
                     const totalPct = Math.max(
@@ -871,9 +855,17 @@ export function WorkloadAnalytics() {
                     {tr(lang, "Онлайн", "Online")}: {formatDuration(activeDayPoint.onlineMin, lang)}
                   </span>
                 )}
-                {activeDayPoint.taskMin > 0 && (
+                {(activeDayPoint.unknownMin ?? 0) > 0 && (
+                  <span>{activityLabel("unknown", lang)} · {formatDuration(activeDayPoint.unknownMin ?? 0, lang)}</span>
+                )}
+                {(activeDayPoint.forecastTaskMinutes ?? 0) > 0 && (
+                  <span>{tr(lang, "Прогноз", "Forecast")} · {formatDuration(activeDayPoint.forecastTaskMinutes ?? 0, lang)}</span>
+                )}
+                {(activeDayPoint.scheduledTaskMinutes ?? activeDayPoint.taskMin) > 0 && (
                   <span>
-                    {tr(lang, "Задачи", "Tasks")}: {formatDuration(activeDayPoint.taskMin, lang)}
+                    {activeDayPoint.scheduledTaskMinutes === undefined
+                      ? tr(lang, "Задачи", "Tasks")
+                      : tr(lang, "Подтверждённые блоки", "Confirmed blocks")} · {formatDuration(activeDayPoint.scheduledTaskMinutes ?? activeDayPoint.taskMin, lang)}
                   </span>
                 )}
                 {activeDayPoint.personalMin > 0 && (
@@ -1075,6 +1067,7 @@ export function WorkloadAnalytics() {
                     <button
                       type="button"
                       onClick={() => toggleTask(task.id, !task.done)}
+                      disabled={pending}
                       aria-label={task.title}
                       aria-pressed={task.done}
                       className={`grid size-[18px] shrink-0 place-items-center rounded-full border transition-colors cursor-pointer ${
@@ -1099,13 +1092,15 @@ export function WorkloadAnalytics() {
                         {task.title}
                       </span>
                       <span className="tabular-num block text-[11px] text-ink-muted">
-                        {categoryLabel(task.group, lang)} · {dateShort(task.date, lang)} ·{" "}
-                        {formatDuration(task.minutes, lang)}
+                        {categoryLabel(task.group, lang)} · {task.date ? dateShort(task.date, lang) : tr(lang, "Без срока", "No deadline")} ·{" "}
+                        {task.minutes === null ? tr(lang, "Без оценки", "No estimate") : formatDuration(task.minutes, lang)}
+                        {task.subject && <> · {task.subject}</>}
                       </span>
                     </span>
-                    <button
+                    {task.canEdit !== false && <button
                       type="button"
-                      onClick={() => openDialog("edit-task", task.id)}
+                      onClick={() => editTask(task.id)}
+                      disabled={pending}
                       aria-label={tr(
                         lang,
                         `Редактировать задачу «${task.title}»`,
@@ -1114,7 +1109,7 @@ export function WorkloadAnalytics() {
                       className="grid size-7 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink cursor-pointer"
                     >
                       <Pencil className="size-3.5" aria-hidden="true" />
-                    </button>
+                    </button>}
                   </li>
                 ))}
               </ul>
@@ -1280,7 +1275,7 @@ export function WorkloadAnalytics() {
               <ul role="list" className="grid gap-2.5">
                 {summary.subjectLoads.slice(0, 7).map((item) => {
                   const title =
-                    item.subject || tr(lang, "Общие учебные задачи", "General study tasks");
+                    item.subject || tr(lang, "Без дисциплины", "No subject");
                   const barPct = Math.round((item.totalMinutes / maxSubjectMinutes) * 100);
                   const classPartPct =
                     item.totalMinutes > 0
@@ -1288,7 +1283,7 @@ export function WorkloadAnalytics() {
                       : 0;
                   const taskPartPct = 100 - classPartPct;
                   return (
-                    <li key={title} className="grid gap-1">
+                    <li key={item.offeringId ?? title} className="grid gap-1">
                       <div className="flex items-center justify-between gap-2 text-[12.5px]">
                         <span className="truncate font-medium text-ink">{title}</span>
                         <span className="tabular-num shrink-0 text-ink-secondary">

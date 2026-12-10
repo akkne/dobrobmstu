@@ -71,6 +71,7 @@ public sealed class Calendar(PlannerStore store, Access access, IOwners owners, 
             {
                 kind = entry.Kind,
                 sourceId = entry.Id,
+                revision = entry.Revision,
                 startsAt = entry.StartsAt,
                 endsAt = entry.EndsAt,
                 title,

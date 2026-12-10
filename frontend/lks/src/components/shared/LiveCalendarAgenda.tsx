@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GlassPill } from "@/components/ui/Buttons";
-import { readPersonalCalendar, type PersonalCalendarItem } from "@/lib/api/planner";
+import { readPersonalCalendar, removeStudyBlock, type PersonalCalendarItem } from "@/lib/api/planner";
 import { calendarItemsOn, localInstant, localTime, planningError } from "@/lib/domain/personal-calendar";
 import { tr } from "@/lib/i18n/dictionaries";
 import { addDays, dateLabel, weekStart } from "@/lib/i18n/format";
@@ -14,6 +14,10 @@ type Load = { key: string; items: PersonalCalendarItem[]; partial: boolean; erro
 export function LiveCalendarAgenda({ account, day, week }: { account: string; day: string; week: boolean }) {
   const { lang, openDialog, personalCalendarRevision, refreshPersonalCalendar } = usePortal();
   const [load, setLoad] = useState<Load | null>(null);
+  const [selectedBlock, setSelectedBlock] = useState("");
+  const [removeError, setRemoveError] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const command = useRef<AbortController | null>(null);
   const first = week ? weekStart(day) : day;
   const days = Array.from({ length: week ? 7 : 1 }, (_, index) => addDays(first, index));
   const rangeStart = addDays(first, -1);
@@ -35,6 +39,31 @@ export function LiveCalendarAgenda({ account, day, week }: { account: string; da
       });
     return () => request.abort();
   }, [key, lang, rangeStart, rangeEnd, fallback]);
+  useEffect(() => () => command.current?.abort(), []);
+
+  async function removeBlock(item: PersonalCalendarItem) {
+    if (item.revision === undefined || command.current) return;
+    if (item.sourceId !== selectedBlock) {
+      setSelectedBlock(item.sourceId);
+      setRemoveError("");
+      return;
+    }
+    const request = new AbortController();
+    command.current = request;
+    setRemoving(true);
+    try {
+      await removeStudyBlock(item.sourceId, item.revision, lang, request.signal);
+      if (!request.signal.aborted) {
+        setSelectedBlock("");
+        refreshPersonalCalendar();
+      }
+    } catch (error) {
+      if (!request.signal.aborted) setRemoveError(planningError(error, tr(lang, "Не удалось снять блок.", "The block could not be removed.")));
+    } finally {
+      command.current = null;
+      if (!request.signal.aborted) setRemoving(false);
+    }
+  }
 
   if (load?.key !== key) return <p role="status" className="p-4">{tr(lang, "Загрузка календаря…", "Loading calendar…")}</p>;
   if (load.error) return <div className="grid gap-2 p-4">
@@ -55,6 +84,7 @@ export function LiveCalendarAgenda({ account, day, week }: { account: string; da
   };
 
   return <div className="mt-3 grid gap-3">
+    {removeError && <p role="alert">{removeError}</p>}
     {load.partial && <p role="status" className="p-2 text-ink-muted">{tr(lang, "Часть учебного расписания временно недоступна.", "Part of the academic schedule is temporarily unavailable.")}</p>}
     {days.map(date => {
       const items = calendarItemsOn(load.items, date);
@@ -91,7 +121,14 @@ export function LiveCalendarAgenda({ account, day, week }: { account: string; da
               </dl>}
             </div>
           );
-          return <div key={item.sourceId} className={style}>{contents}</div>;
+          return <div key={item.sourceId} className={style}>
+            {contents}
+            {item.kind === "studyBlock" && item.revision !== undefined && <div>
+              <GlassPill type="button" disabled={removing} onClick={() => void removeBlock(item)}>
+                {selectedBlock === item.sourceId ? tr(lang, "Подтвердить снятие", "Confirm removal") : tr(lang, "Снять блок", "Remove block")}
+              </GlassPill>
+            </div>}
+          </div>;
         })}
       </section>;
     })}

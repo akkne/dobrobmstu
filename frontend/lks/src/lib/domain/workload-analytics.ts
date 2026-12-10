@@ -17,6 +17,7 @@ export type ActivitySliceId =
   | "seminar"
   | "practice"
   | "online"
+  | "unknown"
   | "homework"
   | "prep"
   | "other"
@@ -45,6 +46,9 @@ export interface DailyLoadPoint {
   seminarMin: number;
   practiceMin: number;
   onlineMin: number;
+  unknownMin?: number;
+  scheduledTaskMinutes?: number;
+  forecastTaskMinutes?: number;
   taskMin: number;
   personalMin: number;
   classesCount: number;
@@ -62,6 +66,7 @@ export interface ActivitySlice {
 
 export interface SubjectLoadItem {
   subject: string;
+  offeringId?: string;
   classMinutes: number;
   taskMinutes: number;
   totalMinutes: number;
