@@ -1,4 +1,13 @@
 MESSAGES = {
+    "forbidden": ("Недостаточно прав.", "Access denied."),
+    "slot_conflict": (
+        "Интервал пересекается с блоком подготовки.",
+        "The interval conflicts with a study block.",
+    ),
+    "idempotency_conflict": (
+        "Этот ключ уже использован для другой отправки.",
+        "This key is already used for another submission.",
+    ),
     "question_too_long": (
         "Сократите вопрос и повторите запрос.",
         "Shorten the question and try again.",

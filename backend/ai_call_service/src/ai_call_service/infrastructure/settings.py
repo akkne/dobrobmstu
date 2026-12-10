@@ -50,6 +50,7 @@ class Settings:
     context_url: str = "http://ai-context:8080"
     context_key: str = field(default="", repr=False)
     context_timeout_seconds: int = 32
+    planning_output_tokens: int = 1024
 
     @classmethod
     def load(cls) -> "Settings":
@@ -112,6 +113,7 @@ class Settings:
             origin(os.getenv("AI_CONTEXT_URL", "http://ai-context:8080"), "AI_CONTEXT_URL"),
             key,
             integer("AI_CONTEXT_TIMEOUT_SECONDS", 32, 60),
+            integer("LLM_PLANNING_OUTPUT_TOKENS", 1024, 2048, minimum=128),
         )
 
     @staticmethod
