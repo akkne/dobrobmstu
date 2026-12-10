@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   Accessibility,
@@ -16,7 +16,6 @@ import {
   Info,
   Layers3,
   LocateFixed,
-  Map as MapIcon,
   MapPin,
   Navigation,
   Search,
@@ -26,6 +25,7 @@ import { Chip } from "@/components/ui/Badges";
 import { PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import {
   CAMPUS_BUILDINGS,
   findIndoorRoute,
@@ -280,54 +280,48 @@ export function CampusNavigationView() {
 
   const selectedBuilding = getCampusBuilding(buildingId);
   const floors = selectedBuilding.floors;
-  const allRooms = useMemo(
-    () => floors.flatMap((level) => getCampusRooms(selectedBuilding, level)),
-    [selectedBuilding, floors],
-  );
+  const allRooms = CAMPUS_ROOM_INDEX.filter((room) => room.buildingId === buildingId);
+  const hasRooms = allRooms.length > 0;
   const currentFloorRooms = allRooms.filter((room) => room.floor === floor);
-  const roomOptions = floors.map((level) => (
-    <optgroup key={level} label={tr(lang, `Этаж ${level}`, `Floor ${level}`)}>
-      {allRooms.filter((room) => room.floor === level).map((room) => (
-        <option key={room.id} value={room.id}>{room.number}</option>
-      ))}
-    </optgroup>
-  ));
+  const roomOptions = floors.map((level) => {
+    const rooms = allRooms.filter((room) => room.floor === level);
+    if (!rooms.length) return null;
+    return (
+      <optgroup key={level} label={tr(lang, `Этаж ${level}`, `Floor ${level}`)}>
+        {rooms.map((room) => (
+          <option key={room.id} value={room.id}>{room.number}</option>
+        ))}
+      </optgroup>
+    );
+  });
   const destination = allRooms.find((room) => room.id === destinationId) ?? allRooms[0];
   const originRoom = allRooms.find((room) => room.id === originId);
-  const route = useMemo(
-    () => (destination ? findIndoorRoute(selectedBuilding, allRooms, originId || null, destination.id, stepFree) : null),
-    [selectedBuilding, allRooms, originId, destination, stepFree],
-  );
+  const route = destination
+    ? findIndoorRoute(selectedBuilding, allRooms, originId || null, destination.id, stepFree)
+    : null;
   const currentStep = route?.steps[Math.min(stepIndex, Math.max(0, (route?.steps.length ?? 1) - 1))];
+  const floorRoute = navigationStarted && (route?.pointsByFloor[floor]?.length ?? 0) > 1 ? route : null;
 
+  const searchTerm = query.trim().toLowerCase();
   const filteredBuildings = NAVIGABLE_BUILDINGS.filter((building) => {
     const haystack = `${building.code} ${building.nameRu} ${building.nameEn} ${building.addressRu}`.toLowerCase();
-    return haystack.includes(query.trim().toLowerCase());
+    return haystack.includes(searchTerm);
   });
-  const roomMatches = query.trim()
-    ? CAMPUS_ROOM_INDEX.filter((room) => `${room.number} ${room.nameRu} ${room.nameEn}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const roomMatches = searchTerm
+    ? CAMPUS_ROOM_INDEX.filter((room) => `${room.number} ${room.nameRu} ${room.nameEn}`.toLowerCase().includes(searchTerm))
     : [];
 
   const chooseBuilding = (id: string) => {
-    const nextBuilding = getCampusBuilding(id);
+    const nextRoom = id === INITIAL_BUILDING_ID
+      ? CAMPUS_ROOM_INDEX.find((room) => room.id === "guk-225")
+      : CAMPUS_ROOM_INDEX.find((room) => room.buildingId === id);
     setBuildingId(id);
-    if (!nextBuilding.floors.length) {
-      setFloor(0);
-      setDestinationId("");
-      setOriginId("");
-      setNavigationStarted(false);
-      setStepIndex(0);
-      setMapView("campus");
-      return;
-    }
-    const nextFloor = nextBuilding.id === INITIAL_BUILDING_ID ? 2 : nextBuilding.floors[0];
-    const nextRooms = getCampusRooms(nextBuilding, nextFloor);
-    setFloor(nextFloor);
-    setDestinationId(nextRooms[0]?.id ?? "");
+    setFloor(nextRoom?.floor ?? 0);
+    setDestinationId(nextRoom?.id ?? "");
     setOriginId("");
     setNavigationStarted(false);
     setStepIndex(0);
-    setMapView("floor");
+    setMapView(nextRoom ? "floor" : "campus");
   };
 
   const chooseDestination = (room: CampusRoom) => {
@@ -451,7 +445,11 @@ export function CampusNavigationView() {
                   </button>
                 );
               })}
-              {filteredBuildings.length === 0 && <p className="rounded-[12px] bg-inset px-3 py-4 text-[12px] text-ink-muted">{tr(lang, "Корпуса не найдены.", "No buildings found.")}</p>}
+              {filteredBuildings.length === 0 && roomMatches.length === 0 && (
+                <p className="rounded-[12px] bg-inset px-3 py-4 text-[12px] text-ink-muted">
+                  {tr(lang, "Корпуса и аудитории не найдены.", "No buildings or rooms found.")}
+                </p>
+              )}
             </div>
           </div>
 
@@ -478,13 +476,13 @@ export function CampusNavigationView() {
               <button type="button" aria-pressed={mapView === "campus"} onClick={() => setMapView("campus")} className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-focus ${mapView === "campus" ? "bg-accent-cta text-accent-cta-ink shadow-cta" : "text-ink-muted hover:bg-hover"}`}>
                 <Compass className="h-3.5 w-3.5" aria-hidden="true" />{tr(lang, "Кампус", "Campus")}
               </button>
-              <button type="button" aria-pressed={mapView === "floor"} onClick={() => setMapView("floor")} disabled={!selectedBuilding.floors.length} className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45 ${mapView === "floor" ? "bg-accent-cta text-accent-cta-ink shadow-cta" : "text-ink-muted hover:bg-hover"}`}>
+              <button type="button" aria-pressed={mapView === "floor"} onClick={() => setMapView("floor")} disabled={!hasRooms} className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45 ${mapView === "floor" ? "bg-accent-cta text-accent-cta-ink shadow-cta" : "text-ink-muted hover:bg-hover"}`}>
                 <Layers3 className="h-3.5 w-3.5" aria-hidden="true" />{tr(lang, "Этаж", "Floor")}
               </button>
             </div>
           </div>
 
-          {selectedBuilding.floors.length > 0 && (
+          {hasRooms && (
             <div className="flex flex-wrap items-center gap-1.5" aria-label={tr(lang, "Выбор этажа", "Choose floor")}>
               <span className="mr-1 text-[11px] font-semibold text-ink-muted">{tr(lang, "ЭТАЖ", "FLOOR")}</span>
               {floors.map((level) => (
@@ -501,30 +499,26 @@ export function CampusNavigationView() {
               onChooseBuilding={chooseBuilding}
               lang={language}
             />
-          ) : selectedBuilding.floors.length ? (
+          ) : currentFloorRooms.length > 0 || floorRoute ? (
             <FloorPlan
               building={selectedBuilding}
               floor={floor}
               rooms={currentFloorRooms}
               destinationId={destination?.id ?? ""}
-              route={navigationStarted ? route : null}
+              route={floorRoute}
               onChooseRoom={chooseDestination}
               lang={language}
             />
           ) : (
-            <div className="grid min-h-[360px] place-items-center rounded-[22px] border border-dashed border-glass-border bg-inset p-6 text-center">
-              <div className="grid max-w-sm justify-items-center gap-3">
-                <span className="grid h-14 w-14 place-items-center rounded-[18px] bg-selected text-accent-text"><Building2 className="h-7 w-7" aria-hidden="true" /></span>
-                <h3 className="text-[17px] font-bold text-ink">{tr(lang, "Объект кампуса", "Campus location")}</h3>
-                <p className="text-[13px] leading-relaxed text-ink-muted">{tr(lang, "Официальная карта отмечает этот объект как ориентир. Поэтажный план и помещения для него не опубликованы.", "The official campus guide marks this location as a landmark. An indoor floor plan and room directory are not published.")}</p>
-                <button type="button" className="btn-glass-pill" onClick={() => setMapView("campus")}><MapIcon className="h-4 w-4" aria-hidden="true" />{tr(lang, "Показать на карте кампуса", "Show on campus map")}</button>
-              </div>
-            </div>
+            <StateBlock
+              variant="empty"
+              message={tr(lang, "Для этого этажа нет подтверждённых номеров аудиторий.", "There are no verified room numbers for this floor.")}
+            />
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
             <p className="text-[11px] text-ink-muted">
-              {tr(lang, "Схема условная. Часть номеров демонстрационная.", "Schematic map. Some room numbers are for demonstration.")}
+              {tr(lang, "Расположение на схеме приблизительное.", "Positions on the map are approximate.")}
             </p>
             <a href={GUIDE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-focus">
               {tr(lang, "Гид кампуса МГТУ", "BMSTU campus guide")}<ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -535,10 +529,12 @@ export function CampusNavigationView() {
         <GlassPanel as="aside" className="grid content-start gap-4" aria-label={tr(lang, "Настройка маршрута", "Route planner")}>
           <div className="grid gap-1">
             <h2 className="text-[17px] font-bold text-ink">{tr(lang, "Маршрут по корпусу", "Route inside the building")}</h2>
-            <p className="text-[12px] text-ink-muted">{tr(lang, "Выберите начало и аудиторию назначения.", "Choose a starting point and destination room.")}</p>
+            {hasRooms && (
+              <p className="text-[12px] text-ink-muted">{tr(lang, "Выберите начало и аудиторию назначения.", "Choose a starting point and destination room.")}</p>
+            )}
           </div>
 
-          {selectedBuilding.floors.length > 0 ? (
+          {hasRooms ? (
             <>
               <div className="grid gap-2">
                 <label htmlFor="route-origin" className="text-[12px] font-semibold text-ink-secondary">{tr(lang, "Откуда", "From")}</label>
@@ -604,14 +600,13 @@ export function CampusNavigationView() {
               )}
 
               <div className="rounded-[13px] border border-status-warning-border/50 bg-status-warning-bg/30 p-3 text-[10px] leading-relaxed text-ink-muted">
-                <strong className="font-semibold text-status-warning">{tr(lang, "Демонстрационные данные. ", "Demonstration data. ")}</strong>
-                {tr(lang, "Схемы и расстояния созданы для макета. Перед навигацией на месте сверьтесь с указателями корпуса.", "Layouts and distances are schematic. Follow on-site signs when navigating in the building.")}
+                {tr(lang, "Маршрут и расстояния приблизительные. В корпусе сверяйтесь с указателями.", "The route and distances are approximate. Follow the signs inside the building.")}
               </div>
             </>
           ) : (
             <div className="grid gap-3 rounded-[16px] border border-hairline bg-inset p-4">
               <p className="text-[13px] font-semibold text-ink">{tr(lang, "Внутренний маршрут недоступен", "Indoor routing is unavailable")}</p>
-              <p className="text-[12px] leading-relaxed text-ink-muted">{tr(lang, "Для этой точки в открытых материалах нет поэтажного плана. Выберите учебный корпус, чтобы построить маршрут по этажам.", "No indoor floor plan is published for this location. Choose an academic building to plan a floor-by-floor route.")}</p>
+              <p className="text-[12px] leading-relaxed text-ink-muted">{tr(lang, "Для этого корпуса нет подтверждённых номеров аудиторий.", "There are no verified room numbers for this building.")}</p>
               <button type="button" onClick={() => setMapView("campus")} className="btn-glass-pill w-full justify-center"><MapPin className="h-4 w-4" aria-hidden="true" />{tr(lang, "Выбрать другой корпус", "Choose another building")}</button>
             </div>
           )}
