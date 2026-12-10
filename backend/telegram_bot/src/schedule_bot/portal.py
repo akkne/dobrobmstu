@@ -173,6 +173,18 @@ class Portal:
             key=lambda item: (item.startsAt, item.id),
         )
 
+    async def can_read_change(self, identity: Identity, lesson: str, revision: int) -> bool:
+        try:
+            lesson = TypeAdapter(GroupId).validate_python(lesson)
+        except ValidationError as error:
+            raise PortalError(404, "denied") from error
+        return await self.request(
+            "GET",
+            self.planner + f"/lessons/{lesson}/changes/{revision}",
+            TypeAdapter(bool),
+            identity.headers,
+        )
+
     async def ask(self, identity: Identity, group: str, question: str, language: Language) -> str:
         answer = await self.request(
             "POST",

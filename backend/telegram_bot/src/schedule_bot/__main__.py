@@ -15,6 +15,7 @@ from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 from .commands import Commands
 from .delivery import consume
 from .events import Events
+from .lesson_changes import consume_changes
 from .messages import MOSCOW, QUESTION_PROMPT
 from .portal import Portal
 from .schedule_events import publish_schedule
@@ -55,6 +56,7 @@ class Settings:
     notifications: str
     digest_time: time
     bootstrap_servers: str
+    scheduling_events: bool
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -81,6 +83,7 @@ class Settings:
             origin("NOTIFICATIONS_ORIGIN", "http://notifications:8080"),
             time.fromisoformat(raw_time),
             bootstrap,
+            os.getenv("TELEGRAM_SCHEDULING_EVENTS", "false").lower() == "true",
         )
 
 
@@ -159,7 +162,7 @@ async def run(settings: Settings) -> None:
         portal = Portal(session, settings.sso, settings.planner, settings.ai, settings.service_key)
         telegram = Telegram(session, settings.token, settings.api_base)
         events = Events(producer)
-        workers = (
+        workers = [
             tasks.create_task(
                 poll_commands(telegram, Commands(portal, telegram, clock, settings.web_url))
             ),
@@ -169,7 +172,13 @@ async def run(settings: Settings) -> None:
                     consumer, producer, portal, telegram, session, settings.notifications, clock
                 )
             ),
-        )
+        ]
+        if settings.scheduling_events:
+            workers.append(
+                tasks.create_task(
+                    consume_changes(settings.bootstrap_servers, portal, events, clock)
+                )
+            )
         await stop.wait()
         for worker in workers:
             worker.cancel()

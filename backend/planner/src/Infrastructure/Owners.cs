@@ -120,6 +120,13 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         catch (PlannerError e) when (e.Status == 400) { throw PlannerError.Unavailable(); }
     }
 
+    public async Task<bool> CanReadLessonChangeAsync(string lesson, long revision, CancellationToken ct)
+    {
+        var path = $"/internal/v1/telegram/lessons/{Uri.EscapeDataString(lesson)}/changes/{revision}";
+        var answer = await ReadAsync("Scheduling", path, ct);
+        return answer is JsonValue json && json.TryGetValue<bool>(out var visible) ? visible : throw PlannerError.Unavailable();
+    }
+
     public async Task CheckLinksAsync(JsonObject fields, CancellationToken ct)
     {
         if (fields["offeringId"] is not null)

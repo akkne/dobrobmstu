@@ -14,6 +14,8 @@ public static class Routes
         var api = app.MapGroup("/api/v1");
         api.MapGet("/groups/{id}/schedule", ReadGroupAsync);
         app.MapGet("/internal/v1/telegram/groups/{id}/schedule", ReadGroupAsync);
+        app.MapGet("/internal/v1/telegram/lessons/{id}/changes/{revision:long}", async (string id, long revision, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+            await reads.IsVisibleChangeAsync(await owners.IdentifyAsync(ct), Ids.Check(id), revision, ct));
         api.MapGet("/rooms", async (HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
         {
             (await owners.IdentifyAsync(ct)).RequireTeacher(true);

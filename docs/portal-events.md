@@ -15,6 +15,8 @@
 | AI Context Service · `ai_context` | Потребитель Kafka, собственная PostgreSQL и Elasticsearch | Собирает историю и доступные для поиска представления из трёх источников. В PostgreSQL хранит версии, факты и происхождение данных, в Elasticsearch — производный поисковый индекс. Этого состава достаточно и для чтения, и для переиндексации |
 | AI Call Service | Клиент внутреннего API контекста | Принимает вопрос в рамках сессии, выбирает операцию чтения и формирует ответ с источниками. Доступ к данным проверяет сервер |
 
+Academic Directory публикует факт изменения оценки на UUID владельца в `notifications.events.v1` из транзакционного outbox. Telegram читает переносы и отмены из `scheduling.events.v1`, определяет адресатов среди связанных аккаунтов и сверяет текущую версию и доступ к занятию в Personal Planner перед постановкой задачи и отправкой. [Контракт Telegram](../backend/telegram_bot/docs/api-schema.md#доставка)
+
 ```mermaid
 flowchart LR
     D["Academic Directory<br/>PostgreSQL + Redis"] --> K[Kafka]

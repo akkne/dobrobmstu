@@ -165,6 +165,15 @@ services:
       context-search:
         condition: service_started
 
+  telegram-bot:
+    environment:
+      TELEGRAM_SCHEDULING_EVENTS: "true"
+    depends_on:
+      academic-topics:
+        condition: service_completed_successfully
+      planner:
+        condition: service_started
+
   api-gateway:
     environment:
       ReverseProxy__Routes__portal-groups__ClusterId: academic-directory

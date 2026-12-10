@@ -9,6 +9,8 @@ from aiohttp import web
 
 from schedule_bot.commands import Commands
 from schedule_bot.delivery import Job, deliver
+from schedule_bot.events import Events
+from schedule_bot.lesson_changes import LessonChange, relay_change
 from schedule_bot.messages import MOSCOW
 from schedule_bot.portal import Portal
 from schedule_bot.telegram import Telegram
@@ -33,8 +35,12 @@ class Fixture:
     async def upstream(self, request: web.Request) -> web.Response:
         path = request.path.rsplit("/", 1)[-1]
         self.calls.append(path)
-        key = f"Bearer {KEY}" if path in {"redeem", "resolve"} else f"Telegram {TOKEN}"
+        key = (
+            f"Bearer {KEY}" if path in {"redeem", "resolve", "recipients"} else f"Telegram {TOKEN}"
+        )
         assert request.headers["Authorization"] == key
+        if path == "recipients":
+            return web.json_response([str(ACCOUNT)])
         if path == "redeem":
             assert await request.json() == {"token": "ticket", "chatId": CHAT, "language": "en"}
             self.linked = True
@@ -52,6 +58,9 @@ class Fixture:
                     "accessToken": TOKEN,
                 }
             )
+        if path == "2":
+            assert request.path == "/internal/v1/telegram/lessons/l1/changes/2"
+            return web.json_response(not self.changed)
         if path == "groups":
             return web.json_response({"userId": str(ACCOUNT), "groups": self.groups})
         if path == "questions":
@@ -211,4 +220,51 @@ async def test_delivery_recognizes_revocation_and_rereads_scheduled_lesson(unuse
         assert fixture.sent[0]["text"] == "🔔 12:05–13:05  Quantum mechanics · 124"
         fixture.changed = True
         assert await deliver(job, portal, telegram, lambda: NOW) == ("obsolete", 0)
+        assert len(fixture.sent) == 1
+
+
+async def test_schedule_change_requires_access_to_latest_version(unused_tcp_port):
+    import json
+
+    class Producer:
+        def __init__(self):
+            self.events = []
+
+        async def send_and_wait(self, topic, *, key, value):
+            assert topic == "notifications.events.v1"
+            self.events.append(json.loads(value))
+
+    fixture = Fixture()
+    fixture.linked = True
+    change = LessonChange.model_validate(
+        {
+            "eventId": str(ACCOUNT),
+            "type": "LessonRescheduled",
+            "schemaVersion": 1,
+            "source": "scheduling",
+            "entityType": "lesson",
+            "entityId": "l1",
+            "entityVersion": 2,
+            "data": {
+                "groupIds": ["physics"],
+                "startsAt": "2026-12-11T12:05:00+03:00",
+                "previousStartsAt": "2026-12-11T10:05:00+03:00",
+            },
+        }
+    )
+    producer = Producer()
+    async with setup(fixture, unused_tcp_port) as (telegram, portal):
+        await relay_change(change, portal, Events(producer), NOW)
+        assert len(producer.events) == 1
+        event = producer.events[0]
+        assert event["recipientId"] == str(ACCOUNT)
+        assert event["sourceRef"] == "scheduling:change:l1:2"
+        assert event["text"] == "Class time or room changed · 11.12 10:05 → 11.12 12:05 MSK"
+        job = Job.model_validate({**event, "id": str(ACCOUNT), "attempt": str(ACCOUNT)})
+        assert await deliver(job, portal, telegram, lambda: NOW) == ("sent", 0)
+
+        fixture.changed = True
+        assert await deliver(job, portal, telegram, lambda: NOW) == ("obsolete", 0)
+        await relay_change(change, portal, Events(producer), NOW)
+        assert len(producer.events) == 1
         assert len(fixture.sent) == 1

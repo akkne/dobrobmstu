@@ -10,6 +10,7 @@ import aiohttp
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
+from .lesson_changes import CHANGE_SOURCE
 from .messages import MOSCOW, day_start, lesson_line, local, split_text, timetable
 from .portal import Identity, Portal, PortalError
 from .schedule_events import SOURCE_PREFIX
@@ -41,6 +42,15 @@ async def delivery_text(job: Job, portal: Portal, user: Identity) -> str | None:
             job.text,
             "A grade changed. Open the portal for details.",
         )
+    if job.type == "scheduleChange" and source.startswith(CHANGE_SOURCE):
+        try:
+            lesson_id, version = source.removeprefix(CHANGE_SOURCE).split(":")
+            rev = int(version)
+            if not 0 < rev < 2**63:
+                return None
+        except ValueError:
+            return None
+        return job.text if await portal.can_read_change(user, lesson_id, rev) else None
     if not job.group:
         return job.text
     if not source.startswith(SOURCE_PREFIX):
