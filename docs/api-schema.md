@@ -105,3 +105,5 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 Подбор, прямая бронь и календарь доступны через /api/v1/classroom-reservations. [HTTP-контракт](../backend/classroom_reservation/docs/api-schema.md)
 
 Помощник поддерживает поиск по подключённой подборке НТБ с действующей сессией без группы. Источники книг добавляют вид `book` и HTTPS-ссылку карточки. [Контракт помощника](../backend/ai_call_service/docs/api-schema.md).
+
+AI Call предоставляет `POST /api/v1/assistant/planner/events` и `POST /api/v1/assistant/planner/proposals` для действующей SSO-сессии. Событие записывается сразу по явной отправке. Предложение подтверждается штатным маршрутом Personal Planner. Календарь LKS в живом режиме читает `/api/v1/me/calendar` у того же владельца. [Контракт AI Call](../backend/ai_call_service/docs/api-schema.md) · [Контракт Personal Planner](../backend/planner/docs/api-schema.md).

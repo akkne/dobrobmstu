@@ -76,5 +76,6 @@
 | [Видео с камеры через WebTransport](0071-camera-video-over-quic.md) | 2026-12-10 |
 | [Каталог литературы в AI Context](0074-ai-library-catalog.md) | 2026-12-10 |
 | [AI Call читает контекст по действующей SSO-сессии](0075-ai-call-current-context.md) | 2026-12-10 |
+| [Естественный язык для личного планирования](0076-ai-personal-planning.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
