@@ -142,15 +142,49 @@ test.describe("Burmalstu LKS Portal E2E", () => {
   test("task creation, completion toggle, and AI workload plan apply/remove", async ({ page }) => {
     await page.goto("/study");
 
+    const tasks = page.getByRole("region", { name: "Задачи", exact: true });
+    const workload = page.getByRole("region", { name: "Распределение нагрузки", exact: true });
+    await expect(tasks.getByRole("button", { name: "Предстоит 3" })).toHaveAttribute("aria-pressed", "true");
+    await expect(tasks.getByRole("checkbox", { name: "Скачать расписание" })).toHaveCount(0);
+    await tasks.getByRole("button", { name: "Выполнено 1", exact: true }).click();
+    await expect(tasks.getByRole("checkbox", { name: "Скачать расписание" })).toBeChecked();
+
     await page.getByRole("button", { name: /Добавить задачу/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
+    await expect(dialog.getByText("Заполните обязательные поля.")).toBeVisible();
+    const deadline = await dialog.getByLabel("Срок сдачи").inputValue();
     await dialog.getByLabel(/Название/).fill("Лаба по архитектуре");
     await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
 
-    await expect(page.getByText("Лаба по архитектуре").first()).toBeVisible();
+    const added = tasks.getByRole("checkbox", { name: "Лаба по архитектуре" });
+    await expect(added).not.toBeChecked();
+    await expect(tasks.locator("time").first()).toHaveAttribute("datetime", deadline);
+    await expect(workload.getByText("Выполнено 1 из 5")).toBeVisible();
+    await added.press("Space");
+    await expect(tasks.getByRole("button", { name: "Предстоит 3" })).toBeFocused();
+    await expect(workload.getByText("Выполнено 2 из 5")).toBeVisible();
+    await expect(added).toHaveCount(0);
 
-    await page.goto("/planner");
+    await page.getByRole("button", { name: "Переключить язык" }).click();
+    const tasksEn = page.getByRole("region", { name: "Tasks", exact: true });
+    await tasksEn.getByRole("button", { name: "Completed 2", exact: true }).click();
+    await expect(tasksEn.getByRole("list")).toHaveCount(1);
+    const completed = tasksEn.getByRole("checkbox", { name: "Лаба по архитектуре" });
+    await expect(completed).toBeChecked();
+    await completed.press("Space");
+    await tasksEn.getByRole("button", { name: "Upcoming 4", exact: true }).click();
+    await tasksEn.getByRole("button", { name: /Edit task.*Лаба по архитектуре/ }).click();
+    await expect(dialog.getByLabel("Title")).toHaveValue("Лаба по архитектуре");
+    await dialog.getByLabel("Title").clear();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Fill in the required fields.")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: "Open planner" }).click();
+    await expect(page).toHaveURL(/\/planner$/);
+    await page.getByRole("button", { name: "Switch interface language" }).click();
     await page.getByRole("button", { name: /Добавить в календарь/ }).click();
     const preview = page.getByRole("dialog");
     await expect(preview).toBeVisible();
