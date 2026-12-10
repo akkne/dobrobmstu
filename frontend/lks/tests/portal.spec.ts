@@ -368,6 +368,25 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     await expect(page.getByText("Добрый день! Вопрос по практике.").last()).toBeVisible();
   });
 
+  test("room details are available from the campus map in both languages", async ({ page }) => {
+    await page.goto("/rooms");
+
+    const views = [
+      { lang: "ru", details: "Карточка", map: "Карта кампуса", open: "Открыть карточку", list: "Список" },
+      { lang: "en", details: "Details", map: "Campus map", open: "Open room details", list: "List" },
+    ] as const;
+
+    for (const { lang, details, map, open, list } of views) {
+      await switchLanguage(page, lang);
+      await expect(page.getByRole("heading", { name: "637к", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: details, exact: true })).toHaveCount(0);
+
+      await page.getByRole("button", { name: map, exact: true }).click();
+      await expect(page.getByRole("link", { name: open, exact: true })).toHaveAttribute("href", "/room/637k");
+      await page.getByRole("button", { name: list, exact: true }).click();
+    }
+  });
+
   test("university widgets QR, teacher room booking and admin approval", async ({ page }) => {
     await page.goto("/university");
     await page.getByRole("button", { name: /QR-коды/ }).click();
