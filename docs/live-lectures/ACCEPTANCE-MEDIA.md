@@ -5,10 +5,10 @@
 Поднимите [стенд конференции](RUN.md). Для проверки нужны тестовый администратор SSO и Chromium. Из корня репозитория выполните следующие команды. В LIVE_TEST_ADMIN_EMAIL и LIVE_TEST_ADMIN_PASSWORD передайте реквизиты локального тестового администратора.
 
 ```bash
-export COMPOSE_FILE=compose.yaml:compose.live.yaml:compose.media.yaml
+export COMPOSE_FILE=infra/compose/compose.yaml:infra/compose/compose.live.yaml:infra/compose/compose.media.yaml
 certdir=$(mktemp -d)
-docker compose cp live-edge:/data/caddy/certificates/local/localhost/localhost.crt "$certdir/edge.crt"
-docker compose cp live-edge:/data/caddy/pki/authorities/local/root.crt "$certdir/ca.crt"
+docker compose --project-directory . cp live-edge:/data/caddy/certificates/local/localhost/localhost.crt "$certdir/edge.crt"
+docker compose --project-directory . cp live-edge:/data/caddy/pki/authorities/local/root.crt "$certdir/ca.crt"
 export LIVE_TEST_EDGE_CERT="$certdir/edge.crt"
 cd frontend/calling
 npm ci

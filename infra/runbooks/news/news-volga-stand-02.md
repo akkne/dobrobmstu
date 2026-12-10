@@ -48,12 +48,12 @@ PORTAL_PAGES_PORT=8008
 
 ## 3. Порядок запуска
 
-Пример для действующего проекта с `compose.yaml` и `compose.ai.yaml`. Замените список `base_files` фактическим списком. Если используется академический профиль, сохраните `compose.academic.yaml` и прежние overrides. Не добавляйте профили, которых нет на работающем сервере.
+Пример для действующего проекта с `infra/compose/compose.yaml` и `infra/compose/compose.ai.yaml`. Замените список `base_files` фактическим списком. Если используется академический профиль, сохраните `infra/compose/compose.academic.yaml` и прежние overrides. Не добавляйте профили, которых нет на работающем сервере.
 
 ```bash
-base_files=(-f "$release_dir/compose.yaml" -f "$release_dir/compose.ai.yaml")
+base_files=(-f "$release_dir/infra/compose/compose.yaml" -f "$release_dir/infra/compose/compose.ai.yaml")
 dc=(docker compose --project-directory "$release_dir" --env-file "$env_file" -p "$project"
-    "${base_files[@]}" -f "$release_dir/compose.news.yaml" -f "$release_dir/compose.portal-pages.yaml")
+    "${base_files[@]}" -f "$release_dir/infra/compose/compose.news.yaml" -f "$release_dir/infra/compose/compose.portal-pages.yaml")
 "${dc[@]}" config --quiet
 "${dc[@]}" config --format json | jq -r '
   .services["news-service"].environment.NEWS_PORTAL_ORIGIN,
@@ -83,7 +83,7 @@ COMPOSE_PARALLEL_LIMIT=1 "${dc[@]}" build news-service news-minio news-minio-ini
 2. Проверьте через HTTPS `GET /health/news/ready`, `GET /api/v1/news?limit=6`, открытие лендинга, CTA личного кабинета и вход редактора. С разрешённой тестовой учётной записью проверьте сохранение черновика, загрузку небольшого файла и Range через внешний ingress.
 3. Сравните ID действующих контейнеров и томов с исходным списком. Кроме Gateway, ID ранее работающих сервисов в этой процедуре должны совпасть.
 
-При откате верните прежнюю маршрутизацию входного прокси. Для восстановления Gateway используйте исходный Compose-набор и последний локальный override, содержащий `services.api-gateway.image` со значением `previous_gateway`. Запускайте в исходном проекте с `up -d --no-build --no-deps --pull never api-gateway`. Затем остановите только `portal-edge`, `portal-pages` и `news-service`. Тома News сохраните. [Резервное копирование и восстановление данных](../backend/news/docs/README.md#резервное-копирование-и-откат).
+При откате верните прежнюю маршрутизацию входного прокси. Для восстановления Gateway используйте исходный Compose-набор и последний локальный override, содержащий `services.api-gateway.image` со значением `previous_gateway`. Запускайте в исходном проекте с `up -d --no-build --no-deps --pull never api-gateway`. Затем остановите только `portal-edge`, `portal-pages` и `news-service`. Тома News сохраните. [Резервное копирование и восстановление данных](../../../backend/news/docs/README.md#резервное-копирование-и-откат).
 
 ## Проверенная совместимость
 
@@ -94,7 +94,7 @@ COMPOSE_PARALLEL_LIMIT=1 "${dc[@]}" build news-service news-minio news-minio-ini
 | Classroom, Messenger и News в обеих очередностях | Сохранены маршруты и граф Messenger. Прежний `!override` снимал зависимости Notifications и Messenger, если News стоял последним |
 | Операционные настройки PR №25 | Смоделированы на актуальной базе. `POSTGRES_IMAGE` применяется к News, SSO и AI DB при наличии правки №25. Сохраняются `unless-stopped` и `restart: "no"` для одноразовых задач. Сам PR №25 открыт с конфликтами к `main`. Откладывайте его применение до актуализации и отдельной приёмки |
 
-Используйте AI Context из `compose.academic.yaml`. Исторический [PR №46](https://github.com/akkne/dobrobmstu/pull/46) добавляет одноимённый сервис с другим хранилищем и контрактом. Его overlay в эту процедуру не входит. Совместимость проверяет конфигурацию Compose, запуск существующего Ollama с GPU и полный совместный нагрузочный прогон остаются проверками на сервере. Наличие образов определяйте по фактически работающим контейнерам. Не подставляйте общий тег PostgreSQL или digest Ollama из другого окружения в рамках выкладки News.
+Используйте AI Context из `infra/compose/compose.academic.yaml`. Исторический [PR №46](https://github.com/akkne/dobrobmstu/pull/46) добавляет одноимённый сервис с другим хранилищем и контрактом. Его overlay в эту процедуру не входит. Совместимость проверяет конфигурацию Compose, запуск существующего Ollama с GPU и полный совместный нагрузочный прогон остаются проверками на сервере. Наличие образов определяйте по фактически работающим контейнерам. Не подставляйте общий тег PostgreSQL или digest Ollama из другого окружения в рамках выкладки News.
 
 ## Ресурсы
 

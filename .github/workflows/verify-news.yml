@@ -1,0 +1,64 @@
+name: Verify News portal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: infra/compose/compose.yaml:infra/compose/compose.news.yaml:infra/compose/compose.portal-pages.yaml
+      COMPOSE_PROJECT_NAME: news-ci
+      NEXT_TELEMETRY_DISABLED: "1"
+      SSO_DB_PASSWORD: ci-only-sso
+      NEWS_DB_PASSWORD: ci-only-news
+      NEWS_MINIO_ROOT_USER: ci-news-admin
+      NEWS_MINIO_ROOT_PASSWORD: ci-only-minio
+      NEWS_S3_ACCESS_KEY: ci-news-service
+      NEWS_S3_SECRET_KEY: ci-only-objects
+      NEWS_PORTAL_ORIGIN: http://localhost:8008
+      NEWS_BROWSER_ORIGIN: http://localhost:8008
+      NEWS_TEST_ADMIN_EMAIL: editor@example.test
+      NEWS_TEST_ADMIN_PASSWORD: ci-only-editor-password
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check frontend and install Chromium
+        run: |
+          npm ci --prefix frontend
+          npm --prefix frontend run lint --workspace @potok/portal
+          npm --prefix frontend run typecheck --workspace @potok/portal
+          node frontend/node_modules/@playwright/test/cli.js install chromium
+      - name: Build and start the production stacks
+        run: |
+          docker compose --project-directory . config --quiet
+          base_dependencies=$(docker compose --project-directory . -f infra/compose/compose.yaml config --format json | jq -cS '.services["api-gateway"].depends_on')
+          test "$base_dependencies" = "$(docker compose --project-directory . config --format json | jq -cS '.services["api-gateway"].depends_on')"
+          docker compose --project-directory . up -d --build --wait --wait-timeout 150 news-service
+          docker compose --project-directory . up -d --build --no-deps api-gateway portal-pages
+          docker compose --project-directory . up -d --no-deps portal-edge
+          curl --retry 6 --retry-all-errors --fail http://localhost:8008/health/news/ready
+          docker compose --project-directory . run --rm --no-deps \
+            -e SSO_ADMIN_EMAIL="$NEWS_TEST_ADMIN_EMAIL" \
+            -e SSO_ADMIN_PASSWORD="$NEWS_TEST_ADMIN_PASSWORD" sso create-admin
+      - name: Check the public and editorial browser flows
+        run: tests/news/run.sh
+      - name: Check upload limits and storage after restart
+        run: |
+          state="$RUNNER_TEMP/news.json"
+          python3 tests/news/recovery.py setup "$state"
+          docker compose --project-directory . restart news-service news-db news-redis news-minio
+          curl --retry 10 --retry-delay 1 --retry-all-errors --fail http://localhost:8008/health/news/ready
+          python3 tests/news/recovery.py read "$state"
+          python3 tests/news/recovery.py cleanup "$state"
+      - name: Show container state
+        if: failure()
+        run: docker compose --project-directory . ps --all

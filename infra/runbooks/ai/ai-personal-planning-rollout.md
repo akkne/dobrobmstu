@@ -8,7 +8,7 @@
 
 ```bash
 set -euo pipefail
-ai=(docker compose -f compose.yaml -f compose.ai.yaml -f compose.academic.yaml -f compose.ai-context.yaml)
+ai=(docker compose --project-directory . -f infra/compose/compose.yaml -f infra/compose/compose.ai.yaml -f infra/compose/compose.academic.yaml -f infra/compose/compose.ai-context.yaml)
 gateway=${AI_GATEWAY_URL:-http://127.0.0.1:8000}
 "${ai[@]}" config --quiet
 
@@ -61,7 +61,7 @@ planner_ready
 check_portal
 ```
 
-При тайм-ауте завершите обновление до запуска миграции. Проверьте `docker compose ps` и логи соответствующей зависимости с текущим набором Compose-файлов. Статус процессов дополняет проверка реальным тестовым запросом к календарю `GET /api/v1/me/calendar?from=...&to=...` через Gateway. Ответ должен содержать ожидаемую запись и статусы `available` для Scheduling и Directory.
+При тайм-ауте завершите обновление до запуска миграции. Проверьте `"${ai[@]}" ps` и логи соответствующей зависимости. Статус процессов дополняет проверка реальным тестовым запросом к календарю `GET /api/v1/me/calendar?from=...&to=...` через Gateway. Ответ должен содержать ожидаемую запись и статусы `available` для Scheduling и Directory.
 
 ## Резервная копия Planner
 
@@ -105,7 +105,7 @@ Planner применяет миграцию `20261210120000_EventReceipts` пр�
 
 В портале `/planner` добавьте событие «Завтра с 18:00 до 19:30 тренировка». Откройте календарь по ссылке из результата и перезагрузите страницу. Запросите план, подтвердите часть блоков и проверьте запись задач и интервалов. При конфликте получите новое предложение. Проверьте RU/EN и светлую и тёмную темы. Используйте [отдельные запросы приёмки Qwen](#приёмка-на-rtx-3060) вместе с итоговым отчётом.
 
-Workflow AI Context acceptance поднимает настоящий Gateway, SSO, AI Call, Planner, Scheduling, Directory и PostgreSQL с тестовой фикстурой Ollama. Проверка с действующей Ollama на RTX 3060 проводится отдельно.
+Запустите [Verify AI Context](../../../.github/workflows/verify-ai-context.yml) с параметром `personal_planning=true`. Workflow поднимает настоящий Gateway, SSO, AI Call, Planner, Scheduling, Directory и PostgreSQL с тестовой фикстурой Ollama. Проверка с действующей Ollama на RTX 3060 проводится отдельно.
 
 ## Откат и проверка
 

@@ -59,7 +59,9 @@
 | [Документация метрик бэкенда](0053-backend-metrics.md) | 2026-12-10 |
 | [Доставка учебных уведомлений](0054-notification-delivery.md) | 2026-12-10 |
 | [Автослияние PR без ожидания CI](0055-immediate-pr-merge.md) | 2026-12-10 |
+| [Ручной запуск проверок GitHub Actions](0089-manual-ci-checks.md) | 2026-12-10 |
 | [Интерфейс личного кабинета в `frontend/lks/` и фасад `portal_service`](0056-lks-portal-frontend-and-backend.md) | 2026-12-10 |
+| [Удаление автономного макета личного кабинета](0087-retire-legacy-portal-mockup.md) | 2026-12-10 |
 | [Проверка учебных фактов у владельца при чтении AI Context](0057-context-owner-read.md) | 2026-12-10 |
 | [Контроллер лекций и чат на Go](../live-lectures/0058-lecture-services-go.md) | 2026-12-10 |
 | [Квитанции команд Messenger](0059-messenger-command-receipts.md) | 2026-12-10 |
@@ -91,7 +93,9 @@
 | [Перезапуск Docker Compose и общий образ PostgreSQL](0081-compose-restart-policy.md) | 2026-12-09 |
 | [Закрытое хранилище вложений News](0082-news-media.md) | 2026-12-10 |
 | [Внутреннее чтение AI Context, первоначальный прототип](0083-ai-context-http-reader.md) | 2026-12-10 |
+| [Размещение документации и файлов инфраструктуры](0084-documentation-and-infra-layout.md) | 2026-12-10 |
 | [Тёмная палитра и название главной страницы портала](0085-portal-dark-palette.md) | 2026-12-10 |
 | [Плитки участников и видео в комнате звонка](0086-call-stage-tiles.md) | 2026-12-10 |
+| [Серая палитра тёмной темы ЛКС](0088-lks-gray-palette.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

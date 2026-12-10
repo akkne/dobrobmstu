@@ -4,14 +4,14 @@ News на .NET 10 хранит публикации и задачи удален
 
 [HTTP API](api-schema.md) · [Схема базы](database-schema.md) · [Наблюдаемость](metrics.md) · [Тесты](../tests/README.md)
 
-[Регламент развёртывания на volga-stand-02](../../../infra/news-volga-stand-02.md).
+[Регламент развёртывания на volga-stand-02](../../../infra/runbooks/news/news-volga-stand-02.md).
 
 Для включения в существующий проект Compose заполните настройки `NEWS_*` из `.env.example`. `NEWS_PORTAL_ORIGIN` должен совпадать с внешним HTTPS origin портала, включая порт, если он присутствует. Пароли root и сервисной учётной записи MinIO должны отличаться. Адрес SSO по умолчанию использует общий сервис `sso` из базового Compose.
 
 ```bash
-export COMPOSE_FILE=compose.yaml:compose.news.yaml
-docker compose up -d --build --wait news-service
-docker compose up -d --build --no-deps api-gateway
+export COMPOSE_FILE=infra/compose/compose.yaml:infra/compose/compose.news.yaml
+docker compose --project-directory . up -d --build --wait news-service
+docker compose --project-directory . up -d --build --no-deps api-gateway
 curl --fail http://127.0.0.1:8000/health/news/ready
 curl --fail http://127.0.0.1:8000/api/v1/news?limit=6
 ```

@@ -2,7 +2,7 @@
 
 .NET 10 принимает учебные события из Kafka, сохраняет их в собственной PostgreSQL и по настройкам адресата публикует задания Telegram и мобильных push. Лента портала доступна и при отключённом боте.
 
-Подготовьте `.env` по [примеру](../../../.env.example). Для отдельного пароля PostgreSQL задайте NOTIFICATIONS_DB_PASSWORD, по умолчанию локальный стенд использует SSO_DB_PASSWORD. Запустите `docker compose up -d --build notifications api-gateway`. Для прямого запуска настройте ConnectionStrings__Notifications, Kafka__BootstrapServers и SSO_ORIGIN. Миграции применяются при старте.
+Подготовьте `.env` по [примеру](../../../.env.example). Для отдельного пароля PostgreSQL задайте NOTIFICATIONS_DB_PASSWORD, по умолчанию локальный стенд использует SSO_DB_PASSWORD. Запустите `docker compose --project-directory . -f infra/compose/compose.yaml up -d --build notifications api-gateway`. Для прямого запуска настройте ConnectionStrings__Notifications, Kafka__BootstrapServers и SSO_ORIGIN. Миграции применяются при старте.
 
 ```bash
 dotnet restore backend/notifications/Notifications.slnx

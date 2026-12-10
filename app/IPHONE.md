@@ -7,7 +7,7 @@
 3. Подключите Mac и iPhone к одной Wi-Fi-сети. Настройте публикацию порта Gateway на адресе Wi‑Fi-интерфейса Mac. Скопируйте этот адрес из настроек сети.
 
    ```sh
-   GATEWAY_BIND_IP=192.168.1.10 docker compose up -d api-gateway
+   GATEWAY_BIND_IP=192.168.1.10 docker compose --project-directory . -f infra/compose/compose.yaml up -d api-gateway
    ```
 
    Команда использует переменную локальной интеграционной конфигурации. Для стандартного Compose задайте нужный адрес в оверлее порта Gateway. Замените IP на адрес Mac, а порт в следующих командах — на `GATEWAY_PORT` из локального `.env`. В Safari на iPhone откройте `http://192.168.1.10:8001/health/ready`. Ожидается ответ `{"status":"ready"}`. Для этого режима используйте тестовые аккаунты в доверенной локальной сети.

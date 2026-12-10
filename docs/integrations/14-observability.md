@@ -74,4 +74,4 @@
 
 ### Runbook 5: Зависание воркеров / перезапуск после сбоя БД
 1. Проверить `/health/ready` и статус пула соединений PostgreSQL.
-2. Задачи со старым `LockedUntil < now()` автоматически разблокируются в течение 60 сек; при необходимости экстренного перезапуска достаточно пересоздать контейнер `integrations` (`docker compose up -d --build integrations`), целостность данных сохраняется благодаря транзакционности `PaginationCheckpointJson` и `Outbox`.
+2. Задачи со старым `LockedUntil < now()` автоматически разблокируются в течение 60 сек; при необходимости экстренного перезапуска достаточно пересоздать контейнер `integrations` (`docker compose --project-directory . -f infra/compose/compose.yaml up -d --build integrations`), целостность данных сохраняется благодаря транзакционности `PaginationCheckpointJson` и `Outbox`.

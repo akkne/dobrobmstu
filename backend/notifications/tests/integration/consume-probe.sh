@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Запускайте на своём тестовом Compose-проекте с работающим notifications.
+# Запускайте из корня репозитория на тестовом Compose-проекте с работающим notifications.
+export COMPOSE_FILE=${COMPOSE_FILE:-infra/compose/compose.yaml}
 topic=notifications.probe
 group=notifications-probe
 kafka_cli() {
-  docker compose exec -T kafka "/opt/kafka/bin/$1.sh" --bootstrap-server kafka:9092 "${@:2}"
+  docker compose --project-directory . exec -T kafka "/opt/kafka/bin/$1.sh" --bootstrap-server kafka:9092 "${@:2}"
 }
 
 partition_end() {
@@ -32,5 +33,5 @@ for attempt in {1..20}; do
   sleep 1
 done
 
-docker compose logs --tail 30 notifications >&2
+docker compose --project-directory . logs --tail 30 notifications >&2
 exit 1
