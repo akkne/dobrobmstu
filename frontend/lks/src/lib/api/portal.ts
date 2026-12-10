@@ -71,20 +71,6 @@ const NewsApiSchema = z.object({
   ])),
 });
 
-const GradesApiSchema = z.object({
-  items: z.array(
-    z.object({
-      gradeId: z.string(),
-      offeringId: z.string(),
-      subject: z.string(),
-      assessmentId: z.string(),
-      value: z.string(),
-      scale: z.string(),
-      assessedAt: z.string(),
-    }),
-  ),
-});
-
 export function apiLessonToUi(item: z.infer<typeof ApiLessonSchema>): Lesson {
   return {
     id: item.id,
@@ -271,8 +257,4 @@ export async function cancelBookingRequestApi(
 
 export async function fetchCampusNews(lang: Language) {
   return apiJson("/api/v1/news", NewsApiSchema, { lang });
-}
-
-export async function fetchStudentGrades(lang: Language) {
-  return apiJson("/api/v1/academic/me/grades", GradesApiSchema, { lang });
 }

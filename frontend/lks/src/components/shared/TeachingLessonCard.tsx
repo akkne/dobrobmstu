@@ -2,6 +2,7 @@
 
 import { Video } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { LessonGradebook } from "@/components/gradebook/LessonGradebook";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { PortalApiError } from "@/lib/api/client";
 import { createLessonConference, saveLessonMaterials, type LessonMaterials, type TeachingLesson } from "@/lib/api/teaching";
@@ -38,6 +39,8 @@ export function TeachingLessonCard({ lesson, lang, onRefresh }: { lesson: Teachi
   const [materials, setMaterials] = useState(lesson.materials);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [error, setError] = useState<{ operation: Operation; code: string } | null>(null);
+  const [showGradebook, setShowGradebook] = useState(false);
+  const gradebookId = useId();
   const [saved, setSaved] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
@@ -132,6 +135,14 @@ export function TeachingLessonCard({ lesson, lang, onRefresh }: { lesson: Teachi
           </fieldset>
         </form>
       </details>
+      <div className="grid justify-items-start gap-3 border-t border-hairline pt-2">
+        <GlassPill aria-expanded={showGradebook} aria-controls={gradebookId} onClick={() => setShowGradebook(value => !value)}>
+          {tr(lang, "Оценки за пару", "Class grades")}
+        </GlassPill>
+        <div id={gradebookId} className="w-full" hidden={!showGradebook}>
+          {showGradebook && <LessonGradebook lessonId={lesson.id} lang={lang} canDelete={false} />}
+        </div>
+      </div>
       {error && <div className="grid justify-items-start gap-1">
         <p role="alert" className="text-sm text-danger">{failureMessage(lang, error.operation, error.code)}</p>
         {["revision_conflict", "not_found", "forbidden"].includes(error.code) && (

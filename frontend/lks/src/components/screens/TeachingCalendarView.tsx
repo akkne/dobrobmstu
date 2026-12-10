@@ -100,7 +100,7 @@ export function TeachingCalendarView() {
               return <section key={date} className="grid gap-2 border-t border-hairline pt-3">
                 <h3 className="text-sm font-semibold">{dateLabel(date, lang)}</h3>
                 {items.length ? items.map(item => (
-                  <TeachingLessonCard key={item.id} lesson={item} lang={lang} onRefresh={refresh} />
+                  <TeachingLessonCard key={`${account}:${item.id}`} lesson={item} lang={lang} onRefresh={refresh} />
                 )) : <p className="text-sm text-ink-muted">{tr(lang, "Занятий нет", "No classes")}</p>}
               </section>;
             })}

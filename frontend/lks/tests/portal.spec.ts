@@ -342,15 +342,11 @@ test.describe("Burmalstu LKS Portal E2E", () => {
 
     await page.goto("/grades");
     await expect(page.getByRole("heading", { name: "Успеваемость", level: 1 })).toBeVisible();
-    await expect(page.getByText("Средний балл (GPA)")).toBeVisible();
-    await page.getByRole("button", { name: /Экзамены/ }).click();
-    await page.getByRole("searchbox", { name: "Поиск по предметам" }).fill("Абвгдежз");
-    await expect(page.getByText("Дисциплины не найдены")).toBeVisible();
-    await page.getByRole("searchbox", { name: "Поиск по предметам" }).clear();
-    await page.getByRole("button", { name: /Все семестры/ }).click();
+    await expect(page.getByText("Войдите, чтобы посмотреть свои оценки.")).toBeVisible();
+    await expect(page.getByText("Средний балл (GPA)")).toHaveCount(0);
     await switchLanguage(page, "en");
     await expect(page.getByRole("heading", { name: "Academic progress", level: 1 })).toBeVisible();
-    await expect(page.getByText("Grade point average")).toBeVisible();
+    await expect(page.getByText("Sign in to see your grades.")).toBeVisible();
 
     await switchLanguage(page, "ru");
     await page.goto("/news");
