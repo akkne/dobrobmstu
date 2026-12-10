@@ -478,7 +478,7 @@ export function CalendarView() {
                         </span>
                         <b
                           className={`tabular-num grid h-7 w-7 place-items-center rounded-full text-[14px] ${
-                            isToday ? "bg-accent-cta text-white" : "text-ink"
+                            isToday ? "bg-accent-cta text-accent-cta-ink" : "text-ink"
                           }`}
                         >
                           {dayNum(colDay)}

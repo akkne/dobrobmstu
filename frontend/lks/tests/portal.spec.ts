@@ -41,20 +41,46 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     expect(errors).toEqual([]);
   });
 
-  test("switches RU/EN language and Light/Dark themes across navigation", async ({ page }) => {
+  test("uses the selected theme and the translated home name across the portal", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
+    const html = page.locator("html");
+    const nav = page.getByRole("navigation", { name: /Основная навигация|Main navigation/ });
     await expect(page.getByRole("heading", { name: /Привет/ })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Главная", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Burmalstu, Главная" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Переключить язык|Switch interface language/i }).click();
+    await page.getByRole("button", { name: /Переключить тему/i }).click();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(4, 7, 12)");
+
+    await page.getByRole("button", { name: "Поиск по порталу", exact: true }).click();
+    const search = page.getByRole("dialog", { name: "Поиск по порталу" });
+    await search.getByRole("searchbox", { name: "Название занятия или раздела" }).fill("Главная");
+    await expect(search.getByRole("button", { name: "Главная", exact: true })).toBeVisible();
+    await expect(page.locator(".bg-scrim")).toHaveCSS("background-color", "rgba(3, 7, 13, 0.72)");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: /Переключить язык/i }).click();
+    await expect(html).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { name: /Hi,/ })).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Burmalstu, Home" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Toggle color theme|Переключить тему/i }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-    await page.getByRole("link", { name: "Study" }).click();
-    await expect(page).toHaveURL(/\/study$/);
+    await nav.getByRole("link", { name: "Study", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
+    const addTask = page.getByRole("button", { name: "Add task" });
+    await expect(addTask).toHaveCSS("background-color", "rgb(180, 215, 233)");
+    await expect(addTask).toHaveCSS("color", "rgb(16, 29, 40)");
+
+    await page.getByRole("button", { name: "Search portal", exact: true }).click();
+    const englishSearch = page.getByRole("dialog", { name: "Search portal" });
+    await englishSearch.getByRole("searchbox", { name: "Class or section name" }).fill("Home");
+    await englishSearch.getByRole("button", { name: "Home", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /Hi,/ })).toBeVisible();
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(html).toHaveAttribute("lang", "en");
   });
 
   test("overview puts compact deadlines and the day calendar in the first row", async ({ page, isMobile }) => {
