@@ -41,6 +41,24 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
         return new { items = rows.Take(limit), nextCursor = rows.Count > limit ? (skip + limit).ToString() : null };
     }
 
+    public async Task<object> RoomScheduleAsync(string roomId, Interval time, int skip, int limit, CancellationToken ct)
+    {
+        if (!await db.Rooms.AnyAsync(x => x.Id == roomId, ct)) throw Fault.Hidden();
+        var lessons = db.Lessons.AsNoTracking().Where(x => x.Status == "scheduled" &&
+            x.RoomId == roomId && x.StartsAt < time.End && time.Start < x.EndsAt)
+            .Select(x => new { Kind = "lesson", x.StartsAt, x.EndsAt });
+        var reservations = db.Requests.AsNoTracking().Where(x => x.Kind == "booking" && x.Status == "approved" &&
+            x.RoomId == roomId && x.StartsAt < time.End && time.Start < x.EndsAt)
+            .Select(x => new { Kind = "reservation", x.StartsAt, x.EndsAt });
+        var rows = await lessons.Concat(reservations).OrderBy(x => x.StartsAt).ThenBy(x => x.EndsAt)
+            .ThenBy(x => x.Kind).Skip(skip).Take(limit + 1).ToListAsync(ct);
+        return new
+        {
+            items = rows.Take(limit).Select(x => new RoomOccupancy(x.Kind, x.StartsAt, x.EndsAt)),
+            nextCursor = rows.Count > limit ? (skip + limit).ToString() : null
+        };
+    }
+
     public async Task<RequestView> RequestAsync(Actor actor, Guid id, CancellationToken ct)
     {
         var row = await db.Requests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (x.AuthorId == actor.Id || actor.IsAdmin), ct);
