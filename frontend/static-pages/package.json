@@ -8,15 +8,20 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit"
   },
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@potok/news-admin": "*",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-markdown": "10.1.0"
+    "react-markdown": "10.1.0",
+    "remark-parse": "11.0.0",
+    "unified": "11.0.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
