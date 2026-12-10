@@ -23,6 +23,19 @@ public static class Routes
             var equipment = http.Query["equipment"].SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)).ToArray();
             return await reads.RoomsAsync(Time(http, 1), Integer(http, "capacity", 0), equipment, skip, limit, ct);
         });
+        var reservations = app.MapGroup("/internal/v1/classroom-reservations");
+        reservations.MapPost("/", async (ReservationInput input, HttpContext http, IOwners owners, ICommands store, RequestCommands commands, CancellationToken ct) =>
+        {
+            var actor = await owners.IdentifyAsync(ct);
+            actor.RequireTeacher(true);
+            return await RunAsync(http, actor, store, input, () => commands.ReserveAsync(actor, input, ct), ct);
+        });
+        reservations.MapGet("/rooms/{id}/schedule", async (string id, HttpRequest http, ScheduleReads reads, IOwners owners, CancellationToken ct) =>
+        {
+            (await owners.IdentifyAsync(ct)).RequireTeacher(true);
+            var (skip, limit) = Page(http);
+            return await reads.RoomScheduleAsync(Ids.Check(id), Time(http, 1), skip, limit, ct);
+        });
         api.MapPut("/admin/scheduling/rooms/{id}", async (string id, HttpContext http, IOwners owners, ICommands store, Placements placements, CancellationToken ct) =>
         {
             var actor = await owners.IdentifyAsync(ct);

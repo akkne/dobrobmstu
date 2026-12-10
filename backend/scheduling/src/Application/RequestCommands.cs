@@ -36,6 +36,31 @@ public sealed class RequestCommands(SchedulingDb db, Placements placements, Even
         return CommandResult.Ok(RequestView.From(request), 201);
     }
 
+    public async Task<CommandResult> ReserveAsync(Actor actor, ReservationInput input, CancellationToken ct)
+    {
+        var time = Interval.Create(Interval.Parse(input.StartsAt), Interval.Parse(input.EndsAt));
+        var room = await placements.RefreshRoomAsync(Ids.Check(input.RoomId), ct);
+        var now = clock.GetUtcNow();
+        if (time.Start <= now) throw Fault.Invalid();
+        if (await placements.IsOccupiedAsync(room.Id, time, null, ct)) throw Fault.Busy();
+
+        var reservation = new RoomRequest
+        {
+            Id = Guid.NewGuid(),
+            AuthorId = actor.Id,
+            Kind = "booking",
+            RoomId = room.Id,
+            StartsAt = time.Start,
+            EndsAt = time.End,
+            Status = "approved",
+            DecidedBy = actor.Id,
+            DecidedAt = now
+        };
+        db.Requests.Add(reservation);
+        events.RequestChanged("BookingApproved", reservation);
+        return CommandResult.Ok(RequestView.From(reservation), 201);
+    }
+
     public async Task<CommandResult> DecideAsync(Actor actor, Guid id, DecisionInput input, CancellationToken ct)
     {
         if (input.Decision is not ("approve" or "reject") || input.Reason?.Length > 500) throw Fault.Invalid();

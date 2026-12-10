@@ -99,3 +99,7 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 ## Интеграции календарей
 
 Маршруты `/api/v1/integrations/*` используют действующую сессию SSO и доступны через API Gateway при запущенном сервисе интеграций. Свой контракт имеют OAuth callback и webhook провайдера. [Маршруты и модель доступа](../backend/integrations/docs/api-schema.md)
+
+### Classroom Reservation
+
+Подбор, прямая бронь и календарь доступны через /api/v1/classroom-reservations. [HTTP-контракт](../backend/classroom_reservation/docs/api-schema.md)

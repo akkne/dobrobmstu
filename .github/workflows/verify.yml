@@ -92,10 +92,16 @@ jobs:
             dotnet build "$solution" --no-restore
             dotnet test "$solution" --no-build
           done
-      - name: Verify the three Kafka streams end to end
+      - name: Check Classroom Reservation
+        run: |
+          project=backend/classroom_reservation/src/ClassroomReservation.csproj
+          dotnet restore "$project"
+          dotnet format "$project" --no-restore --verify-no-changes
+          dotnet build "$project" --no-restore
+      - name: Verify academic delivery and classroom reservation end to end
         run: |
           docker compose config --quiet
-          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context
+          docker compose up -d --build api-gateway academic-directory scheduling planner ai-context classroom-reservation
           docker compose run --rm --no-deps -T -e SSO_ADMIN_EMAIL -e SSO_ADMIN_PASSWORD sso create-admin
           python3 tests/academic_delivery.py http://localhost:8000 "http://$(docker compose port ai-context 8080)"
           python3 tests/academic/kafka_replay.py

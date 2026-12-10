@@ -43,3 +43,7 @@
 ## Запланированные маршруты
 
 Для News назначение и статус внешнего раздела указаны в [реестре API](../../../docs/api-schema.md).
+
+## Classroom Reservation
+
+Gateway направляет /api/v1/classroom-reservations и вложенные пути в кластер classroom-reservation. Сервис подключается через compose.classroom.yaml или compose.academic.yaml. [Публичный контракт](../../classroom_reservation/docs/api-schema.md)

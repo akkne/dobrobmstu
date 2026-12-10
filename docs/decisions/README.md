@@ -72,8 +72,9 @@
 | [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
 | [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
 | [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
+| [Бронирование аудиторий через Scheduling](0070-classroom-reservation.md) | 2026-12-10 |
 | [Мобильный клиент burmalstu](0069-burmalstu-mobile.md) | 2026-12-10 |
-| [Мобильная доставка событий Notifications](0070-mobile-push-delivery.md) | 2026-12-10 |
 | [Роль старосты и данные профиля](0071-representative-and-profile-details.md) | 2026-12-10 |
+| [Мобильная доставка событий Notifications](0072-mobile-push-delivery.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.
