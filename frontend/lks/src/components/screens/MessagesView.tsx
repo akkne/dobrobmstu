@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Download, Paperclip, Search, Send, X } from "lucide-react";
+import { ArrowLeft, Download, Paperclip, Search, Send, X } from "lucide-react";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { PrimaryPill, RoundButton } from "@/components/ui/Buttons";
 import { InteractiveCard } from "@/components/ui/InteractiveCard";
@@ -32,6 +32,7 @@ export function MessagesView() {
   const searchParams = useSearchParams();
   const urlContactId = searchParams.get("id");
   const [pickedForUrl, setPickedForUrl] = useState<{ base: string | null; id: string } | null>(null);
+  const [mobileView, setMobileView] = useState<"thread" | "list">("thread");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
@@ -118,12 +119,108 @@ export function MessagesView() {
         rim
         tilt={false}
         accent="amber"
-        className="overview-reveal grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] overflow-hidden min-h-[540px] md:h-[calc(100dvh-215px)]"
+        className="overview-reveal grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] overflow-hidden h-[calc(100dvh-210px)] min-h-[380px] md:h-[calc(100dvh-215px)]"
       >
+        <aside className={`${!activeContact || mobileView === "list" ? "flex" : "hidden md:flex"} md:order-2 flex-col min-w-0 min-h-0 md:border-l border-hairline`}>
+          <div className="shrink-0 p-3 border-b border-hairline">
+            <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
+              <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
+              <label className="sr-only" htmlFor="burmalstu-chat-search">
+                {tr(lang, "Поиск по чатам", "Search chats")}
+              </label>
+              <input
+                id="burmalstu-chat-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tr(lang, "Поиск", "Search")}
+                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-hairline">
+            {filteredContacts.length === 0 ? (
+              <div className="p-3">
+                <StateBlock
+                  variant="empty"
+                  message={tr(lang, "Диалоги не найдены", "No conversations found")}
+                />
+              </div>
+            ) : (
+              filteredContacts.map((contact) => {
+                const selected = contact.id === activeContact?.id;
+                const lastMsg = contact.messages[contact.messages.length - 1];
+                const previewText = lastMsg
+                  ? lastMsg.preview || word(lang, lastMsg.text)
+                  : word(lang, contact.preview);
+                const lastTime = lastMsg?.time ?? word(lang, contact.time);
+
+                return (
+                  <button
+                    key={contact.id}
+                    type="button"
+                    aria-current={selected ? "true" : undefined}
+                    onClick={() => {
+                      setPickedForUrl({ base: urlContactId, id: contact.id });
+                      setSelectedContactId(contact.id);
+                      setMobileView("thread");
+                    }}
+                    className={`relative flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                      selected
+                        ? "bg-selected"
+                        : contact.unread
+                          ? "bg-selected/35 hover:bg-hover"
+                          : "hover:bg-hover"
+                    }`}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId="messages-active-bar"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        aria-hidden="true"
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
+                      />
+                    )}
+                    <UserAvatar name={word(lang, contact.initials)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="truncate text-[14px] font-semibold text-ink">
+                          {word(lang, contact.name)}
+                        </strong>
+                        <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">
+                          {lastTime}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <p className="truncate text-[12px] text-ink-muted">{previewText}</p>
+                        {contact.unread && (
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full bg-accent"
+                            aria-label={tr(lang, "Непрочитано", "Unread")}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
         {activeContact ? (
-          <div className="flex flex-col min-w-0 min-h-0">
-            <header className="shrink-0 flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-              <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`${mobileView === "thread" ? "flex" : "hidden md:flex"} md:order-1 flex-col min-w-0 min-h-0`}>
+            <header className="shrink-0 flex items-center justify-between gap-3 border-b border-hairline px-3 sm:px-4 py-3">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                <RoundButton
+                  ghost
+                  className="md:hidden shrink-0"
+                  aria-label={tr(lang, "К списку диалогов", "Back to conversations")}
+                  onClick={() => setMobileView("list")}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </RoundButton>
                 <UserAvatar name={word(lang, activeContact.initials)} />
                 <div className="min-w-0">
                   <h2 className="truncate text-[15px] font-semibold text-ink">
@@ -242,7 +339,12 @@ export function MessagesView() {
                   placeholder={tr(lang, "Написать сообщение...", "Write a message...")}
                   className="glass-inset min-w-0 flex-1 rounded-full px-4 py-2 text-[14px] text-ink"
                 />
-                <PrimaryPill type="submit" disabled={sending || (!draft.trim() && !attachment)}>
+                <PrimaryPill
+                  type="submit"
+                  disabled={sending || (!draft.trim() && !attachment)}
+                  aria-label={tr(lang, "Отправить", "Send")}
+                  className="!px-3 sm:!px-5 shrink-0"
+                >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">{tr(lang, "Отправить", "Send")}</span>
                 </PrimaryPill>
@@ -250,97 +352,10 @@ export function MessagesView() {
             </footer>
           </div>
         ) : (
-          <div className="p-6 text-[13px] text-ink-muted">
-            {tr(lang, "Выберите диалог справа", "Select a conversation on the right")}
+          <div className={`${mobileView === "thread" ? "block" : "hidden md:block"} md:order-1 p-6 text-[13px] text-ink-muted`}>
+            {tr(lang, "Выберите диалог", "Select a conversation")}
           </div>
         )}
-
-        <aside className="flex flex-col min-w-0 min-h-0 border-t md:border-t-0 md:border-l border-hairline">
-          <div className="shrink-0 p-3 border-b border-hairline">
-            <div className="glass-inset flex items-center gap-2 rounded-full px-3 py-1.5">
-              <Search className="h-4 w-4 text-ink-muted shrink-0" aria-hidden="true" />
-              <label className="sr-only" htmlFor="burmalstu-chat-search">
-                {tr(lang, "Поиск по чатам", "Search chats")}
-              </label>
-              <input
-                id="burmalstu-chat-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={tr(lang, "Поиск", "Search")}
-                className="w-full min-w-0 rounded-md bg-transparent text-[13px] text-ink outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto max-h-[300px] md:max-h-none divide-y divide-hairline">
-            {filteredContacts.length === 0 ? (
-              <div className="p-3">
-                <StateBlock
-                  variant="empty"
-                  message={tr(lang, "Диалоги не найдены", "No conversations found")}
-                />
-              </div>
-            ) : (
-              filteredContacts.map((contact) => {
-                const selected = contact.id === activeContact?.id;
-                const lastMsg = contact.messages[contact.messages.length - 1];
-                const previewText = lastMsg
-                  ? lastMsg.preview || word(lang, lastMsg.text)
-                  : word(lang, contact.preview);
-                const lastTime = lastMsg?.time ?? word(lang, contact.time);
-
-                return (
-                  <button
-                    key={contact.id}
-                    type="button"
-                    aria-current={selected ? "true" : undefined}
-                    onClick={() => {
-                      setPickedForUrl({ base: urlContactId, id: contact.id });
-                      setSelectedContactId(contact.id);
-                    }}
-                    className={`relative flex min-w-0 w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors cursor-pointer ${
-                      selected
-                        ? "bg-selected"
-                        : contact.unread
-                          ? "bg-selected/35 hover:bg-hover"
-                          : "hover:bg-hover"
-                    }`}
-                  >
-                    {selected && (
-                      <motion.span
-                        layoutId="messages-active-bar"
-                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                        aria-hidden="true"
-                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
-                      />
-                    )}
-                    <UserAvatar name={word(lang, contact.initials)} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="truncate text-[14px] font-semibold text-ink">
-                          {word(lang, contact.name)}
-                        </strong>
-                        <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">
-                          {lastTime}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 mt-0.5">
-                        <p className="truncate text-[12px] text-ink-muted">{previewText}</p>
-                        {contact.unread && (
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full bg-accent"
-                            aria-label={tr(lang, "Непрочитано", "Unread")}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </aside>
       </InteractiveCard>
     </div>
   );

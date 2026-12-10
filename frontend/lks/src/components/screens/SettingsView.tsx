@@ -159,23 +159,23 @@ export function SettingsView() {
             <span>{tr(lang, "Окно планирования нагрузки", "Workload planning window")}</span>
           </h2>
           <form onSubmit={handleSavePlanner} className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="grid gap-1 text-[13px] text-ink-secondary">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
                 {tr(lang, "Начало", "Start")}
                 <input
                   type="time"
                   value={planStart}
                   onChange={(e) => setPlanStart(e.target.value)}
-                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
+                  className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
                 />
               </label>
-              <label className="grid gap-1 text-[13px] text-ink-secondary">
+              <label className="grid min-w-0 gap-1 text-[13px] text-ink-secondary">
                 {tr(lang, "Конец", "End")}
                 <input
                   type="time"
                   value={planEnd}
                   onChange={(e) => setPlanEnd(e.target.value)}
-                  className="glass-inset rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
+                  className="glass-inset w-full min-w-0 rounded-[9px] px-2.5 py-2 text-[14px] text-ink tabular-nums"
                 />
               </label>
             </div>
@@ -184,7 +184,7 @@ export function SettingsView() {
                 type="checkbox"
                 checked={planWeekends}
                 onChange={(e) => setPlanWeekends(e.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
+                className="h-4 w-4 accent-accent"
               />
               <span>{tr(lang, "Учитывать выходные дни", "Include weekends")}</span>
             </label>

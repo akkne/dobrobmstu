@@ -40,8 +40,8 @@ export const bookingKindLabels = {
   transfer: ["Перенос", "Transfer"],
 } satisfies Labels;
 
-export const fieldClass = "glass-inset min-h-10 rounded-xl px-3 py-2 text-sm text-ink";
-export const panelClass = "glass-panel grid content-start gap-4 rounded-[22px] p-4 sm:p-5";
+export const fieldClass = "glass-inset min-h-10 w-full max-w-full min-w-0 rounded-xl px-3 py-2 text-sm text-ink";
+export const panelClass = "glass-panel grid min-w-0 content-start gap-4 rounded-[22px] p-4 sm:p-5";
 export const headingClass = "text-lg font-semibold tracking-tight text-ink";
 
 export function label(lang: Language, names: Labels, key: string): string {

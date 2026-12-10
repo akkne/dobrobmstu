@@ -34,9 +34,9 @@ export function LiveCampusNavigationView({ lang, checking }: { lang: Language; c
       )}
       {selected && (
         <>
-          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold min-w-0">
             {tr(lang, "Кампус", "Campus")}
-            <select className="glass-inset min-h-11 rounded-xl px-3 focus-visible:outline-2 focus-visible:outline-focus"
+            <select className="glass-inset min-h-11 max-w-full min-w-0 rounded-xl px-3 focus-visible:outline-2 focus-visible:outline-focus"
               value={selected.id} onChange={(event) => setCampusId(event.target.value)}>
               {available.map((campus) => <option key={campus.id} value={campus.id}>{campus.name[lang]}</option>)}
             </select>
@@ -137,19 +137,21 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
   };
 
   return (
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(215px,1fr)_minmax(420px,2.4fr)_minmax(225px,1fr)]">
-      <RoutingSearch campus={campus} buildingId={buildingId} lang={lang} onBuilding={showBuilding}
-        onPlace={showPlace} onRefresh={onRefresh} />
-      <GlassPanel className="grid min-w-0 content-start gap-3">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)] xl:grid-cols-[minmax(215px,1fr)_minmax(420px,2.4fr)_minmax(225px,1fr)]">
+      <div className="order-2 lg:order-1 min-w-0">
+        <RoutingSearch campus={campus} buildingId={buildingId} lang={lang} onBuilding={showBuilding}
+          onPlace={showPlace} onRefresh={onRefresh} />
+      </div>
+      <GlassPanel className="order-1 lg:order-2 grid min-w-0 content-start gap-3">
         <h2 className="text-lg font-semibold text-ink">{building?.name[lang] ?? campus.name[lang]}</h2>
         {building?.address && <p className="text-sm text-ink-secondary">{building.address[lang]}</p>}
         {building && !building.hasRoutes && <p className="text-sm text-ink-muted">
           {tr(lang, "Проверенные маршруты для этого корпуса пока не опубликованы.", "Verified routes for this building have not been published yet.")}
         </p>}
         {building && building.floors.length > 0 && (
-          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold min-w-0">
             {tr(lang, "План", "Map")}
-            <select value={floorId} className="glass-inset min-h-11 rounded-xl px-3 focus-visible:outline-2 focus-visible:outline-focus"
+            <select value={floorId} className="glass-inset min-h-11 max-w-full min-w-0 rounded-xl px-3 focus-visible:outline-2 focus-visible:outline-focus"
               onChange={(event) => { setPlace(undefined); setFloorId(event.target.value); }}>
               <option value="">{tr(lang, "Обзор кампуса", "Campus overview")}</option>
               {building.floors.map((item) => <option key={item.id} value={item.id}>{item.label[lang]}</option>)}
@@ -181,10 +183,12 @@ function CampusWorkspace({ campus, lang, onRefresh }: { campus: RoutingOverview;
           </div>
         )}
       </GlassPanel>
-      <RoutingDirections lang={lang} from={from} to={to} directions={directions} stepFree={stepFree}
-        onStepFree={(checked) => { clearPath(); setStepFree(checked); }}
-        onSwap={() => { clearPath(); setFrom(to); setTo(from); }}
-        onCalculate={() => void calculate()} onNext={next} onRefresh={onRefresh} />
+      <div className="order-3 lg:col-span-2 xl:col-span-1 min-w-0">
+        <RoutingDirections lang={lang} from={from} to={to} directions={directions} stepFree={stepFree}
+          onStepFree={(checked) => { clearPath(); setStepFree(checked); }}
+          onSwap={() => { clearPath(); setFrom(to); setTo(from); }}
+          onCalculate={() => void calculate()} onNext={next} onRefresh={onRefresh} />
+      </div>
     </div>
   );
 }
