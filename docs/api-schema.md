@@ -103,3 +103,5 @@ JSON в UTF-8, поля lowerCamelCase. Идентификаторы и текс
 ### Classroom Reservation
 
 Подбор, прямая бронь и календарь доступны через /api/v1/classroom-reservations. [HTTP-контракт](../backend/classroom_reservation/docs/api-schema.md)
+
+Помощник поддерживает поиск по подключённой подборке НТБ с действующей сессией без группы. Источники книг добавляют вид `book` и HTTPS-ссылку карточки. [Контракт помощника](../backend/ai_call_service/docs/api-schema.md).
