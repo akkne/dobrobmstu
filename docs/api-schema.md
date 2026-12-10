@@ -18,7 +18,7 @@
 | [Routing](../backend/routing/docs/api-schema.md) | `/routing/campuses` для каталога, карт, поиска помещений и расчёта пути через Gateway и SSO | — |
 | [Personal Planner](../backend/planner/docs/api-schema.md) | Задачи, общие задания и личный прогресс, события, блоки, предложения, предпочтения, напоминания, недельная сводка `/planner/workload` и календарь `/me/calendar` | Интеграции внешних календарей |
 | [News](../backend/news/docs/api-schema.md) | Публичная лента `/news`, CRUD `/admin/news` и вложения через Gateway с overlay News | — |
-| [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
+| [Messenger](../backend/messenger/docs/api-schema.md) | Создание диалогов, отправка и история под `/messenger/conversations`. Список сообщает, доступно ли создание, а история поддерживает чтение последних сообщений. После 202 результат доступен инициатору по `GET /messenger/commands/{id}` | — |
 | [Состояние портала](../backend/api_gateway/docs/api-schema.md#состояние-портала) | Трафик, готовность и агрегаты активности под `/admin/operations`. Навигационные события под `/portal-activity` | Gateway и SSO |
 | [Журнал успеваемости](../backend/academic_directory/docs/api-schema.md#журнал-пары) | `/academic/me/grades`, `/academic/gradebook/lessons/*` | Личная ведомость привязана к аккаунту SSO. Запись баллов доступна преподавателю пары с назначением, администратор имеет полный доступ |
 | [Пары для журнала](../backend/scheduling/docs/api-schema.md#пары-для-журнала-успеваемости) | `GET /admin/scheduling/lessons` | Роль admin |
