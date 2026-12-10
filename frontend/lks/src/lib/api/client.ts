@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiErrorEnvelopeSchema, type Language, type SsoUser } from "@/lib/schemas/portal";
 
-const SSO_STORAGE_KEY = "potok.sso.v1";
+const SSO_STORAGE_KEY = "burmalstu.sso.v1";
 
 interface StoredTokens {
   access: string | null;
@@ -50,6 +50,7 @@ export function saveStoredTokens(tokens: StoredTokens): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem("lecture-sso");
+    window.sessionStorage.removeItem("potok.sso.v1");
     if (tokens.refresh) {
       window.sessionStorage.setItem(SSO_STORAGE_KEY, JSON.stringify(tokens));
     } else {
@@ -84,6 +85,9 @@ async function refreshSession(refreshToken: string, lang: Language): Promise<boo
       return false;
     }
     const json: unknown = await res.json();
+    if (readStoredTokens().refresh !== refreshToken) {
+      return false;
+    }
     if (
       json &&
       typeof json === "object" &&
@@ -209,6 +213,7 @@ export async function apiVoid(
     body?: unknown;
     lang: Language;
     idempotencyKey?: string;
+    signal?: AbortSignal;
   },
 ): Promise<void> {
   const res = await apiFetch(path, options);

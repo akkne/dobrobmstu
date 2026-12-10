@@ -107,7 +107,7 @@ func (o operation) save() (Result, error) {
 	if title == "" || utf8.RuneCountInString(title) > 160 {
 		return Result{}, fail(400, "invalid_input")
 	}
-	prepare := o.c.Operation == "prepare"
+	prepare := o.c.Operation == PrepareRoom
 	r, err := o.room()
 	fresh := errors.Is(err, pgx.ErrNoRows)
 	if fresh {
@@ -204,7 +204,7 @@ func (o operation) general() (Result, error) {
 			return Result{}, err
 		}
 	}
-	if o.c.Operation == "rotate" {
+	if o.c.Operation == RotateInvitation {
 		if r.version != o.c.ExpectedVersion {
 			return Result{}, fail(409, "invite_changed")
 		}

@@ -2,12 +2,16 @@
 
 import React from "react";
 import Link from "next/link";
-import { ChevronRight, Notebook, Plus } from "lucide-react";
+import { CheckCircle2, ChevronRight, Notebook, Plus } from "lucide-react";
 import { motion } from "framer-motion";
 import { MeetingNoticeBanner } from "@/components/shared/MeetingNoticeBanner";
 import { TaskRow } from "@/components/shared/TaskRow";
-import { GlassPanel } from "@/components/ui/GlassPanel";
+import { TelegramLinkButton } from "@/components/shared/TelegramLinkButton";
+import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { tr } from "@/lib/i18n/dictionaries";
 import { dateShort, formatDuration } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -21,6 +25,9 @@ export function StudyView() {
       Number(b.priority === "high") - Number(a.priority === "high"),
   );
   const completed = visibleTasks.filter((t) => t.done);
+  const completedCount = visibleTasks.length - remaining.length;
+  const completionPct =
+    visibleTasks.length > 0 ? Math.round((completedCount / visibleTasks.length) * 100) : 100;
 
   const byDeadline = new Map<string, number>();
   for (const t of remaining) {
@@ -32,57 +39,72 @@ export function StudyView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Учёба", "Study")}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <PrimaryPill onClick={() => openDialog("new-task")}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {tr(lang, "Добавить задачу", "Add task")}
-          </PrimaryPill>
-          <GlassPill onClick={() => openDialog("curriculum")}>
-            {tr(lang, "Учебная программа", "Curriculum")}
-          </GlassPill>
-          <GlassPill onClick={() => openDialog("retakes")}>
-            {tr(lang, "Пересдачи", "Retakes")}
-          </GlassPill>
-          <Link href="/notes" className="btn-glass-pill">
-            <Notebook className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Заметки", "Notes")}</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={tr(lang, "Учёба", "Study")}
+        subtitle={tr(
+          lang,
+          "Задачи, дедлайны, расчёт нагрузки и учебный план",
+          "Assignments, deadlines, workload tracking and curriculum",
+        )}
+        actions={
+          <>
+            <PrimaryPill onClick={() => openDialog("new-task")}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {tr(lang, "Добавить задачу", "Add task")}
+            </PrimaryPill>
+            <TelegramLinkButton lang={lang} />
+            <GlassPill onClick={() => openDialog("curriculum")}>
+              {tr(lang, "Учебная программа", "Curriculum")}
+            </GlassPill>
+            <GlassPill onClick={() => openDialog("retakes")}>
+              {tr(lang, "Пересдачи", "Retakes")}
+            </GlassPill>
+            <Link href="/notes" className="btn-glass-pill">
+              <Notebook className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Заметки", "Notes")}</span>
+            </Link>
+          </>
+        }
+      />
 
       <MeetingNoticeBanner />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-stretch">
         <GlassPanel className="grid content-start gap-3.5">
-          <h2 className="text-[19px] font-bold tracking-tight text-ink">
-            {tr(lang, "Предстоит", "Upcoming")}
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[19px] font-bold tracking-tight text-ink">
+              {tr(lang, "Предстоит", "Upcoming")}
+            </h2>
+            <Chip>{remaining.length}</Chip>
+          </div>
           <div className="grid divide-y divide-hairline">
             {remaining.length ? (
               remaining.map((task) => <TaskRow key={task.id} task={task} />)
             ) : (
-              <p className="py-2 text-[13px] text-ink-muted">
-                {tr(lang, "Все задачи выполнены", "All tasks are complete")}
-              </p>
+              <StateBlock
+                variant="empty"
+                icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                message={tr(lang, "Все задачи выполнены", "All tasks are complete")}
+              />
             )}
           </div>
 
           <hr className="border-0 border-t border-hairline my-1" />
 
-          <h2 className="text-[19px] font-bold tracking-tight text-ink">
-            {tr(lang, "Готово", "Completed")}
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[19px] font-bold tracking-tight text-ink">
+              {tr(lang, "Готово", "Completed")}
+            </h2>
+            <Chip neutral>{completed.length}</Chip>
+          </div>
           <div className="grid divide-y divide-hairline">
             {completed.length ? (
               completed.map((task) => <TaskRow key={task.id} task={task} />)
             ) : (
-              <p className="py-2 text-[13px] text-ink-muted">
-                {tr(lang, "Выполненных задач пока нет", "No completed tasks yet")}
-              </p>
+              <StateBlock
+                variant="empty"
+                message={tr(lang, "Выполненных задач пока нет", "No completed tasks yet")}
+              />
             )}
           </div>
         </GlassPanel>
@@ -97,13 +119,26 @@ export function StudyView() {
             </p>
           </div>
 
-          <div>
-            <div className="tabular-num text-[28px] font-bold leading-tight tracking-tight text-ink">
-              {formatDuration(totalMinutes, lang)}
+          <div className="glass-inset rounded-[16px] p-3.5 grid gap-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="tabular-num text-[26px] font-bold leading-tight tracking-tight text-ink">
+                {formatDuration(totalMinutes, lang)}
+              </div>
+              <span className="tabular-num text-[12px] font-semibold text-accent-text">
+                {completionPct}%
+              </span>
             </div>
-            <p className="text-[13px] text-ink-muted">
+            <p className="text-[12px] text-ink-muted">
               {tr(lang, "Осталось по задачам", "Remaining on tasks")}
             </p>
+            <div className="h-2 overflow-hidden rounded-full bg-selected" aria-hidden="true">
+              <motion.span
+                initial={{ width: 0 }}
+                animate={{ width: `${completionPct}%` }}
+                transition={{ type: "spring", stiffness: 260, damping: 28 }}
+                className="block h-full rounded-full bg-accent"
+              />
+            </div>
           </div>
 
           <div className="grid gap-3">
@@ -129,11 +164,11 @@ export function StudyView() {
             })}
           </div>
 
-          <p className="border-t border-hairline pt-2.5 text-[13px] text-ink-muted">
+          <p className="border-t border-hairline pt-2.5 text-[13px] text-ink-muted tabular-num">
             {tr(
               lang,
-              `Выполнено ${visibleTasks.length - remaining.length} из ${visibleTasks.length}`,
-              `Completed ${visibleTasks.length - remaining.length} of ${visibleTasks.length}`,
+              `Выполнено ${completedCount} из ${visibleTasks.length}`,
+              `Completed ${completedCount} of ${visibleTasks.length}`,
             )}
           </p>
 

@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useId, useRef, useState } from "react";
 import { errorCode, json, payload, roomPath, type Request } from "./api";
 import { parseInvite, type Invite } from "./invite";
 import { dictionary, errorText, type Words } from "./strings";
-import s from "./room.module.css";
+import { AlertIcon, CheckIcon, CopyIcon, RefreshIcon } from "../ui/icons";
 
 export function PreparedLink({
   roomId,
@@ -15,6 +16,7 @@ export function PreparedLink({
   t: Words;
 }) {
   const path = roomPath(roomId) + "/invitation";
+  const fieldId = useId();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [revision, setRevision] = useState(0);
   const [expired, setExpired] = useState(false);
@@ -47,6 +49,7 @@ export function PreparedLink({
       active.current?.abort();
     };
   }, [path, request, revision, roomId]);
+
   useEffect(() => {
     if (!invite || expired) return;
     const expires = Date.parse(invite.expiresAt);
@@ -97,28 +100,44 @@ export function PreparedLink({
       setNotice("manual");
     }
   }
+
   return (
-    <div className={s.lessonLink}>
+    <div className="grid w-full gap-2.5">
       {invite &&
         (expired ? (
-          <>
-            <p role="status">{t.linkExpired}</p>
-            <button type="button" disabled={rotating} onClick={rotate}>
-              {t.rotate}
-            </button>
-          </>
+          <div className="grid gap-2.5 rounded-[14px] border border-warning-border bg-warning-bg p-3">
+            <p role="status" className="text-[13px] font-medium text-warning">
+              {t.linkExpired}
+            </p>
+            <div>
+              <button
+                type="button"
+                disabled={rotating}
+                onClick={rotate}
+                className="btn-glass-pill !min-h-[40px] text-[13px]"
+              >
+                <RefreshIcon className="h-4 w-4 text-accent-text" />
+                <span>{t.rotate}</span>
+              </button>
+            </div>
+          </div>
         ) : (
-          <>
-            <label>
+          <div className="grid gap-2">
+            <label
+              htmlFor={fieldId}
+              className="text-[12px] font-semibold text-ink-muted"
+            >
               {t.lessonLink}
-              <input
-                ref={field}
-                readOnly
-                value={invite.url}
-                onFocus={(e) => e.currentTarget.select()}
-              />
             </label>
-            <small>
+            <input
+              id={fieldId}
+              ref={field}
+              readOnly
+              value={invite.url}
+              onFocus={(e) => e.currentTarget.select()}
+              className="mono-code min-h-[42px] w-full rounded-[12px] border border-input-border bg-inset px-3 py-2 text-[13px] text-ink"
+            />
+            <small className="tabular-num text-[12px] text-ink-muted">
               {t.expires}{" "}
               <time dateTime={invite.expiresAt}>
                 {new Date(invite.expiresAt).toLocaleString(
@@ -126,17 +145,46 @@ export function PreparedLink({
                 )}
               </time>
             </small>
-            <button type="button" onClick={copy}>
-              {t.copy}
-            </button>
-            {notice && <p role="status">{t[notice]}</p>}
-          </>
+            <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+              <button
+                type="button"
+                onClick={copy}
+                className="btn-glass-pill !min-h-[40px] text-[13px]"
+              >
+                <CopyIcon className="h-4 w-4 text-accent-text" />
+                <span>{t.copy}</span>
+              </button>
+              {notice && (
+                <p
+                  role="status"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success"
+                >
+                  <CheckIcon className="h-4 w-4 shrink-0" />
+                  <span>{t[notice]}</span>
+                </p>
+              )}
+            </div>
+          </div>
         ))}
-      {!invite && !error && <p role="status">{t.loading}</p>}
+      {!invite && !error && (
+        <p role="status" className="text-[13px] text-ink-muted">
+          {t.loading}
+        </p>
+      )}
       {error && (
-        <p role="alert">
-          {errorText(t, error)}{" "}
-          <button onClick={() => setRevision((v) => v + 1)}>{t.refresh}</button>
+        <p
+          role="alert"
+          className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-danger"
+        >
+          <AlertIcon className="h-4 w-4 shrink-0" />
+          <span>{errorText(t, error)}</span>
+          <button
+            type="button"
+            onClick={() => setRevision((v) => v + 1)}
+            className="btn-glass-pill !min-h-[36px] !px-3 text-[12px]"
+          >
+            {t.refresh}
+          </button>
         </p>
       )}
     </div>

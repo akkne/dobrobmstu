@@ -29,11 +29,11 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
   const applied = activePlaced.length > 0 && matches;
 
   return (
-    <GlassPanel as="aside" aria-labelledby="potok-plan-title" className="grid gap-3">
+    <GlassPanel as="aside" aria-labelledby="burmalstu-plan-title" className="grid gap-3">
       <div className="flex items-start gap-2.5">
         <Sparkles className="mt-0.5 h-[19px] w-[19px] shrink-0 text-accent" aria-hidden="true" />
         <div>
-          <h2 id="potok-plan-title" className="text-[19px] font-bold tracking-tight text-ink">
+          <h2 id="burmalstu-plan-title" className="text-[19px] font-bold tracking-tight text-ink">
             {tr(lang, "План от AI", "AI study plan")}
           </h2>
           <p className="text-[13px] text-ink-muted">
@@ -68,7 +68,7 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
               key={`${slot.task.id}-${slot.day}-${slot.start}-${index}`}
               type="button"
               onClick={() => openDialog("plan-task", slot.task.id)}
-              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-0.5 py-2.5 text-left transition-colors hover:bg-inset cursor-pointer"
+              className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 border-b border-hairline px-1.5 py-2.5 text-left transition-colors hover:bg-inset rounded-[10px] cursor-pointer"
             >
               <span>
                 <span className="tabular-num mb-0.5 block text-[11px] text-ink-muted">
@@ -78,7 +78,10 @@ export function PlanPanel({ hidePreferencesLink = false }: { hidePreferencesLink
                   {slot.task.title}
                 </strong>
               </span>
-              <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              <ChevronRight
+                className="h-3.5 w-3.5 text-ink-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </button>
           ))}
         </div>

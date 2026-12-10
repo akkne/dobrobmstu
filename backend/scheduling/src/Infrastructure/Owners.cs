@@ -7,18 +7,21 @@ namespace Scheduling.Infrastructure;
 
 public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor accessor) : IOwners
 {
+    private bool Telegram => accessor.HttpContext!.Request.Path.StartsWithSegments("/internal/v1/telegram");
+
     public async Task<Actor> IdentifyAsync(CancellationToken ct)
     {
-        var row = await GetAsync("sso", "/api/v1/users/me", ct);
+        var row = await GetAsync("sso", Telegram ? "/internal/v1/telegram/profile" : "/api/v1/users/me", ct);
         var role = Text(row, "role")?.ToLowerInvariant();
         if (!Guid.TryParse(Text(row, "id"), out var id) || id == Guid.Empty || role is not ("student" or "teacher" or "admin"))
             throw Fault.Down();
-        return new(id, role);
+        return new(id, Telegram && role == "admin" ? "student" : role);
     }
 
     public async Task<GroupAccess> AccessAsync(string id, CancellationToken ct)
     {
-        var row = await GetAsync("directory", $"/internal/v1/groups/{Ids.Check(id)}/access", ct);
+        var prefix = Telegram ? "/internal/v1/telegram" : "/internal/v1";
+        var row = await GetAsync("directory", $"{prefix}/groups/{Ids.Check(id)}/access", ct);
         if (!row.TryGetProperty("canRead", out var read) || read.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
             || !row.TryGetProperty("subgroupIds", out var subs) || subs.ValueKind != JsonValueKind.Array)
             throw Fault.Down();
@@ -57,7 +60,7 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         if (incoming.Headers.Authorization.Count > 1) throw Fault.Session();
         if (incoming.Headers.Authorization.Count == 1)
             request.Headers.TryAddWithoutValidation("Authorization", incoming.Headers.Authorization.ToString());
-        if (incoming.Cookies.TryGetValue("__Host-sso", out var cookie))
+        if (!Telegram && incoming.Cookies.TryGetValue("__Host-sso", out var cookie))
             request.Headers.Add("Cookie", $"__Host-sso={Uri.EscapeDataString(cookie)}");
         if (!request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")) throw Fault.Session();
         try

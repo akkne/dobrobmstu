@@ -125,6 +125,7 @@ jobs:
     env:
       LIVE_TEST_CONNECTION: postgres://postgres:ci-only@localhost:5432/postgres?sslmode=disable
       SSO_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
+      INTEGRATIONS_TEST_CONNECTION: Host=localhost;Username=postgres;Password=ci-only;Database=postgres
       SSO_DB_PASSWORD: ci-only
       AI_DB_PASSWORD: ci-only
       TELEGRAM_TEST_DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
@@ -184,6 +185,13 @@ jobs:
       - run: dotnet format backend/sso/Sso.sln --no-restore --verify-no-changes
       - run: dotnet build backend/sso/Sso.sln --no-restore
       - run: dotnet test backend/sso/Sso.sln --no-build
+      - name: Verify calendar integrations
+        run: |
+          dotnet restore backend/integrations/Integrations.slnx
+          dotnet format backend/integrations/Integrations.slnx --no-restore --verify-no-changes
+          dotnet build backend/integrations/Integrations.slnx --no-restore
+          dotnet test backend/integrations/Integrations.slnx --no-build
+          docker compose --profile integrations config --quiet
       - run: dotnet restore backend/api_gateway/ApiGateway.slnx
       - run: dotnet format backend/api_gateway/ApiGateway.slnx --no-restore --verify-no-changes
       - run: dotnet build backend/api_gateway/ApiGateway.slnx --no-restore

@@ -2,9 +2,11 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Edit3, Send, Ticket } from "lucide-react";
-import { TicketStatusChip } from "@/components/ui/Badges";
+import { Chip, TicketStatusChip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
@@ -52,18 +54,14 @@ export function TicketsView() {
 
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-          {tr(lang, "Обращения в службы", "Support tickets")}
-        </h1>
-        <p className="mt-1 text-[13px] text-ink-muted">
-          {tr(
-            lang,
-            "Заявка отправляется после проверки черновика и подтверждения",
-            "Tickets require reviewing the draft preview before final submission",
-          )}
-        </p>
-      </div>
+      <PageHeader
+        title={tr(lang, "Обращения в службы", "Support tickets")}
+        subtitle={tr(
+          lang,
+          "Заявка отправляется после проверки черновика и подтверждения",
+          "Tickets require reviewing the draft preview before final submission",
+        )}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-4 items-start">
         <GlassPanel className="grid gap-4">
@@ -156,14 +154,20 @@ export function TicketsView() {
         </GlassPanel>
 
         <GlassPanel className="grid gap-3">
-          <h2 className="text-[17px] font-semibold text-ink">
-            {tr(lang, "История обращений", "Ticket history")}
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold text-ink">
+              {tr(lang, "История обращений", "Ticket history")}
+            </h2>
+            <Chip neutral className="tabular-num">
+              {tickets.length}
+            </Chip>
+          </div>
           <div className="grid divide-y divide-hairline">
             {tickets.length === 0 ? (
-              <p className="py-3 text-[13px] text-ink-muted">
-                {tr(lang, "Обращений пока нет.", "No support tickets yet.")}
-              </p>
+              <StateBlock
+                variant="empty"
+                message={tr(lang, "Обращений пока нет.", "No support tickets yet.")}
+              />
             ) : (
               tickets.map((ticket) => (
                 <article key={ticket.id} className="grid gap-1.5 py-3">

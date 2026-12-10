@@ -3,10 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Menu, Moon, Search, Sun } from "lucide-react";
+import { ChevronDown, Menu, Moon, Search, Sun, Users } from "lucide-react";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { RoundButton } from "@/components/ui/Buttons";
-import { PotokLogo } from "@/components/ui/PotokLogo";
+import { BurmalstuLogo } from "@/components/ui/BurmalstuLogo";
 import { BRAND_NAME, SCREEN_TITLES, tr, word } from "@/lib/i18n/dictionaries";
 import { usePortal } from "@/lib/store/PortalContext";
 
@@ -33,6 +33,7 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
     dialog,
     displayName,
     profileInfo,
+    selectedGroupName,
   } = usePortal();
 
   const screenKey = resolveScreenKey(pathname, searchView);
@@ -45,10 +46,10 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href="/"
-            aria-label={tr(lang, "Поток, обзор", "Potok, overview")}
+            aria-label={tr(lang, "Burmalstu, обзор", "Burmalstu, overview")}
             className="group inline-flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em] text-ink whitespace-nowrap"
           >
-            <PotokLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
+            <BurmalstuLogo className="h-[22px] w-[26px] text-accent transition-transform duration-300 group-hover:scale-105" />
             <span>{word(lang, BRAND_NAME)}</span>
           </Link>
           <span className="hidden sm:inline-block border-l border-glass-border pl-3.5 text-[13px] font-medium text-ink-muted">
@@ -60,6 +61,20 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
       <div className="flex items-center gap-1.5 sm:gap-2">
         {!isAuth && (
           <Chip neutral>{authMode === "live" ? tr(lang, "Сеть", "Live") : tr(lang, "Демо", "Demo")}</Chip>
+        )}
+
+        {!isAuth && selectedGroupName && (
+          <button
+            type="button"
+            onClick={() => openDialog("group")}
+            aria-label={tr(lang, `Выбор потока: ${selectedGroupName}`, `Switch section: ${selectedGroupName}`)}
+            aria-haspopup="dialog"
+            aria-expanded={dialog === "group"}
+            className="hidden sm:inline-flex btn-glass-pill !min-h-[34px] !px-2.5 !text-[12px] cursor-pointer"
+          >
+            <Users className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <span className="tabular-num">{selectedGroupName}</span>
+          </button>
         )}
 
         <RoundButton
@@ -86,13 +101,21 @@ export function TopHeader({ searchView }: { searchView?: string | null }) {
 
         {!isAuth && (
           <>
-            <RoundButton
-              ghost
+            <button
+              type="button"
               onClick={() => openDialog("search")}
               aria-label={tr(lang, "Поиск по порталу", "Search portal")}
+              aria-keyshortcuts="Control+K Meta+K"
+              className="inline-flex h-[34px] w-[34px] md:w-auto md:px-3 items-center justify-center gap-2 rounded-full hover:bg-hover md:bg-glass-strong md:border md:border-glass-border md:hover:bg-selected md:hover:border-accent text-ink transition-colors cursor-pointer"
             >
-              <Search className="h-[17px] w-[17px]" aria-hidden="true" />
-            </RoundButton>
+              <Search className="h-[16px] w-[16px] shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline text-[12px] font-medium text-ink-muted">
+                {tr(lang, "Поиск", "Search")}
+              </span>
+              <kbd className="hidden lg:inline-flex items-center rounded bg-inset px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted border border-hairline">
+                ⌘K
+              </kbd>
+            </button>
 
             <RoundButton
               ghost

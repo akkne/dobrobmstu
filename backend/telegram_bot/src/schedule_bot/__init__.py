@@ -1,1 +1,1 @@
-"""Telegram notifications for the BMSTU timetable."""
+"""Telegram portal menus, Copilot and notification delivery."""

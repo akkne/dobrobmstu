@@ -50,3 +50,5 @@ docker compose config --quiet
 Вошедший пользователь выбирает «Привязать Telegram». SSO выдаёт короткоживущий диплинк с зашифрованным внутренним ID. Telegram Service принимает /start и предъявляет привязку SSO. Формат зашифрованного параметра, ключи для двух сервисов и их ротацию нужно согласовать до реализации. Access- и refresh-токены остаются в штатном потоке SSO. Unit — срок и назначение ссылки; integration — два конкурентных погашения с разными Telegram ID.
 
 [API](api-schema.md) · [Данные](database-schema.md) · [Карта бэкенда](../../../docs/backend-plan.md)
+
+Привязку личного чата и отдельные полномочия чтения Telegram включает пара `Telegram__BotName` и `Telegram__ServiceKey`. В Compose это `TELEGRAM_BOT_NAME` и `TELEGRAM_SERVICE_KEY`. [HTTP и состояние привязки](api-schema.md#привязка-telegram)

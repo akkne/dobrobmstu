@@ -6,6 +6,7 @@ MESSAGES = {
     "data_stale": ("Данные устарели. Повторите позже.", "Data is stale. Try again later."),
     "data_outside_coverage": ("Интервал не покрыт данными.", "Interval is outside data coverage."),
     "too_many_results": ("Слишком много занятий в интервале.", "Too many classes in the interval."),
+    "planner_unavailable": ("Планировщик недоступен.", "Personal Planner is unavailable."),
     "sso_unavailable": ("Сервис входа недоступен.", "Sign-in service unavailable."),
     "database_unavailable": ("Хранилище недоступно.", "Database unavailable."),
     "model_unavailable": ("Модель недоступна.", "Model unavailable."),

@@ -52,7 +52,7 @@ for (const l of labels)
     async ({ page }) => {
       let roomId = "";
       await page.addInitScript(() => {
-        sessionStorage.setItem("potok.sso.v1", JSON.stringify({
+        sessionStorage.setItem("burmalstu.sso.v1", JSON.stringify({
           access: "test-access",
           refresh: "test-refresh",
         }));

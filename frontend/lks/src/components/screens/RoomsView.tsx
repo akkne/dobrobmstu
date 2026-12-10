@@ -6,7 +6,10 @@ import { Accessibility, Building2, CalendarPlus, List, Map as MapIcon, MapPin, S
 import { Chip } from "@/components/ui/Badges";
 import { GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { StateBlock } from "@/components/ui/StateBlock";
 import { searchAvailableRooms } from "@/lib/api/portal";
 import { isRoomAvailable } from "@/lib/domain/calendar";
 import { ALTERNATIVE_LESSONS, INITIAL_LESSONS, ROOM_CATALOG, TODAY } from "@/lib/domain/demo-data";
@@ -118,37 +121,32 @@ export function RoomsView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Подбор аудиторий", "Find a room")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "Свободные слоты, оборудование и подача заявки на бронирование",
-              "Available slots, room equipment and booking requests",
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            layoutId="rooms-display-mode"
-            ariaLabel={tr(lang, "Режим отображения аудиторий", "Rooms display mode")}
-            value={displayMode}
-            onChange={setDisplayMode}
-            options={[
-              { value: "list", label: tr(lang, "Список", "List") },
-              { value: "map", label: tr(lang, "Карта кампуса", "Campus map") },
-            ]}
-          />
-          <Link href="/requests" className="btn-glass-pill">
-            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Мои заявки", "Requests")}</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={tr(lang, "Подбор аудиторий", "Find a room")}
+        subtitle={tr(
+          lang,
+          "Свободные слоты, оборудование и подача заявки на бронирование",
+          "Available slots, room equipment and booking requests",
+        )}
+        actions={
+          <>
+            <SegmentedControl
+              layoutId="rooms-display-mode"
+              ariaLabel={tr(lang, "Режим отображения аудиторий", "Rooms display mode")}
+              value={displayMode}
+              onChange={setDisplayMode}
+              options={[
+                { value: "list", label: tr(lang, "Список", "List") },
+                { value: "map", label: tr(lang, "Карта кампуса", "Campus map") },
+              ]}
+            />
+            <Link href="/requests" className="btn-glass-pill">
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Мои заявки", "Requests")}</span>
+            </Link>
+          </>
+        }
+      />
 
       <GlassPanel>
         <form onSubmit={handleFilterSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
@@ -223,18 +221,22 @@ export function RoomsView() {
       {displayMode === "list" ? (
         <div className="grid gap-3">
           {roomsWithAvailability.length === 0 ? (
-            <GlassPanel>
-              <p className="text-[14px] text-ink-muted">
-                {tr(
-                  lang,
-                  "Нет свободных аудиторий под выбранные параметры.",
-                  "No available rooms match the selected filters.",
-                )}
-              </p>
-            </GlassPanel>
+            <StateBlock
+              variant="empty"
+              message={tr(
+                lang,
+                "Нет свободных аудиторий под выбранные параметры.",
+                "No available rooms match the selected filters.",
+              )}
+            />
           ) : (
             roomsWithAvailability.map(({ room }) => (
-              <GlassPanel key={room.id} className="flex flex-wrap items-center justify-between gap-3">
+              <InteractiveCard
+                key={room.id}
+                accent="teal"
+                tilt={false}
+                className="flex flex-wrap items-center justify-between gap-3"
+              >
                 <div className="grid gap-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-[18px] font-semibold text-ink">{room.name}</h2>
@@ -286,7 +288,7 @@ export function RoomsView() {
                     </PrimaryPill>
                   )}
                 </div>
-              </GlassPanel>
+              </InteractiveCard>
             ))
           )}
         </div>

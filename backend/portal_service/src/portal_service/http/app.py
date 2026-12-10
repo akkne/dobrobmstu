@@ -172,7 +172,7 @@ def create_app(
     bookings = BookingService(cat, store, clk, tz)
     assistant = AssistantService(cat, store, clk, tz)
 
-    app = FastAPI(title="Potok Portal Service", version="1.0.0")
+    app = FastAPI(title="Burmalstu Portal Service", version="1.0.0")
     app.state.identity = sso
 
     @app.middleware("http")

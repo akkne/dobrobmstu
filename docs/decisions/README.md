@@ -16,7 +16,7 @@
 | [Стандарты реализации сервисов](0010-service-code-standards.md) | 2026-12-09 |
 | [Внешний вход через API Gateway](0011-api-gateway.md) | 2026-12-09 |
 | [Kafka и тестовый сервис нотификаций](0012-kafka-notifications.md) | 2026-12-09 |
-| [Дизайн-система «поток.» (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
+| [Дизайн-система Burmalstu (Liquid Glass)](0013-liquid-glass-design-system.md) | 2026-12-09 |
 | [Обновление рабочих веток](0014-sync-pr-branches.md) | 2026-12-09 |
 | [Telegram-бот расписания](0015-telegram-schedule.md) | 2026-12-09 |
 | [Выделенная MongoDB для чата онлайн-лекций](../live-lectures/0016-chat-mongodb.md) | 2026-12-09 |
@@ -64,6 +64,14 @@
 | [Контроллер лекций и чат на Go](../live-lectures/0058-lecture-services-go.md) | 2026-12-10 |
 | [Квитанции команд Messenger](0059-messenger-command-receipts.md) | 2026-12-10 |
 | [Общий экран входа и регистрации](0060-unified-auth.md) | 2026-12-10 |
-| [Мобильный клиент burmalstu](0061-burmalstu-mobile.md) | 2026-12-10 |
+| [Локальная проекция календаря интеграций](0061-integration-personal-calendar-projection.md) | 2026-12-10 |
+| [Дизайн Liquid Glass и панели Телемоста для звонков](0062-calling-liquid-glass-telemost-ui.md) | 2026-12-10 |
+| [Квитанция отправки сообщения в MongoDB](0063-chat-transaction-receipt.md) | 2026-12-10 |
+| [Операции комнат и режим транзакций PostgreSQL](0064-lecture-room-operation-dispatch.md) | 2026-12-10 |
+| [Привязка Telegram и учебный контекст портала](0065-telegram-portal-context.md) | 2026-12-10 |
+| [Оценки и изменения расписания для уведомлений](0066-notification-academic-sources.md) | 2026-12-10 |
+| [Слияние в main только через pull request](0067-main-pull-request-only.md) | 2026-12-10 |
+| [Привязка Telegram из списка задач и настроек](0068-telegram-link-entry-points.md) | 2026-12-10 |
+| [Мобильный клиент burmalstu](0069-burmalstu-mobile.md) | 2026-12-10 |
 
 Скопируй [шаблон записи](template.md) в файл `NNNN-краткое-название.md` и добавь его в таблицу.

@@ -4,21 +4,27 @@ import Link from "next/link";
 import React from "react";
 import {
   Bell,
+  CalendarDays,
+  CheckSquare,
   KeyRound,
   LogOut,
+  MessageCircle,
   RotateCcw,
   Settings,
   ShieldCheck,
+  Ticket,
   UserCog,
   Users,
 } from "lucide-react";
 import { Chip, UserAvatar } from "@/components/ui/Badges";
 import { DangerPill, GlassPill, PrimaryPill } from "@/components/ui/Buttons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DEMO_ROLES, tr, word } from "@/lib/i18n/dictionaries";
 import type { DemoRole } from "@/lib/schemas/portal";
-import { openAuth } from "@/lib/auth-navigation";
+import { openAuth, openAuthAfterSignOut } from "@/lib/auth-navigation";
 import { usePortal } from "@/lib/store/PortalContext";
 
 export function ProfileView() {
@@ -28,7 +34,7 @@ export function ProfileView() {
     ssoUser,
     displayName,
     profileInfo,
-    group,
+    selectedGroupName,
     role,
     effectiveRole,
     setRole,
@@ -48,31 +54,28 @@ export function ProfileView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Личный кабинет", "My account")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {authMode === "live" && ssoUser
-              ? tr(lang, "Авторизованная сессия Поток SSO", "Authenticated Potok SSO session")
-              : tr(lang, "Автономный деморежим", "Offline demo mode")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link href="/settings" className="btn-glass-pill">
-            <Settings className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Настройки", "Settings")}</span>
-          </Link>
-          {effectiveRole === "admin" && (
-            <Link href="/admin" className="btn-glass-pill">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span>{tr(lang, "Администрирование", "Administration")}</span>
+      <PageHeader
+        title={tr(lang, "Личный кабинет", "My account")}
+        subtitle={
+          authMode === "live" && ssoUser
+            ? tr(lang, "Авторизованная сессия Burmalstu SSO", "Authenticated Burmalstu SSO session")
+            : tr(lang, "Автономный деморежим", "Offline demo mode")
+        }
+        actions={
+          <>
+            <Link href="/settings" className="btn-glass-pill">
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Настройки", "Settings")}</span>
             </Link>
-          )}
-        </div>
-      </div>
+            {effectiveRole === "admin" && (
+              <Link href="/admin" className="btn-glass-pill">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>{tr(lang, "Администрирование", "Administration")}</span>
+              </Link>
+            )}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4 items-start">
         <GlassPanel className="grid gap-4">
@@ -90,7 +93,7 @@ export function ProfileView() {
                     className="btn-glass-pill !min-h-[28px] !px-2.5 !text-[12px]"
                   >
                     <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{group}</span>
+                    <span>{selectedGroupName || tr(lang, "Группа не выбрана", "No group selected")}</span>
                   </button>
                 </div>
               </div>
@@ -138,7 +141,7 @@ export function ProfileView() {
             {authMode === "live" && ssoUser ? (
               <DangerPill
                 onClick={() => {
-                  void signOut().then(() => openAuth());
+                  void signOut().then(() => openAuthAfterSignOut(lang));
                 }}
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -162,30 +165,45 @@ export function ProfileView() {
           </div>
         </GlassPanel>
 
-        <GlassPanel className="grid grid-cols-2 gap-3 content-start">
-          <div className="glass-inset rounded-[14px] p-3.5 grid gap-1">
-            <span className="text-[12px] text-ink-muted">{tr(lang, "Пар в неделе", "Weekly classes")}</span>
-            <strong className="text-[22px] font-bold text-ink tabular-nums">{lessons.length}</strong>
-          </div>
-          <div className="glass-inset rounded-[14px] p-3.5 grid gap-1">
-            <span className="text-[12px] text-ink-muted">{tr(lang, "Открытых задач", "Open tasks")}</span>
-            <strong className="text-[22px] font-bold text-ink tabular-nums">{pendingTasks.length}</strong>
-          </div>
-          <div className="glass-inset rounded-[14px] p-3.5 grid gap-1">
-            <span className="text-[12px] text-ink-muted">{tr(lang, "Непрочитанных чатов", "Unread chats")}</span>
-            <strong className="text-[22px] font-bold text-ink tabular-nums">{unreadCount}</strong>
-          </div>
-          <div className="glass-inset rounded-[14px] p-3.5 grid gap-1">
-            <span className="text-[12px] text-ink-muted">{tr(lang, "Активных заявок", "Booking requests")}</span>
-            <strong className="text-[22px] font-bold text-ink tabular-nums">{bookings.length}</strong>
-          </div>
+        <div className="grid grid-cols-2 gap-3 content-start">
+          <InteractiveCard accent="blue" className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-ink-muted">{tr(lang, "Пар в неделе", "Weekly classes")}</span>
+              <CalendarDays className="h-4 w-4 text-accent" aria-hidden="true" />
+            </div>
+            <strong className="text-[24px] font-bold text-ink tabular-nums">{lessons.length}</strong>
+          </InteractiveCard>
+          <InteractiveCard accent="violet" className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-ink-muted">{tr(lang, "Открытых задач", "Open tasks")}</span>
+              <CheckSquare className="h-4 w-4 text-[var(--tint-violet-ink)]" aria-hidden="true" />
+            </div>
+            <strong className="text-[24px] font-bold text-ink tabular-nums">{pendingTasks.length}</strong>
+          </InteractiveCard>
+          <InteractiveCard accent="amber" className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-ink-muted">{tr(lang, "Непрочитанных чатов", "Unread chats")}</span>
+              <MessageCircle className="h-4 w-4 text-[var(--tint-amber-ink)]" aria-hidden="true" />
+            </div>
+            <strong className="text-[24px] font-bold text-ink tabular-nums">{unreadCount}</strong>
+          </InteractiveCard>
+          <InteractiveCard accent="teal" className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-ink-muted">{tr(lang, "Активных заявок", "Booking requests")}</span>
+              <Ticket className="h-4 w-4 text-[var(--tint-teal-ink)]" aria-hidden="true" />
+            </div>
+            <strong className="text-[24px] font-bold text-ink tabular-nums">{bookings.length}</strong>
+          </InteractiveCard>
 
-          <div className="col-span-2 border-t border-hairline pt-2 flex flex-wrap gap-2">
+          <GlassPanel className="col-span-2 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] text-ink-secondary">
+              {tr(lang, "Экспорт расписания и задач", "Export timetable & tasks")}
+            </span>
             <PrimaryPill onClick={() => openDialog("integrations")}>
               {tr(lang, "Интеграции и экспорт", "Integrations & export")}
             </PrimaryPill>
-          </div>
-        </GlassPanel>
+          </GlassPanel>
+        </div>
       </div>
     </div>
   );

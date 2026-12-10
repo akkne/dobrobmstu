@@ -58,7 +58,12 @@ public sealed class OwnerStub : HttpMessageHandler
         {
             if (SchedulingDown) return Result(HttpStatusCode.ServiceUnavailable);
             var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri.Query);
-            if (!query.ContainsKey("from") || !query.ContainsKey("to")) return Result(HttpStatusCode.BadRequest);
+            const string scheduleFormat = "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz";
+            if (!DateTimeOffset.TryParseExact(query["from"], scheduleFormat, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _) ||
+                !DateTimeOffset.TryParseExact(query["to"], scheduleFormat, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _))
+                return Result(HttpStatusCode.BadRequest);
             const string next = "next/page+1";
             if (RepeatScheduleCursor || (Lessons.Length > 0 && !query.ContainsKey("cursor")))
                 return Result(HttpStatusCode.OK, new { items = Array.Empty<JsonObject>(), nextCursor = next });

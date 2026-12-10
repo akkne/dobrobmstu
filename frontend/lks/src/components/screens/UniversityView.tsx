@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Building2,
   CalendarPlus,
-  ChevronRight,
   FileText,
   GraduationCap,
   Map as MapIcon,
@@ -19,30 +19,43 @@ import {
 } from "lucide-react";
 import { Chip } from "@/components/ui/Badges";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { InteractiveCard, type CardAccent } from "@/components/ui/InteractiveCard";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { fetchCampusNews, fetchStudentGrades } from "@/lib/api/portal";
 import { UNIVERSITY_WIDGETS } from "@/lib/domain/demo-data";
 import { tr, word } from "@/lib/i18n/dictionaries";
 import { formatDay } from "@/lib/i18n/format";
 import { usePortal } from "@/lib/store/PortalContext";
 
+const WIDGET_ACCENTS: Record<string, CardAccent> = {
+  "campus-map": "blue",
+  booking: "teal",
+  faculty: "violet",
+  "qr-codes": "amber",
+  documents: "emerald",
+  requests: "rose",
+  teams: "blue",
+  "campus-question": "violet",
+};
+
 function WidgetIcon({ icon }: { icon: string }) {
   switch (icon) {
     case "map":
-      return <MapIcon className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <MapIcon className="h-5 w-5" aria-hidden="true" />;
     case "calendar-plus":
-      return <CalendarPlus className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <CalendarPlus className="h-5 w-5" aria-hidden="true" />;
     case "user":
-      return <User className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <User className="h-5 w-5" aria-hidden="true" />;
     case "qr-code":
-      return <QrCode className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <QrCode className="h-5 w-5" aria-hidden="true" />;
     case "file-text":
-      return <FileText className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <FileText className="h-5 w-5" aria-hidden="true" />;
     case "ticket":
-      return <Ticket className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <Ticket className="h-5 w-5" aria-hidden="true" />;
     case "users":
-      return <Users className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <Users className="h-5 w-5" aria-hidden="true" />;
     default:
-      return <Sparkles className="h-5 w-5 text-accent" aria-hidden="true" />;
+      return <Sparkles className="h-5 w-5" aria-hidden="true" />;
   }
 }
 
@@ -131,61 +144,73 @@ export function UniversityView() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.03em] text-ink">
-            {tr(lang, "Университет", "University")}
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {tr(
-              lang,
-              "Сервисы кампуса, аудитории, документы и заявки",
-              "Campus services, classrooms, documents and workflow requests",
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/rooms" className="btn-glass-pill">
-            <Building2 className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Аудитории", "Rooms")}</span>
-          </Link>
-          <Link href="/requests" className="btn-glass-pill">
-            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Заявки", "Requests")}</span>
-          </Link>
-          <Link href="/tickets" className="btn-glass-pill">
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Обращения", "Tickets")}</span>
-          </Link>
-          <Link href="/search" className="btn-glass-pill">
-            <Search className="h-4 w-4" aria-hidden="true" />
-            <span>{tr(lang, "Поиск", "Search")}</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={tr(lang, "Университет", "University")}
+        subtitle={tr(
+          lang,
+          "Сервисы кампуса, аудитории, документы и заявки",
+          "Campus services, classrooms, documents and workflow requests",
+        )}
+        actions={
+          <>
+            <Link href="/rooms" className="btn-glass-pill">
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Аудитории", "Rooms")}</span>
+            </Link>
+            <Link href="/requests" className="btn-glass-pill">
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Заявки", "Requests")}</span>
+            </Link>
+            <Link href="/tickets" className="btn-glass-pill">
+              <Ticket className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Обращения", "Tickets")}</span>
+            </Link>
+            <Link href="/search" className="btn-glass-pill">
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span>{tr(lang, "Поиск", "Search")}</span>
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {UNIVERSITY_WIDGETS.map((widget) => (
-          <GlassPanel key={widget.id} className="p-0" padded={false}>
-            <button
-              type="button"
+        {UNIVERSITY_WIDGETS.map((widget, idx) => {
+          const accent = WIDGET_ACCENTS[widget.id] ?? "blue";
+          return (
+            <InteractiveCard
+              key={widget.id}
+              as="button"
+              rim
+              dotGrid
+              accent={accent}
+              padded={false}
               onClick={() => openDialog("university-widget", widget.id)}
-              className="w-full h-full p-[clamp(14px,2vw,20px)] text-left flex flex-col justify-between gap-3 cursor-pointer"
+              className="group h-full w-full p-[clamp(16px,2vw,22px)] flex flex-col justify-between gap-4"
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-[12px] bg-selected">
+              <div className="flex items-start justify-between gap-2 w-full">
+                <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[var(--card-accent-bg)] text-[var(--card-accent-ink)] ring-1 ring-inset ring-white/25 transition-transform duration-300 group-hover:scale-105">
                   <WidgetIcon icon={widget.icon} />
                 </span>
-                <ChevronRight className="h-4 w-4 text-ink-muted shrink-0 mt-1" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="tabular-num font-mono text-[11px] font-semibold text-ink-muted">
+                    0{idx + 1}
+                  </span>
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-inset text-ink-muted transition-all duration-200 group-hover:bg-accent-cta group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </span>
               </div>
-              <div className="grid gap-1">
-                <h2 className="text-[16px] font-semibold text-ink">{word(lang, widget.title)}</h2>
-                <p className="text-[13px] text-ink-muted">{word(lang, widget.description)}</p>
+              <div className="grid gap-1.5">
+                <h2 className="text-[16px] font-bold tracking-tight text-ink transition-colors group-hover:text-accent-text">
+                  {word(lang, widget.title)}
+                </h2>
+                <p className="text-[13px] leading-snug text-ink-muted">
+                  {word(lang, widget.description)}
+                </p>
               </div>
-            </button>
-          </GlassPanel>
-        ))}
+            </InteractiveCard>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -201,12 +226,12 @@ export function UniversityView() {
           </div>
           <div className="grid divide-y divide-hairline">
             {news.map((item) => (
-              <article key={item.id} className="py-2.5 grid gap-1">
-                <div className="flex items-center justify-between gap-2">
+              <article key={item.id} className="py-3 grid gap-1.5">
+                <div className="flex items-start justify-between gap-2">
                   <h3 className="text-[14px] font-semibold text-ink">
                     {lang === "en" ? item.titleEn : item.titleRu}
                   </h3>
-                  <span className="text-[11px] text-ink-muted tabular-nums shrink-0">
+                  <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums shrink-0">
                     {formatDay(item.publishedAt.slice(0, 10), lang, {
                       day: "numeric",
                       month: "short",
@@ -233,10 +258,10 @@ export function UniversityView() {
           </div>
           <div className="grid divide-y divide-hairline">
             {grades.map((g) => (
-              <div key={g.gradeId} className="flex items-center justify-between gap-3 py-2.5">
+              <div key={g.gradeId} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <strong className="block truncate text-[14px] text-ink">{g.subject}</strong>
-                  <span className="text-[12px] text-ink-muted">
+                  <span className="text-[12px] text-ink-muted tabular-nums">
                     {g.scale} ·{" "}
                     {formatDay(g.assessedAt.slice(0, 10), lang, {
                       day: "numeric",

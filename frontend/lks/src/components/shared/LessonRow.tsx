@@ -22,7 +22,7 @@ export function LessonRow({
     <>
       {selected && (
         <motion.span
-          layoutId="potok-lesson-bar"
+          layoutId="burmalstu-lesson-bar"
           transition={{ type: "spring", stiffness: 420, damping: 34 }}
           className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-accent"
         />
@@ -39,9 +39,9 @@ export function LessonRow({
     </>
   );
 
-  const classes = `relative flex min-h-[44px] w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors ${
+  const classes = `relative flex min-h-[44px] w-full items-center gap-2.5 px-2.5 py-2 text-left transition-all duration-150 ${
     selected
-      ? "rounded-[14px] bg-selected"
+      ? "rounded-[14px] bg-selected shadow-xs"
       : "rounded-[12px] hover:bg-inset"
   }`;
 

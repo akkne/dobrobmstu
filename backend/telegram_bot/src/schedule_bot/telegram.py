@@ -25,63 +25,63 @@ class TelegramError(Exception):
 class IncomingMessage:
     chat_id: int
     text: str
+    locale: str = ""
     reply_prompt: str = ""
     callback_id: str | None = None
-    message_id: int | None = None
 
 
-def _incoming(update: dict[str, Any]) -> IncomingMessage | None:
+def _incoming(update: dict[str, Any], bot_id: int) -> IncomingMessage | None:
     callback = update.get("callback_query")
     if isinstance(callback, dict):
         message = callback.get("message")
-        chat = message.get("chat") if isinstance(message, dict) else None
-        data, callback_id = callback.get("data"), callback.get("id")
-        message_id = message.get("message_id") if isinstance(message, dict) else None
-        if (
-            not isinstance(chat, dict)
-            or chat.get("type") != "private"
-            or type(chat.get("id")) is not int
-            or chat["id"] <= 0
-            or not isinstance(data, str)
-            or not isinstance(callback_id, str)
-            or type(message_id) is not int
-        ):
+        sender, text, callback_id = callback.get("from"), callback.get("data"), callback.get("id")
+        if not isinstance(callback_id, str):
             return None
-        return IncomingMessage(chat["id"], data, callback_id=callback_id, message_id=message_id)
-
-    message = update.get("message")
+    else:
+        message = update.get("message")
+        if not isinstance(message, dict):
+            return None
+        sender, text, callback_id = message.get("from"), message.get("text"), None
     if not isinstance(message, dict):
         return None
     chat = message.get("chat")
-    text = message.get("text")
     if (
         not isinstance(chat, dict)
         or chat.get("type") != "private"
         or type(chat.get("id")) is not int
         or chat["id"] <= 0
+        or not isinstance(sender, dict)
+        or sender.get("id") != chat["id"]
+        or sender.get("is_bot") is True
         or not isinstance(text, str)
     ):
         return None
-    reply = message.get("reply_to_message") or {}
-    sender = reply.get("from") or {}
-    prompt = reply.get("text", "") if sender.get("is_bot") else ""
-    message_id = message.get("message_id")
+
+    prompt = ""
+    reply = message.get("reply_to_message") if callback_id is None else None
+    if isinstance(reply, dict):
+        author = reply.get("from")
+        if isinstance(author, dict) and author.get("id") == bot_id:
+            candidate = reply.get("text")
+            if isinstance(candidate, str):
+                prompt = candidate
+    locale = sender.get("language_code", "")
     return IncomingMessage(
-        chat["id"],
-        text,
-        prompt if isinstance(prompt, str) else "",
-        message_id=message_id if type(message_id) is int else None,
+        chat["id"], text, locale if isinstance(locale, str) else "", prompt, callback_id
     )
 
 
 class Telegram:
     def __init__(self, session: aiohttp.ClientSession, token: str, api_base: str) -> None:
         self.session = session
-        self.base = f"{api_base.rstrip('/')}/bot{token}"
+        self.base = f"{api_base}/bot{token}"
+        self.bot_id = 0
 
     async def call(self, method: str, payload: dict[str, object]) -> Any:
         try:
-            async with self.session.post(f"{self.base}/{method}", json=payload) as response:
+            async with self.session.post(
+                f"{self.base}/{method}", json=payload, allow_redirects=False
+            ) as response:
                 status = response.status
                 try:
                     body = await response.json(content_type=None)
@@ -101,9 +101,17 @@ class Telegram:
         )
 
     async def configure(self) -> None:
-        for index, language in enumerate(("", "en")):
+        profile = await self.call("getMe", {})
+        if (
+            not isinstance(profile, dict)
+            or type(profile.get("id")) is not int
+            or profile["id"] <= 0
+        ):
+            raise TelegramError(502)
+        self.bot_id = profile["id"]
+        for language in ("", "ru", "en"):
             commands = [
-                {"command": name, "description": descriptions[index]}
+                {"command": name, "description": descriptions[language == "en"]}
                 for name, descriptions in COMMANDS.items()
             ]
             await self.call("setMyCommands", {"commands": commands, "language_code": language})
@@ -116,57 +124,38 @@ class Telegram:
         if not isinstance(updates, list):
             raise TelegramError(502)
         return [
-            (update["update_id"], _incoming(update))
+            (update["update_id"], _incoming(update, self.bot_id))
             for update in updates
             if isinstance(update, dict) and type(update.get("update_id")) is int
         ]
 
     async def send(
-        self,
-        chat_id: int,
-        text: str,
-        *,
-        prompt: bool = False,
-        keyboard: Keyboard | None = None,
-        parse_mode: str | None = None,
+        self, chat_id: int, text: str, *, prompt: bool = False, keyboard: Keyboard | None = None
     ) -> None:
-        payload: dict[str, object] = {"chat_id": chat_id, "text": text}
-        if parse_mode is not None:
-            payload["parse_mode"] = parse_mode
+        payload: dict[str, object] = {
+            "chat_id": chat_id,
+            "text": text,
+            "protect_content": True,
+        }
         if prompt:
             payload["reply_markup"] = {"force_reply": True}
         elif keyboard is not None:
-            payload["reply_markup"] = {"inline_keyboard": self._keyboard(keyboard)}
+            payload["reply_markup"] = {
+                "inline_keyboard": [
+                    [
+                        {
+                            "text": button.text,
+                            "url" if button.is_url else "callback_data": button.data,
+                        }
+                        for button in row
+                    ]
+                    for row in keyboard
+                ]
+            }
         await self.call("sendMessage", payload)
-
-    async def edit(self, chat_id: int, message_id: int, text: str, keyboard: Keyboard) -> None:
-        await self.call(
-            "editMessageText",
-            {
-                "chat_id": chat_id,
-                "message_id": message_id,
-                "text": text,
-                "reply_markup": {"inline_keyboard": self._keyboard(keyboard)},
-            },
-        )
 
     async def answer_callback(self, callback_id: str) -> None:
         await self.call("answerCallbackQuery", {"callback_query_id": callback_id})
-
-    @staticmethod
-    def _keyboard(buttons: Keyboard) -> list[list[dict[str, str]]]:
-        rows: list[list[dict[str, str]]] = []
-        for row in buttons:
-            serialized = []
-            for button in row:
-                if len(button) == 2:
-                    label, data = button
-                    serialized.append({"text": label, "callback_data": data})
-                else:
-                    label, data, style = button
-                    serialized.append({"text": label, "callback_data": data, "style": style})
-            rows.append(serialized)
-        return rows
 
 
 async def retry_delay(error: TelegramError, seconds: int) -> int:

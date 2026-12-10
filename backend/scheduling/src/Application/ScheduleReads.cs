@@ -24,6 +24,12 @@ public sealed class ScheduleReads(SchedulingDb db, IOwners owners, Placements pl
         });
     }
 
+    public async Task<bool> IsVisibleChangeAsync(Actor actor, string id, long revision, CancellationToken ct)
+    {
+        var lesson = await db.Lessons.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Revision == revision, ct);
+        return lesson is not null && await placements.VisibleAsync(lesson, actor, ct);
+    }
+
     public async Task<object> RoomsAsync(Interval time, int capacity, string[] equipment, int skip, int limit, CancellationToken ct)
     {
         if (capacity < 0 || equipment.Length > 20 || equipment.Any(x => x.Length > 100)) throw Fault.Invalid();

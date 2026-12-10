@@ -86,7 +86,7 @@ erDiagram
 | `StateHash` | `char(64)` | PK | SHA-256 от случайного `state` (256 бит) |
 | `OwnerAccountId` | `uuid` | NOT NULL | Инициатор OAuth-потока |
 | `ProviderKey` | `varchar(64)` | NOT NULL | Провайдер |
-| `BrowserBindingHash` | `char(64)` | NOT NULL | SHA-256 от cookie `__Host-potok-oauth` (защита от Login CSRF) |
+| `BrowserBindingHash` | `char(64)` | NOT NULL | SHA-256 от cookie `__Host-burmalstu-oauth` (защита от Login CSRF) |
 | `EncryptedPkceVerifier` | `bytea` | NOT NULL | Зашифрованный `code_verifier` PKCE |
 | `Nonce` | `bytea` | NOT NULL | Nonce AES-GCM |
 | `RequestedDirection` | `varchar(32)` | NOT NULL | Запрошенный минимум scope (`import_only` vs `bidirectional`) |
