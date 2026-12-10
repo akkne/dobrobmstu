@@ -31,8 +31,14 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
 
     public async Task CheckGroupAsync(string id, CancellationToken ct)
     {
+        await GroupNameAsync(id, ct);
+    }
+
+    public async Task<string?> GroupNameAsync(string id, CancellationToken ct)
+    {
         var row = await GetAsync("directory", $"/api/v1/groups/{Ids.Check(id)}", ct);
         if (Text(row, "id") != id) throw Fault.Down();
+        return Text(row, "name");
     }
 
     public async Task<RoomCard> RoomAsync(string id, CancellationToken ct)

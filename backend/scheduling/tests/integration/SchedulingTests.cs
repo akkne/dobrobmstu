@@ -87,6 +87,54 @@ public sealed class SchedulingTests
     }
 
     [Fact]
+    public async Task PlannerSchedule_UsesCatalogOnlyUntilGroupHasNormalizedLessons()
+    {
+        await using var app = new SchedulingApp(useRedis: false);
+        using var client = app.CreateClient();
+        var api = new Api(client);
+        var group = "g-" + Guid.NewGuid().ToString("N");
+        await api.CallAsync(HttpMethod.Get, "/health/ready", "", 200);
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SchedulingDb>();
+            db.CatalogScheduleEntries.Add(new Scheduling.Domain.CatalogScheduleEntry
+            {
+                Id = group,
+                GroupName = group,
+                SourceId = "test-catalog-lesson",
+                Title = "Catalog class",
+                StartsAt = DateTimeOffset.Parse(Start),
+                EndsAt = DateTimeOffset.Parse(End),
+                Description = "Лекция"
+            });
+            await db.SaveChangesAsync();
+        }
+        var schedule = $"/api/v1/groups/{group}/schedule" + Period;
+        var planner = schedule + "&includeCatalog=true";
+        Assert.Empty((await api.CallAsync(HttpMethod.Get, schedule, "student", 200)).GetProperty("items").EnumerateArray());
+        var catalog = Assert.Single((await api.CallAsync(HttpMethod.Get, planner, "student", 200)).GetProperty("items").EnumerateArray());
+        Assert.Equal("lecture", catalog.GetProperty("lessonKind").GetString());
+        Assert.StartsWith("catalog-", catalog.GetProperty("id").GetString());
+        app.Owner.Visible = false;
+        await api.CallAsync(HttpMethod.Get, planner, "student", 404);
+        app.Owner.Visible = true;
+        var path = $"/api/v1/admin/scheduling/lessons/{group}";
+        await api.CallAsync(HttpMethod.Put, path, "admin", 201, new
+        {
+            title = "Normalized class",
+            groupIds = new[] { group },
+            startsAt = Start,
+            endsAt = End,
+            lessonKind = "seminar",
+            deliveryMode = "online"
+        });
+        var lesson = Assert.Single((await api.CallAsync(HttpMethod.Get, planner, "student", 200)).GetProperty("items").EnumerateArray());
+        Assert.Equal("online", lesson.GetProperty("deliveryMode").GetString());
+        await api.CallAsync(HttpMethod.Post, path + "/cancel", "admin", 200, new { revision = 1 });
+        Assert.Empty((await api.CallAsync(HttpMethod.Get, planner, "student", 200)).GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
     public async Task TelegramSchedule_WhenGroupIsOutsideProfile_ReturnsOnlyWholeGroupLessons()
     {
         await using var app = new SchedulingApp(useRedis: false);

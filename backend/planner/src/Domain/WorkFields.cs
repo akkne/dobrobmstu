@@ -4,6 +4,20 @@ namespace PersonalPlanner;
 
 public static class WorkFields
 {
+    public static void ValidateClassification(JsonObject fields)
+    {
+        fields["category"] ??= "other";
+        fields.Choice("category", "homework", "prep", "other");
+        if (fields["subjectLabel"] is not null) fields.Text("subjectLabel", 240);
+    }
+
+    public static int AllocatedMinutes(Period block, bool done, DateTimeOffset now, DateTimeOffset? due)
+    {
+        var start = done || block.Start > now ? block.Start : now;
+        var end = !done && due is { } deadline && deadline < block.End ? deadline : block.End;
+        return end > start ? (int)Math.Floor((end - start).TotalMinutes) : 0;
+    }
+
     public static void Validate(JsonObject fields)
     {
         fields.Text("title");

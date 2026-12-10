@@ -110,7 +110,8 @@ public static class Routes
     {
         var actor = await owners.IdentifyAsync(ct);
         var (skip, limit) = Page(http);
-        return await reads.GroupAsync(actor, Ids.Check(id), Time(http, 92), skip, limit, ct);
+        var includeCatalog = !http.Path.StartsWithSegments("/internal") && http.Query["includeCatalog"] == "true";
+        return await reads.GroupAsync(actor, Ids.Check(id), Time(http, 92), skip, limit, ct, includeCatalog);
     }
 
     private static Interval Time(HttpRequest request, int days) =>

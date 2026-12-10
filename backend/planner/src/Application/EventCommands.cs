@@ -36,7 +36,11 @@ public sealed class EventCommands(Calendar calendar, PlannerDb db)
         var entry = await calendar.EventAsync(user, null, body, ct);
         db.EventReceipts.Add(new EventReceipt
         {
-            OwnerId = user, Operation = operation, Key = key, RequestHash = hash, Result = entry.ToJsonString()
+            OwnerId = user,
+            Operation = operation,
+            Key = key,
+            RequestHash = hash,
+            Result = entry.ToJsonString()
         });
         return entry;
     }

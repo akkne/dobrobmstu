@@ -32,6 +32,17 @@ public sealed class CatalogScheduleReads(SchedulingDb db)
         return new { items };
     }
 
+    public async Task<SchedulePage> PlannerScheduleAsync(string group, string? name, Interval time, int skip, int limit, CancellationToken ct)
+    {
+        var entries = await db.CatalogScheduleEntries.AsNoTracking()
+            .Where(entry => entry.GroupUrlId == group || entry.GroupName == group || entry.GroupName == name).ToListAsync(ct);
+        var page = entries.SelectMany(Expand).Where(item => item.StartsAt < time.End && time.Start < item.EndsAt)
+            .OrderBy(item => item.StartsAt).ThenBy(item => item.Id, StringComparer.Ordinal).Skip(skip).Take(limit + 1).ToArray();
+        var lessons = page.Take(limit).Select(item => new LessonView(PlannerLessonId(item), item.Title, item.StartsAt, item.EndsAt,
+            item.Location, null, "scheduled", 0, null, ExplicitKind(item.Description), null)).ToArray();
+        return new(lessons, page.Length > limit ? (skip + limit).ToString() : null);
+    }
+
     private static IEnumerable<Occurrence> Expand(CatalogScheduleEntry entry)
     {
         var rule = ParseRule(entry.Recurrence);
@@ -45,7 +56,7 @@ public sealed class CatalogScheduleReads(SchedulingDb db)
             var localStart = date + firstLocal.TimeOfDay;
             var starts = new DateTimeOffset(localStart, zone.GetUtcOffset(localStart));
             var ends = starts + (entry.EndsAt - entry.StartsAt);
-            yield return new Occurrence($"{entry.Id}:{date:yyyyMMdd}", entry.GroupName, entry.Title, starts, ends, entry.Location, entry.Description, entry.Teachers);
+            yield return new Occurrence($"{entry.Id}:{date:yyyyMMdd}", entry.GroupName, entry.Title, starts, ends, entry.Location, entry.Description, entry.Teachers, entry.SourceId);
         }
     }
 
@@ -59,7 +70,15 @@ public sealed class CatalogScheduleReads(SchedulingDb db)
         return (interval, until);
     }
 
-    private static string Kind(string? description) => description?.Contains("лекц", StringComparison.OrdinalIgnoreCase) == true ? "lecture" : description?.Contains("практи", StringComparison.OrdinalIgnoreCase) == true ? "practice" : "seminar";
-    private static string TeacherId(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToLowerInvariant()))).ToLowerInvariant();
-    private sealed record Occurrence(string Id, string GroupName, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Location, string? Description, string[] Teachers);
+    private static string Kind(string? description) => ExplicitKind(description) ?? "seminar";
+    private static string? ExplicitKind(string? description)
+    {
+        if (description?.Contains("лекц", StringComparison.OrdinalIgnoreCase) == true) return "lecture";
+        if (description?.Contains("практи", StringComparison.OrdinalIgnoreCase) == true) return "practice";
+        return description?.Contains("семинар", StringComparison.OrdinalIgnoreCase) == true ? "seminar" : null;
+    }
+    private static string TeacherId(string name) => Hash(name.Trim().ToLowerInvariant());
+    private static string PlannerLessonId(Occurrence item) => "catalog-" + Hash($"{item.SourceId}/{item.StartsAt.UtcTicks}/{item.EndsAt.UtcTicks}");
+    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+    private sealed record Occurrence(string Id, string GroupName, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Location, string? Description, string[] Teachers, string SourceId);
 }

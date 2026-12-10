@@ -31,6 +31,7 @@ public static class Registration
         services.AddScoped<Reminders>();
         services.AddScoped<Preferences>();
         services.AddScoped<Proposals>();
+        services.AddScoped<Workload>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TaskPageCache>();
         services.AddHostedService<OutboxPublisher>();

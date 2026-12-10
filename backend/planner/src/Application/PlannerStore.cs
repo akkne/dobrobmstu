@@ -81,6 +81,7 @@ public sealed class PlannerStore(PlannerDb db, TimeProvider clock)
         view["revision"] = e.Revision;
         view["createdAt"] = e.CreatedAt.Stamp();
         view["updatedAt"] = e.UpdatedAt.Stamp();
+        if (e.Kind is Types.Task or Types.Assignment) view["category"] ??= "other";
         if (e.Kind is Types.Progress or Types.Preferences) view["userId"] = e.OwnerId.ToString();
         if (e.Kind == Types.Progress) view["assignmentId"] = e.TargetId?.ToString();
         if (e.Kind == Types.Task) view["overdue"] = e.DueAt <= clock.GetUtcNow() && (string?)view["status"] != "done";
