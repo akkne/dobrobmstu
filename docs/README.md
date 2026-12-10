@@ -34,3 +34,5 @@
 | [Сквозная приёмка](../tests/README.md), [проверки сервиса](../backend/sso/tests/README.md) | При изменении ожидаемого результата или порядка проверки |
 
 [AI Call Service](../backend/ai_call_service/docs/README.md) — локальные вопросы, проекции и блокеры синхронизации.
+
+[Classroom Reservation](../backend/classroom_reservation/docs/README.md) — подбор, бронирование и календарь аудитории. [Метрики](../backend/classroom_reservation/docs/metrics.md)
