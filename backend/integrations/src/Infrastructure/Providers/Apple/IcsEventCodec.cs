@@ -45,7 +45,7 @@ internal sealed class IcsEventCodec(TimeProvider timeProvider)
         {
             throw Error(IntegrationErrorCategory.Unsupported);
         }
-        var lines = new List<string> { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Potok//Calendar Integration//EN" };
+        var lines = new List<string> { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Burmalstu//Calendar Integration//EN" };
         if (value.Time.IanaTimeZone is { } zone && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var zoneInfo))
         {
             lines.AddRange(WriteTimeZone(zoneInfo, value.Time.StartDateTime!.Value.Year));
@@ -131,7 +131,7 @@ internal sealed class IcsEventCodec(TimeProvider timeProvider)
             throw Error(IntegrationErrorCategory.InvalidProviderResponse);
         }
         return new ExternalCalendarEvent(EventId(resource, block), etag, value, CanEdit: canEdit,
-            ProviderData: raw, OperationId: block.Find("X-POTOK-OPID")?.Value, ResourceKey: resource.AbsoluteUri);
+            ProviderData: raw, OperationId: block.Find("X-BURMALSTU-OPID")?.Value ?? block.Find("X-POTOK-OPID")?.Value, ResourceKey: resource.AbsoluteUri);
     }
 
     private static string EventId(Uri resource, IcsEventBlock block) => block.Find("RECURRENCE-ID") is { } occurrence
@@ -221,7 +221,7 @@ internal sealed class IcsEventCodec(TimeProvider timeProvider)
         yield return "DESCRIPTION:" + Escape(value.Description ?? "");
         yield return "LOCATION:" + Escape(value.Location ?? "");
         yield return "STATUS:" + value.Status.ToString().ToUpperInvariant();
-        yield return "X-POTOK-OPID:" + options.OperationId.ToString("N");
+        yield return "X-BURMALSTU-OPID:" + options.OperationId.ToString("N");
         yield return WriteTime("DTSTART", value.Time, end: false);
         yield return WriteTime("DTEND", value.Time, end: true);
         foreach (var line in value.Recurrence ?? [])

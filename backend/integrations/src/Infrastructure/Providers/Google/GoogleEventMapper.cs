@@ -13,7 +13,8 @@ internal static partial class GoogleEventMapper
     {
         var id = element.RequiredText("id");
         var etag = element.Text("etag");
-        var operation = element.Get("extendedProperties").Get("private").Text("potokOpId");
+        var operation = element.Get("extendedProperties").Get("private").Text("burmalstuOpId")
+            ?? element.Get("extendedProperties").Get("private").Text("potokOpId");
         var master = element.Text("recurringEventId");
         var cancelled = element.Text("status") == "cancelled";
         if (cancelled && master is null)
@@ -53,7 +54,7 @@ internal static partial class GoogleEventMapper
             ["end"] = WriteTime(value.Time, calendar, end: true),
             ["recurrence"] = value.Recurrence ?? [],
             ["status"] = value.Status.ToString().ToLowerInvariant(),
-            ["extendedProperties"] = new { @private = new { potokOpId = options.OperationId.ToString("N") } }
+            ["extendedProperties"] = new { @private = new { burmalstuOpId = options.OperationId.ToString("N") } }
         };
     }
 

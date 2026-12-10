@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type ThemeMode = "light" | "dark";
 
-const STORAGE_KEY = "potok.calling.theme";
+const STORAGE_KEY = "burmalstu.calling.theme";
 
 function readTheme(): ThemeMode {
   if (typeof document === "undefined") return "light";

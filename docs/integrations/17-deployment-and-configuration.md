@@ -24,7 +24,7 @@
 | `INTEGRATIONS_SSO_BASE_URL` | Обязательно | `http://sso:8080` | Внутренний адрес `backend/sso` для вызова `GET /api/v1/users/me` |
 | `INTEGRATIONS_MASTER_KEYS` | Обязательно | `{"k1":"<32-byte-base64>"}` | Словарь KEK-ключей для Envelope Encryption |
 | `INTEGRATIONS_ACTIVE_MASTER_KEY_ID` | Обязательно | `k1` | Активный ключ шифрования новых записей |
-| `INTEGRATIONS_PUBLIC_BASE_URL` | Обязательно при включённом Google | `https://potok.example.edu` | Базовый HTTPS-URL для `redirect_uri` OAuth и `events.watch` webhooks |
+| `INTEGRATIONS_PUBLIC_BASE_URL` | Обязательно при включённом Google | `https://burmalstu.example.edu` | Базовый HTTPS-URL для `redirect_uri` OAuth и `events.watch` webhooks |
 | `GOOGLE_CALENDAR_ENABLED` | Обязательно | `true` / `false` | Feature flag (позволяет запускать портал офлайн с отключёнными провайдерами) |
 | `GOOGLE_OAUTH_CLIENT_ID` | При `GOOGLE_CALENDAR_ENABLED=true` | `<client-id>.apps.googleusercontent.com` | Идентификатор OAuth 2.0 клиента из Google Cloud Console |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | При `GOOGLE_CALENDAR_ENABLED=true` | `<secret>` | Секрет OAuth 2.0 клиента (используется вместе с PKCE) |
