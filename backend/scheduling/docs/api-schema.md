@@ -27,3 +27,5 @@
 **Kafka.** Топик `scheduling.events.v1`, source=scheduling, schemaVersion=1. Ключ — `lesson/{id}` или `request/{uuid}`. В конверте eventId (UUID), type, schemaVersion, source, entityType, entityId, entityVersion, occurredAt и data. Версии начинаются с 1. LessonCreated, LessonUpdated, LessonRescheduled и LessonCancelled передают группу, подгруппы, статус, интервалы и помещение. При переносе в пределах того же состава доступны previousRoomId, previousStartsAt, previousEndsAt. При изменении состава эти поля очищаются. Для заявки BookingRequested, BookingApproved, BookingRejected, BookingConflict и BookingCancelled содержат authorId, kind, status, roomId, startsAt, endsAt, lessonId. Доставка допускает повтор eventId.
 
 [Примеры HTTP-команд](commands.md) · [Общий контракт событий](../../../docs/portal-events.md)
+
+`GET /internal/v1/telegram/groups/{id}/schedule` использует тот же формат интервала и страницы, что и групповой календарь. Полномочия `Authorization: Telegram …` проверяются в SSO. Группа и подгруппы проверяются в Academic Directory по личному учебному профилю, в том числе для аккаунта с административной ролью.

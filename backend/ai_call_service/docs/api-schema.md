@@ -40,3 +40,7 @@
 | 503 | model_parameters_rejected, model_capabilities_rejected | Модель не прошла проверку допуска |
 
 `GET /health/ready` внутри AI и `/health/assistant/ready` через Gateway возвращают 200 `{status:"ready"}` либо 503 с тем же конвертом ошибок. Проверка готовности не утверждает, что проекции уже заполнены.
+
+## Вопросы из Telegram
+
+`POST /internal/v1/telegram/questions` использует тот же запрос и ответ. В этом маршруте обязателен `groupId`, а `Authorization: Telegram …` проверяет Personal Planner через SSO. Copilot разрешает запрос при единственной актуальной группе аккаунта, затем читает её занятия в Personal Planner. Для вопросов о ближайшей паре интервал составляет 14 дней. При недоступности планировщика возвращается 503 с кодом `planner_unavailable`.

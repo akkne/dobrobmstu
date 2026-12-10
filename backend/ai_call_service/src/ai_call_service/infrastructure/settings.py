@@ -44,6 +44,7 @@ class Settings:
     max_concurrent_requests: int = 1
     max_queued_requests: int = 1
     queue_timeout_ms: int = 50
+    planner_url: str = "http://planner:8080"
 
     @classmethod
     def load(cls) -> "Settings":
@@ -103,4 +104,5 @@ class Settings:
             integer("LLM_MAX_CONCURRENT_REQUESTS", 1),
             integer("LLM_MAX_QUEUED_REQUESTS", 1, minimum=0),
             integer("LLM_QUEUE_TIMEOUT_MS", 50),
+            origin(os.getenv("AI_PLANNER_URL", "http://planner:8080"), "AI_PLANNER_URL"),
         )

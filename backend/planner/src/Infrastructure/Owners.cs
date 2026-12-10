@@ -6,6 +6,8 @@ namespace PersonalPlanner;
 
 public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor accessor) : IOwners
 {
+    private bool Telegram => accessor.HttpContext!.Request.Path.StartsWithSegments("/internal/v1/telegram");
+
     public string? Role { get; private set; }
     private async Task<JsonNode> ReadAsync(string clientName, string path, CancellationToken ct)
     {
@@ -13,7 +15,7 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (incoming.Headers.Authorization.Count == 1)
             request.Headers.TryAddWithoutValidation("Authorization", (string?)incoming.Headers.Authorization);
-        if (incoming.Cookies.TryGetValue("__Host-sso", out var cookie) && cookie.Length <= 8192 &&
+        if (!Telegram && incoming.Cookies.TryGetValue("__Host-sso", out var cookie) && cookie.Length <= 8192 &&
             cookie.All(ch => ch > 32 && ch < 127 && ch is not (';' or ',' or '"' or '\\')))
             request.Headers.TryAddWithoutValidation("Cookie", $"__Host-sso={cookie}");
         if (!request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")) throw PlannerError.Session();
@@ -34,7 +36,7 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
 
     public async Task<Guid> UserAsync(CancellationToken ct)
     {
-        var data = await ReadAsync("Sso", "/api/v1/users/me", ct);
+        var data = await ReadAsync("Sso", Telegram ? "/internal/v1/telegram/profile" : "/api/v1/users/me", ct);
         if (data is not JsonObject profile || profile["id"] is not JsonValue idNode || !idNode.TryGetValue<string>(out var rawId) ||
             !Guid.TryParse(rawId, out var id) || id == Guid.Empty || profile["role"] is not JsonValue roleNode ||
             !roleNode.TryGetValue<string>(out var role) || string.IsNullOrEmpty(role)) throw PlannerError.Unavailable();
@@ -67,7 +69,7 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
         catch (PlannerError error) when (error.Status == 400) { throw PlannerError.Unavailable(); }
     }
 
-    public Task<string[]> GroupsAsync(CancellationToken ct) => DirectoryIdsAsync("/api/v1/groups", "id", ct);
+    public Task<string[]> GroupsAsync(CancellationToken ct) => DirectoryIdsAsync(Telegram ? "/internal/v1/telegram/groups" : "/api/v1/groups", "id", ct);
     public Task<string[]> OfferingsAsync(CancellationToken ct) => DirectoryIdsAsync("/api/v1/academic/me/offerings", "offeringId", ct);
 
     private async Task<string[]> DirectoryIdsAsync(string path, string field, CancellationToken ct)
@@ -104,7 +106,8 @@ public sealed class Owners(IHttpClientFactory clients, IHttpContextAccessor acce
 
     public async Task<JsonObject[]> LessonsAsync(string group, Period period, CancellationToken ct)
     {
-        var path = $"/api/v1/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(period.Start.Stamp())}&to={Uri.EscapeDataString(period.End.Stamp())}";
+        var prefix = Telegram ? "/internal/v1/telegram" : "/api/v1";
+        var path = $"{prefix}/groups/{Uri.EscapeDataString(group)}/schedule?from={Uri.EscapeDataString(period.Start.Stamp())}&to={Uri.EscapeDataString(period.End.Stamp())}";
         var records = await ReadPagesAsync("Scheduling", path, ct);
         try
         {

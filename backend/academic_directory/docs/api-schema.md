@@ -67,3 +67,5 @@ CSV в UTF-8, до 1 МиБ и 1000 строк данных. Заголовок 
 | groupRole | GroupRoleGranted, GroupRoleRevoked | groupIds, effectiveOn |
 | teachingAssignment | TeachingAssignmentChanged | offeringId, subgroupId |
 | grade | GradeCreated, GradeUpdated, GradeDeleted | removed (true при удалении) |
+
+`GET /internal/v1/telegram/groups` и `GET /internal/v1/telegram/groups/{id}/access` используют формат списка групп и проверки группы соответственно. Для `Authorization: Telegram …` источником личности служит отдельный профиль SSO. Применяются действующие членства и преподавательские назначения. Административные полномочия к этому чтению не применяются.

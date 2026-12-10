@@ -45,3 +45,7 @@ curl --fail-with-body -sS -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-T
   -d '{"enabled":true,"offsetMinutes":60}' "$base/api/v1/planner/tasks/$id/reminder"
 curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$base/internal/v1/context/personalTask/$id"
 ```
+
+## Контекст Telegram
+
+`GET /internal/v1/telegram/groups` возвращает `{userId, groups}` с ID групп из учебного профиля действующей привязки. Для каждой группы `GET /internal/v1/telegram/groups/{group}/schedule?from=…&to=…` возвращает `{items}` с `id, title, startsAt, endsAt, room` на интервал до 31 дня. Для обоих запросов Planner проверяет полномочия через SSO `/internal/v1/telegram/profile`. Scheduling дополнительно проверяет доступ к группе и подгруппам через Academic Directory.
