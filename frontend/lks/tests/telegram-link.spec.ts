@@ -6,6 +6,9 @@ for (const language of ["ru", "en"] as const) {
   test(`opens the bot from the profile in ${language} after retry`, async ({ page }) => {
     const url = `https://t.me/FixtureBot?start=${"ab".repeat(32)}`;
     const button = language === "ru" ? "Подключить Telegram" : "Connect Telegram";
+    const error = language === "ru"
+      ? "Подключение Telegram пока недоступно."
+      : "Telegram linking is currently unavailable.";
     let posts = 0;
     await page.route(linkPath, (route) => {
       if (route.request().method() === "GET") return route.fulfill({ json: { linked: false } });
@@ -13,7 +16,7 @@ for (const language of ["ru", "en"] as const) {
       expect(route.request().headers()["accept-language"]).toBe(language);
       posts++;
       return posts === 1
-        ? route.fulfill({ status: 503, json: { code: "telegram_unavailable" } })
+        ? route.fulfill({ status: 503, json: { code: "telegram_unavailable", message: error, requestId: "fixture" } })
         : route.fulfill({ status: 201, json: { url, expiresAt: "2026-12-10T12:00:00Z" } });
     });
     await page.route("https://t.me/**", (route) =>
@@ -25,9 +28,6 @@ for (const language of ["ru", "en"] as const) {
       await page.getByRole("button", { name: "Переключить язык" }).click();
     }
     await page.getByRole("button", { name: button }).click();
-    const error = language === "ru"
-      ? "Не удалось открыть Telegram. Повторите попытку."
-      : "Couldn’t open Telegram. Try again.";
     await expect(page.getByRole("alert").filter({ hasText: error })).toHaveText(error);
 
     await page.getByRole("button", { name: button }).click();

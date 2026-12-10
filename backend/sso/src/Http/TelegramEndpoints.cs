@@ -14,9 +14,11 @@ internal static class TelegramEndpoints
             .AddEndpointFilter<TransactionFilter>().AddEndpointFilter<AuthenticationFilter>();
         member.MapGet("", async (Caller caller, TelegramLinks links, CancellationToken ct) =>
             Results.Ok(new { linked = await links.IsLinkedAsync(caller.Account.Id, ct) }));
-        member.MapPost("", async (Caller caller, TelegramLinks links, IOptions<TelegramOptions> options, CancellationToken ct) =>
+        member.MapPost("", async (HttpContext http, Caller caller, TelegramLinks links, IOptions<TelegramOptions> options, CancellationToken ct) =>
         {
-            if (!options.Value.Enabled) return Results.Json(new { code = "telegram_unavailable" }, statusCode: 503);
+            if (!options.Value.Enabled)
+                return Errors.Response(http, StatusCodes.Status503ServiceUnavailable, ErrorCodes.TelegramUnavailable,
+                    "Подключение Telegram пока недоступно.", "Telegram linking is currently unavailable.");
             var challenge = await links.IssueAsync(caller.Account.Id, ct);
             return Results.Json(new { url = $"https://t.me/{options.Value.BotName}?start={challenge.Token}", challenge.ExpiresAt }, statusCode: 201);
         });

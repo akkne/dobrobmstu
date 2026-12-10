@@ -38,11 +38,13 @@ internal sealed class Errors(RequestDelegate next, ILogger<Errors> logger)
     }
 
     public static Task WriteAsync(HttpContext http, int status, string code, string ru, string en)
+        => Response(http, status, code, ru, en).ExecuteAsync(http);
+
+    internal static IResult Response(HttpContext http, int status, string code, string ru, string en)
     {
         var language = http.Request.GetTypedHeaders().AcceptLanguage?.OrderByDescending(l => l.Quality ?? 1)
-            .Select(l => l.Value.Value?.Split('-')[0].ToLowerInvariant()).FirstOrDefault(l => l is "en" or "ru");
-        http.Response.StatusCode = status;
-        http.Response.Headers.ContentLanguage = language ?? "ru";
-        return http.Response.WriteAsJsonAsync(new { code, message = language == "en" ? en : ru, requestId = http.TraceIdentifier });
+            .Select(l => l.Value.Value?.Split('-')[0].ToLowerInvariant()).FirstOrDefault(l => l is "en" or "ru") ?? "ru";
+        http.Response.Headers.ContentLanguage = language;
+        return Results.Json(new { code, message = language == "en" ? en : ru, requestId = http.TraceIdentifier }, statusCode: status);
     }
 }
