@@ -26,7 +26,12 @@ export const lesson = z.object({
   status: z.enum(["scheduled", "moved", "rescheduled", "cancelled"]).default("scheduled").transform(s => s === "rescheduled" ? "moved" : s), previousTime: text.nullish(),
 });
 export type Lesson = z.infer<typeof lesson>;
+export const taskDue = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("date"), date: text.regex(/^\d{4}-\d{2}-\d{2}$/), timeZone: text }),
+  z.object({ kind: z.literal("dateTime"), at: text.datetime({ offset: true }), timeZone: text }),
+]);
 export const task = z.object({
+  due: taskDue.nullish(), offeringId: id.nullish(), status: z.enum(["todo", "inProgress", "done"]).optional(),
   id, title: text, description: text, dueDate: text.nullish(), minutes: z.number(),
   priority: z.enum(["low", "normal", "high"]), category: z.enum(["homework", "prep", "other"]),
   subject: text.nullish(), ownerGroup: id.nullish(), done: z.boolean(), revision: z.number(),

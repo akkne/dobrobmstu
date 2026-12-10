@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { z } from "zod";
 import { event, groupPost, items, note, query, segment, type Note, type Task } from "../api/contracts";
-import { asPortalTask, createGroupAssignment, readWorkTasks, readWorkload, removeWorkTask, saveWorkTask, setWorkTaskDone, timeZone } from "../api/workload";
+import { asPortalTask, createGroupAssignment, readWorkTasks, readWorkload, removeWorkTask, saveWorkTask, setWorkTaskStatus, timeZone } from "../api/workload";
 import {
   addDays, dateShort, deadlineRemainingMinutes, formatDuration, formatRemainingTime, today, validDate, weekLabel, weekStart,
 } from "../dates";
@@ -79,25 +79,24 @@ export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boo
   const confirm = useConfirm();
   const [title, setTitle] = useState(record?.title ?? "");
   const [description, setDescription] = useState(record?.description ?? "");
-  const [dueDate, setDue] = useState(record?.dueDate?.slice(0, 10) ?? today());
-  const [minutes, setMinutes] = useState(String(record?.minutes ?? 30));
+  const [dueDate, setDue] = useState(record ? record.dueDate?.slice(0, 10) ?? "" : today());
+  const [minutes, setMinutes] = useState(record ? String(record.minutes || "") : "30");
   const [subject, setSubject] = useState(record?.subject ?? "");
   const [priority, setPriority] = useState<Task["priority"]>(record?.priority ?? "normal");
   const [category, setCategory] = useState<Task["category"]>(record?.category ?? "homework");
-  const [done, setDone] = useState(record?.done ?? false);
+  const [status, setStatus] = useState<NonNullable<Task["status"]>>(record?.status ?? (record?.done ? "done" : "todo"));
   const duration = Number(minutes);
-  const valid = title.trim() && (!dueDate || validDate(dueDate)) && /^\d+$/.test(minutes) &&
-    duration >= 1 && duration <= 10080;
+  const valid = title.trim() && (!dueDate || validDate(dueDate)) && (!minutes || (/^\d+$/.test(minutes) && duration >= 1 && duration <= 10080));
   const save = () => action.run(async () => {
     if (record?.kind === "groupAssignment") {
-      await setWorkTaskDone(api, record, done);
+      await setWorkTaskStatus(api, record, status);
       back();
       return;
     }
     const body = {
-      title: title.trim(), description: description.trim(), category, subjectLabel: subject.trim() || null,
-      offeringId: null, due: dueDate ? { kind: "date" as const, date: dueDate, timeZone: timeZone() } : null,
-      estimatedMinutes: duration, priority,
+      title: title.trim(), description: description.trim() || null, category, subjectLabel: subject.trim() || null,
+      offeringId: record?.offeringId ?? null, due: record && dueDate === (record.dueDate?.slice(0, 10) ?? "") ? record.due ?? null : dueDate ? { kind: "date" as const, date: dueDate, timeZone: timeZone() } : null,
+      estimatedMinutes: minutes ? duration : null, priority, status,
     };
     if (groupTask) {
       if (!user.leadGroupId) throw new Error(t("Для старосты не назначена группа.", "No group is assigned to this representative."));
@@ -105,13 +104,12 @@ export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boo
       back();
       return;
     }
-    const updated = await saveWorkTask(api, body, record ?? null);
-    if (record && done !== record.done) await setWorkTaskDone(api, { ...record, revision: updated.revision }, done);
+    await saveWorkTask(api, body, record ?? null);
     back();
   });
 
   return <Page><Card title={groupTask ? t("Задача группы", "Group task") : undefined}>
-    {record?.kind === "groupAssignment" ? <Label kind="muted">{t("Общее задание группы", "Group assignment")}</Label> : <>
+    {record?.kind === "groupAssignment" ? <Entry title={record.title} detail={record.description || record.subject} /> : <>
     <Field label={t("Название", "Title")} value={title} onChangeText={setTitle} maxLength={100} />
     <Field label={t("Предмет", "Subject")} value={subject} onChangeText={setSubject} maxLength={150} />
     <Field label={t("Описание", "Description")} value={description} onChangeText={setDescription} multiline maxLength={8000} />
@@ -124,7 +122,8 @@ export function TaskForm({ record, groupTask }: { record?: Task; groupTask?: boo
     <Row>{([["homework", "Домашняя работа", "Homework"], ["prep", "Подготовка", "Preparation"], ["other", "Другое", "Other"]] as const)
       .map(([key, ru, en]) => <Button key={key} label={t(ru, en)} selected={key === category} onPress={() => setCategory(key)} />)}</Row>
     </>}
-    {!!record && <Toggle label={t("Выполнено", "Completed")} value={done} onChange={setDone} />}
+    {!!record && <Row>{([["todo", "Предстоит", "To do"], ["inProgress", "В работе", "In progress"], ["done", "Выполнено", "Completed"]] as const)
+      .map(([value, ru, en]) => <Button key={value} label={t(ru, en)} selected={status === value} onPress={() => setStatus(value)} />)}</Row>}
     <ActionState action={action} />
     <Button primary label={t("Сохранить", "Save")} disabled={(record?.kind !== "groupAssignment" && !valid) || action.busy} onPress={() => void save()} />
     {record && record.kind !== "groupAssignment" && <Button label={t("Удалить", "Delete")} disabled={action.busy} onPress={() =>

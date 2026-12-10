@@ -55,7 +55,6 @@ export function Profile() {
 }
 
 export function Groups() {
-  const { api } = useSettings();
   const { group: selected, chooseGroup, back } = usePortal();
   const action = useAction();
   return <Page><Card>

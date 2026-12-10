@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Gateway } from "./client";
-import type { Task } from "./contracts";
+import { taskDue, type Task } from "./contracts";
 
 const id = z.string();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -38,14 +38,10 @@ export const workload = z.object({
 });
 export type Workload = z.infer<typeof workload>;
 
-const due = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("date"), date: day, timeZone: z.string() }),
-  z.object({ kind: z.literal("dateTime"), at: z.string().datetime({ offset: true }), timeZone: z.string() }),
-]);
 const audience = z.object({ kind: z.enum(["group", "subgroup", "offering"]), id, groupId: id.optional() }).optional();
 const work = z.object({
   id: z.string().uuid(), title: z.string(), description: z.string().nullish(), category,
-  subjectLabel: z.string().nullish(), offeringId: id.nullish(), audience, due: due.nullish(), revision: minutes,
+  subjectLabel: z.string().nullish(), offeringId: id.nullish(), audience, due: taskDue.nullish(), revision: minutes,
 });
 const personal = work.extend({ estimatedMinutes: minutes.nullish(), priority, status });
 const progress = z.object({ revision: minutes, status, estimatedMinutes: minutes.nullish(), personalPriority: priority.nullish() });
@@ -53,8 +49,8 @@ const assignment = work.extend({ myProgress: progress });
 const page = <S extends z.ZodTypeAny>(item: S) => z.object({ items: z.array(item), nextCursor: id.nullish() });
 export type WorkTask = z.infer<typeof personal> & { kind: "personalTask" | "groupAssignment" };
 export type WorkTaskInput = {
-  title: string; description: string; category: z.infer<typeof category>; subjectLabel: string | null;
-  offeringId: string | null; due: z.infer<typeof due> | null; estimatedMinutes: number; priority: z.infer<typeof priority>;
+  title: string; description: string | null; category: z.infer<typeof category>; subjectLabel: string | null;
+  offeringId: string | null; due: z.infer<typeof taskDue> | null; estimatedMinutes: number | null; status?: z.infer<typeof status>; priority: z.infer<typeof priority>;
 };
 export type Preferences = z.infer<typeof preferences>;
 
@@ -101,7 +97,7 @@ export function asPortalTask(item: WorkTask): Task {
     id: item.id, title: item.title, description: item.description ?? "",
     dueDate: item.due?.kind === "date" ? item.due.date : item.due?.at ?? null,
     minutes: item.estimatedMinutes ?? 0, priority: item.priority, category: item.category,
-    subject: item.subjectLabel ?? null,
+    subject: item.subjectLabel ?? null, due: item.due, offeringId: item.offeringId, status: item.status,
     ownerGroup: item.audience?.kind === "group" ? item.audience.id : item.audience?.groupId ?? null,
     done: item.status === "done", revision: item.revision, kind: item.kind,
   };
@@ -109,7 +105,7 @@ export function asPortalTask(item: WorkTask): Task {
 
 export function saveWorkTask(api: Gateway, input: WorkTaskInput, record: Pick<Task, "id" | "revision"> | null) {
   return api.request(record ? `/planner/tasks/${encodeURIComponent(record.id)}` : "/planner/tasks", personal, {
-    method: record ? "PATCH" : "POST", body: { ...input, ...(record ? { revision: record.revision } : {}) },
+    method: record ? "PATCH" : "POST", body: { ...input, description: input.description?.trim() || null, ...(record ? { revision: record.revision } : {}) },
   });
 }
 
@@ -125,7 +121,10 @@ export function createGroupAssignment(api: Gateway, groupId: string, input: Work
 }
 
 export function setWorkTaskDone(api: Gateway, record: Pick<Task, "id" | "revision" | "kind">, done: boolean) {
-  const nextStatus = done ? "done" : "todo";
+  return setWorkTaskStatus(api, record, done ? "done" : "todo");
+}
+
+export function setWorkTaskStatus(api: Gateway, record: Pick<Task, "id" | "revision" | "kind">, nextStatus: z.infer<typeof status>) {
   if (record.kind === "groupAssignment") {
     return api.request(`/planner/assignments/${encodeURIComponent(record.id)}/my-progress`, progress, {
       method: "PUT", body: { status: nextStatus, revision: record.revision },
