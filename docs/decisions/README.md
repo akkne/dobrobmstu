@@ -59,6 +59,7 @@
 | [Документация метрик бэкенда](0053-backend-metrics.md) | 2026-12-10 |
 | [Доставка учебных уведомлений](0054-notification-delivery.md) | 2026-12-10 |
 | [Автослияние PR без ожидания CI](0055-immediate-pr-merge.md) | 2026-12-10 |
+| [Ручной запуск проверок GitHub Actions](0088-manual-ci-checks.md) | 2026-12-10 |
 | [Интерфейс личного кабинета в `frontend/lks/` и фасад `portal_service`](0056-lks-portal-frontend-and-backend.md) | 2026-12-10 |
 | [Удаление автономного макета личного кабинета](0087-retire-legacy-portal-mockup.md) | 2026-12-10 |
 | [Проверка учебных фактов у владельца при чтении AI Context](0057-context-owner-read.md) | 2026-12-10 |

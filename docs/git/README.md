@@ -30,6 +30,12 @@
 
 ## Настройка GitHub
 
-Для `main` действует активный набор правил GitHub с обязательным PR и единственным способом слияния `merge`. Список исключений пуст, поэтому правило применяется и к администраторам. Число обязательных одобрений — 0, список обязательных статусных проверок — пустой. [Workflow автослияния](../../.github/workflows/auto-merge.yml) передаёт GitHub номер PR и SHA его вершины.
+По правилам проекта изменения в `main` входят через PR с merge-коммитом. В настройках GitHub для `main` нет обязательных статусных проверок. [Workflow автослияния](../../.github/workflows/auto-merge.yml) передаёт GitHub номер PR и SHA его вершины.
 
-Для полного прогона открой Actions → Verify → Run workflow и выбери ветку или выполни `gh workflow run verify.yml --ref <ветка>`. [Workflow Verify](../../.github/workflows/verify.yml) запускается вручную.
+Автослияние запускается по событиям PR. Сборку, линтеры и тесты в GitHub Actions запускают вручную через Actions → Run workflow или команды ниже. Выбери ветку, в которой есть нужный workflow. [Решение о ручных проверках](../decisions/0088-manual-ci-checks.md)
+
+| Проверки | Ручной запуск |
+| --- | --- |
+| [Verify](../../.github/workflows/verify.yml) | `gh workflow run verify.yml --ref <ветка>` |
+| [Verify News portal](../../.github/workflows/verify-news.yml) | `gh workflow run verify-news.yml --ref <ветка>` |
+| [Verify AI Context](../../.github/workflows/verify-ai-context.yml) | `gh workflow run verify-ai-context.yml --ref <ветка>`. Для приёмки персонального планирования добавь `-f personal_planning=true`. |

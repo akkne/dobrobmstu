@@ -23,4 +23,4 @@ python3 tests/news/recovery.py read "$state"
 python3 tests/news/recovery.py cleanup "$state"
 ```
 
-В CI выполняется отдельный workflow News portal. Подробности эксплуатации приведены в [паспорте сервиса](../../backend/news/docs/README.md) и [документации портала](../../frontend/static-pages/README.md).
+В GitHub Actions проверки можно запустить вручную через [Verify News portal](../../.github/workflows/verify-news.yml). Подробности эксплуатации приведены в [паспорте сервиса](../../backend/news/docs/README.md) и [документации портала](../../frontend/static-pages/README.md).

@@ -59,6 +59,6 @@ curl -fsS http://127.0.0.1:8000/health/assistant/ready
 
 ## Изолированная сквозная проверка
 
-Workflow **AI Context acceptance** использует настоящие SSO, Scheduling, Directory, PostgreSQL, Kafka и Elasticsearch. Планировщик Ollama заменён явной тестовой фикстурой. В двух тестовых overlay порты Context и Kafka доступны только на loopback тестового runner. Перезапуск поиска, удаление тестовых индексов и отзыв записи выполняются только в одноразовой среде CI.
+Ручной workflow [Verify AI Context](../../../.github/workflows/verify-ai-context.yml) использует настоящие SSO, Scheduling, Directory, PostgreSQL, Kafka и Elasticsearch. Планировщик Ollama заменён явной тестовой фикстурой. В двух тестовых overlay порты Context и Kafka доступны только на loopback тестового runner. Перезапуск поиска, удаление тестовых индексов и отзыв записи выполняются только в одноразовой среде CI.
 
 Индексы, созданные после обновления, используют русский анализатор текста. Существующий академический индекс сохраняет своё отображение. Для перехода на новый физический индекс оператор может установить `AI_CONTEXT_ACADEMIC_INDEX` и выполнить [переиндексацию](../../../backend/ai_context/docs/database-schema.md#восстановление-поиска) в согласованное окно.

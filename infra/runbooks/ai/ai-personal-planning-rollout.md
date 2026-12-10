@@ -105,7 +105,7 @@ Planner применяет миграцию `20261210120000_EventReceipts` пр�
 
 В портале `/planner` добавьте событие «Завтра с 18:00 до 19:30 тренировка». Откройте календарь по ссылке из результата и перезагрузите страницу. Запросите план, подтвердите часть блоков и проверьте запись задач и интервалов. При конфликте получите новое предложение. Проверьте RU/EN и светлую и тёмную темы. Используйте [отдельные запросы приёмки Qwen](#приёмка-на-rtx-3060) вместе с итоговым отчётом.
 
-Workflow AI Context acceptance поднимает настоящий Gateway, SSO, AI Call, Planner, Scheduling, Directory и PostgreSQL с тестовой фикстурой Ollama. Проверка с действующей Ollama на RTX 3060 проводится отдельно.
+Запустите [Verify AI Context](../../../.github/workflows/verify-ai-context.yml) с параметром `personal_planning=true`. Workflow поднимает настоящий Gateway, SSO, AI Call, Planner, Scheduling, Directory и PostgreSQL с тестовой фикстурой Ollama. Проверка с действующей Ollama на RTX 3060 проводится отдельно.
 
 ## Откат и проверка
 
