@@ -100,6 +100,8 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     const deadlines = page.getByRole("region", { name: "Ближайшие дедлайны" });
     const calendar = page.getByRole("region", { name: "Календарь", exact: true });
     await expect(deadlines.getByRole("listitem")).toHaveCount(3);
+    await expect(deadlines.getByRole("checkbox", { includeHidden: true })).toHaveCount(0);
+    await expect(deadlines.getByRole("link", { name: "Все задачи" })).toHaveAttribute("href", "/study");
     await expect(calendar).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Заметки", exact: true })).toHaveCount(0);
     const inbox = page.getByRole("region", { name: "Входящие" });
@@ -136,6 +138,8 @@ test.describe("Burmalstu LKS Portal E2E", () => {
     const deadlinesEn = page.getByRole("region", { name: "Upcoming deadlines" });
     const calendarEn = page.getByRole("region", { name: "Calendar", exact: true });
     const inboxEn = page.getByRole("region", { name: "Inbox" });
+    await expect(deadlinesEn.getByRole("checkbox", { includeHidden: true })).toHaveCount(0);
+    await expect(deadlinesEn.getByRole("link", { name: "All tasks" })).toHaveAttribute("href", "/study");
     await expect(inboxEn.getByRole("searchbox", { name: "Search messages" })).toBeVisible();
     await expect(inboxEn.getByRole("button", { name: "Documents", exact: true })).toHaveCount(0);
     await expect(deadlinesEn.getByRole("button", { name: /Planned.*\d{2}:\d{2}/ }).first()).toBeVisible();
