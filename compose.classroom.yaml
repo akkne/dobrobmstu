@@ -107,6 +107,11 @@ services:
       sso:
         condition: service_started
 
+  api-gateway:
+    environment:
+      ReverseProxy__Clusters__academic-directory__Destinations__academic-directory__Address: http://academic-directory:8080
+      ReverseProxy__Clusters__scheduling__Destinations__scheduling__Address: http://scheduling:8080
+
   lks:
     depends_on:
       classroom-reservation:
