@@ -41,7 +41,10 @@ def digest(path):
 def load_snapshot():
     manifest = DATA / "manifest.json"
     if not manifest.is_file():
-        raise ValueError("В клоне отсутствует jury-data/manifest.json. Проверьте полноту копии.")
+        raise ValueError(
+            "Для восстановления поместите снимок с manifest.json в jury-data/. "
+            "Для запуска без снимка выполните python3 infra/runbooks/scripts/jury.py demo."
+        )
     snapshot = json.loads(manifest.read_text())
     if snapshot["schema"] != 1:
         raise ValueError("Неизвестный формат снимка")
@@ -329,7 +332,7 @@ def main() -> None:
     if options.args:
         parser.error("Дополнительные аргументы поддерживает только команда demo.")
 
-    # Verify the bundled data before contacting Docker or changing restore state.
+    # Verify the local snapshot before contacting Docker or changing restore state.
     manifest = load_snapshot() if options.action == "start" else None
     demo.require_docker_engine()
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
